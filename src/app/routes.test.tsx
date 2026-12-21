@@ -1241,11 +1241,30 @@ describe('The contact page (§G — Customers)', () => {
 })
 
 describe('The statement covers any period (§G)', () => {
+  /*
+   * THE DATES ARE DERIVED, NOT WRITTEN DOWN.
+   *
+   * This test is about the relationship between a document's date and the
+   * window - one invoice inside this month, one before it and still inside
+   * twelve - and nothing about which months those are. Written as literals
+   * ('2026-09-02' for "this month") it passed in September and went red on an
+   * ordinary morning in December with no code change behind it, which is a
+   * test asserting the calendar instead of the feature.
+   */
+  const monthsBack = (months: number): string => {
+    const now = new Date()
+    const when = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - months, 1))
+    /* The 1st, so no month is too short for the day and nothing lands ahead. */
+    return when.toISOString().slice(0, 10)
+  }
+
   const seedTwoMonths = (state: MemoryState) => {
     state.customers.push(customer())
     for (const [id, day, minor] of [
-      ['doc_old', '2026-03-02', 10_000_00],
-      ['doc_new', '2026-09-02', 20_000_00],
+      /* Before this month, comfortably inside twelve. */
+      ['doc_old', monthsBack(5), 10_000_00],
+      /* This month, whichever month that is when the suite runs. */
+      ['doc_new', monthsBack(0), 20_000_00],
     ] as const) {
       state.documents.push({
         id,
