@@ -118,6 +118,27 @@ export function NewDocumentScreen() {
   const { company, actions } = useAppData()
   const navigate = useNavigate()
   const started = useRef(false)
+  /*
+   * LINES FROM A SPOKEN OR PHOTOGRAPHED DOCUMENT (§N).
+   *
+   * They ride in route state rather than on the record, for the same reason
+   * `created` does: this is a fact about how somebody ARRIVED, and the draft
+   * they land on is an ordinary draft afterwards.
+   *
+   * They have already been through the review screen — `CaptureSheet` hands
+   * back only what `confirm` produced — so by the time they reach here a
+   * person has seen every one of them. Nothing extracted takes this route
+   * without that.
+   */
+  const captured = useLocation().state as {
+    capturedItems?: readonly {
+      description: string
+      quantityMilli: number
+      unitPriceMinor?: number
+      unit?: string
+    }[]
+    capturedCustomerName?: string
+  } | null
 
   // §G: a receipt is evidence of a payment, so starting one records the
   // payment first. Every other type starts as an empty draft.
@@ -126,8 +147,38 @@ export function NewDocumentScreen() {
   useEffect(() => {
     if (started.current || needsPaymentFirst || !isDocumentType(type) || company === null) return
     started.current = true
+    const lines = captured?.capturedItems ?? []
     void actions
       .createDraft(type, company.currency, company.defaultSignatureAssetId ?? undefined)
+      .then(async (created) => {
+        /*
+         * The spoken lines, written onto the draft that was just made.
+         *
+         * A second write rather than a field on `createDraft`: every other
+         * caller makes an EMPTY draft, and widening that signature for one
+         * route would put a capture-shaped parameter on the path every
+         * ordinary new document takes.
+         *
+         * Money is not carried — the lines hold quantities and unit prices
+         * and the builder's own `computeTotals` does the arithmetic, like
+         * every other path (Rule #3).
+         */
+        if (lines.length > 0) {
+          await actions.updateDraft(created.id, {
+            lineItems: lines.map((line, index) => ({
+              id: `line_heard_${index}`,
+              description: line.description,
+              quantityMilli: line.quantityMilli,
+              ...(line.unitPriceMinor === undefined
+                ? {}
+                : { unitPriceMinor: line.unitPriceMinor }),
+              ...(line.unit === undefined ? {} : { unit: line.unit }),
+              taxable: true,
+            })),
+          })
+        }
+        return created
+      })
       .then((created) => {
         // `created` rides along so the builder's header can say "New
         // invoice" rather than the draft's reference. It is a fact about how
@@ -135,7 +186,7 @@ export function NewDocumentScreen() {
         // from the list tomorrow is the same row, and is not new.
         navigate(editDocumentPath(created.id), { replace: true, state: { created: true } })
       })
-  }, [type, needsPaymentFirst, company, actions, navigate])
+  }, [type, needsPaymentFirst, company, actions, navigate, captured])
 
   if (!isDocumentType(type)) return <Navigate to={HOME} replace />
   if (needsPaymentFirst) return <NewReceiptFlow />

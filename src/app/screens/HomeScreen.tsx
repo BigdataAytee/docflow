@@ -44,6 +44,8 @@ import {
   totalOf,
 } from '../derive'
 import { todayIso } from '../../domain/dates/calendar'
+import { CaptureSheet, type CaptureKind } from '../../features/capture/CaptureSheet'
+import { capturePorts } from '../../features/capture/ports'
 
 export function HomeScreen({ now = new Date() }: { now?: Date }) {
   const { strings } = useCompany()
@@ -66,7 +68,15 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
     () => globalThis.localStorage?.getItem('docflow.checklistHidden') === '1',
   )
   /** §N's line, shown only once a capture control has actually been pressed. */
-  const [captureNotice, setCaptureNotice] = useState<string | undefined>(undefined)
+  /*
+   * WHICH CAPTURE IS OPEN, if any (§N).
+   *
+   * The ports are built once and held, rather than per render: the speech
+   * port owns an in-flight recogniser session, and a fresh object each render
+   * would give `stop()` a different port from the one that is listening.
+   */
+  const [capturing, setCapturing] = useState<CaptureKind | null>(null)
+  const [ports] = useState(capturePorts)
   const [signingOut, setSigningOut] = useState(false)
   const session = useSessionActions()
   // Typing stays responsive on a large account: the field updates now, the
@@ -218,9 +228,8 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
         spread is how the prop stays absent rather than being a no-op.
       */
       {...(session === null ? {} : { onLogOut: () => setSigningOut(true) })}
-      onVoice={() => setCaptureNotice(strings.common.offlineToolsNeeded)}
-      onScan={() => setCaptureNotice(strings.common.offlineToolsNeeded)}
-      {...(captureNotice === undefined ? {} : { captureNotice })}
+      onVoice={() => setCapturing('speak')}
+      onScan={() => setCapturing('scan')}
       {...(caughtUpSkipped.length === 0 ? {} : { repeatsSkipped: caughtUpSkipped })}
       {...(shouldShowChecklist(setupState)
         ? {
@@ -262,6 +271,48 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
           }
         : {})}
       />
+
+      {/*
+        SPEAKING OR PHOTOGRAPHING A DOCUMENT (§N).
+
+        The sheet owns the whole journey — capture, extract, review — and
+        hands back only a CONFIRMED result. Nothing it produces reaches a
+        record until somebody has looked at the list and pressed the button,
+        which is §N's rule and the reason the confirm lives in there rather
+        than here.
+      */}
+      {capturing !== null && (
+        <CaptureSheet
+          kind={capturing}
+          ports={ports}
+          currency={company?.currency ?? 'NGN'}
+          onClose={() => setCapturing(null)}
+          onConfirmed={(result) => {
+            setCapturing(null)
+            /*
+             * A DRAFT, IN THE BUILDER, with the lines already in it.
+             *
+             * Not an issued document: §N stops short of that on purpose, and
+             * the builder is where a person chooses the customer, the dates
+             * and the design. The spoken type wins when one was named —
+             * "delivery note for Okoro" makes a waybill (§D.5) — and an
+             * invoice is the default when nothing said otherwise.
+             *
+             * TOTALS ARE NOT CARRIED. The lines carry quantities and unit
+             * prices and `computeTotals` does the arithmetic, like every
+             * other path (Rule #3).
+             */
+            navigate(newDocumentPath(result.type ?? 'invoice'), {
+              state: {
+                capturedItems: result.items,
+                ...(result.customerName === undefined
+                  ? {}
+                  : { capturedCustomerName: result.customerName }),
+              },
+            })
+          }}
+        />
+      )}
 
       {signingOut && session !== null && (
         <SignOutSheet

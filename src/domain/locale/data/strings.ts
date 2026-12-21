@@ -809,6 +809,43 @@ export interface UiStrings {
     readonly needsInternet: string
     readonly mintFailed: string
   }
+  /**
+   * Dictating or photographing a document (§N).
+   *
+   * Two ways in, one review screen, and one rule over all of it: nothing is
+   * saved until a person has looked. Every word here is about what the PHONE
+   * did or could not do — never about a model, a confidence or a percentage,
+   * which §N forbids showing as if it were calibrated.
+   */
+  readonly capture: {
+    readonly speakTitle: string
+    readonly speakHint: string
+    readonly listening: string
+    readonly stop: string
+    readonly scanTitle: string
+    readonly reading: string
+    /** What came back, shown verbatim — §N: "the original text is preserved". */
+    readonly heard: string
+    readonly reviewTitle: string
+    readonly reviewHint: string
+    /** A line the engine gave up part-way through. */
+    readonly partial: string
+    readonly customer: string
+    readonly noCustomer: string
+    readonly noPrice: string
+    readonly nothingFound: string
+    readonly confirm: string
+    readonly continueManually: string
+    readonly tryAgain: string
+    /**
+     * Why it could not run, per refusal code.
+     *
+     * `notOnDevice` is the one §N exists for and it is deliberately blunt:
+     * this phone can only do it by sending the recording away, so the app
+     * will not. Never dressed up as a connection problem to retry.
+     */
+    readonly why: Readonly<Record<string, string>>
+  }
   readonly photo: {
     readonly add: string
     readonly change: string
@@ -1962,6 +1999,35 @@ const EN: UiStrings = {
     // synced." The link opens a page on the web, so it cannot be made offline.
     needsInternet: 'Needs internet — the link opens a page on the web.',
     mintFailed: 'That link could not be made: {reason}',
+  },
+  capture: {
+    speakTitle: 'Say what you are making',
+    speakHint: 'For example: "Invoice for Okoro, 20 bags of cement at 5,000 each."',
+    listening: 'Listening…',
+    stop: 'Stop',
+    scanTitle: 'Photograph it',
+    reading: 'Reading the picture…',
+    heard: 'What the phone heard',
+    reviewTitle: 'Check this before it is saved',
+    reviewHint: 'Nothing is saved until you tap the button below. Change anything that is wrong.',
+    partial: 'Only part of this came through. What was caught is below.',
+    customer: 'Customer',
+    noCustomer: 'No name heard — choose one in the next step',
+    noPrice: 'No price heard',
+    nothingFound: 'Nothing could be read from that. You can still type it.',
+    confirm: 'Create the draft',
+    continueManually: 'Continue manually',
+    tryAgain: 'Try again',
+    why: {
+      not_native: 'This works on the phone app, not in a browser.',
+      no_permission: 'Permission was declined. You can turn it on in your phone settings, or type it instead.',
+      not_on_device:
+        'This phone can only do this by sending the recording away, so DocFlow will not use it. Type it instead.',
+      no_engine: 'This phone has nothing installed that can do this. Type it instead.',
+      cancelled: '',
+      nothing_captured: 'Nothing could be read from that. You can still type it.',
+      engine_failed: 'That did not work. You can still type it.',
+    },
   },
   photo: {
     add: 'Add a photo',
