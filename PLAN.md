@@ -4303,3 +4303,79 @@ are device settings, and 9 is the phone's own PDF viewer.
    signature are all on the paper at the new sizes.
 10. The high-contrast setting turned on in Android's accessibility settings,
     then Home and one document.
+
+## The enquiry inbox (2026-12-22)
+
+The owner asked for Requests: a place for what a customer sends BEFORE anything
+is issued. Four decisions came with the ask — its own `REQ-0001` series, two
+duplicate checks, four dates, and reuse of the storage, numbering, list, search
+and OCR that already exist. All four held.
+
+### What it is, and what it deliberately is not
+
+A request is a first-class record and **not a document type**. It is numbered,
+dated, indexed, searchable and offline, and it resolves nothing through §D's
+terminology tables, because those name what a customer RECEIVES. It has no PDF,
+no share, no builder step and no issue gate, and it never will: the moment an
+enquiry can be sent, it is a quotation, and that document already exists.
+
+* `src/domain/requests` — the record, the numbering, the fingerprint, the two
+  duplicate verdicts, the derived status and the conversion.
+* `src/features/requests` — the RFQ reader, the list, the one-request screen,
+  the add sheet and the search entries.
+* `requests` and `request_numbers` tables (`0034_requests.sql`, SQLite schema
+  20), with RLS forced and the company-match trigger, mirroring `0021`.
+
+### Three things the build decided for itself
+
+* **The number has a high-water mark.** "One past the highest present" walks
+  back into a deleted number, because requests are deleted rather than voided —
+  a test caught it, not a review. `request_numbers` holds the mark per company,
+  written inside the same transaction that mints.
+* **Only the request stores the link.** `quotationId` lives on the enquiry; the
+  quotation's side is a read. Status and the date quoted are derived from it at
+  read time, so there is no second copy to disagree and no toggle anywhere.
+* **Page images live in `assets`, with a narrow `discard`.** §P's no-delete rule
+  is NARROWED EXPLICITLY rather than weakened: `assets.discard` refuses every
+  kind but `request_page`, and deleting a request removes its images in the same
+  transaction.
+
+### The guards, each proved by reintroducing the bug
+
+All twelve asked for, in `src/features/requests/requests.test.tsx`, plus the
+domain suites. Every one was mutation-proved — the fix reverted, the guard
+watched to go red, the fix restored:
+
+numbers skipping back into a deleted one · a second copy of the same screenshot
+· a repeated reference saving silently · the index dropping the pages' text ·
+a void quotation still counting as an answer · the badge counting answered
+enquiries · a price arriving on the converted lines · a second page replacing
+the first · an edit not moving `changedAt` · a delete leaving the images · the
+store dropping what was read off the page · the inbox reaching for the network.
+
+### Found by walking it, not by a test
+
+* The floating nav covered `Save request`. The list and the sheet now pad
+  `calc(5.5rem + env(safe-area-inset-bottom))`. This is the same defect the
+  `SignOutSheet`/`CommandPalette` card describes, found a third time.
+* "What they asked for: **3 requests**" — the line counting ITEMS reached for
+  the nearest count string. `itemCount` now exists.
+* Every line's three fields were labelled with the section heading, so a reader
+  heard "What they asked for, Their reference, Qty" three times with nothing to
+  tell the rows apart.
+* "Answered by **This is still a draft.**" — a sentence wedged inside another.
+* The contrast sweep refused the eyebrow at `opacity-60` (3.89:1), and the
+  large-text sweep caught the header scrolling sideways at 32px.
+
+### Device walks waiting, from this feature
+
+These are the parts a browser cannot stand in for.
+
+11. **The Android share sheet.** Screenshot an email, Share, DocFlow — the
+    enquiry should open with the page attached. The intent path is wired on the
+    web side only; the plugin hand-off has never run.
+12. **ML Kit on a real screenshot.** Everything here was proved on pasted text.
+    What the reader does with a photographed email at an angle, in a dim
+    warehouse, is unknown.
+13. **A request added in airplane mode**, then force-quit, then reopened — the
+    SQLite half of "survives", which the memory store cannot prove.

@@ -28,7 +28,15 @@ import { PaletteProvider } from './PaletteHost'
 import { AccountNotice } from './AccountNotice'
 import { ReviewProvider } from './ReviewHost'
 import { Shell } from './Shell'
-import { ANALYTICS, CUSTOMERS, HOME, ONBOARDING, SETTINGS, SETTINGS_PANELS } from './paths'
+import {
+  ANALYTICS,
+  CUSTOMERS,
+  HOME,
+  ONBOARDING,
+  REQUESTS,
+  SETTINGS,
+  SETTINGS_PANELS,
+} from './paths'
 import { DEV_COMPANY_ID } from './seed'
 import { ThemeProvider } from '../features/theme/ThemeContext'
 import type { Repositories } from '../data/repositories'
@@ -41,6 +49,7 @@ import { ListScreen } from './screens/ListScreen'
 import { BuilderScreen, NewDocumentScreen } from './screens/BuilderScreen'
 import { DocumentScreen } from './screens/DocumentScreen'
 import { ContactScreen, CustomersScreen, StatementScreen } from './screens/CustomersScreen'
+import { RequestScreen, RequestsScreen } from './screens/RequestsScreen'
 import { AnalyticsScreen } from './screens/AnalyticsScreen'
 import { SettingsIndexScreen, SettingsPanelScreen } from './screens/SettingsScreen'
 import { WelcomeScreen } from './screens/WelcomeScreen'
@@ -333,6 +342,7 @@ export function AppRoutes() {
       >
         <Route path={HOME} element={<HomeScreen />} />
         <Route path="/list/:type" element={<ListScreen />} />
+        <Route path={REQUESTS} element={<RequestsScreen />} />
         <Route path={CUSTOMERS} element={<CustomersScreen />} />
         <Route path={ANALYTICS} element={<AnalyticsScreen />} />
         <Route path={SETTINGS} element={<SettingsIndexScreen />} />
@@ -346,6 +356,7 @@ export function AppRoutes() {
         }
       >
         <Route path="/doc/:id" element={<DocumentScreen />} />
+        <Route path="/requests/:id" element={<RequestScreen />} />
         <Route path="/customers/:customerId" element={<ContactScreen />} />
         <Route path="/customers/:customerId/statement/:currency" element={<StatementScreen />} />
         <Route path="/settings/:panel" element={<SettingsPanelScreen />} />

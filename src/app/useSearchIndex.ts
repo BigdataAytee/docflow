@@ -15,6 +15,7 @@ import { useMemo } from 'react'
 import { useCompany } from './context'
 import { useAppData } from './store'
 import { totalOf } from './derive'
+import { requestEntries } from '../features/requests'
 import { buildIndex, type IndexEntry } from '../features/search'
 import { shownReference } from '../features/documents/draftReference'
 import { deviceId } from './device'
@@ -35,11 +36,19 @@ function customerNameOf(
 
 export function useSearchIndex(names: ReadonlyMap<string, string>): IndexEntry[] {
   const { profile } = useCompany()
-  const { company, customers, documents, items } = useAppData()
+  const { company, customers, documents, items, requests } = useAppData()
 
   return useMemo(
-    () =>
-      buildIndex(profile, {
+    () => [
+      /*
+       * THE ENQUIRIES ARE IN HOME'S SEARCH TOO.
+       *
+       * The list has its own box, but a trader holding a part number does not
+       * know which screen to be standing on — and the whole point of indexing
+       * the OCR is that the number is findable from wherever they are.
+       */
+      ...requestEntries(requests),
+      ...buildIndex(profile, {
         documents: documents.map((document) => ({
           id: document.id,
           type: document.type,
@@ -69,6 +78,7 @@ export function useSearchIndex(names: ReadonlyMap<string, string>): IndexEntry[]
         })),
         items: items.map((item) => ({ id: item.id, name: item.name })),
       }),
-    [profile, documents, customers, items, company, names],
+    ],
+    [profile, documents, customers, items, requests, company, names],
   )
 }

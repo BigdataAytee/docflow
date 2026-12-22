@@ -78,6 +78,7 @@ export const ROUTES = [
   '/list/receipt',
   '/list/waybill',
   '/customers',
+  '/requests',
   '/analytics',
   '/settings',
   '/settings/region',
@@ -96,4 +97,7 @@ export const ROUTES = [
   '/doc/waybill_1',
   '/customers/cu_1',
   '/customers/cu_1/statement/NGN',
+  // The enquiry inbox, both halves: the list keeps the nav, the one request
+  // does not, and the sweeps have caught bugs in exactly that difference.
+  '/requests/req_1',
 ]

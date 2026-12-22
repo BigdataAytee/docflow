@@ -21,7 +21,14 @@ import type { LocaleProfile } from '../../domain/locale/profile'
 import { searchTerms } from '../../domain/locale/profile'
 import type { Money } from '../../domain/money/money'
 
-export type IndexedKind = 'document' | 'customer' | 'item'
+/*
+ * `request` is here, and not folded into one of the other three, because an
+ * enquiry is opened on its own screen and belongs under its own heading. The
+ * first version of the inbox indexed requests as `item`, which was a lie that
+ * worked: the list only reads ids. It would have stopped working the moment
+ * anything grouped by kind — which Home's results and the palette both do.
+ */
+export type IndexedKind = 'document' | 'customer' | 'item' | 'request'
 
 export interface IndexableDocument {
   readonly id: string

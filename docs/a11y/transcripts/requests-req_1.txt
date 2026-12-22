@@ -1,0 +1,62 @@
+RootWebArea: DocFlow — store screenshots
+StaticText: Demo
+StaticText: ·
+StaticText: This is a demo with sample records on this device only. Nothing is saved to an account, and it is cleared when you close the tab.
+main
+region: REQ-0001
+heading: REQ-0001
+StaticText: Not quoted yet
+StaticText: Due soon
+button: Actions
+StaticText: ···
+term: Came in
+StaticText: 2026-12-20
+term: Last changed
+StaticText: 2026-12-20
+term: Quoted
+StaticText: —
+StaticText: Who asked
+textbox: Who asked
+StaticText: Okoro & Sons
+StaticText: Their reference
+textbox: Their reference
+StaticText: T-4471
+StaticText: They need it by
+Date: They need it by
+spinbutton: Month Month
+StaticText: 12
+StaticText: /
+spinbutton: Day Day
+StaticText: 24
+StaticText: /
+spinbutton: Year Year
+StaticText: 2026
+button: Show date picker Show date picker
+StaticText: Deliver to
+textbox: Deliver to
+StaticText: Ifo, Ogun State
+heading: What they asked for
+StaticText: Read off the screenshot. Change anything that is wrong.
+StaticText: Description
+textbox: Description
+StaticText: Hydraulic hose assembly
+StaticText: Their part number
+textbox: Their part number
+StaticText: 32A66-10101
+StaticText: Qty
+textbox: Qty
+StaticText: 12
+StaticText: Description
+textbox: Description
+StaticText: Filter element, fuel
+StaticText: Their part number
+textbox: Their part number
+StaticText: P012717
+StaticText: Qty
+textbox: Qty
+StaticText: 6
+heading: Pages
+button: Page 1 of this enquiry
+image: Page 1 of this enquiry
+button: Add another page
+button: Create quotation

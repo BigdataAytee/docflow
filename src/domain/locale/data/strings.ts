@@ -574,6 +574,79 @@ export interface UiStrings {
     readonly clear: string
     readonly openInSettings: string
   }
+  /** The enquiry inbox (the owner's decision of 22 Dec 2026). Not a document type. */
+  readonly requests: {
+    readonly title: string
+    readonly tile: string
+    readonly eyebrow: string
+    readonly countLine: string
+    readonly oneCount: string
+    readonly itemCount: string
+    readonly partNumber: string
+    readonly none: string
+    readonly noneBody: string
+    readonly noMatch: string
+    readonly add: string
+    readonly addPage: string
+    readonly openHint: string
+    readonly received: string
+    readonly deadline: string
+    readonly changed: string
+    readonly quotedOn: string
+    readonly noDeadline: string
+    readonly notQuoted: string
+    readonly quoted: string
+    readonly dueSoon: string
+    readonly overdue: string
+    readonly sortBy: string
+    readonly sortReceived: string
+    readonly sortDeadline: string
+    readonly sortCustomer: string
+    readonly show: string
+    readonly filterAll: string
+    readonly filterNotQuoted: string
+    readonly filterQuoted: string
+    readonly searchIn: string
+    readonly buyer: string
+    readonly buyerUnknown: string
+    readonly reference: string
+    readonly referenceNone: string
+    readonly delivery: string
+    readonly deliveryNone: string
+    readonly items: string
+    readonly itemsNone: string
+    readonly pages: string
+    readonly pageOf: string
+    readonly pageAlt: string
+    readonly readOff: string
+    readonly quantityLine: string
+    readonly addTitle: string
+    readonly addFromPhoto: string
+    readonly addFromCamera: string
+    readonly addPasted: string
+    readonly pasteHint: string
+    readonly reading: string
+    readonly readNothing: string
+    readonly save: string
+    readonly saved: string
+    readonly sameImage: string
+    readonly sameReference: string
+    readonly addToThat: string
+    readonly keepSeparate: string
+    readonly pageAdded: string
+    readonly createQuotation: string
+    readonly quotationMade: string
+    readonly answeredBy: string
+    readonly answeredByDraft: string
+    readonly openQuotation: string
+    readonly fromRequest: string
+    readonly actions: string
+    readonly delete: string
+    readonly deleteConfirm: string
+    readonly deleteBody: string
+    readonly deleted: string
+    readonly uncertain: string
+  }
   readonly home: {
     readonly outstanding: string
     readonly receivedThisMonth: string
@@ -1707,6 +1780,96 @@ const EN: UiStrings = {
     tryOneOfThese: 'Try one of these',
     clear: 'Clear the search',
     openInSettings: 'In your saved list',
+  },
+  /*
+   * THE ENQUIRY INBOX (the owner's decision of 22 Dec 2026).
+   *
+   * "Request" is this build's word for what a customer asked for before
+   * anybody answered it. It is NOT a document type and resolves nothing
+   * through §D's terminology tables — those are for what a customer receives.
+   * It is still here rather than in the screens, because Rule #4's reason
+   * holds for every word: one place, one language, and a translator who can
+   * see them together.
+   */
+  requests: {
+    title: 'Requests',
+    tile: 'Requests',
+    eyebrow: 'ENQUIRIES',
+    countLine: '{count} requests',
+    oneCount: '1 request',
+    itemCount: '{count} items',
+    partNumber: 'Their part number',
+    none: 'No enquiries yet',
+    noneBody: 'Screenshot a customer’s email and share it here — it becomes a record you can answer later.',
+    noMatch: 'Nothing matched that search.',
+    add: '+ New request',
+    addPage: 'Add another page',
+    openHint: 'Tap a request to open it.',
+    /* The four dates, each named for the question it answers. */
+    received: 'Came in',
+    deadline: 'They need it by',
+    changed: 'Last changed',
+    quotedOn: 'Quoted',
+    noDeadline: 'No deadline given',
+    /* The two states. Neither is a toggle anybody can set. */
+    notQuoted: 'Not quoted yet',
+    quoted: 'Quoted',
+    dueSoon: 'Due soon',
+    overdue: 'Deadline passed',
+    /* Sorting and filtering. */
+    sortBy: 'Sort by',
+    sortReceived: 'Newest first',
+    sortDeadline: 'Deadline',
+    sortCustomer: 'Customer',
+    show: 'Show',
+    filterAll: 'All',
+    filterNotQuoted: 'Not quoted',
+    filterQuoted: 'Quoted',
+    searchIn: 'Search enquiries, part numbers, anything on a page…',
+    /* The record. */
+    buyer: 'Who asked',
+    buyerUnknown: 'Nobody named yet',
+    reference: 'Their reference',
+    referenceNone: 'None given',
+    delivery: 'Deliver to',
+    deliveryNone: 'Not stated',
+    items: 'What they asked for',
+    itemsNone: 'Nothing read off the pages yet',
+    pages: 'Pages',
+    pageOf: 'Page {n} of {total}',
+    pageAlt: 'Page {n} of this enquiry',
+    readOff: 'Read off the screenshot. Change anything that is wrong.',
+    quantityLine: '{quantity} × {description}',
+    /* Adding one. */
+    addTitle: 'New request',
+    addFromPhoto: 'Add a screenshot',
+    addFromCamera: 'Take a photo',
+    addPasted: 'Paste the text',
+    pasteHint: 'Paste a customer’s email or message. Nothing leaves this phone.',
+    reading: 'Reading the page…',
+    readNothing: 'Nothing could be read off that picture. It is still saved as a page — you can type the details in.',
+    save: 'Save request',
+    saved: 'Saved as {number}',
+    /* The duplicate checks. */
+    sameImage: 'You already have {number} for this screenshot.',
+    sameReference: '{number} already has reference {reference}.',
+    addToThat: 'Add to {number}',
+    keepSeparate: 'Keep as separate',
+    pageAdded: 'Added to {number}',
+    /* The one action. */
+    createQuotation: 'Create quotation',
+    quotationMade: 'Quotation started from {number}',
+    answeredBy: 'Answered by {reference}',
+    answeredByDraft: 'Answered by a draft {label}',
+    openQuotation: 'Open the quotation',
+    fromRequest: 'From {number}',
+    /* The sheet. */
+    actions: 'Actions',
+    delete: 'Delete this request',
+    deleteConfirm: 'Delete {number} and its pages?',
+    deleteBody: 'The screenshots go too. Nothing else is touched.',
+    deleted: '{number} deleted',
+    uncertain: 'Check this: {value}',
   },
   home: {
     outstanding: 'Outstanding',

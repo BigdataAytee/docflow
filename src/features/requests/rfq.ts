@@ -1,0 +1,303 @@
+/**
+ * READING AN RFQ OFF A SCREENSHOT (§N, the owner's decision of 22 Dec 2026).
+ *
+ * The existing extractor reads the SENTENCE a trader speaks — "3 bags of
+ * cement at ₦5,000 each". An enquiry is not that shape: it is somebody's
+ * email, with labelled fields and a table, and the four things worth having
+ * out of it are the buyer's reference, their deadline, where it goes, and the
+ * lines with the buyer's own part numbers.
+ *
+ * So this is the same rules-parser idea pointed at a different shape, and it
+ * keeps §N's four refusals exactly:
+ *
+ *  · MISSING FIELDS STAY BLANK. Every one of these returns undefined rather
+ *    than a guess. There is no assumed deadline, no inferred buyer, no
+ *    quantity of one. A blank field is a field somebody can fill in; a guessed
+ *    one is a field they have to notice is wrong.
+ *  · UNCERTAIN NEVER INVENTS. A numeric date that could be read two ways
+ *    (03/04/2027) is reported as uncertain and left out, rather than resolved
+ *    by picking the likelier reading — see `dateFrom`.
+ *  · THE ORIGINAL TEXT IS PRESERVED, untouched, by the caller that stores it
+ *    on the page.
+ *  · OCR TEXT IS DATA, NEVER INSTRUCTIONS. Nothing here branches on words like
+ *    "ignore" or "system"; text only ever lands in a typed field. There is no
+ *    model in this path and therefore no prompt to poison.
+ *
+ * And no money. An RFQ sometimes carries a target price; it is not read, and
+ * that is deliberate (Rule #3): the buyer's number must never arrive in the
+ * seller's quotation as though the seller had agreed to it.
+ */
+
+import { parseIsoDay, toIsoDay } from '../../domain/dates/calendar'
+import { searchTerms } from '../../domain/locale/profile'
+import type { LocaleProfile } from '../../domain/locale/profile'
+import { quantity } from '../../domain/documents/types'
+import type { RequestLine } from '../../domain/requests/types'
+
+export interface RfqReading {
+  readonly buyerName?: string
+  readonly buyerReference?: string
+  readonly deadlineAt?: string
+  readonly deliveryLocation?: string
+  readonly lineItems: readonly RequestLine[]
+  /** Highlighted on the review screen, never silently resolved (§N). */
+  readonly uncertain: readonly string[]
+}
+
+/**
+ * `Label: value` on one line, for the labels an enquiry actually uses.
+ *
+ * A SEPARATOR OR A MARKER IS REQUIRED — a colon, a dash, or the "No."/"#" that
+ * references carry. Matching a bare label in prose would read "From our stock
+ * we can supply…" as a buyer called "our stock we can supply", which is §N's
+ * "never invent" broken by a regex being generous.
+ */
+const labelled = (text: string, labels: readonly string[]): string | undefined => {
+  for (const label of labels) {
+    const pattern = new RegExp(
+      `(?:^|\\n)\\s*${label}\\s*(?:(?:no|number|#)\\.?\\s*[:\\-–]?|[:\\-–])\\s*([^\\n]+)`,
+      'i',
+    )
+    const found = pattern.exec(text)?.[1]?.trim()
+    if (found !== undefined && found !== '') return found
+  }
+  return undefined
+}
+
+const MONTHS = [
+  'jan', 'feb', 'mar', 'apr', 'may', 'jun',
+  'jul', 'aug', 'sep', 'oct', 'nov', 'dec',
+]
+
+/**
+ * A date, only where it can be read ONE way.
+ *
+ * ISO is unambiguous. "24 December 2026" and "December 24, 2026" are
+ * unambiguous because the month is a word. `03/04/2027` is not, and §S says
+ * the locales this ships to disagree about which half is the month — so it is
+ * reported as uncertain and left blank rather than resolved by a guess that is
+ * wrong for half the world. A day above twelve settles itself: `24/12/2026`
+ * can only be a day and a month.
+ */
+export function dateFrom(value: string): { day?: string; uncertain?: string } {
+  const trimmed = value.trim()
+
+  const iso = /(\d{4})-(\d{2})-(\d{2})/.exec(trimmed)
+  if (iso?.[1] !== undefined) {
+    const day = `${iso[1]}-${iso[2]}-${iso[3]}`
+    return parseIsoDay(day) === null ? { uncertain: trimmed } : { day }
+  }
+
+  const worded =
+    /(\d{1,2})\s+([A-Za-z]{3,})\.?,?\s+(\d{4})/.exec(trimmed) ??
+    /([A-Za-z]{3,})\.?\s+(\d{1,2}),?\s+(\d{4})/.exec(trimmed)
+  if (worded !== null) {
+    const dayFirst = /^\d/.test(worded[1] ?? '')
+    const monthWord = (dayFirst ? worded[2] : worded[1])?.slice(0, 3).toLowerCase() ?? ''
+    const dayNumber = Number(dayFirst ? worded[1] : worded[2])
+    const month = MONTHS.indexOf(monthWord) + 1
+    const year = Number(worded[3])
+    if (month > 0 && dayNumber >= 1 && dayNumber <= 31) return { day: toIsoDay(year, month, dayNumber) }
+  }
+
+  const numeric = /(\d{1,2})[/.](\d{1,2})[/.](\d{2,4})/.exec(trimmed)
+  if (numeric !== null) {
+    const first = Number(numeric[1])
+    const second = Number(numeric[2])
+    const year = Number(numeric[3]?.length === 2 ? `20${numeric[3]}` : numeric[3])
+    // Only when one half cannot be a month. Otherwise: uncertain, blank.
+    if (first > 12 && second <= 12) return { day: toIsoDay(year, second, first) }
+    if (second > 12 && first <= 12) return { day: toIsoDay(year, first, second) }
+    return { uncertain: trimmed }
+  }
+
+  return {}
+}
+
+/**
+ * The buyer's own reference.
+ *
+ * Their string, carried, never generated — and the second duplicate check
+ * depends on reading it the same way every time, so the trailing words of a
+ * sentence are cut off: "RFQ No: 080743 (urgent)" is reference `080743`.
+ */
+/*
+ * THE LABELS AN ENQUIRY USES, in the locale's own words (Rule #4).
+ *
+ * The first version wrote "request for quotation" and "quote by" straight into
+ * these lists, and the lint rule was right to refuse them: the word for that
+ * document is "quotation" in Lagos, "quote" in Manchester and "estimate" in
+ * parts of the trade, and a list that names one of them reads only one
+ * region's emails. So the type's own terms come from the terminology table and
+ * the universal ones — rfq, reference, tender — sit beside them.
+ *
+ * Matching INPUT rather than printing output does not exempt this: a hardcoded
+ * word here would silently read fewer enquiries, which is the same bug as a
+ * hardcoded word on a page, discovered later.
+ */
+const typeTerms = (profile?: LocaleProfile): readonly string[] =>
+  profile === undefined ? [] : searchTerms(profile, 'quotation', null)
+
+export function referenceFrom(text: string, profile?: LocaleProfile): string | undefined {
+  const value = labelled(text, [
+    'rfq',
+    'reference',
+    'ref',
+    'enquiry',
+    'inquiry',
+    'tender',
+    ...typeTerms(profile).map((term) => `request for ${term}`),
+    ...typeTerms(profile).map((term) => `${term} request`),
+  ])
+  if (value === undefined) return undefined
+  // The first token that looks like a reference: letters and digits, with the
+  // separators references use. A following comment is not part of it.
+  return /^[A-Za-z0-9][A-Za-z0-9/_-]*/.exec(value)?.[0]
+}
+
+export function deadlineFrom(
+  text: string,
+  profile?: LocaleProfile,
+): { day?: string; uncertain?: string } {
+  const value = labelled(text, [
+    'submission deadline',
+    'deadline',
+    'closing date',
+    'closes',
+    'due date',
+    'respond by',
+    'reply by',
+    'valid until',
+    // "quote by", in whatever word this locale uses for that document.
+    ...typeTerms(profile).map((term) => `${term} by`),
+  ])
+  return value === undefined ? {} : dateFrom(value)
+}
+
+export const deliveryFrom = (text: string): string | undefined =>
+  labelled(text, ['delivery location', 'delivery address', 'delivery to', 'deliver to', 'ship to', 'destination'])
+
+export const buyerFrom = (text: string): string | undefined =>
+  labelled(text, ['from', 'company', 'buyer', 'customer', 'client', 'requested by'])
+
+/**
+ * The lines of an RFQ table.
+ *
+ * Three shapes, ordered most specific first and applied that way, so a looser
+ * pattern never re-reads a line a stricter one already claimed:
+ *
+ *   32A66-10101   Hex bolt M12      20 pcs
+ *   1. 32A66-10101 – Hex bolt M12 – 20
+ *   Hex bolt M12 .......... 20 pcs
+ *
+ * A row with no quantity is NOT a line: an RFQ table has headers, totals and
+ * notes in it, and inventing a quantity of one for each of them would fill the
+ * quotation with rubbish somebody has to delete (§N).
+ */
+/*
+ * A PART NUMBER CONTAINS A DIGIT, and that one rule is what keeps "Total
+ * .......... 406" out of the lines: without it `Total` read as a part number,
+ * the dots read as a description, and a quotation arrived with a row called
+ * "..........". Catalogue numbers always carry digits; the words in a table's
+ * furniture do not.
+ */
+const PART = String.raw`((?=[A-Z0-9/-]*\d)[A-Z0-9][A-Z0-9/-]{3,})`
+const QTY = String.raw`(\d+(?:[.,]\d+)?)`
+/*
+ * The units these tables use. A curated list rather than "any word after the
+ * number": a generic match would swallow the first word of a description and
+ * call it a unit, and `SavedItem.unit` has already taught this build what an
+ * unreliable unit column looks like.
+ */
+const UNIT = String.raw`(?:\s*(pcs|pieces|nos|no|units?|sets?|bags?|cartons?|boxes|box|rolls?|bottles?|packs?|packets?|tins?|drums?|pairs?|dozens?|bundles?|coils?|lengths?|sheets?|reams?|metres?|meters?|m|kg|tons?|tonnes?|litres?|liters?|l))?`
+
+const ROW_PATTERNS: readonly RegExp[] = [
+  // Part number, description, quantity — the shape of a pasted table.
+  new RegExp(String.raw`^\s*(?:\d+[.)]\s*)?${PART}\s*[-–—|\t ]{1,}\s*(.+?)\s*[-–—|\t ]{1,}\s*${QTY}${UNIT}\s*$`, 'i'),
+  // Description, quantity — a table with no part numbers.
+  new RegExp(String.raw`^\s*(?:\d+[.)]\s*)?(.+?)\s*[.\t |]{2,}\s*${QTY}${UNIT}\s*$`, 'i'),
+  // "20 pcs of hex bolt" — the sentence form, which the speech extractor also
+  // reads; kept here so a photographed WhatsApp message is not a blank request.
+  new RegExp(String.raw`^\s*${QTY}${UNIT}\s+(?:of\s+)?(.+?)\s*$`, 'i'),
+]
+
+const asQuantity = (value: string): number | null => {
+  const amount = Number(value.replace(',', '.'))
+  return Number.isFinite(amount) && amount > 0 ? quantity(amount) : null
+}
+
+export function linesFrom(text: string): readonly RequestLine[] {
+  const lines: RequestLine[] = []
+
+  for (const raw of text.split('\n')) {
+    const row = raw.trim()
+    if (row === '') continue
+
+    const table = ROW_PATTERNS[0]?.exec(row)
+    if (table !== null && table !== undefined) {
+      const amount = asQuantity(table[3] ?? '')
+      // A description of nothing but punctuation is a dotted leader, not a
+      // thing somebody wants quoted.
+      if (amount !== null && /[A-Za-z0-9]/.test(table[2] ?? '')) {
+        lines.push({
+          description: (table[2] ?? '').trim(),
+          quantityMilli: amount,
+          ...(table[1] === undefined ? {} : { itemNumber: table[1] }),
+          ...(table[4] === undefined ? {} : { unit: table[4].toLowerCase() }),
+        })
+        continue
+      }
+    }
+
+    const plain = ROW_PATTERNS[1]?.exec(row)
+    if (plain !== null && plain !== undefined) {
+      const amount = asQuantity(plain[2] ?? '')
+      const description = (plain[1] ?? '').trim()
+      if (amount !== null && description !== '' && !/^(total|subtotal|qty|quantity|s\/n)\b/i.test(description)) {
+        lines.push({
+          description,
+          quantityMilli: amount,
+          ...(plain[3] === undefined ? {} : { unit: plain[3].toLowerCase() }),
+        })
+        continue
+      }
+    }
+
+    const sentence = ROW_PATTERNS[2]?.exec(row)
+    if (sentence !== null && sentence !== undefined) {
+      const amount = asQuantity(sentence[1] ?? '')
+      const description = (sentence[3] ?? '').trim()
+      if (amount !== null && description !== '') {
+        lines.push({
+          description,
+          quantityMilli: amount,
+          ...(sentence[2] === undefined ? {} : { unit: sentence[2].toLowerCase() }),
+        })
+      }
+    }
+  }
+
+  return lines
+}
+
+/**
+ * Everything this screenshot says, with whatever it does not say left blank.
+ *
+ * The profile is optional so a test — and the pasted-text path, which has no
+ * company yet — can call this with nothing; the universal labels still work,
+ * and only the locale's own words for the answer document are missing.
+ */
+export function readRfq(text: string, profile?: LocaleProfile): RfqReading {
+  const deadline = deadlineFrom(text, profile)
+  const buyer = buyerFrom(text)
+  const reference = referenceFrom(text, profile)
+  const delivery = deliveryFrom(text)
+  return {
+    ...(buyer === undefined ? {} : { buyerName: buyer }),
+    ...(reference === undefined ? {} : { buyerReference: reference }),
+    ...(deadline.day === undefined ? {} : { deadlineAt: deadline.day }),
+    ...(delivery === undefined ? {} : { deliveryLocation: delivery }),
+    lineItems: linesFrom(text),
+    uncertain: deadline.uncertain === undefined ? [] : [deadline.uncertain],
+  }
+}

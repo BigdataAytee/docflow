@@ -41,6 +41,7 @@ import type {
   ShareEvent,
   CreditNoteRecord,
   AssetRecord,
+  RequestRecord,
 } from '../data/repositories'
 import { DOCUMENT_TYPES, type DocumentType } from '../domain/documents/types'
 import { type CaughtUp, runCatchUp } from '../features/recurring/run'
@@ -59,6 +60,8 @@ export interface AppData {
   readonly shares: readonly ShareEvent[]
   readonly creditNotes: readonly CreditNoteRecord[]
   readonly assets: readonly AssetRecord[]
+  /** The enquiry inbox (the owner's decision of 22 Dec 2026). */
+  readonly requests: readonly RequestRecord[]
   /**
    * Monthly repeats (§L4), so a screen can show a toggle that is really on —
    * or `null` when this backend has no repeats at all.
@@ -168,6 +171,16 @@ export interface AppActions {
    * mistake is revoked.
    */
   mintPublicLink(documentId: string, kind: LinkKind, baseUrl: string): Promise<string>
+  /**
+   * THE ENQUIRY INBOX (the owner's decision of 22 Dec 2026).
+   *
+   * `addRequest` returns the record so the screen can go straight to it —
+   * with the NUMBER the store minted, which the screen never guesses.
+   */
+  addRequest(request: Omit<RequestRecord, 'id' | 'companyId' | 'number'>): Promise<RequestRecord>
+  updateRequest(id: string, patch: Partial<RequestRecord>): Promise<void>
+  /** Takes the page images with it; nothing is left pointing at nothing. */
+  removeRequest(id: string): Promise<void>
   /** Rule #5's middle correction. Append-only; the invoice is untouched. */
   issueCreditNote(
     note: Omit<CreditNoteRecord, 'id' | 'companyId'>,
@@ -193,6 +206,7 @@ const EMPTY: AppData = {
   caughtUpSkipped: [],
   loading: true,
   error: null,
+  requests: [],
 }
 
 /**
@@ -255,7 +269,18 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         .then((rows): readonly RecurrenceRecord[] | null => rows)
         .catch(() => null)
 
-      const [company, customers, payments, items, expenses, shares, creditNotes, assets, ...byType] =
+      const [
+        company,
+        customers,
+        payments,
+        items,
+        expenses,
+        shares,
+        creditNotes,
+        assets,
+        requests,
+        ...byType
+      ] =
         await Promise.all([
           repositories.companies.get(companyId),
           repositories.customers.list(companyId),
@@ -265,6 +290,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           repositories.shares.list(companyId),
           repositories.credits.list(companyId),
           repositories.assets.list(companyId),
+          repositories.requests.list(companyId),
           ...DOCUMENT_TYPES.map((type) => repositories.documents.listByType(companyId, type)),
         ])
       const recurrences = await recurrencesRead
@@ -279,6 +305,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         shares,
         creditNotes,
         assets,
+        requests,
         recurrences,
         caughtUpSkipped: caughtUp.skipped,
         loading: false,
@@ -517,6 +544,19 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         return after(
           await repositories.credits.issue({ ...note, companyId }, { idempotencyKey }),
         )
+      },
+      async addRequest(request) {
+        // The NUMBER comes back from the store, which minted it inside the
+        // transaction — the screen neither guesses it nor asks for it.
+        return after(await repositories.requests.create({ ...request, companyId }, key('request')))
+      },
+      async updateRequest(id, patch) {
+        await repositories.requests.update(id, patch, key('request.update'))
+        await load()
+      },
+      async removeRequest(id) {
+        await repositories.requests.remove(id, key('request.remove'))
+        await load()
       },
     }
   }, [companyId, repositories, load])

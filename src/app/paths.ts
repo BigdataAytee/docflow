@@ -32,6 +32,8 @@ export const HOME = '/'
 export const CUSTOMERS = '/customers'
 export const ANALYTICS = '/analytics'
 export const SETTINGS = '/settings'
+/** The enquiry inbox (the owner's decision of 22 Dec 2026). */
+export const REQUESTS = '/requests'
 export const WELCOME = '/welcome'
 /** §R's four-page welcome, which a first run is sent to. */
 export const ONBOARDING = '/start'
@@ -41,6 +43,7 @@ export const newDocumentPath = (type: DocumentType): string => `/new/${segment(t
 export const editDocumentPath = (id: string): string => `/edit/${segment(id)}`
 export const documentPath = (id: string): string => `/doc/${segment(id)}`
 export const customerPath = (id: string): string => `/customers/${segment(id)}`
+export const requestPath = (id: string): string => `/requests/${segment(id)}`
 export const statementPath = (customerId: string, currency: string): string =>
   `/customers/${segment(customerId)}/statement/${segment(currency)}`
 
@@ -88,6 +91,13 @@ export const settingsPath = (panel: SettingsPanel): string => `/settings/${segme
 export const ROOT_DESTINATIONS: readonly string[] = [
   HOME,
   '/list/:type',
+  /*
+   * The enquiry inbox is a root destination for the same reason the four
+   * document lists are: it is reached from a tile on Home and it is where the
+   * day starts for somebody who quotes for a living. ONE request, at
+   * `/requests/:id`, is a detail screen and keeps no nav.
+   */
+  REQUESTS,
   CUSTOMERS,
   ANALYTICS,
   SETTINGS,

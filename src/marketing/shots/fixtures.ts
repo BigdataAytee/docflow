@@ -225,6 +225,62 @@ export function shotState(region: string, companyId = SHOT_COMPANY_ID): MemorySt
       labels: [],
     })),
     documents: documents(companyId, profile.currency, market),
+    /*
+     * ONE ENQUIRY, so the sweeps have something to measure.
+     *
+     * A screen with an empty state is a screen the contrast and large-text
+     * sweeps cannot see: no row, no badge, no deadline chip. The text is a
+     * plausible OCR of a screenshot — ragged spacing included, because that is
+     * what ML Kit returns and what the reader has to cope with.
+     */
+    requests: [
+      {
+        id: 'req_1',
+        companyId,
+        number: 'REQ-0001',
+        // `exactOptionalPropertyTypes`: an absent field and a field set to
+        // undefined are not the same thing, and a request with no customer is
+        // a real state — so the spread, not the undefined.
+        ...(market.customers[0] === undefined
+          ? {}
+          : { customerId: market.customers[0].id, deliveryLocation: market.customers[0].address }),
+        buyerReference: 'T-4471',
+        receivedAt: '2026-12-20',
+        deadlineAt: '2026-12-24',
+        changedAt: '2026-12-20T09:12:00.000Z',
+        lineItems: [
+          { description: 'Hydraulic hose assembly', itemNumber: '32A66-10101', quantityMilli: 12_000 },
+          { description: 'Filter element, fuel', itemNumber: 'P012717', quantityMilli: 6_000 },
+        ],
+        pages: [
+          {
+            id: 'pg_1',
+            assetId: 'as_req_page_1',
+            text: [
+              'Request for quotation',
+              'Tender no. T-4471',
+              'Submission deadline: 24 December 2026',
+              '1. 32A66-10101  Hydraulic hose assembly  12 pcs',
+              '2. P012717      Filter element, fuel      6 pcs',
+            ].join('\n'),
+            addedAt: '2026-12-20T09:12:00.000Z',
+          },
+        ],
+      },
+    ],
+    assets: [
+      {
+        id: 'as_req_page_1',
+        companyId,
+        kind: 'request_page' as const,
+        // A flat grey page: the sweeps measure the chrome around it, and a
+        // photograph of an email would only make the file bigger.
+        dataUrl:
+          'data:image/svg+xml;base64,' +
+          'PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iNDAwIj48cmVjdCB3aWR0aD0iMzAwIiBoZWlnaHQ9IjQwMCIgZmlsbD0iI2U1ZTdlYiIvPjwvc3ZnPg==',
+        createdAt: '2026-12-20T09:12:00.000Z',
+      },
+    ],
   }
 }
 

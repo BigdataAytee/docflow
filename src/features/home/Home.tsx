@@ -55,6 +55,21 @@ export interface HomeProps {
   readonly counts: Readonly<Record<DocumentType, number>>
   readonly attention: readonly AttentionItem[]
   readonly onOpenType: (type: DocumentType) => void
+  /**
+   * THE FIFTH TILE (the owner's decision of 22 Dec 2026).
+   *
+   * Enquiries are not a document type, so they are not in `counts` and not in
+   * the four-tile grid's map: a request is never issued, never printed and
+   * never sent. It earns a place on the front screen anyway, because on a
+   * trading day it is what arrives FIRST — the four tiles are what a trader
+   * sends, this is what they were sent.
+   *
+   * The count is the UNTREATED one, not the total: a badge that counts
+   * answered enquiries counts work already done, which is noise on a screen
+   * whose whole job is what to do next.
+   */
+  readonly untreatedRequests?: number
+  readonly onOpenRequests?: () => void
   readonly onOpenDocument: (id: string) => void
   readonly onSearch: (query: string) => void
   /** The company's logo, once there is one. §G's holder is empty until then. */
@@ -235,6 +250,8 @@ export function Home({
   counts,
   attention,
   onOpenType,
+  untreatedRequests,
+  onOpenRequests,
   onOpenDocument,
   onSearch,
   logoUrl,
@@ -534,6 +551,56 @@ export function Home({
                 </li>
               )
             })}
+
+            {onOpenRequests !== undefined && (
+              <li className="col-span-2 min-w-0">
+                <button
+                  type="button"
+                  onClick={onOpenRequests}
+                  data-requests-card
+                  /*
+                    FULL WIDTH, and deliberately not a fifth coloured plate in
+                    the 2-up grid: five tiles in two columns leave one hanging,
+                    and the hanging one would read as a fourth-and-a-half
+                    document type. A strip says "different kind of thing"
+                    without a word of explanation.
+                  */
+                  className="glass tap-scale relative flex min-h-tap w-full min-w-0 items-center gap-3 rounded-[18px] p-3 text-start"
+                  aria-label={
+                    (untreatedRequests ?? 0) === 0
+                      ? strings.requests.title
+                      : untreatedRequests === 1
+                        ? strings.requests.oneCount
+                        : format(strings.requests.countLine, {
+                            count: String(untreatedRequests ?? 0),
+                          })
+                  }
+                >
+                  <span
+                    aria-hidden="true"
+                    className="raised-soft grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[11px] bg-surface"
+                  >
+                    <Icon name="list" size={1.15} />
+                  </span>
+                  <span className="min-w-0 flex-1 text-[14px] font-semibold [overflow-wrap:anywhere]">
+                    {strings.requests.tile}
+                  </span>
+                  {/*
+                    The badge appears only when something is waiting. A zero
+                    in a circle is a notification that nothing happened.
+                  */}
+                  {(untreatedRequests ?? 0) > 0 && (
+                    <span
+                      aria-hidden="true"
+                      data-requests-count
+                      className="rounded-full bg-status-warn-tint px-2.5 py-0.5 text-[12px] font-semibold tabular-nums text-status-warn"
+                    >
+                      {untreatedRequests}
+                    </span>
+                  )}
+                </button>
+              </li>
+            )}
           </ul>
 
           {attention.length > 0 && (

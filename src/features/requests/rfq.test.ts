@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest'
+
+import { dateFrom, deadlineFrom, linesFrom, readRfq, referenceFrom } from './rfq'
+import { searchTerms } from '../../domain/locale/profile'
+import { regionProfile } from '../settings/region'
+
+/** The shape these actually arrive in: a forwarded procurement email. */
+const EMAIL = `From: Okoro & Sons Ltd
+Subject: Request for quotation
+
+RFQ No: 080743
+Submission deadline: 24 December 2026
+Delivery location: Ifo, Ogun State
+
+Please quote your best price for the following:
+
+32A66-10101  |  Hex bolt M12 x 60  |  200 pcs
+32A66-10180  |  Spring washer M12  |  200 pcs
+Threadlock 243 ........ 6 bottles
+
+Regards,
+Procurement`
+
+describe('Reading an RFQ off a screenshot (§N)', () => {
+  it('reads the four fields it came for', () => {
+    const reading = readRfq(EMAIL)
+    expect(reading.buyerName).toBe('Okoro & Sons Ltd')
+    expect(reading.buyerReference).toBe('080743')
+    expect(reading.deadlineAt).toBe('2026-12-24')
+    expect(reading.deliveryLocation).toBe('Ifo, Ogun State')
+  })
+
+  it('reads the table, part numbers and all', () => {
+    const lines = readRfq(EMAIL).lineItems
+    expect(lines).toHaveLength(3)
+    expect(lines[0]).toMatchObject({
+      itemNumber: '32A66-10101',
+      description: 'Hex bolt M12 x 60',
+      quantityMilli: 200_000,
+      unit: 'pcs',
+    })
+    expect(lines[2]).toMatchObject({ description: 'Threadlock 243', quantityMilli: 6_000 })
+  })
+
+  it('reads NO prices, ever (Rule #3)', () => {
+    // An RFQ that states a target price states the BUYER'S number. Carrying it
+    // into the seller's quotation would read as the seller agreeing to it.
+    const withTarget = `${EMAIL}\nTarget price: 450 per piece`
+    for (const line of readRfq(withTarget).lineItems) {
+      expect('unitPriceMinor' in line).toBe(false)
+    }
+  })
+
+  it('leaves everything it cannot read BLANK', () => {
+    const bare = readRfq('Please send your best price.\nThank you.')
+    expect(bare.buyerReference).toBeUndefined()
+    expect(bare.deadlineAt).toBeUndefined()
+    expect(bare.deliveryLocation).toBeUndefined()
+    expect(bare.lineItems).toEqual([])
+  })
+
+  it('does not read a header or a total as a line', () => {
+    /*
+     * The furniture of a table: a header row, and a total. Neither is a thing
+     * anybody wants quoted, and both have a number in them.
+     *
+     * `Total  |  Amount  |  406` is the case that pins the rule a part number
+     * must contain a digit: without it, `Total` read as a part number and the
+     * line arrived in the quotation with `Amount` for a description.
+     */
+    const table = `S/N  |  Description  |  Qty
+Total  |  Amount  |  406
+Total .......... 406`
+    expect(linesFrom(table)).toEqual([])
+  })
+})
+
+describe('A date is read only where it can be read one way (§S)', () => {
+  it('reads ISO and worded dates', () => {
+    expect(dateFrom('2026-12-24').day).toBe('2026-12-24')
+    expect(dateFrom('24 December 2026').day).toBe('2026-12-24')
+    expect(dateFrom('Dec 24, 2026').day).toBe('2026-12-24')
+  })
+
+  it('reads a numeric date whose day cannot be a month', () => {
+    expect(dateFrom('24/12/2026').day).toBe('2026-12-24')
+    expect(dateFrom('12/24/2026').day).toBe('2026-12-24')
+  })
+
+  it('refuses one that could be read two ways, and says so', () => {
+    // 3 April or 4 March: §S's locales disagree, and picking the likelier one
+    // is wrong for half the world. Blank, and highlighted for a person.
+    const read = dateFrom('03/04/2027')
+    expect(read.day).toBeUndefined()
+    expect(read.uncertain).toBe('03/04/2027')
+
+    const deadline = deadlineFrom('Deadline: 03/04/2027')
+    expect(deadline.day).toBeUndefined()
+    expect(readRfq('Deadline: 03/04/2027').uncertain).toEqual(['03/04/2027'])
+  })
+})
+
+describe('The buyer’s reference is carried, not interpreted', () => {
+  it('reads the labels an enquiry actually uses', () => {
+    expect(referenceFrom('RFQ No: 080743')).toBe('080743')
+    expect(referenceFrom('Reference: P012717')).toBe('P012717')
+    expect(referenceFrom('Ref - ABC/2026/11')).toBe('ABC/2026/11')
+    expect(referenceFrom('Tender no. T-4471')).toBe('T-4471')
+  })
+
+  it('stops at the reference, so the same RFQ reads the same way twice', () => {
+    // The duplicate check compares these strings. "(urgent)" on one forward
+    // and not the other would make one enquiry look like two.
+    expect(referenceFrom('RFQ No: 080743 (urgent)')).toBe('080743')
+  })
+})
+
+describe('The enquiry labels are the locale’s own words (Rule #4)', () => {
+  it('reads a reference under the locale’s word for the answer document', () => {
+    // "Request for quotation" in Lagos, "request for quote" in Manchester. A
+    // hardcoded list reads one region's emails and silently misses the other,
+    // which is the same bug as a hardcoded word on a page — found later.
+    const profile = regionProfile('GB')
+    const terms = searchTerms(profile, 'quotation', null)
+    for (const term of terms) {
+      expect(referenceFrom(`Request for ${term} no. 080743`, profile)).toBe('080743')
+    }
+  })
+
+  it('reads a deadline written as "<their word> by"', () => {
+    const profile = regionProfile('NG')
+    const term = searchTerms(profile, 'quotation', null)[0] ?? 'quotation'
+    expect(deadlineFrom(`${term} by: 24 December 2026`, profile).day).toBe('2026-12-24')
+  })
+})

@@ -33,7 +33,7 @@ import {
   navDestinations,
   settingsDestinations,
 } from '../../app/destinations'
-import { customerPath, documentPath } from '../../app/paths'
+import { customerPath, documentPath, requestPath } from '../../app/paths'
 import { format } from '../../domain/locale/data/strings'
 import { search, type IndexEntry } from '../search'
 
@@ -55,6 +55,7 @@ interface Row {
 const RECORD_PATHS: Partial<Record<IndexEntry['kind'], (id: string) => string>> = {
   document: documentPath,
   customer: customerPath,
+  request: requestPath,
 }
 
 export function CommandPalette({ open, onClose, onGo, index }: CommandPaletteProps) {

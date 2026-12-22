@@ -33,6 +33,8 @@ export interface SearchResultsProps {
   readonly onOpenDocument: (id: string) => void
   readonly onOpenCustomer: (id: string) => void
   readonly onOpenItem: () => void
+  /** An enquiry has a page of its own, so searching can land on it. */
+  readonly onOpenRequest?: (id: string) => void
   /** Tapping a suggestion runs it, so the field and the body stay in step. */
   readonly onSuggest: (query: string) => void
   readonly onClear: () => void
@@ -40,7 +42,7 @@ export interface SearchResultsProps {
   readonly detailOf?: (entry: IndexEntry) => string | undefined
 }
 
-const ORDER: readonly IndexedKind[] = ['document', 'customer', 'item']
+const ORDER: readonly IndexedKind[] = ['document', 'customer', 'request', 'item']
 
 export function SearchResults({
   query,
@@ -48,6 +50,7 @@ export function SearchResults({
   onOpenDocument,
   onOpenCustomer,
   onOpenItem,
+  onOpenRequest,
   onSuggest,
   onClear,
   detailOf,
@@ -58,11 +61,13 @@ export function SearchResults({
     document: strings.search.documents,
     customer: strings.search.customers,
     item: strings.search.items,
+    request: strings.requests.title,
   }
 
   const open = (entry: IndexEntry) => {
     if (entry.kind === 'document') return onOpenDocument(entry.id)
     if (entry.kind === 'customer') return onOpenCustomer(entry.id)
+    if (entry.kind === 'request') return onOpenRequest?.(entry.id)
     return onOpenItem()
   }
 

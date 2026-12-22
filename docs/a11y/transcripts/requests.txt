@@ -1,0 +1,26 @@
+RootWebArea: DocFlow — store screenshots
+StaticText: Demo
+StaticText: ·
+StaticText: This is a demo with sample records on this device only. Nothing is saved to an account, and it is cleared when you close the tab.
+main
+StaticText: ENQUIRIES
+heading: Requests
+button: + New request
+searchbox: Search enquiries, part numbers, anything on a page…
+group: Sort by
+button: Newest first
+button: Deadline
+button: Customer
+group: Show
+button: All
+button: Not quoted
+button: Quoted
+StaticText: Tap a request to open it.
+button: REQ-0001 2026-12-24 Okoro & Sons · T-4471 2 items
+StaticText: Not quoted yet
+StaticText: Due soon
+navigation: Sections
+link: Home
+link: Customers
+link: Business
+link: Settings

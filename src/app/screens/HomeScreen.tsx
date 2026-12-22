@@ -20,7 +20,16 @@ import { useNavigate } from 'react-router-dom'
 
 import { useCompany } from '../context'
 import { useAppData } from '../store'
-import { customerPath, documentPath, listPath, newDocumentPath, settingsPath } from '../paths'
+import {
+  REQUESTS,
+  customerPath,
+  documentPath,
+  listPath,
+  newDocumentPath,
+  requestPath,
+  settingsPath,
+} from '../paths'
+import { untreatedCount } from '../../domain/requests/status'
 import { Home } from '../../features/home/Home'
 import { needsAttention, outstandingByCurrency, receivedThisMonth } from '../../features/home/stats'
 import { SearchResults } from '../../features/search/SearchResults'
@@ -49,8 +58,17 @@ import { capturePorts } from '../../features/capture/ports'
 
 export function HomeScreen({ now = new Date() }: { now?: Date }) {
   const { strings } = useCompany()
-  const { company, customers, documents, payments, creditNotes, assets, caughtUpSkipped, loading } =
-    useAppData()
+  const {
+    company,
+    customers,
+    documents,
+    payments,
+    creditNotes,
+    assets,
+    requests,
+    caughtUpSkipped,
+    loading,
+  } = useAppData()
   const navigate = useNavigate()
 
   // Resolved the same way `SettingsScreen` does it — one source, so the
@@ -251,6 +269,16 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
       counts={counts}
       attention={attention}
       onOpenType={(type) => navigate(listPath(type))}
+      /*
+       * THE BADGE COUNTS WHAT IS WAITING, derived from the same function the
+       * list's filter uses — so the number on Home and the rows behind it are
+       * one answer, not two that drift (the status is never stored).
+       */
+      untreatedRequests={untreatedCount(
+        requests,
+        documents.filter((document) => document.type === 'quotation'),
+      )}
+      onOpenRequests={() => navigate(REQUESTS)}
       onOpenDocument={(id) => navigate(documentPath(id))}
       onSearch={setQuery}
       searchQuery={query}
@@ -264,6 +292,7 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
                 onOpenDocument={(id) => navigate(documentPath(id))}
                 onOpenCustomer={(id) => navigate(customerPath(id))}
                 onOpenItem={() => navigate(settingsPath('items'))}
+                onOpenRequest={(id) => navigate(requestPath(id))}
                 onSuggest={setQuery}
                 onClear={() => setQuery('')}
               />

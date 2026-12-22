@@ -29,6 +29,8 @@ button: 3 Invoices
 button: 3 Quotations
 button: 3 Receipts
 button: 3 Waybills
+button: 1 request
+StaticText: Requests
 region: Needs attention
 heading: Needs attention
 button: WAY-001 Okoro & Sons Sign

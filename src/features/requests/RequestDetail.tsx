@@ -1,0 +1,304 @@
+/**
+ * ONE ENQUIRY (the owner's decision of 22 Dec 2026).
+ *
+ * The pages, the details read off them, the four dates, and ONE primary
+ * action — make the quotation. Everything else is in the sheet, because a
+ * screen with two equally weighted buttons is a screen that asks a trader to
+ * make a decision instead of answering a customer.
+ *
+ * EVERYTHING EXTRACTED IS EDITABLE, and that is not a nicety: §N says missing
+ * fields stay blank and uncertain ones are never resolved by guessing, which
+ * only works if a person can fill them in afterwards. Each field saves when it
+ * loses focus — the same way the builder's own fields do — so nothing is lost
+ * by walking away, and `changedAt` moves with it.
+ *
+ * THE STATUS IS NOT ON THIS SCREEN AS A CONTROL. There is no toggle, no
+ * "mark as quoted": quoted means a live quotation names this request, and the
+ * only way to make that true is the button that makes one.
+ */
+
+import { useState } from 'react'
+
+import { useCompany } from '../../app/context'
+import { labelInSentence } from '../../domain/locale/profile'
+import { format } from '../../domain/locale/data/strings'
+import { StatusBadge } from '../../ui'
+import { liveQuotationFor, quotedAt, statusOf, urgencyOf } from '../../domain/requests/status'
+import type { LinkedQuotation } from '../../domain/requests/status'
+import type { RequestLine, RequestRecord } from '../../domain/requests/types'
+import { Field } from './Field'
+
+export interface RequestDetailProps {
+  readonly request: RequestRecord
+  readonly quotations: readonly LinkedQuotation[]
+  /** The quotation's own reference, for the line that names it. */
+  readonly referenceOf: (quotationId: string) => string | undefined
+  readonly imageOf: (assetId: string) => string | undefined
+  readonly customerName?: string | undefined
+  readonly today: string
+  readonly onPatch: (patch: Partial<RequestRecord>) => void
+  readonly onCreateQuotation: () => void
+  readonly onOpenQuotation: (quotationId: string) => void
+  readonly onAddPage: () => void
+  readonly onDelete: () => void
+}
+
+export function RequestDetail({
+  request,
+  quotations,
+  referenceOf,
+  imageOf,
+  customerName,
+  today,
+  onPatch,
+  onCreateQuotation,
+  onOpenQuotation,
+  onAddPage,
+  onDelete,
+}: RequestDetailProps) {
+  const { strings, profile } = useCompany()
+  const [zoomed, setZoomed] = useState<string | null>(null)
+  const [sheet, setSheet] = useState(false)
+
+  const live = liveQuotationFor(request, quotations)
+  const quoted = statusOf(request, quotations) === 'quoted'
+  const urgency = urgencyOf(request, today)
+  const answered = quotedAt(request, quotations)
+
+  /** A patch always moves the fourth of the four dates. */
+  const patch = (next: Partial<RequestRecord>): void =>
+    onPatch({ ...next, changedAt: new Date().toISOString() })
+
+  const editLine = (index: number, next: Partial<RequestLine>): void =>
+    patch({
+      lineItems: request.lineItems.map((line, at) => (at === index ? { ...line, ...next } : line)),
+    })
+
+  return (
+    // §G: the last control is not under the system bar — `Create quotation`
+    // is the last control on this page.
+    <section
+      className="px-4 py-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+      aria-label={request.number}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="text-xl font-bold tabular-nums">{request.number}</h1>
+        <StatusBadge
+          status={quoted ? 'quoted' : 'not_quoted'}
+          tone={quoted ? 'good' : 'info'}
+          label={quoted ? strings.requests.quoted : strings.requests.notQuoted}
+        />
+        {urgency !== 'none' && (
+          <StatusBadge
+            status={urgency === 'passed' ? 'overdue' : 'due_soon'}
+            tone={urgency === 'passed' ? 'bad' : 'warn'}
+            label={urgency === 'passed' ? strings.requests.overdue : strings.requests.dueSoon}
+          />
+        )}
+        <button
+          type="button"
+          onClick={() => setSheet(true)}
+          aria-label={strings.requests.actions}
+          className="ms-auto min-h-tap rounded-full px-3 text-sm font-semibold"
+        >
+          ···
+        </button>
+      </div>
+
+      {/* The quotation that answers this, named on the enquiry it answers. */}
+      {live !== undefined && (
+        <button
+          type="button"
+          onClick={() => onOpenQuotation(live.id)}
+          className="raised tap-scale mt-3 w-full rounded-xl bg-surface p-3 text-left text-sm"
+        >
+          {/*
+            A DRAFT HAS NO REFERENCE, and the walk printed what happens when
+            you reach for the nearest string anyway: "Answered by This is
+            still a draft." — a sentence wedged into the middle of another.
+          */}
+          {referenceOf(live.id) === undefined
+            ? format(strings.requests.answeredByDraft, {
+                label: labelInSentence(profile, 'quotation'),
+              })
+            : format(strings.requests.answeredBy, { reference: referenceOf(live.id) ?? '' })}
+          <span className="block text-xs opacity-70">{strings.requests.openQuotation}</span>
+        </button>
+      )}
+
+      {/* THE FOUR DATES, each with the question it answers. */}
+      <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+        <div>
+          <dt className="opacity-70">{strings.requests.received}</dt>
+          <dd className="tabular-nums">{request.receivedAt}</dd>
+        </div>
+        <div>
+          <dt className="opacity-70">{strings.requests.changed}</dt>
+          <dd className="tabular-nums">{request.changedAt.slice(0, 10)}</dd>
+        </div>
+        <div>
+          <dt className="opacity-70">{strings.requests.quotedOn}</dt>
+          <dd className="tabular-nums">{answered?.slice(0, 10) ?? '—'}</dd>
+        </div>
+      </dl>
+
+      <div className="mt-4 grid gap-3">
+        <Field
+          label={strings.requests.buyer}
+          value={customerName ?? request.buyerName ?? ''}
+          placeholder={strings.requests.buyerUnknown}
+          onSave={(next) => patch({ buyerName: next })}
+        />
+        <Field
+          label={strings.requests.reference}
+          value={request.buyerReference ?? ''}
+          placeholder={strings.requests.referenceNone}
+          onSave={(next) => patch({ buyerReference: next })}
+        />
+        <Field
+          label={strings.requests.deadline}
+          value={request.deadlineAt ?? ''}
+          placeholder={strings.requests.noDeadline}
+          type="date"
+          onSave={(next) => patch({ deadlineAt: next })}
+        />
+        <Field
+          label={strings.requests.delivery}
+          value={request.deliveryLocation ?? ''}
+          placeholder={strings.requests.deliveryNone}
+          onSave={(next) => patch({ deliveryLocation: next })}
+        />
+      </div>
+
+      <h2 className="mt-5 text-sm font-semibold">{strings.requests.items}</h2>
+      <p className="text-xs opacity-70">{strings.requests.readOff}</p>
+      {request.lineItems.length === 0 ? (
+        <p className="mt-2 text-sm opacity-70">{strings.requests.itemsNone}</p>
+      ) : (
+        <ul className="mt-2 space-y-2">
+          {request.lineItems.map((line, index) => (
+            <li key={`${line.description}-${index}`} className="rounded-xl bg-surface p-3">
+              {/*
+                EACH FIELD SAYS WHAT IT IS, which the walk had to teach this
+                screen: all three lines read "What they asked for / Their
+                reference / Qty", because the section heading was reused as
+                the label of every field under it. A reader hears those
+                labels one after another with no idea which row it is in.
+              */}
+              <Field
+                label={strings.items.description}
+                value={line.description}
+                placeholder={strings.requests.itemsNone}
+                onSave={(next) => editLine(index, { description: next })}
+              />
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <Field
+                  label={strings.requests.partNumber}
+                  value={line.itemNumber ?? ''}
+                  placeholder={strings.requests.referenceNone}
+                  onSave={(next) => editLine(index, { itemNumber: next })}
+                />
+                <Field
+                  label={strings.items.quantity}
+                  value={String(line.quantityMilli / 1000)}
+                  placeholder="0"
+                  onSave={(next) => {
+                    const amount = Number(next.replace(',', '.'))
+                    if (Number.isFinite(amount) && amount > 0) {
+                      editLine(index, { quantityMilli: Math.round(amount * 1000) })
+                    }
+                  }}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <h2 className="mt-5 text-sm font-semibold">{strings.requests.pages}</h2>
+      <ul className="mt-2 grid grid-cols-3 gap-2">
+        {request.pages.map((page, index) => {
+          const url = imageOf(page.assetId)
+          if (url === undefined) return null
+          return (
+            <li key={page.id}>
+              <button
+                type="button"
+                onClick={() => setZoomed(url)}
+                aria-label={format(strings.requests.pageAlt, { n: String(index + 1) })}
+                className="block w-full overflow-hidden rounded-lg"
+              >
+                <img
+                  src={url}
+                  alt={format(strings.requests.pageAlt, { n: String(index + 1) })}
+                  className="h-24 w-full object-cover"
+                />
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      <button
+        type="button"
+        onClick={onAddPage}
+        className="raised tap-scale mt-2 min-h-tap rounded-full bg-surface px-4 text-sm font-semibold"
+      >
+        {strings.requests.addPage}
+      </button>
+
+      {/* THE ONE PRIMARY ACTION. */}
+      {live === undefined && (
+        <button
+          type="button"
+          onClick={onCreateQuotation}
+          className="raised tap-scale mt-6 min-h-tap w-full rounded-full bg-gradient-to-b from-brand-light to-brand px-4 text-sm font-semibold text-white"
+        >
+          {/*
+            THE WORD FOR THE ANSWER DOCUMENT COMES FROM THE LOCALE (Rule #4).
+            "Quotation" in Lagos, "quote" in Manchester, "estimate" in parts of
+            the trade — and the button that makes one has to say what this
+            business calls it.
+          */}
+          {format(strings.requests.createQuotation, {
+            label: labelInSentence(profile, 'quotation'),
+          })}
+        </button>
+      )}
+
+      {zoomed !== null && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-black/80 p-4"
+          role="dialog"
+          aria-label={strings.requests.pages}
+          onClick={() => setZoomed(null)}
+        >
+          {/* Scrollable, so a phone's own pinch-zoom has somewhere to go. */}
+          <img src={zoomed} alt={strings.requests.pages} className="max-h-full max-w-full" />
+        </div>
+      )}
+
+      {sheet && (
+        <div className="mt-6 rounded-2xl border border-edge/10 bg-surface p-4">
+          <h2 className="text-sm font-semibold">{strings.requests.actions}</h2>
+          <button
+            type="button"
+            onClick={() => {
+              setSheet(false)
+              onDelete()
+            }}
+            className="mt-3 min-h-tap w-full rounded-full px-4 text-sm font-semibold text-danger"
+          >
+            {strings.requests.delete}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSheet(false)}
+            className="mt-1 min-h-tap w-full rounded-full px-4 text-sm font-semibold"
+          >
+            {strings.common.cancel}
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}
