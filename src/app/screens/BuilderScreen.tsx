@@ -1434,10 +1434,71 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
     [payments, state],
   )
 
+  /*
+   * THE RATES THIS SALE WAS COMPUTED AT, in one place.
+   *
+   * A discount knocked off at the counter and the rate in force today are
+   * facts about this sale, and the save path's own comment names what
+   * recomputing them costs: "one sale ended up with three totals — the page,
+   * the record and the bill all asking a different question of the same
+   * goods." The preview below now asks the same question as the bill, so it
+   * asks it with the same numbers rather than a second copy of them.
+   */
+  const saleRates = useMemo(
+    () => ({
+      ...(design.discountPercent === 0
+        ? {}
+        : { discountRate: percentToPpm(design.discountPercent) }),
+      ...((state?.draft.taxRatePpm ?? company?.taxRatePpm) === undefined
+        ? {}
+        : { taxRate: (state?.draft.taxRatePpm ?? company?.taxRatePpm) as number }),
+    }),
+    [design, state, company],
+  )
+
+  /*
+   * WHAT THE BILL WILL SAY, said on the page that previews it.
+   *
+   * A short-paid cash sale prints "Invoice total" over the goods and
+   * "Balance remaining" under the payment — once it is SAVED, because both
+   * figures are frozen onto the record then (Rule #5) and the composer reads
+   * them off it. Before that the preview had neither, so its totals row fell
+   * back to the receipt's own word: "Received ₦100,000.00", directly under a
+   * headline reading RECEIVED ₦60,000.00. Two rows, one word, and the bigger
+   * figure was money that had not arrived.
+   *
+   * Found by walking Path B (§Q Phase 7). The figures are not new knowledge —
+   * `cashSaleSplit` works them out from the draft alone, which is how the
+   * step before this one already prints "₦40,000.00 still owed". The invoice
+   * REFERENCE is the one thing that genuinely does not exist yet, and the
+   * composer omits that row rather than printing a blank one.
+   *
+   * Conditioned exactly as the save is, so the preview cannot promise a bill
+   * that is never made: a receipt, not already against an invoice, with goods
+   * on it, a customer to bill, and less money than the sale came to.
+   */
+  const billPreview = useMemo(() => {
+    const draft = state?.draft
+    if (draft === undefined || draft.type !== 'receipt') return null
+    if (draft.linkedInvoiceId !== undefined) return null
+    if (draft.customerId === undefined || draft.lineItems.length === 0) return null
+    if (draft.paidAmountMinor === undefined) return null
+    const total = saleTotal(draft.currency, draft.lineItems, saleRates)
+    const split = cashSaleSplit({ total, paidMinor: draft.paidAmountMinor })
+    return split.paidInFull
+      ? null
+      : { invoiceTotalMinor: total.minor, balanceAfterMinor: split.balance.minor }
+  }, [state, saleRates])
+
   const composable = useMemo<ComposableDocument>(
     () =>
       composableOf({
-        draft: state?.draft ?? { type: 'invoice', currency: 'NGN', lineItems: [] },
+        draft:
+          state === null
+            ? { type: 'invoice', currency: 'NGN', lineItems: [] }
+            : billPreview === null
+              ? state.draft
+              : { ...state.draft, ...billPreview },
         design,
         company,
         customer,
@@ -1487,7 +1548,18 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
             }
           : {}),
       }),
-    [state, record, customer, company, design, profile, now, replaces, receiptPayment],
+    [
+      state,
+      record,
+      customer,
+      company,
+      design,
+      profile,
+      now,
+      replaces,
+      receiptPayment,
+      billPreview,
+    ],
   )
 
   const composeOptions = useMemo(
@@ -1576,12 +1648,7 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
      * sale ended up with three totals — the page, the record and the bill all
      * asking a different question of the same goods.
      */
-    const rates = {
-      ...(design.discountPercent === 0
-        ? {}
-        : { discountRate: percentToPpm(design.discountPercent) }),
-      ...(effectiveTaxPpm === undefined ? {} : { taxRate: effectiveTaxPpm }),
-    }
+    const rates = saleRates
     const total = saleTotal(state.draft.currency, state.draft.lineItems, rates)
     const paidMinor = state.draft.paidAmountMinor ?? total.minor
     const split = cashSaleSplit({ total, paidMinor })

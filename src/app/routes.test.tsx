@@ -4470,6 +4470,64 @@ describe('Path B totals, and the bill a short payment produces', () => {
   })
 
   /**
+   * WHAT THE PAGE SAYS BEFORE IT IS SAVED (§Q Phase 7, §I).
+   *
+   * The composer labels a receipt's totals row "Invoice total" when the
+   * receipt carries the bill it settles, and "Received" when it does not —
+   * right, because on a receipt that settles an invoice the rows are the
+   * INVOICE'S items. Both figures are frozen onto the record at issue, so
+   * before saving the preview had neither and fell back to the receipt's own
+   * word: "Received ₦100,000.00", under a headline reading RECEIVED
+   * ₦60,000.00. One page, one word, two figures, and the bigger one was
+   * money that had not arrived.
+   *
+   * `cashSaleSplit` knows both figures from the draft alone — it is how the
+   * step before this one already says "₦40,000.00 still owed" — so the
+   * preview shows what will print. The invoice REFERENCE is the one thing
+   * that does not exist yet, and the composer omits that row rather than
+   * printing a blank one.
+   */
+  const totalRow = () => document.querySelector('[data-total-row]')?.textContent ?? ''
+
+  it('previews the bill a short payment makes, instead of calling it received', async () => {
+    const user = userEvent.setup()
+    renderAt('/new/receipt')
+
+    await cashPath(user, 'Mama Bisi', '60000')
+    await user.click(screen.getByRole('button', { name: 'Items' }))
+    await addGoods(user, 'Cement, 20 bags', '20', '5000')
+    await openTotals(user)
+    await user.click(screen.getByRole('button', { name: 'Review' }))
+    await waitFor(() => expect(document.querySelector('[data-total-row]')).not.toBeNull())
+
+    expect(totalRow(), 'the goods total is labelled as money that arrived').toContain(
+      'Invoice total',
+    )
+    expect(totalRow()).not.toContain('Received')
+    expect(document.querySelector('[data-headline]')?.textContent).toContain('₦60,000.00')
+    expect(
+      document.querySelector('[data-balance-remaining]')?.textContent,
+      'the preview says nothing about the ₦40,000 it is about to bill',
+    ).toContain('₦40,000.00')
+  })
+
+  it('still says Received on a sale that was paid in full', async () => {
+    const user = userEvent.setup()
+    renderAt('/new/receipt')
+
+    await sellFor(user)
+    await user.click(screen.getByRole('button', { name: 'Review' }))
+    await waitFor(() => expect(document.querySelector('[data-total-row]')).not.toBeNull())
+
+    expect(totalRow()).toContain('Received')
+    expect(totalRow()).not.toContain('Invoice total')
+    expect(
+      document.querySelector('[data-balance-remaining]'),
+      'a receipt that cleared the sale is not chasing a balance',
+    ).toBeNull()
+  })
+
+  /**
    * DISCOUNT AND TAX BELONG HERE. A cash sale often involves knocking
    * something off at the point of sale, and it has to print.
    */
