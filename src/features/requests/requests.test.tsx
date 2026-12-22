@@ -212,6 +212,22 @@ describe('Guard — one picture makes a complete record, with nothing else asked
   })
 })
 
+/** What a detail SAYS on the screen — the thing a person would read. */
+const says = (label: string): string | null => screen.getByLabelText(label).textContent
+
+/** Correcting one, the way a person does: tap it, type, look away. */
+const correct = async (
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+  text: string,
+): Promise<void> => {
+  await user.click(screen.getByLabelText(label))
+  const box = await screen.findByRole('textbox')
+  await user.clear(box)
+  await user.type(box, text)
+  await user.tab()
+}
+
 describe('Guard — the one question, and only when nobody is named', () => {
   it('asks who it is from, answerable in one tap', async () => {
     const user = userEvent.setup()
@@ -238,9 +254,7 @@ describe('Guard — the one question, and only when nobody is named', () => {
     // And the SCREEN says so too. The walk found this apart: the record took
     // the name and the field went on showing nothing, because it had copied
     // its value once at mount.
-    await waitFor(() =>
-      expect(screen.getByLabelText('Who asked')).toHaveValue('Benin Fabrication Works'),
-    )
+    await waitFor(() => expect(says('Who asked')).toBe('Benin Fabrication Works'))
   })
 
   it('stays silent when it has nothing to offer, rather than asking a dead question', async () => {
@@ -254,7 +268,8 @@ describe('Guard — the one question, and only when nobody is named', () => {
     await dropIn(user)
     await screen.findByRole('heading', { name: 'REQ-0001' })
     expect(screen.queryByRole('region', { name: 'Who is this from?' })).toBeNull()
-    expect(screen.getByLabelText('Who asked')).toHaveValue('')
+    // Blank, and saying so in words rather than as an empty box.
+    expect(says('Who asked')).toBe('Nobody named yet')
   })
 
   it('does not ask when the picture names somebody', async () => {
@@ -465,6 +480,53 @@ describe('Guard — search finds a part number that only a page says', () => {
   })
 })
 
+describe('Guard — the details are read, not filled in', () => {
+  it('shows every detail as words, with no box until one is tapped', async () => {
+    const user = userEvent.setup()
+    renderAt('/requests/req_seed', withRequest(stored({ deliveryLocation: 'Ifo, Ogun State' })))
+    await screen.findByRole('heading', { name: 'REQ-0001' })
+
+    // A record, not a form: what the picture said, in words. The screen it
+    // replaced drew six filled boxes and looked like six slots to fill.
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0)
+    expect(says('Deliver to')).toBe('Ifo, Ogun State')
+
+    // And the correction is still one tap away, in place.
+    await user.click(screen.getByLabelText('Deliver to'))
+    const box = screen.getByRole('textbox')
+    expect(box).toHaveValue('Ifo, Ogun State')
+    expect(box).toHaveFocus()
+  })
+
+  it('puts the words back when the correction is finished', async () => {
+    const user = userEvent.setup()
+    renderAt('/requests/req_seed', withRequest(stored()))
+    await screen.findByRole('heading', { name: 'REQ-0001' })
+
+    await correct(user, 'Deliver to', 'Plot 14, Trans-Amadi')
+
+    await waitFor(() => expect(says('Deliver to')).toBe('Plot 14, Trans-Amadi'))
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0)
+  })
+
+  it('leaves a detail alone when the correction is abandoned', async () => {
+    const user = userEvent.setup()
+    const { repositories } = renderAt(
+      '/requests/req_seed',
+      withRequest(stored({ deliveryLocation: 'Ifo, Ogun State' })),
+    )
+    await screen.findByRole('heading', { name: 'REQ-0001' })
+
+    await user.click(screen.getByLabelText('Deliver to'))
+    await user.type(screen.getByRole('textbox'), ' and somewhere else')
+    await user.keyboard('{Escape}')
+
+    expect(says('Deliver to')).toBe('Ifo, Ogun State')
+    const saved = await repositories.requests.get(DEV_COMPANY_ID, 'req_seed')
+    expect(saved?.deliveryLocation).toBe('Ifo, Ogun State')
+  })
+})
+
 describe('Guard — all four dates are recorded', () => {
   it('shows when it came in, when it is due, when it changed and when it was answered', async () => {
     const user = userEvent.setup()
@@ -477,15 +539,14 @@ describe('Guard — all four dates are recorded', () => {
     expect(dateOf('Came in')).toBe('2026-12-20')
     expect(dateOf('Last changed')).toBe('2026-12-20')
     expect(dateOf('Quoted')).toBe('—')
-    expect(screen.getByLabelText('They need it by')).toHaveValue('2026-12-24')
+    expect(says('They need it by')).toBe('2026-12-24')
   })
 
   it('moves "last changed" when a detail is corrected', async () => {
     const user = userEvent.setup()
     const { repositories } = renderAt('/requests/req_seed', withRequest(stored()))
-    const field = await screen.findByLabelText('Deliver to')
-    await user.type(field, 'Plot 14, Trans-Amadi')
-    await user.tab()
+    await screen.findByRole('heading', { name: 'REQ-0001' })
+    await correct(user, 'Deliver to', 'Plot 14, Trans-Amadi')
 
     await waitFor(async () => {
       const saved = await repositories.requests.get(DEV_COMPANY_ID, 'req_seed')

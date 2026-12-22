@@ -16,45 +16,27 @@ StaticText: 2026-12-20
 term: Quoted
 StaticText: —
 StaticText: Who asked
-textbox: Who asked
-StaticText: Okoro & Sons
+button: Who asked Okoro & Sons
 StaticText: Their reference
-textbox: Their reference
-StaticText: T-4471
+button: Their reference T-4471
 StaticText: They need it by
-Date: They need it by
-spinbutton: Month Month
-StaticText: 12
-StaticText: /
-spinbutton: Day Day
-StaticText: 24
-StaticText: /
-spinbutton: Year Year
-StaticText: 2026
-button: Show date picker Show date picker
+button: They need it by 2026-12-24
 StaticText: Deliver to
-textbox: Deliver to
-StaticText: Ifo, Ogun State
+button: Deliver to Ifo, Ogun State
 heading: What they asked for
 StaticText: Read off the screenshot. Change anything that is wrong.
 StaticText: Description
-textbox: Description
-StaticText: Hydraulic hose assembly
+button: Description Hydraulic hose assembly
 StaticText: Their part number
-textbox: Their part number
-StaticText: 32A66-10101
+button: Their part number 32A66-10101
 StaticText: Qty
-textbox: Qty
-StaticText: 12
+button: Qty 12
 StaticText: Description
-textbox: Description
-StaticText: Filter element, fuel
+button: Description Filter element, fuel
 StaticText: Their part number
-textbox: Their part number
-StaticText: P012717
+button: Their part number P012717
 StaticText: Qty
-textbox: Qty
-StaticText: 6
+button: Qty 6
 heading: Pages
 button: Page 1 of this enquiry
 image: Page 1 of this enquiry

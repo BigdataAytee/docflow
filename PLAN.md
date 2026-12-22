@@ -4339,6 +4339,23 @@ nothing and is never worth a question (Rule #1).
 branch that could have become a question is in one pure function, so "no form"
 is a thing the tests can check rather than a thing the screens promise.
 
+### A record, not six slots (22 Dec 2026, after seeing it on a phone)
+
+Screenshotting the request screen at 390px showed the form again: a boxed
+input per detail, so what the reader had read looked like six slots waiting to
+be filled, on a screen where nothing ever has to be typed.
+
+The details are now words. Tapping one turns that one into a field, focused,
+saved when you look away, abandoned on Escape. A hairline under each value is
+the only affordance — a full border is the box we just removed, and with no
+mark at all nobody would guess the screen answers to them.
+
+Two things came free with it. The deadline reads `2026-12-24` at rest instead
+of the OS control's `12/24/2026`, so the screen no longer prints two date
+formats at once. And the transcript improved: "button: Who asked Okoro &
+Sons", where it used to be a textbox, its value, and — for the date — nine
+separate spinbutton and static-text nodes.
+
 ### What it is, and what it deliberately is not
 
 A request is a first-class record and **not a document type**. It is numbered,
