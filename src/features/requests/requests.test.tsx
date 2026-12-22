@@ -28,7 +28,7 @@ import { queueShared } from '../../native/share-target'
 /*
  * THE PHONE'S TWO HALVES, STOOD IN FOR.
  *
- * `shrinkImage` decodes through a canvas, which jsdom has not got, and ML Kit
+ * `shrinkPage` decodes through a canvas, which jsdom has not got, and ML Kit
  * needs a phone. Both are mocked to return fixed answers, and everything
  * between them — extraction, numbering, dedupe, labelling, indexing — is the
  * real code. The two mocked edges are precisely the two device walks.
@@ -53,7 +53,7 @@ const readImage = vi.hoisted(() => vi.fn(async () => ({ text: '', partial: false
 
 vi.mock('../photos/resize', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../photos/resize')>()),
-  shrinkImage: shrink,
+  shrinkPage: shrink,
 }))
 
 vi.mock('../capture/ports', () => ({
@@ -629,6 +629,119 @@ describe('Guard — it survives being thrown away and reopened', () => {
     expect(rows[0]?.buyerReference).toBe('T-4471')
     expect(rows[0]?.lineItems).toHaveLength(2)
     expect(rows[0]?.pages[0]?.text).toContain('32A66-10101')
+  })
+})
+
+describe('Guard — the picture itself is kept, not just a note that there was one', () => {
+  it('stores the bytes that were dropped in, and shows them back', async () => {
+    const user = userEvent.setup()
+    readImage.mockResolvedValue({ text: RFQ, partial: false })
+    // A picture distinguishable from every other in this file, so "it kept A
+    // picture" cannot pass for "it kept THIS one".
+    const dropped = `data:image/jpeg;base64,${'Zm9vYmFy'.repeat(4)}`
+    shrink.mockResolvedValue(dropped)
+    const { repositories } = renderAt('/requests')
+
+    await dropIn(user)
+    await screen.findByRole('heading', { name: 'REQ-0001' })
+
+    // In the store, byte for byte. The count of assets was the old
+    // assertion, and a mapper writing an empty string passed it.
+    const saved = (await repositories.requests.list(DEV_COMPANY_ID))[0]
+    const page = saved?.pages[0]
+    expect(page).toBeDefined()
+    const asset = await repositories.assets.get(page?.assetId ?? '')
+    expect(asset?.kind).toBe('request_page')
+    expect(asset?.dataUrl).toBe(dropped)
+
+    // And on the screen, as the picture of page one — the thing a person
+    // comes back a week later to read.
+    const shown = screen.getByRole('button', { name: 'Page 1 of this enquiry' })
+    expect(within(shown).getByRole('img')).toHaveAttribute('src', dropped)
+
+    // Full size, in one tap, because a thumbnail is not a reference.
+    await user.click(shown)
+    const zoomed = await screen.findByRole('dialog')
+    expect(within(zoomed).getByRole('img')).toHaveAttribute('src', dropped)
+
+    // And a way back out that is not a guess. The walk found the picture
+    // opening with no control inside it and no key that closed it.
+    const close = within(zoomed).getByRole('button', { name: 'Close this page' })
+    await waitFor(() => expect(close).toHaveFocus())
+    await user.click(close)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(shown).toHaveFocus()
+  })
+
+  it('draws the full-size picture outside the screen that would bury it', async () => {
+    // Structure, because no test here can see paint order: Shell's main is a
+    // stacking context, so an overlay written inside it is sorted among
+    // main's children whatever its z-index says, and the demo banner lands on
+    // top of the only way out. A browser found that; this holds it.
+    const user = userEvent.setup()
+    renderAt('/requests/req_seed', withRequest(stored()))
+    await user.click(await screen.findByRole('button', { name: 'Page 1 of this enquiry' }))
+
+    const zoomed = await screen.findByRole('dialog')
+    expect(zoomed.closest('main'), 'the picture was drawn inside the screen').toBeNull()
+    expect(zoomed.parentElement).toBe(document.body)
+  })
+
+  it('closes the full-size picture with a key as well as a tap', async () => {
+    const user = userEvent.setup()
+    renderAt('/requests/req_seed', withRequest(stored()))
+    await user.click(await screen.findByRole('button', { name: 'Page 1 of this enquiry' }))
+    await screen.findByRole('dialog')
+
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('still holds the picture after everything is thrown away and reopened', async () => {
+    const user = userEvent.setup()
+    readImage.mockResolvedValue({ text: RFQ, partial: false })
+    const dropped = `data:image/jpeg;base64,${'a2VwdA=='.repeat(4)}`
+    shrink.mockResolvedValue(dropped)
+    const { repositories } = renderAt('/requests')
+
+    await dropIn(user)
+    await screen.findByRole('heading', { name: 'REQ-0001' })
+    cleanup()
+
+    const saved = (await repositories.requests.list(DEV_COMPANY_ID))[0]
+    const asset = await repositories.assets.get(saved?.pages[0]?.assetId ?? '')
+    expect(asset?.dataUrl, 'the screenshot did not outlive the screen').toBe(dropped)
+    // The words read off it are kept beside it, so search still finds the
+    // part number without the picture having to be read again.
+    expect(saved?.pages[0]?.text).toContain('32A66-10101')
+  })
+
+  it('keeps a picture nothing could be read off', async () => {
+    const user = userEvent.setup()
+    // No recogniser at all — a browser, or a phone that refused. The record
+    // is blank and the picture is still the whole point of it.
+    readImage.mockRejectedValue(new Error('no engine here'))
+    const dropped = `data:image/jpeg;base64,${'dW5yZWFk'.repeat(4)}`
+    shrink.mockResolvedValue(dropped)
+    const { repositories } = renderAt('/requests')
+
+    await dropIn(user)
+    await screen.findByRole('heading', { name: 'REQ-0001' })
+
+    const saved = (await repositories.requests.list(DEV_COMPANY_ID))[0]
+    const asset = await repositories.assets.get(saved?.pages[0]?.assetId ?? '')
+    expect(asset?.dataUrl).toBe(dropped)
+  })
+
+  it('says so when a page has lost its picture, rather than hiding the page', async () => {
+    // The record knows a page was added and the asset is not there: a row
+    // that silently vanishes is how a lost screenshot goes unnoticed.
+    renderAt('/requests/req_seed', (state) => {
+      state.requests.push(stored())
+    })
+
+    expect(await screen.findByText('This page is missing its picture.')).toBeInTheDocument()
   })
 })
 

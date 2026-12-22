@@ -618,6 +618,8 @@ export interface UiStrings {
     readonly pages: string
     readonly pageOf: string
     readonly pageAlt: string
+    readonly pageMissing: string
+    readonly pageClose: string
     readonly readOff: string
     readonly quantityLine: string
     readonly addTitle: string
@@ -1841,6 +1843,8 @@ const EN: UiStrings = {
     pages: 'Pages',
     pageOf: 'Page {n} of {total}',
     pageAlt: 'Page {n} of this enquiry',
+    pageMissing: 'This page is missing its picture.',
+    pageClose: 'Close this page',
     readOff: 'Read off the screenshot. Change anything that is wrong.',
     quantityLine: '{quantity} × {description}',
     /* Adding one. */

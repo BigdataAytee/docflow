@@ -73,6 +73,27 @@ export async function shrinkImage(file: Blob, maxEdge: number = MAX_EDGE): Promi
 }
 
 /**
+ * Long edge for the PAGE OF AN ENQUIRY, which is a different kind of picture.
+ *
+ * A delivery photo is glanced at once: did the bags arrive, is that the gate.
+ * A request page is a DOCUMENT — somebody will come back to it in a week to
+ * check a part number against what they quoted, and a phone screenshot of an
+ * email is small type to begin with. At 1600 a 2532px screenshot lands at
+ * 0.63x and 12px type falls to around seven, which is where a reader starts
+ * squinting and the recogniser starts guessing. 2000 keeps it at about
+ * four-fifths, and the quality is raised because JPEG at 0.8 puts its
+ * artefacts exactly on the edges of letters.
+ */
+export const PAGE_EDGE = 2000
+/** Letters, not foliage: the ringing shows on type long before it shows on a photograph. */
+export const PAGE_QUALITY = 0.88
+
+/** The page of an enquiry, kept legible enough to read it again later. */
+export async function shrinkPage(file: Blob): Promise<string> {
+  return shrinkAs(file, PAGE_EDGE, 'image/jpeg', PAGE_QUALITY)
+}
+
+/**
  * The one encoder. Every size and format this app stores goes through it.
  *
  * Three copies of "decode, measure, draw, encode" had already been written,

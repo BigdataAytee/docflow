@@ -536,6 +536,18 @@ describe('An asset is evidence: written once, never changed (§P)', () => {
     }
   })
 
+  it('gives a page image back byte for byte, however big it is', async () => {
+    // A screenshot of an email is the document somebody re-reads a week
+    // later; a column that truncates it, or an encoding that mangles it,
+    // loses the only copy. Half a megabyte of base64 is a real page.
+    const big = `data:image/jpeg;base64,${'QUJDREVGR0g='.repeat(50_000)}`
+    const page = await repos.assets.store({ ...mark, kind: 'request_page', dataUrl: big }, ctx('big'))
+
+    const read = await repos.assets.get(page.id)
+    expect(read?.dataUrl).toBe(big)
+    expect((await repos.assets.list(ACME)).find((one) => one.id === page.id)?.dataUrl).toBe(big)
+  })
+
   it('discards a request page, because a deleted request must leave none behind', async () => {
     const page = await repos.assets.store(
       { ...mark, kind: 'request_page', dataUrl: 'data:image/jpeg;base64,AAAA' },

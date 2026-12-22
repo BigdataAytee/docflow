@@ -21,7 +21,7 @@ import { useState } from 'react'
 
 import { useCompany } from '../../app/context'
 import { useFocusOnOpen } from '../../ui'
-import { ACCEPTED, PhotoError, shrinkImage } from '../photos/resize'
+import { ACCEPTED, PhotoError, shrinkPage } from '../photos/resize'
 import { format } from '../../domain/locale/data/strings'
 
 export interface SourceChooserProps {
@@ -62,7 +62,7 @@ export function SourceChooser({ onImage, onText, onCancel, busy = false }: Sourc
   const take = (file: File | undefined): void => {
     if (file === undefined) return
     setProblem(null)
-    void shrinkImage(file)
+    void shrinkPage(file)
       .then((dataUrl) => onImage(dataUrl))
       .catch((cause: unknown) => {
         setProblem(

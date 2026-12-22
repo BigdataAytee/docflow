@@ -27,6 +27,7 @@ import { liveQuotationFor, quotedAt, statusOf, urgencyOf } from '../../domain/re
 import type { LinkedQuotation } from '../../domain/requests/status'
 import type { RequestLine, RequestRecord } from '../../domain/requests/types'
 import { Field } from './Field'
+import { PageZoom } from './prompts'
 
 export interface RequestDetailProps {
   readonly request: RequestRecord
@@ -219,7 +220,24 @@ export function RequestDetail({
       <ul className="mt-2 grid grid-cols-3 gap-2">
         {request.pages.map((page, index) => {
           const url = imageOf(page.assetId)
-          if (url === undefined) return null
+          /*
+           * A PAGE WHOSE PICTURE IS NOT THERE STILL SAYS SO.
+           *
+           * Rendering nothing was the easy thing: the row vanishes and the
+           * screen looks fine, which is how a lost screenshot would go
+           * unnoticed for a month. The record knows a page was added; if the
+           * picture behind it cannot be found, that is the one fact worth
+           * putting on the screen.
+           */
+          if (url === undefined)
+            return (
+              <li
+                key={page.id}
+                className="recessed flex h-24 items-center justify-center rounded-lg p-2 text-center text-[11px] opacity-70"
+              >
+                {strings.requests.pageMissing}
+              </li>
+            )
           return (
             <li key={page.id}>
               <button
@@ -265,21 +283,7 @@ export function RequestDetail({
         </button>
       )}
 
-      {zoomed !== null && (
-        <div
-          // A TOKEN, not a literal: a hardcoded black cannot follow the theme,
-          // and §F's sweep refuses one anywhere in the UI. (It reads the file
-          // as text, so naming the old class here would trip it too — the
-          // same "a mention reads as a use" trap CLAUDE.md records.)
-          className="fixed inset-0 z-50 grid place-items-center bg-navy/45 p-4"
-          role="dialog"
-          aria-label={strings.requests.pages}
-          onClick={() => setZoomed(null)}
-        >
-          {/* Scrollable, so a phone's own pinch-zoom has somewhere to go. */}
-          <img src={zoomed} alt={strings.requests.pages} className="max-h-full max-w-full" />
-        </div>
-      )}
+      {zoomed !== null && <PageZoom src={zoomed} onClose={() => setZoomed(null)} />}
 
       {sheet && (
         <div className="mt-6 rounded-2xl border border-edge/10 bg-surface p-4">

@@ -4356,6 +4356,43 @@ formats at once. And the transcript improved: "button: Who asked Okoro &
 Sons", where it used to be a textbox, its value, and — for the date — nine
 separate spinbutton and static-text nodes.
 
+### The picture is the record (22 Dec 2026)
+
+The screenshot is not an attachment to the enquiry, it IS the enquiry — the
+thing somebody re-reads in a week to check a part number against what they
+quoted. So it is kept whole:
+
+* Stored as a `request_page` asset, row and outbox op in one transaction,
+  with the request's page pointing at it. The contract suite now asserts half
+  a megabyte of base64 comes back byte for byte from BOTH stores; truncating
+  it in the SQLite mapper turns that red.
+* Kept when nothing could be read off it — a browser with no recogniser, a
+  phone that refused — because a blank record with the picture is recoverable
+  and a lost picture is not.
+* Shown on the request, full size in one tap, with a labelled way out that
+  takes focus and a key that closes it. Both were missing: the overlay had no
+  control inside it at all.
+* Said out loud when it is gone. A page whose asset cannot be found used to
+  render nothing, so the row vanished and the screen looked fine.
+* Kept at a size you can still read: `shrinkPage` holds 2000px on the long
+  edge at quality 0.88, where a delivery photo gets 1600 at 0.8. A 2532px
+  phone screenshot of an email loses too much small type at the smaller
+  setting, both for the person and for the recogniser.
+
+Found by walking the picture rather than by a test, and both invisible to
+jsdom: the close button was drawn UNDER the screenshot (a later sibling paints
+over an earlier one, so a full-width page hid the only way out), and even
+lifted above it, the overlay sat inside `Shell`'s `main` — a stacking context,
+so its `z-50` is sorted among main's own children and the demo banner landed
+on top of the button. `CaptureSheet` and `ItemPhoto` hit the same wall; the
+portal out of main is the same answer. The guard asserts the structure that
+decides it, because no test here can see paint order.
+
+What is NOT done: the upload. §M's resumable, hash-verified asset transport
+exists as pure functions in `src/sync/assets.ts` and is wired to nothing, so
+today the picture lives on the phone and in the outbox and goes no further.
+That is Phase 5 work, not a gap in this feature.
+
 ### What it is, and what it deliberately is not
 
 A request is a first-class record and **not a document type**. It is numbered,
