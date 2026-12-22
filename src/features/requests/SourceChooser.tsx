@@ -15,12 +15,20 @@
  * On the phone the main route is none of these: the Android share sheet hands
  * the image straight in, and this chooser is what the `+` offers when somebody
  * is already standing in the app.
+ *
+ * A SHEET AT THE BOTTOM, three full-width rows. The first version floated in
+ * the middle of the page with the three side by side, and at 390px "Add a
+ * screenshot" wrapped to two lines while "Paste" sat short beside it: three
+ * ragged shapes for three equal choices, halfway up a screen, out of reach of
+ * a thumb. Rows put them where the hand is and make them look like what they
+ * are — the same gesture, three ways in.
  */
 
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import { useCompany } from '../../app/context'
-import { useFocusOnOpen } from '../../ui'
+import { Icon, useFocusOnOpen, type IconName } from '../../ui'
 import { ACCEPTED, PhotoError, shrinkPage } from '../photos/resize'
 import { format } from '../../domain/locale/data/strings'
 
@@ -75,8 +83,12 @@ export function SourceChooser({ onImage, onText, onCancel, busy = false }: Sourc
       })
   }
 
-  const file = (capture: boolean, label: string) => (
-    <label className="raised tap-scale min-h-tap flex flex-1 items-center justify-center rounded-full bg-surface px-4 text-sm font-semibold">
+  /** The shape all three choices share: one row, one icon, one tap. */
+  const ROW =
+    'raised tap-scale flex min-h-tap w-full items-center gap-3 rounded-2xl bg-surface px-4 py-3 text-start text-sm font-semibold'
+
+  const file = (capture: boolean, label: string, icon: IconName) => (
+    <label className={ROW}>
       <input
         type="file"
         accept={ACCEPTED}
@@ -90,27 +102,51 @@ export function SourceChooser({ onImage, onText, onCancel, busy = false }: Sourc
           take(picked)
         }}
       />
-      {label}
+      <Icon name={icon} size={1.15} />
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{label}</span>
     </label>
   )
 
-  return (
-    <section
-      ref={panel}
-      tabIndex={-1}
-      className="glass-solid rounded-2xl p-4 outline-none"
+  /*
+   * OUT OF THE SCREEN'S STACKING CONTEXT.
+   *
+   * `Shell` draws the page inside `<main className="relative z-[1]">`, which
+   * makes main a stacking context: a sheet written at `z-50` inside it is
+   * sorted among main's own children, and the nav pill — main's sibling at
+   * `z-20` — lands on top of the bottom row. That is the trap `CaptureSheet`
+   * and `ItemPhoto` already hit, and the one that put the nav over "Save
+   * request" in the first version of this screen.
+   */
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0"
+      role="dialog"
+      aria-modal="true"
       aria-label={strings.requests.addTitle}
+      onClick={(event) => {
+        // The backdrop only. A tap that lands on the sheet is a choice, not
+        // a dismissal.
+        if (event.target === event.currentTarget) onCancel()
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') onCancel()
+      }}
     >
-      <h2 className="text-sm font-semibold">{strings.requests.addTitle}</h2>
-      <p className="mt-1 text-xs opacity-70">{strings.requests.addHint}</p>
+      <section
+        ref={panel}
+        tabIndex={-1}
+        className="glass-solid w-full max-w-[520px] rounded-t-3xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] outline-none"
+      >
+        <h2 className="text-sm font-semibold">{strings.requests.addTitle}</h2>
+        <p className="mt-1 text-xs opacity-70">{strings.requests.addHint}</p>
 
-      <div className="mt-3 flex flex-wrap gap-2">
-        {file(false, strings.requests.addFromPhoto)}
-        {file(true, strings.requests.addFromCamera)}
-        <button
-          type="button"
-          className="raised tap-scale min-h-tap flex-1 rounded-full bg-surface px-4 text-sm font-semibold"
-          onClick={() => {
+        <div className="mt-3 grid gap-2">
+          {file(false, strings.requests.addFromPhoto, 'photo')}
+          {file(true, strings.requests.addFromCamera, 'camera')}
+          <button
+            type="button"
+            className={ROW}
+            onClick={() => {
             setProblem(null)
             void clipboardImage()
               .then(async (dataUrl) => {
@@ -127,28 +163,31 @@ export function SourceChooser({ onImage, onText, onCancel, busy = false }: Sourc
               .catch(() => setProblem(strings.requests.clipboardEmpty))
           }}
         >
-          {strings.requests.addPasted}
+            <Icon name="clipboard" size={1.15} />
+            <span className="min-w-0 flex-1">{strings.requests.addPasted}</span>
+          </button>
+        </div>
+
+        {busy && (
+          <p role="status" className="mt-3 text-xs opacity-70">
+            {strings.requests.reading}
+          </p>
+        )}
+        {problem !== null && (
+          <p role="alert" className="mt-3 text-xs text-danger">
+            {problem}
+          </p>
+        )}
+
+        <button
+          type="button"
+          onClick={onCancel}
+          className="mt-3 min-h-tap w-full rounded-full px-4 text-sm font-semibold"
+        >
+          {strings.common.cancel}
         </button>
-      </div>
-
-      {busy && (
-        <p role="status" className="mt-3 text-xs opacity-70">
-          {strings.requests.reading}
-        </p>
-      )}
-      {problem !== null && (
-        <p role="alert" className="mt-3 text-xs text-danger">
-          {problem}
-        </p>
-      )}
-
-      <button
-        type="button"
-        onClick={onCancel}
-        className="mt-3 min-h-tap w-full rounded-full px-4 text-sm font-semibold"
-      >
-        {strings.common.cancel}
-      </button>
-    </section>
+      </section>
+    </div>,
+    document.body,
   )
 }

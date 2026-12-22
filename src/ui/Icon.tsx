@@ -35,6 +35,7 @@ export type IconName =
   | 'camera'
   | 'logout'
   | 'photo'
+  | 'clipboard'
   | 'x'
   | 'chevron-right'
   | 'arrow-left'
@@ -131,6 +132,11 @@ const PATHS: Readonly<Record<IconName, readonly string[]>> = {
     'M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2',
     'M9 12h12l-3 -3',
     'M18 15l3 -3',
+  ],
+  /* Tabler's `clipboard`: the Paste row of the enquiry picker. */
+  clipboard: [
+    'M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2',
+    'M9 3m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z',
   ],
   photo: [
     'M15 8h.01',

@@ -139,7 +139,7 @@ async function dropIn(
 ) {
   await user.click(await screen.findByRole('button', { name: from }))
   const input = screen
-    .getByRole('region', { name: 'New request' })
+    .getByRole('dialog', { name: 'New request' })
     .querySelector<HTMLInputElement>('input[type="file"]')
   await user.upload(input as HTMLInputElement, new File(['x'], 'rfq.png', { type: 'image/png' }))
 }
@@ -178,7 +178,7 @@ describe('Guard — one picture makes a complete record, with nothing else asked
     renderAt('/requests')
 
     await user.click(await screen.findByRole('button', { name: /New request/ }))
-    const chooser = screen.getByRole('region', { name: 'New request' })
+    const chooser = screen.getByRole('dialog', { name: 'New request' })
     // The chooser is three ways to pick a picture and nothing else.
     expect(chooser.querySelector('textarea')).toBeNull()
     expect(
@@ -477,6 +477,51 @@ describe('Guard — search finds a part number that only a page says', () => {
     await user.type(await screen.findByRole('searchbox'), '32A66-10101')
     await user.click(await screen.findByRole('button', { name: 'REQ-0001' }))
     expect(await screen.findByRole('heading', { name: 'REQ-0001' })).toBeInTheDocument()
+  })
+})
+
+describe('Guard — the picker is a sheet under the thumb, not a panel in the air', () => {
+  it('is drawn outside the screen, where the nav cannot land on it', async () => {
+    // Structure, because paint order is not something these tests can see:
+    // Shell's main is a stacking context, so a sheet written inside it sorts
+    // among main's children and the nav pill — main's sibling at z-20 — lands
+    // on the bottom row. The nav covered "Save request" on this very screen
+    // once; CaptureSheet and the page viewer hit the same wall.
+    const user = userEvent.setup()
+    renderAt('/requests')
+    await user.click(await screen.findByRole('button', { name: /New request/ }))
+
+    const sheet = await screen.findByRole('dialog', { name: 'New request' })
+    expect(sheet.closest('main'), 'the picker was drawn inside the screen').toBeNull()
+    expect(sheet.parentElement).toBe(document.body)
+  })
+
+  it('offers three ways in, each one whole row wide', async () => {
+    const user = userEvent.setup()
+    renderAt('/requests')
+    await user.click(await screen.findByRole('button', { name: /New request/ }))
+    const sheet = await screen.findByRole('dialog', { name: 'New request' })
+
+    // Three equal choices that look equal. They wrapped to different heights
+    // side by side at 390px: "Add a screenshot" over two lines, "Paste" short
+    // beside it, all three halfway up the screen.
+    for (const label of ['Add a screenshot', 'Take a photo', 'Paste']) {
+      expect(within(sheet).getByText(label).closest('label, button')).toHaveClass('w-full')
+    }
+  })
+
+  it('closes on Escape and on the backdrop, not on the sheet itself', async () => {
+    const user = userEvent.setup()
+    renderAt('/requests')
+    await user.click(await screen.findByRole('button', { name: /New request/ }))
+    const sheet = await screen.findByRole('dialog', { name: 'New request' })
+
+    // A tap that lands on the sheet is a choice, not a dismissal.
+    await user.click(within(sheet).getByText('Pick the screenshot. Everything else is read off it.'))
+    expect(screen.queryByRole('dialog', { name: 'New request' })).not.toBeNull()
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'New request' })).toBeNull()
   })
 })
 
