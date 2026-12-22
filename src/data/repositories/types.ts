@@ -32,8 +32,8 @@ export type { ShareEvent, ShareAction } from '../../share/events'
 export type { CreditNoteRecord } from '../../features/credits/issue'
 export type { Money } from '../../domain/money/money'
 export type { DocumentType, FrozenLabels, LineItem } from '../../domain/documents/types'
-export type { RequestRecord, RequestLine, RequestPage } from '../../domain/requests/types'
-import type { RequestRecord } from '../../domain/requests/types'
+export type { RequestRecord, RequestPatch, RequestLine, RequestPage } from '../../domain/requests/types'
+import type { RequestPatch, RequestRecord } from '../../domain/requests/types'
 
 export interface Company {
   readonly id: string
@@ -684,7 +684,7 @@ export interface RequestRepository {
     request: Omit<RequestRecord, 'id' | 'number'>,
     ctx: MutationContext,
   ): Promise<RequestRecord>
-  update(id: string, patch: Partial<RequestRecord>, ctx: MutationContext): Promise<RequestRecord>
+  update(id: string, patch: RequestPatch, ctx: MutationContext): Promise<RequestRecord>
   /**
    * Deletes the request AND the images of its pages, in one transaction.
    *

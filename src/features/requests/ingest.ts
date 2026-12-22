@@ -20,7 +20,7 @@
  */
 
 import type { Customer } from '../../data/repositories'
-import type { RequestRecord } from '../../domain/requests/types'
+import type { RequestLine, RequestPage, RequestPatch, RequestRecord } from '../../domain/requests/types'
 import { duplicateVerdict } from '../../domain/requests/duplicates'
 import type { LocaleProfile } from '../../domain/locale/profile'
 import { readRfq, type RfqReading } from './rfq'
@@ -109,6 +109,16 @@ export function likelyNames(text: string, customers: readonly Customer[]): NameO
   return options
 }
 
+/** The contact with exactly this name. What a person typed or tapped is never guessed past. */
+export function customerNamed(
+  name: string | undefined,
+  customers: readonly Customer[],
+): Customer | undefined {
+  const wanted = name?.toLocaleLowerCase().trim() ?? ''
+  if (wanted === '') return undefined
+  return customers.find((customer) => customer.name.toLocaleLowerCase().trim() === wanted)
+}
+
 /** The contact this enquiry is from, when the words name one we already have. */
 export function matchCustomer(
   name: string | undefined,
@@ -118,7 +128,7 @@ export function matchCustomer(
   const wanted = name.toLocaleLowerCase().trim()
   if (wanted === '') return undefined
   return (
-    customers.find((customer) => customer.name.toLocaleLowerCase() === wanted) ??
+    customerNamed(name, customers) ??
     // A screenshot says "Okoro & Sons Ltd" where the contact says "Okoro &
     // Sons". One containing the other is the same business far more often
     // than it is two, and the worst case is a name shown that a tap corrects.
@@ -159,4 +169,54 @@ export function planIngest(input: IngestInput): IngestPlan {
 
   // Nothing named anybody. The one question.
   return { kind: 'create', reading, askWho: likelyNames(input.landed.text, input.customers) }
+}
+
+/** The same row of the same table, seen on two overlapping screenshots. */
+const sameLine = (a: RequestLine, b: RequestLine): boolean => {
+  const named = (line: RequestLine): string =>
+    (line.itemNumber ?? line.description).trim().toLocaleLowerCase()
+  return a.quantityMilli === b.quantityMilli && named(a) === named(b)
+}
+
+/**
+ * ANOTHER PAGE OF AN ENQUIRY ALREADY HERE — the same reading, folded in.
+ *
+ * One function because two doors lead to it: "add another page" on the
+ * request, and "add to REQ-0012" when a reference comes round again. They had
+ * drifted — one filled in a missing deadline and the other threw it away.
+ *
+ * Only BLANKS are filled. What is already on the record was either read first
+ * or corrected by hand, and a second page never outranks a person.
+ *
+ * A row already on the record is not added twice: scrolling screenshots
+ * overlap, and a doubled line becomes a doubled line on the quotation.
+ */
+export function withPage(
+  request: RequestRecord,
+  page: RequestPage,
+  reading: RfqReading,
+  customers: readonly Customer[],
+): RequestPatch {
+  const blank = (value: string | undefined): boolean => value === undefined || value === ''
+  const named = request.customerId === undefined && blank(request.buyerName)
+  const matched = named ? matchCustomer(reading.buyerName, customers) : undefined
+  return {
+    pages: [...request.pages, page],
+    changedAt: page.addedAt,
+    lineItems: [
+      ...request.lineItems,
+      ...reading.lineItems.filter((line) => !request.lineItems.some((held) => sameLine(held, line))),
+    ],
+    ...(named && reading.buyerName !== undefined ? { buyerName: reading.buyerName } : {}),
+    ...(matched === undefined ? {} : { customerId: matched.id }),
+    ...(blank(request.buyerReference) && reading.buyerReference !== undefined
+      ? { buyerReference: reading.buyerReference }
+      : {}),
+    ...(blank(request.deadlineAt) && reading.deadlineAt !== undefined
+      ? { deadlineAt: reading.deadlineAt }
+      : {}),
+    ...(blank(request.deliveryLocation) && reading.deliveryLocation !== undefined
+      ? { deliveryLocation: reading.deliveryLocation }
+      : {}),
+  }
 }

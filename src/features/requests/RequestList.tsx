@@ -4,9 +4,9 @@
  * Three things make a pile of screenshots into something somebody can work
  * from, and all three are here:
  *
- *  · SORTING, by when it came in, by when the customer needs it, or by who
- *    asked. The deadline sort is the one that earns its place: it is the
- *    question a trader asks on a Monday.
+ *  · NEWEST FIRST, and only that. Sorting by deadline and by customer were
+ *    two more rows of chips on a list that is a dump box; what is urgent says
+ *    so on its own row, and a customer is found by typing their name.
  *  · FILTERING to what has not been answered — the same set the Home badge
  *    counts, so the two can never disagree.
  *  · SEARCH ACROSS EVERY PAGE'S TEXT, which is the heart of the feature. A
@@ -29,13 +29,12 @@ import type { RequestRecord } from '../../domain/requests/types'
 import { search } from '../search'
 import { requestEntries } from './index'
 
-export type RequestSort = 'received' | 'deadline' | 'customer'
 export type RequestFilter = 'all' | 'not_quoted' | 'quoted'
 
 export interface RequestListProps {
   readonly requests: readonly RequestRecord[] | null
   readonly quotations: readonly LinkedQuotation[]
-  /** Resolved names, so the customer sort reads as a person rather than an id. */
+  /** Resolved names, so a row says who asked rather than an id. */
   readonly nameOf: (customerId: string | undefined) => string | undefined
   readonly today: string
   readonly onOpen: (request: RequestRecord) => void
@@ -52,7 +51,6 @@ export function RequestList({
 }: RequestListProps) {
   const { strings } = useCompany()
   const [query, setQuery] = useState('')
-  const [sort, setSort] = useState<RequestSort>('received')
   const [filter, setFilter] = useState<RequestFilter>('all')
 
   /*
@@ -79,30 +77,11 @@ export function RequestList({
             return byFilter.filter((request) => hits.has(request.id))
           })()
 
-    const sorted = [...matched]
-    sorted.sort((a, b) => {
-      if (sort === 'deadline') {
-        // An enquiry with no deadline sorts LAST rather than first: a blank is
-        // not urgent, and sorting blanks to the top would bury what is.
-        const left = a.deadlineAt ?? '9999-12-31'
-        const right = b.deadlineAt ?? '9999-12-31'
-        return left.localeCompare(right) || b.receivedAt.localeCompare(a.receivedAt)
-      }
-      if (sort === 'customer') {
-        const left = (nameOf(a.customerId) ?? a.buyerName ?? '').toLocaleLowerCase()
-        const right = (nameOf(b.customerId) ?? b.buyerName ?? '').toLocaleLowerCase()
-        return left.localeCompare(right) || b.receivedAt.localeCompare(a.receivedAt)
-      }
-      return b.receivedAt.localeCompare(a.receivedAt) || b.number.localeCompare(a.number)
-    })
-    return sorted
-  }, [requests, quotations, filter, query, index, sort, nameOf])
+    return [...matched].sort(
+      (a, b) => b.receivedAt.localeCompare(a.receivedAt) || b.number.localeCompare(a.number),
+    )
+  }, [requests, quotations, filter, query, index])
 
-  const sorts: readonly { id: RequestSort; label: string }[] = [
-    { id: 'received', label: strings.requests.sortReceived },
-    { id: 'deadline', label: strings.requests.sortDeadline },
-    { id: 'customer', label: strings.requests.sortCustomer },
-  ]
   const filters: readonly { id: RequestFilter; label: string }[] = [
     { id: 'all', label: strings.requests.filterAll },
     { id: 'not_quoted', label: strings.requests.filterNotQuoted },
@@ -157,24 +136,8 @@ export function RequestList({
         className="recessed mt-3 min-h-tap w-full rounded-lg px-4 text-sm"
       />
 
-      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={strings.requests.sortBy}>
-        {sorts.map((option) => (
-          <button
-            key={option.id}
-            type="button"
-            aria-pressed={sort === option.id}
-            onClick={() => setSort(option.id)}
-            className={`rounded-full px-3 py-1.5 text-xs font-medium ${
-              sort === option.id ? 'bg-brand text-white' : 'border border-edge/10 bg-surface'
-            }`}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
-
       <div
-        className="mt-2 flex flex-wrap gap-2"
+        className="mt-3 flex flex-wrap gap-2"
         role="group"
         // "Show", not "All": the transcript read `group: All` beside a button
         // also called All, which tells a listener nothing about the group.
@@ -213,7 +176,8 @@ export function RequestList({
               {visible.map((request) => {
                 const quoted = statusOf(request, quotations) === 'quoted'
                 const urgency = urgencyOf(request, today)
-                const who = nameOf(request.customerId) ?? request.buyerName
+                // `||`: a detail cleared by hand is an empty string, and blank too.
+                const who = nameOf(request.customerId) || request.buyerName
                 return (
                   <li key={request.id}>
                     <button
@@ -239,13 +203,11 @@ export function RequestList({
                         />
                       )}
                       <span className="ms-auto text-xs opacity-70 tabular-nums">
-                        {request.deadlineAt ?? request.receivedAt}
+                        {request.deadlineAt || request.receivedAt}
                       </span>
                       <span className="w-full truncate text-sm">
-                        {who ?? strings.requests.buyerUnknown}
-                        {request.buyerReference === undefined
-                          ? ''
-                          : ` · ${request.buyerReference}`}
+                        {who || strings.requests.buyerUnknown}
+                        {request.buyerReference ? ` · ${request.buyerReference}` : ''}
                       </span>
                       {request.lineItems.length > 0 && (
                         <span className="w-full truncate text-xs opacity-70">

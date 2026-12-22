@@ -41,6 +41,7 @@ import type {
   ShareEvent,
   CreditNoteRecord,
   AssetRecord,
+  RequestPatch,
   RequestRecord,
 } from '../data/repositories'
 import { DOCUMENT_TYPES, type DocumentType } from '../domain/documents/types'
@@ -178,7 +179,7 @@ export interface AppActions {
    * with the NUMBER the store minted, which the screen never guesses.
    */
   addRequest(request: Omit<RequestRecord, 'id' | 'companyId' | 'number'>): Promise<RequestRecord>
-  updateRequest(id: string, patch: Partial<RequestRecord>): Promise<void>
+  updateRequest(id: string, patch: RequestPatch): Promise<void>
   /** Takes the page images with it; nothing is left pointing at nothing. */
   removeRequest(id: string): Promise<void>
   /** Rule #5's middle correction. Append-only; the invoice is untouched. */

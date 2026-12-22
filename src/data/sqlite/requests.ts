@@ -122,7 +122,9 @@ export function createRequestRepository(
              * quotation — and renaming it would strand that.
              */
             const { id: _id, companyId: _companyId, number: _number, ...allowed } = patch
-            const updated: RequestRecord = { ...existing, ...allowed }
+            const { customerId = null, ...rest } = { ...existing, ...allowed }
+            const updated: RequestRecord =
+              customerId === null ? rest : { ...rest, customerId }
             const { sql, params } = upsert('requests', requestColumns(updated))
             await tx.run(sql, params)
             return updated
@@ -148,6 +150,7 @@ export function createRequestRepository(
             // whose goal can be satisfied before it runs.
             if (row === null) return { id }
             for (const page of toRequest(row).pages) {
+              if (page.assetId === undefined) continue
               await tx.run('delete from assets where id = ? and kind = ?', [
                 page.assetId,
                 'request_page',

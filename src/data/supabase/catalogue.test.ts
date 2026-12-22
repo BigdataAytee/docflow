@@ -17,6 +17,7 @@ import {
   createItemRepository,
   createLinkTokenRepository,
   createShareEventRepository,
+  createRequestRepository,
 } from './catalogue'
 import { money } from '../../domain/money/money'
 
@@ -211,5 +212,27 @@ describe('Minting a link kills the one before it (§P)', () => {
     await createLinkTokenRepository(h.db).mint(token, ctx('lnk:3'))
     expect(JSON.stringify(h.call(0).body)).not.toContain('GOODTOKEN')
     expect(h.call(0).body).toMatchObject({ token_hash: 'b'.repeat(64) })
+  })
+})
+
+describe('An enquiry lets go of a contact out loud', () => {
+  const requestRow = {
+    id: 'req_1',
+    company_id: ACME,
+    number: 'REQ-0001',
+    received_at: '2026-12-20',
+    changed_at: '2026-12-20T09:00:00Z',
+    line_items: [],
+    pages: [],
+  }
+
+  it('sends null when the contact is cleared, and nothing when it is not mentioned', async () => {
+    const h = harness([[requestRow], [requestRow]])
+    const repo = createRequestRepository(h.db)
+    await repo.update('req_1', { buyerName: 'Warri Marine', customerId: undefined }, ctx('a'))
+    // An undefined key is dropped by JSON, so the old contact would come back.
+    expect(h.call(0).body).toMatchObject({ customer_id: null })
+    await repo.update('req_1', { buyerName: 'Warri Marine' }, ctx('b'))
+    expect(h.call(1).body).not.toHaveProperty('customer_id')
   })
 })

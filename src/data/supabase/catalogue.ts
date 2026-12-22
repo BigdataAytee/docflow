@@ -360,10 +360,16 @@ export function createRequestRepository(db: SupabaseClient): RequestRepository {
     async update(id, patch, ctx) {
       // `number`, `id` and `companyId` are never patched — see the device's
       // copy of this rule in `src/data/sqlite/requests.ts`.
-      const { id: _id, companyId: _companyId, number: _number, ...allowed } = patch
+      const { id: _id, companyId: _companyId, number: _number, customerId, ...allowed } = patch
       const written = await db
         .from('requests')
-        .update({ ...fromRequest(allowed), idempotency_key: ctx.idempotencyKey })
+        .update({
+          ...fromRequest(allowed),
+          // Null, not absent: an undefined key never leaves the phone, and a
+          // contact let go of would come back on the next read.
+          ...('customerId' in patch ? { customer_id: customerId ?? null } : {}),
+          idempotency_key: ctx.idempotencyKey,
+        })
         .eq('id', id)
         .select()
         .maybeSingle()

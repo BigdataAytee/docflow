@@ -25,12 +25,12 @@
  */
 
 import { useState } from 'react'
-import { createPortal } from 'react-dom'
 
 import { useCompany } from '../../app/context'
-import { Icon, useFocusOnOpen, type IconName } from '../../ui'
+import { Icon, type IconName } from '../../ui'
 import { ACCEPTED, PhotoError, shrinkPage } from '../photos/resize'
 import { format } from '../../domain/locale/data/strings'
+import { Sheet } from './Sheet'
 
 export interface SourceChooserProps {
   /** The picture, already shrunk. The caller does everything else. */
@@ -39,9 +39,17 @@ export interface SourceChooserProps {
   readonly onText?: (text: string) => void | Promise<void>
   readonly onCancel: () => void
   readonly busy?: boolean
+  /** Another page of an enquiry already here, rather than a new one. */
+  readonly adding?: boolean
+  /** Why the last picture was refused, said where the tap happened. */
+  readonly refused?: string | null
 }
 
-/** A clipboard item as a data URL, or null when it holds no picture. */
+/**
+ * The picture on the clipboard, or null when there is none — through the same
+ * shrink as a picked file, so the same screenshot is the same bytes and the
+ * duplicate check knows it.
+ */
 async function clipboardImage(): Promise<string | null> {
   const clipboard = navigator.clipboard as Clipboard & {
     read?: () => Promise<readonly ClipboardItem[]>
@@ -52,19 +60,21 @@ async function clipboardImage(): Promise<string | null> {
     const type = item.types.find((candidate) => candidate.startsWith('image/'))
     if (type === undefined) continue
     const blob = await item.getType(type)
-    return await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader()
-      reader.onload = () => resolve(String(reader.result))
-      reader.onerror = () => reject(new Error('clipboard_unreadable'))
-      reader.readAsDataURL(blob)
-    })
+    return await shrinkPage(blob)
   }
   return null
 }
 
-export function SourceChooser({ onImage, onText, onCancel, busy = false }: SourceChooserProps) {
+export function SourceChooser({
+  onImage,
+  onText,
+  onCancel,
+  busy = false,
+  adding = false,
+  refused = null,
+}: SourceChooserProps) {
   const { strings } = useCompany()
-  const panel = useFocusOnOpen<HTMLElement>()
+  const title = adding ? strings.requests.addPage : strings.requests.addTitle
   const [problem, setProblem] = useState<string | null>(null)
 
   const take = (file: File | undefined): void => {
@@ -107,52 +117,24 @@ export function SourceChooser({ onImage, onText, onCancel, busy = false }: Sourc
     </label>
   )
 
-  /*
-   * OUT OF THE SCREEN'S STACKING CONTEXT.
-   *
-   * `Shell` draws the page inside `<main className="relative z-[1]">`, which
-   * makes main a stacking context: a sheet written at `z-50` inside it is
-   * sorted among main's own children, and the nav pill — main's sibling at
-   * `z-20` — lands on top of the bottom row. That is the trap `CaptureSheet`
-   * and `ItemPhoto` already hit, and the one that put the nav over "Save
-   * request" in the first version of this screen.
-   */
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0"
-      role="dialog"
-      aria-modal="true"
-      aria-label={strings.requests.addTitle}
-      onClick={(event) => {
-        // The backdrop only. A tap that lands on the sheet is a choice, not
-        // a dismissal.
-        if (event.target === event.currentTarget) onCancel()
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') onCancel()
-      }}
-    >
-      <section
-        ref={panel}
-        tabIndex={-1}
-        className="glass-solid w-full max-w-[520px] rounded-t-3xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] outline-none"
-      >
-        <h2 className="text-sm font-semibold">{strings.requests.addTitle}</h2>
-        <p className="mt-1 text-xs opacity-70">{strings.requests.addHint}</p>
+  return (
+    <Sheet label={title} onDismiss={onCancel}>
+      <h2 className="text-sm font-semibold">{title}</h2>
+      <p className="mt-1 text-xs opacity-70">{strings.requests.addHint}</p>
 
-        <div className="mt-3 grid gap-2">
-          {file(false, strings.requests.addFromPhoto, 'photo')}
-          {file(true, strings.requests.addFromCamera, 'camera')}
-          <button
-            type="button"
-            className={ROW}
-            onClick={() => {
+      <div className="mt-3 grid gap-2">
+        {file(false, strings.requests.addFromPhoto, 'photo')}
+        {file(true, strings.requests.addFromCamera, 'camera')}
+        <button
+          type="button"
+          className={ROW}
+          onClick={() => {
             setProblem(null)
             void clipboardImage()
               .then(async (dataUrl) => {
                 if (dataUrl !== null) return onImage(dataUrl)
                 // Words rather than a picture: still an enquiry, just one
-                // with no page to zoom into.
+                // with no picture to zoom into.
                 const text = await navigator.clipboard.readText().catch(() => '')
                 if (text.trim() === '') {
                   setProblem(strings.requests.clipboardEmpty)
@@ -163,31 +145,29 @@ export function SourceChooser({ onImage, onText, onCancel, busy = false }: Sourc
               .catch(() => setProblem(strings.requests.clipboardEmpty))
           }}
         >
-            <Icon name="clipboard" size={1.15} />
-            <span className="min-w-0 flex-1">{strings.requests.addPasted}</span>
-          </button>
-        </div>
-
-        {busy && (
-          <p role="status" className="mt-3 text-xs opacity-70">
-            {strings.requests.reading}
-          </p>
-        )}
-        {problem !== null && (
-          <p role="alert" className="mt-3 text-xs text-danger">
-            {problem}
-          </p>
-        )}
-
-        <button
-          type="button"
-          onClick={onCancel}
-          className="mt-3 min-h-tap w-full rounded-full px-4 text-sm font-semibold"
-        >
-          {strings.common.cancel}
+          <Icon name="clipboard" size={1.15} />
+          <span className="min-w-0 flex-1">{strings.requests.addPasted}</span>
         </button>
-      </section>
-    </div>,
-    document.body,
+      </div>
+
+      {busy && (
+        <p role="status" className="mt-3 text-xs opacity-70">
+          {strings.requests.reading}
+        </p>
+      )}
+      {(problem ?? refused) !== null && (
+        <p role="alert" className="mt-3 text-xs text-status-bad">
+          {problem ?? refused}
+        </p>
+      )}
+
+      <button
+        type="button"
+        onClick={onCancel}
+        className="mt-3 min-h-tap w-full rounded-full px-4 text-sm font-semibold"
+      >
+        {strings.common.cancel}
+      </button>
+    </Sheet>
   )
 }

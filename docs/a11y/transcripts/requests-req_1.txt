@@ -42,3 +42,4 @@ button: Page 1 of this enquiry
 image: Page 1 of this enquiry
 button: Add another page
 button: Create quotation
+button: Done

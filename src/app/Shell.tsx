@@ -165,7 +165,9 @@ export function Shell({ nav = true }: ShellProps) {
       <main
         ref={main}
         tabIndex={-1}
-        className={`relative z-[1] outline-none ${nav && wide ? 'ps-60' : ''}`}
+        // The margin is for the demo banner: it is sticky, and focusing this on
+        // arrival scrolled the page's own title in under it.
+        className={`relative z-[1] scroll-mt-20 outline-none ${nav && wide ? 'ps-60' : ''}`}
       >
         <Outlet />
       </main>

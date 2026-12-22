@@ -76,16 +76,16 @@ export const sharedCount = (): number => queued.length
 /**
  * ONE picture, handed over once.
  *
- * One at a time because each may ask something — a repeated reference, or who
- * it is from — and two questions at once is the form this whole feature
- * exists not to be. If more are waiting, that is announced again, so the next
- * one is taken as soon as the first is finished with.
+ * One at a time because each may ask something, and because the duplicate
+ * check on the second has to see the record the first one made. The inbox
+ * comes back for the next when it has finished with this one; it used to be
+ * told straight away, and two copies of a screenshot shared together were
+ * both read before either was saved.
  */
 export function takeOneShared(): string | undefined {
   const [first, ...rest] = queued
   if (first === undefined) return undefined
   queued = rest
-  if (queued.length > 0) announce()
   return first
 }
 

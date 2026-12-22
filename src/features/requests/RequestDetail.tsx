@@ -1,10 +1,11 @@
 /**
  * ONE ENQUIRY (the owner's decision of 22 Dec 2026).
  *
- * The pages, the details read off them, the four dates, and ONE primary
- * action — make the quotation. Everything else is in the sheet, because a
- * screen with two equally weighted buttons is a screen that asks a trader to
- * make a decision instead of answering a customer.
+ * The pages, the details read off them, the four dates, and TWO options:
+ * create the quotation, or done. The record was saved before this screen was
+ * drawn, so neither is a decision about keeping it — Done writes nothing, and
+ * walking away does exactly what Done does. The bar stays in reach because
+ * the pages can run several screens long and "done" is the ordinary answer.
  *
  * EVERYTHING EXTRACTED IS EDITABLE, and that is not a nicety: §N says missing
  * fields stay blank and uncertain ones are never resolved by guessing, which
@@ -25,9 +26,10 @@ import { format } from '../../domain/locale/data/strings'
 import { StatusBadge } from '../../ui'
 import { liveQuotationFor, quotedAt, statusOf, urgencyOf } from '../../domain/requests/status'
 import type { LinkedQuotation } from '../../domain/requests/status'
-import type { RequestLine, RequestRecord } from '../../domain/requests/types'
+import type { RequestLine, RequestPatch, RequestRecord } from '../../domain/requests/types'
 import { Field } from './Field'
 import { PageZoom } from './prompts'
+import { Sheet } from './Sheet'
 
 export interface RequestDetailProps {
   readonly request: RequestRecord
@@ -37,7 +39,9 @@ export interface RequestDetailProps {
   readonly imageOf: (assetId: string) => string | undefined
   readonly customerName?: string | undefined
   readonly today: string
-  readonly onPatch: (patch: Partial<RequestRecord>) => void
+  readonly onPatch: (patch: RequestPatch) => void
+  /** Back to the box. It saves nothing, because it is all saved already. */
+  readonly onDone: () => void
   readonly onCreateQuotation: () => void
   readonly onOpenQuotation: (quotationId: string) => void
   readonly onAddPage: () => void
@@ -52,6 +56,7 @@ export function RequestDetail({
   customerName,
   today,
   onPatch,
+  onDone,
   onCreateQuotation,
   onOpenQuotation,
   onAddPage,
@@ -67,7 +72,7 @@ export function RequestDetail({
   const answered = quotedAt(request, quotations)
 
   /** A patch always moves the fourth of the four dates. */
-  const patch = (next: Partial<RequestRecord>): void =>
+  const patch = (next: RequestPatch): void =>
     onPatch({ ...next, changedAt: new Date().toISOString() })
 
   const editLine = (index: number, next: Partial<RequestLine>): void =>
@@ -76,12 +81,7 @@ export function RequestDetail({
     })
 
   return (
-    // §G: the last control is not under the system bar — `Create quotation`
-    // is the last control on this page.
-    <section
-      className="px-4 py-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
-      aria-label={request.number}
-    >
+    <section className="px-4 pt-4" aria-label={request.number}>
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-bold tabular-nums">{request.number}</h1>
         <StatusBadge
@@ -219,6 +219,17 @@ export function RequestDetail({
       <h2 className="mt-5 text-sm font-semibold">{strings.requests.pages}</h2>
       <ul className="mt-2 grid grid-cols-3 gap-2">
         {request.pages.map((page, index) => {
+          // Words that were pasted: there is no picture to be missing, and
+          // the words are the page.
+          if (page.assetId === undefined)
+            return (
+              <li
+                key={page.id}
+                className="recessed col-span-3 whitespace-pre-wrap rounded-lg p-3 text-xs [overflow-wrap:anywhere]"
+              >
+                {page.text}
+              </li>
+            )
           const url = imageOf(page.assetId)
           /*
            * A PAGE WHOSE PICTURE IS NOT THERE STILL SAYS SO.
@@ -264,29 +275,38 @@ export function RequestDetail({
         {strings.requests.addPage}
       </button>
 
-      {/* THE ONE PRIMARY ACTION. */}
-      {live === undefined && (
+      {/* THE TWO OPTIONS. §G: the last control is not under the system bar. */}
+      <div className="glass-solid sticky bottom-0 z-10 -mx-4 mt-6 flex flex-wrap gap-2 border-t border-edge/5 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        {live === undefined && (
+          <button
+            type="button"
+            onClick={onCreateQuotation}
+            className="raised tap-scale min-h-tap flex-[2] rounded-full bg-gradient-to-b from-brand-light to-brand px-4 text-sm font-semibold text-white"
+          >
+            {/*
+              THE WORD FOR THE ANSWER DOCUMENT COMES FROM THE LOCALE (Rule #4).
+              "Quotation" in Lagos, "quote" in Manchester, "estimate" in parts of
+              the trade — and the button that makes one has to say what this
+              business calls it.
+            */}
+            {format(strings.requests.createQuotation, {
+              label: labelInSentence(profile, 'quotation'),
+            })}
+          </button>
+        )}
         <button
           type="button"
-          onClick={onCreateQuotation}
-          className="raised tap-scale mt-6 min-h-tap w-full rounded-full bg-gradient-to-b from-brand-light to-brand px-4 text-sm font-semibold text-white"
+          onClick={onDone}
+          className="raised tap-scale min-h-tap flex-1 rounded-full bg-surface px-4 text-sm font-semibold"
         >
-          {/*
-            THE WORD FOR THE ANSWER DOCUMENT COMES FROM THE LOCALE (Rule #4).
-            "Quotation" in Lagos, "quote" in Manchester, "estimate" in parts of
-            the trade — and the button that makes one has to say what this
-            business calls it.
-          */}
-          {format(strings.requests.createQuotation, {
-            label: labelInSentence(profile, 'quotation'),
-          })}
+          {strings.requests.done}
         </button>
-      )}
+      </div>
 
       {zoomed !== null && <PageZoom src={zoomed} onClose={() => setZoomed(null)} />}
 
       {sheet && (
-        <div className="mt-6 rounded-2xl border border-edge/10 bg-surface p-4">
+        <Sheet label={strings.requests.actions} onDismiss={() => setSheet(false)}>
           <h2 className="text-sm font-semibold">{strings.requests.actions}</h2>
           <button
             type="button"
@@ -294,7 +314,7 @@ export function RequestDetail({
               setSheet(false)
               onDelete()
             }}
-            className="mt-3 min-h-tap w-full rounded-full px-4 text-sm font-semibold text-danger"
+            className="mt-3 min-h-tap w-full rounded-full px-4 text-sm font-semibold text-status-bad"
           >
             {strings.requests.delete}
           </button>
@@ -305,7 +325,7 @@ export function RequestDetail({
           >
             {strings.common.cancel}
           </button>
-        </div>
+        </Sheet>
       )}
     </section>
   )

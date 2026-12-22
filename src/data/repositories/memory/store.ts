@@ -572,7 +572,9 @@ export function createMemoryRepositories(state: MemoryState = emptyState()): Rep
         // `number`, `id` and `companyId` are not patchable: a request's number
         // is its name, and renaming it would strand anything written down.
         const { id: _id, companyId: _companyId, number: _number, ...allowed } = patch
-        const updated: RequestRecord = { ...existing, ...allowed }
+        const { customerId = null, ...rest } = { ...existing, ...allowed }
+        const updated: RequestRecord =
+          customerId === null ? rest : { ...rest, customerId }
         state.requests[index] = updated
         return updated
       })

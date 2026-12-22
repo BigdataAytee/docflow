@@ -7,10 +7,6 @@ StaticText: ENQUIRIES
 heading: Requests
 button: + New request
 searchbox: Search enquiries, part numbers, anything on a page…
-group: Sort by
-button: Newest first
-button: Deadline
-button: Customer
 group: Show
 button: All
 button: Not quoted

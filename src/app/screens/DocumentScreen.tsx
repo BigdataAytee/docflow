@@ -21,7 +21,7 @@ import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { useCompany } from '../context'
 import { useAppData } from '../store'
-import { HOME, documentPath, editDocumentPath, listPath, newDocumentPath } from '../paths'
+import { HOME, documentPath, editDocumentPath, listPath, newDocumentPath, requestPath } from '../paths'
 import { useGoBack } from '../useGoBack'
 import {
   BillBalanceError,
@@ -112,6 +112,7 @@ import { balanceDue } from '../../domain/payments/balanceStatement'
 import { planSettlement } from '../../features/payments/settleAndBill'
 import type { DocumentRecord } from '../../data/repositories'
 import type { DocumentType } from '../../domain/documents/types'
+import { requestBehind } from '../../domain/requests/convert'
 import { offeredReference } from '../../features/documents/draftReference'
 import { displayStatus, totalOf } from '../derive'
 import { localDay } from '../../domain/dates/calendar'
@@ -154,6 +155,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
     creditNotes,
     assets,
     recurrences,
+    requests,
     loading,
     actions,
   } = useAppData()
@@ -716,6 +718,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
   const madeFromThis: Partial<Record<typeof record.type, string>> = {}
   for (const made of conversionsOf(documents, record.id)) madeFromThis[made.type] = made.id
   const source = convertedFrom(documents, record)
+  const enquiry = requestBehind(record.id, requests)
 
   const voidable: VoidableDocument = {
     id: record.id,
@@ -1723,6 +1726,21 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
             {format(strings.convert.madeFrom, {
               reference: source.issuedReference ?? source.id,
             })}
+          </button>
+        )}
+
+        {/*
+          THE ENQUIRY THIS ANSWERS, for the owner and nobody else. It is on
+          this screen and never on the page or in the share text: a request's
+          number is internal, and the customer has their own reference.
+        */}
+        {enquiry !== undefined && (
+          <button
+            type="button"
+            className="glass min-h-tap w-full rounded-2xl px-4 text-sm font-medium"
+            onClick={() => navigate(requestPath(enquiry.id))}
+          >
+            {format(strings.requests.fromRequest, { number: enquiry.number })}
           </button>
         )}
 

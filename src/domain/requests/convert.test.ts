@@ -26,8 +26,18 @@ describe('A request becomes a quotation, prices left blank (Rule #3)', () => {
     expect(quotation.type).toBe('quotation')
     expect(quotation.customerId).toBe('cu_1')
     expect(quotation.lineItems).toHaveLength(2)
-    expect(quotation.fromRequestId).toBe('req_1')
-    expect(quotation.requestNumber).toBe('REQ-0012')
+    // Known already, so there is nobody to offer.
+    expect(quotation.offerCustomer).toBeUndefined()
+  })
+
+  it('offers a buyer nobody has saved yet, by name', () => {
+    const { customerId: _known, ...unmatched } = request
+    const options = { currency: 'NGN', lineId: (i: number) => `li_${i}` }
+    const quotation = quotationFromRequest({ ...unmatched, buyerName: 'Benin Works' }, options)
+    expect(quotation.customerId).toBeUndefined()
+    expect(quotation.offerCustomer).toBe('Benin Works')
+    // Left blank on purpose is not a name.
+    expect(quotationFromRequest({ ...unmatched, buyerName: '' }, options).offerCustomer).toBeUndefined()
   })
 
   it('carries quantities and units untouched', () => {

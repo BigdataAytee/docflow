@@ -598,10 +598,6 @@ export interface UiStrings {
     readonly quoted: string
     readonly dueSoon: string
     readonly overdue: string
-    readonly sortBy: string
-    readonly sortReceived: string
-    readonly sortDeadline: string
-    readonly sortCustomer: string
     readonly show: string
     readonly filterAll: string
     readonly filterNotQuoted: string
@@ -616,12 +612,10 @@ export interface UiStrings {
     readonly items: string
     readonly itemsNone: string
     readonly pages: string
-    readonly pageOf: string
     readonly pageAlt: string
     readonly pageMissing: string
     readonly pageClose: string
     readonly readOff: string
-    readonly quantityLine: string
     readonly addTitle: string
     readonly addHint: string
     readonly clipboardEmpty: string
@@ -632,25 +626,18 @@ export interface UiStrings {
     readonly addFromCamera: string
     readonly addPasted: string
     readonly reading: string
-    readonly readNothing: string
-    readonly saved: string
     readonly sameImage: string
     readonly sameReference: string
     readonly addToThat: string
     readonly keepSeparate: string
-    readonly pageAdded: string
     readonly createQuotation: string
-    readonly quotationMade: string
+    readonly done: string
     readonly answeredBy: string
     readonly answeredByDraft: string
     readonly openQuotation: string
     readonly fromRequest: string
     readonly actions: string
     readonly delete: string
-    readonly deleteConfirm: string
-    readonly deleteBody: string
-    readonly deleted: string
-    readonly uncertain: string
   }
   readonly home: {
     readonly outstanding: string
@@ -1821,11 +1808,7 @@ const EN: UiStrings = {
     quoted: 'Quoted',
     dueSoon: 'Due soon',
     overdue: 'Deadline passed',
-    /* Sorting and filtering. */
-    sortBy: 'Sort by',
-    sortReceived: 'Newest first',
-    sortDeadline: 'Deadline',
-    sortCustomer: 'Customer',
+    /* The one filter. */
     show: 'Show',
     filterAll: 'All',
     filterNotQuoted: 'Not quoted',
@@ -1841,12 +1824,10 @@ const EN: UiStrings = {
     items: 'What they asked for',
     itemsNone: 'Nothing read off the pages yet',
     pages: 'Pages',
-    pageOf: 'Page {n} of {total}',
     pageAlt: 'Page {n} of this enquiry',
     pageMissing: 'This page is missing its picture.',
     pageClose: 'Close this page',
     readOff: 'Read off the screenshot. Change anything that is wrong.',
-    quantityLine: '{quantity} × {description}',
     /* Adding one. */
     addTitle: 'New request',
     addHint: 'Pick the screenshot. Everything else is read off it.',
@@ -1858,17 +1839,14 @@ const EN: UiStrings = {
     addFromCamera: 'Take a photo',
     addPasted: 'Paste',
     reading: 'Reading the page…',
-    readNothing: 'Nothing could be read off that picture. It is still saved as a page — you can type the details in.',
-    saved: 'Saved as {number}',
     /* The duplicate checks. */
-    sameImage: 'You already have {number} for this screenshot.',
+    sameImage: 'That screenshot is already on {number}.',
     sameReference: '{number} already has reference {reference}.',
     addToThat: 'Add to {number}',
     keepSeparate: 'Keep as separate',
-    pageAdded: 'Added to {number}',
-    /* The one action. */
+    /* The two options, neither of them forced. */
     createQuotation: 'Create quotation',
-    quotationMade: 'Quotation started from {number}',
+    done: 'Done',
     answeredBy: 'Answered by {reference}',
     answeredByDraft: 'Answered by a draft {label}',
     openQuotation: 'Open the quotation',
@@ -1876,10 +1854,6 @@ const EN: UiStrings = {
     /* The sheet. */
     actions: 'Actions',
     delete: 'Delete this request',
-    deleteConfirm: 'Delete {number} and its pages?',
-    deleteBody: 'The screenshots go too. Nothing else is touched.',
-    deleted: '{number} deleted',
-    uncertain: 'Check this: {value}',
   },
   home: {
     outstanding: 'Outstanding',

@@ -24,6 +24,7 @@ import { createPortal } from 'react-dom'
 import { useCompany } from '../../app/context'
 import { useFocusOnOpen } from '../../ui'
 import { format } from '../../domain/locale/data/strings'
+import { Sheet } from './Sheet'
 import type { NameOption } from './ingest'
 import type { RequestRecord } from '../../domain/requests/types'
 
@@ -39,15 +40,10 @@ export function DuplicateReferencePrompt({
   readonly onKeepSeparate: () => void
 }) {
   const { strings } = useCompany()
-  const panel = useFocusOnOpen<HTMLElement>()
+  // No dismissal: closing it would drop a picture somebody just handed over,
+  // and both ways of keeping it are one tap.
   return (
-    <section
-      ref={panel}
-      tabIndex={-1}
-      role="alertdialog"
-      className="glass-solid rounded-2xl p-4 outline-none"
-      aria-label={strings.requests.duplicateTitle}
-    >
+    <Sheet label={strings.requests.duplicateTitle}>
       <p className="text-sm">
         {format(strings.requests.sameReference, { number: request.number, reference })}
       </p>
@@ -67,7 +63,7 @@ export function DuplicateReferencePrompt({
           {strings.requests.keepSeparate}
         </button>
       </div>
-    </section>
+    </Sheet>
   )
 }
 
@@ -81,14 +77,8 @@ export function WhoPrompt({
   readonly onSkip: () => void
 }) {
   const { strings } = useCompany()
-  const panel = useFocusOnOpen<HTMLElement>()
   return (
-    <section
-      ref={panel}
-      tabIndex={-1}
-      className="glass-solid rounded-2xl p-4 outline-none"
-      aria-label={strings.requests.whoTitle}
-    >
+    <Sheet label={strings.requests.whoTitle} onDismiss={onSkip}>
       <p className="text-sm font-semibold">{strings.requests.whoTitle}</p>
       <ul className="mt-3 space-y-2">
         {options.map((option) => (
@@ -114,7 +104,7 @@ export function WhoPrompt({
       >
         {strings.requests.whoLater}
       </button>
-    </section>
+    </Sheet>
   )
 }
 

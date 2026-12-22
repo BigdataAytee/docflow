@@ -4339,6 +4339,36 @@ nothing and is never worth a question (Rule #1).
 branch that could have become a question is in one pure function, so "no form"
 is a thing the tests can check rather than a thing the screens promise.
 
+### A dump box: saving is the default (22 Dec 2026)
+
+The owner's trim: dump a screenshot, it is saved, that is the whole thing. A
+quotation is one of two options, taken whenever. So the request screen now
+ends in a bar that stays in reach — **Create quotation**, or **Done**. Done
+writes nothing, because everything was written before the bar was drawn.
+
+What went: sorting by deadline and by customer (newest first, one filter), and
+fourteen strings nothing printed. What was tightened, each mutation-proved:
+
+* **The same picture is refused at every door.** "Add another page" computed
+  the fingerprint and never looked at it; paste and the share sheet stored
+  bytes the gallery route would not have, so one screenshot had three hashes.
+* **Two shares at once are taken in turn.** They were read side by side, so
+  the second could not see the record the first was making.
+* **Quoting again after a cancellation makes a new quotation.** The
+  idempotency key named only the request, so it handed the cancelled one back.
+* **The buyer crosses**, matched or offered in the builder's own "+ Add" card.
+* **The quotation leads back to its request**, on its screen only. Read from
+  the one stored link, never printed or shared.
+* **The search holds the whole page.** It stopped at 400 words.
+* **A second page fills blanks and doubles nothing.** Overlapping screenshots
+  repeat rows; a row with the same number and quantity is kept once.
+* **Correcting who asked lets go of the matched contact**, in all three stores.
+* **Pasted words are a page.** They were read for fields and then dropped.
+* "Who is this from?" is a sheet, asked once: leaving it blank is an answer.
+
+Still true: with the "same reference" question open, leaving the app without
+answering keeps neither. It is the one place a picture is not saved first.
+
 ### A record, not six slots (22 Dec 2026, after seeing it on a phone)
 
 Screenshotting the request screen at 390px showed the form again: a boxed

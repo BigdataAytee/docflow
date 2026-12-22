@@ -17,10 +17,14 @@
  * answers an RFQ line by line is easier to check against the RFQ when it
  * quotes the buyer's own numbers back at them.
  *
- * THE LINK IS BOTH WAYS, and each half is written by whoever owns it: the
- * quotation carries `fromRequestId`, the request carries `quotationId`. The
- * request's half is what the derived status reads (`status.ts`), so a
- * quotation that was never saved leaves no claim behind.
+ * THE LINK READS BOTH WAYS AND IS STORED ONCE. The request carries
+ * `quotationId`; the quotation's screen finds the request that names it
+ * (`requestBehind`). One copy cannot disagree with itself, and the enquiry's
+ * internal number never lands on a record that gets printed and shared.
+ *
+ * A BUYER NOBODY HAS SAVED YET is handed over as a name to OFFER, never as a
+ * customer already made: §N's rule that nothing touches the customer book
+ * without a tap.
  */
 
 import type { LineItem } from '../documents/types'
@@ -32,9 +36,8 @@ export interface QuotationFromRequest {
   readonly currency: string
   readonly customerId?: string
   readonly lineItems: readonly LineItem[]
-  readonly fromRequestId: string
-  /** For the toast, and for the quotation's own note about where it came from. */
-  readonly requestNumber: string
+  /** Named on the enquiry but not in the book: the builder offers to add them. */
+  readonly offerCustomer?: string
 }
 
 /**
@@ -58,10 +61,12 @@ export function quotationFromRequest(
   request: RequestRecord,
   options: { readonly currency: string; readonly lineId: (index: number) => string },
 ): QuotationFromRequest {
+  const named = request.buyerName?.trim() ?? ''
   return {
     type: 'quotation',
     currency: options.currency,
     ...(request.customerId === undefined ? {} : { customerId: request.customerId }),
+    ...(request.customerId !== undefined || named === '' ? {} : { offerCustomer: named }),
     lineItems: request.lineItems.map((line, index) => ({
       id: options.lineId(index),
       description: lineDescription(line),
@@ -76,7 +81,13 @@ export function quotationFromRequest(
       taxable: true,
       ...(line.unit === undefined ? {} : { unit: line.unit }),
     })),
-    fromRequestId: request.id,
-    requestNumber: request.number,
   }
+}
+
+/** The enquiry a quotation was made to answer: the link, read from its far end. */
+export function requestBehind(
+  quotationId: string,
+  requests: readonly RequestRecord[],
+): RequestRecord | undefined {
+  return requests.find((request) => request.quotationId === quotationId)
 }

@@ -58,8 +58,8 @@ export interface RequestLine {
  */
 export interface RequestPage {
   readonly id: string
-  /** The image itself, in the asset store. */
-  readonly assetId: string
+  /** The image itself, in the asset store. Absent when words were pasted instead. */
+  readonly assetId?: string
   readonly fingerprint?: string
   readonly text: string
   readonly addedAt: string
@@ -88,6 +88,17 @@ export interface RequestRecord {
   readonly lineItems: readonly RequestLine[]
   readonly pages: readonly RequestPage[]
   readonly version?: number
+}
+
+/**
+ * What a correction may carry.
+ *
+ * `customerId` may be CLEARED, which `Partial` cannot say: correcting who
+ * asked to somebody not in the book has to let go of the contact that was
+ * matched, or the screen goes on showing the old name.
+ */
+export type RequestPatch = Omit<Partial<RequestRecord>, 'customerId'> & {
+  readonly customerId?: string | undefined
 }
 
 /**

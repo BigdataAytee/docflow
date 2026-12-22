@@ -54,6 +54,8 @@ const readImage = vi.hoisted(() => vi.fn(async () => ({ text: '', partial: false
 vi.mock('../photos/resize', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../photos/resize')>()),
   shrinkPage: shrink,
+  // The share sheet's door: jsdom has no canvas, so the bytes pass through.
+  shrinkPageUrl: async (dataUrl: string) => dataUrl,
 }))
 
 vi.mock('../capture/ports', () => ({
@@ -118,6 +120,19 @@ const stored = (over: Partial<RequestRecord> = {}): RequestRecord => ({
   ...over,
 })
 
+const quotation = (id: string, status: 'issued' | 'void'): MemoryState['documents'][number] => ({
+  id,
+  companyId: DEV_COMPANY_ID,
+  type: 'quotation',
+  status,
+  currency: 'NGN',
+  lineItems: [],
+  issueDate: '2026-12-21',
+  issuedReference: 'QUO-0001-W1',
+  frozenLabels: null,
+  totalMinor: 0,
+})
+
 const withRequest = (request: RequestRecord) => (state: MemoryState) => {
   state.requests.push(request)
   state.assets.push({
@@ -142,6 +157,15 @@ async function dropIn(
     .getByRole('dialog', { name: 'New request' })
     .querySelector<HTMLInputElement>('input[type="file"]')
   await user.upload(input as HTMLInputElement, new File(['x'], 'rfq.png', { type: 'image/png' }))
+}
+
+/** The other door: a page of an enquiry already open. */
+async function addAnotherPage(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole('button', { name: 'Add another page' }))
+  const input = screen
+    .getByRole('dialog', { name: 'Add another page' })
+    .querySelector<HTMLInputElement>('input[type="file"]')
+  await user.upload(input as HTMLInputElement, new File(['x'], 'p2.png', { type: 'image/png' }))
 }
 
 describe('Guard — one picture makes a complete record, with nothing else asked', () => {
@@ -242,7 +266,7 @@ describe('Guard — the one question, and only when nobody is named', () => {
 
     // One question, with answers lifted off the picture and from the contacts
     // already stored. No field anywhere in it.
-    const prompt = await screen.findByRole('region', { name: 'Who is this from?' })
+    const prompt = await screen.findByRole('dialog', { name: 'Who is this from?' })
     expect(prompt.querySelector('input')).toBeNull()
     await user.click(within(prompt).getByRole('button', { name: 'Benin Fabrication Works' }))
 
@@ -250,7 +274,7 @@ describe('Guard — the one question, and only when nobody is named', () => {
       const saved = (await repositories.requests.list(DEV_COMPANY_ID))[0]
       expect(saved?.buyerName).toBe('Benin Fabrication Works')
     })
-    expect(screen.queryByRole('region', { name: 'Who is this from?' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Who is this from?' })).toBeNull()
     // And the SCREEN says so too. The walk found this apart: the record took
     // the name and the field went on showing nothing, because it had copied
     // its value once at mount.
@@ -267,7 +291,7 @@ describe('Guard — the one question, and only when nobody is named', () => {
 
     await dropIn(user)
     await screen.findByRole('heading', { name: 'REQ-0001' })
-    expect(screen.queryByRole('region', { name: 'Who is this from?' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Who is this from?' })).toBeNull()
     // Blank, and saying so in words rather than as an empty box.
     expect(says('Who asked')).toBe('Nobody named yet')
   })
@@ -279,7 +303,7 @@ describe('Guard — the one question, and only when nobody is named', () => {
 
     await dropIn(user)
     await screen.findByRole('heading', { name: 'REQ-0001' })
-    expect(screen.queryByRole('region', { name: 'Who is this from?' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Who is this from?' })).toBeNull()
   })
 
   it('lets the question be left blank, and blocks nothing', async () => {
@@ -292,12 +316,13 @@ describe('Guard — the one question, and only when nobody is named', () => {
 
     await dropIn(user)
     await screen.findByRole('heading', { name: 'REQ-0001' })
-    const prompt = await screen.findByRole('region', { name: 'Who is this from?' })
+    const prompt = await screen.findByRole('dialog', { name: 'Who is this from?' })
     await user.click(within(prompt).getByRole('button', { name: /Leave it blank/ }))
 
-    expect(screen.queryByRole('region', { name: 'Who is this from?' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Who is this from?' })).toBeNull()
     const saved = (await repositories.requests.list(DEV_COMPANY_ID))[0]
-    expect(saved?.buyerName).toBeUndefined()
+    // Blank, written down as an ANSWER, so the next visit does not ask again.
+    expect(saved?.buyerName).toBe('')
     // Still a complete, numbered, quotable record.
     expect(saved?.number).toBe('REQ-0001')
     expect(screen.getByRole('button', { name: /Create quotation/ })).toBeEnabled()
@@ -343,7 +368,7 @@ describe('Guard — the same screenshot cannot be added twice', () => {
 
     await dropIn(user)
 
-    expect(await screen.findByText(/already have REQ-0001/)).toBeInTheDocument()
+    expect(await screen.findByText(/already on REQ-0001/)).toBeInTheDocument()
     expect(await repositories.requests.list(DEV_COMPANY_ID)).toHaveLength(1)
   })
 
@@ -410,7 +435,7 @@ describe('Guard — several pages hang on one request', () => {
     readImage.mockResolvedValue({ text: 'Page two\n3. ZZ-9 Gasket 2 pcs', partial: false })
     const { repositories } = renderAt('/requests/req_seed', withRequest(stored()))
 
-    await dropIn(user, { from: /Add another page/ })
+    await addAnotherPage(user)
 
     await waitFor(async () => {
       const saved = await repositories.requests.get(DEV_COMPANY_ID, 'req_seed')
@@ -841,5 +866,282 @@ describe('Guard — a screenshot shared in from another app', () => {
       const rows = await repositories.requests.list(DEV_COMPANY_ID)
       expect(rows.map((row) => row.number)).toEqual(['REQ-0001', 'REQ-0002'])
     })
+  })
+})
+
+describe('Guard — saving is the default, and Done is just leaving', () => {
+  it('has saved everything before either option is offered, and Done writes nothing', async () => {
+    const user = userEvent.setup()
+    readImage.mockResolvedValue({ text: RFQ, partial: false })
+    const { state, repositories } = renderAt('/requests')
+    const documents = state.documents.length
+
+    await dropIn(user)
+    await screen.findByRole('heading', { name: 'REQ-0001' })
+    const before = await repositories.requests.list(DEV_COMPANY_ID)
+    expect(before).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Create quotation' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+
+    // Back in the box, sitting there, exactly as it was saved.
+    expect(await screen.findByRole('heading', { name: 'Requests' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /REQ-0001.*Not quoted yet/ })).toBeInTheDocument()
+    expect(await repositories.requests.list(DEV_COMPANY_ID)).toEqual(before)
+    expect(state.documents).toHaveLength(documents)
+  })
+
+  it('still offers Done, and nothing else to make, once it is answered', async () => {
+    renderAt('/requests/req_seed', (state) => {
+      withRequest(stored({ quotationId: 'doc_q' }))(state)
+      state.documents.push(quotation('doc_q', 'issued'))
+    })
+    expect(await screen.findByRole('button', { name: 'Done' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Create quotation' })).toBeNull()
+  })
+})
+
+describe('Guard — the list is newest first, with one filter', () => {
+  it('orders by when it came in and offers no other order', async () => {
+    renderAt('/requests', (state) => {
+      withRequest(stored({ id: 'r1', number: 'REQ-0001', receivedAt: '2026-12-18' }))(state)
+      withRequest(stored({ id: 'r3', number: 'REQ-0003', receivedAt: '2026-12-20' }))(state)
+      withRequest(
+        stored({ id: 'r2', number: 'REQ-0002', receivedAt: '2026-12-19', deadlineAt: '2026-12-19' }),
+      )(state)
+    })
+    const rows = await screen.findAllByRole('button', { name: /REQ-000/ })
+    expect(rows.map((row) => /REQ-\d+/.exec(row.textContent ?? '')?.[0])).toEqual([
+      'REQ-0003',
+      'REQ-0002',
+      'REQ-0001',
+    ])
+    expect(screen.queryByRole('group', { name: 'Sort by' })).toBeNull()
+    const filter = screen.getByRole('group', { name: 'Show' })
+    expect(within(filter).getAllByRole('button').map((chip) => chip.textContent)).toEqual([
+      'All',
+      'Not quoted',
+      'Quoted',
+    ])
+  })
+})
+
+describe('Guard — the quotation and the request name each other', () => {
+  it('leads from the quotation back to the enquiry it answers', async () => {
+    const user = userEvent.setup()
+    renderAt('/doc/doc_q', (state) => {
+      withRequest(stored({ quotationId: 'doc_q' }))(state)
+      state.documents.push(quotation('doc_q', 'issued'))
+    })
+    await user.click(await screen.findByRole('button', { name: 'From REQ-0001' }))
+    expect(await screen.findByRole('heading', { name: 'REQ-0001' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Answered by QUO-0001-W1/ })).toBeInTheDocument()
+  })
+
+  it('makes a NEW quotation after the first one was cancelled', async () => {
+    const user = userEvent.setup()
+    const { repositories } = renderAt('/requests/req_seed', withRequest(stored()))
+    await user.click(await screen.findByRole('button', { name: 'Create quotation' }))
+    const answer = async () =>
+      (await repositories.requests.get(DEV_COMPANY_ID, 'req_seed'))?.quotationId
+    await waitFor(async () => expect(await answer()).toBeDefined())
+    const first = (await answer()) ?? ''
+    cleanup()
+
+    await repositories.documents.issue(
+      first,
+      {
+        reference: 'QUO-0009-W1',
+        frozenLabels: {
+          printedTitle: 'QUOTATION',
+          partyLabel: 'Bill to',
+          signatureCaption: 'Signed',
+          language: 'en',
+        },
+        totalMinor: 0,
+      },
+      ctx('issue'),
+    )
+    const open = (path: string) =>
+      render(
+        <App
+          repositories={repositories}
+          companyId={DEV_COMPANY_ID}
+          router="memory"
+          initialPath={path}
+        />,
+      )
+
+    // Cancelled the way a person cancels one, on the quotation's own screen.
+    open(`/doc/${first}`)
+    await user.click(await screen.findByRole('button', { name: 'Actions' }))
+    await user.click(await screen.findByRole('button', { name: 'Cancel this document' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel it' }))
+    await waitFor(async () =>
+      expect((await repositories.documents.get(DEV_COMPANY_ID, first))?.status).toBe('void'),
+    )
+    cleanup()
+
+    open('/requests/req_seed')
+    expect(await screen.findByText('Not quoted yet')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Create quotation' }))
+
+    // Not the cancelled one handed back by its idempotency key.
+    await waitFor(async () => expect(await answer()).not.toBe(first))
+    const second = await repositories.documents.get(DEV_COMPANY_ID, (await answer()) ?? '')
+    expect(second?.status).toBe('draft')
+    expect(second?.lineItems).toHaveLength(1)
+  })
+})
+
+describe('Guard — the customer crosses, matched or offered as new', () => {
+  it('offers a buyer nobody has saved, and one tap adds them', async () => {
+    const user = userEvent.setup()
+    const { repositories } = renderAt(
+      '/requests/req_seed',
+      withRequest(stored({ buyerName: 'Benin Fabrication Works' })),
+    )
+    await user.click(await screen.findByRole('button', { name: 'Create quotation' }))
+
+    // Offered, not made: the customer book is untouched until the tap (§N).
+    const add = await screen.findByRole('button', { name: /Add .*Benin Fabrication Works/ })
+    const names = async () =>
+      (await repositories.customers.list(DEV_COMPANY_ID)).map((row) => row.name)
+    expect(await names()).not.toContain('Benin Fabrication Works')
+    await user.click(add)
+    // The ordinary new-customer card, already holding the name.
+    await user.click(await screen.findByRole('button', { name: /^(Save|Add)/ }))
+    await waitFor(async () => expect(await names()).toContain('Benin Fabrication Works'))
+  })
+
+  it('carries one already in the book without asking', async () => {
+    const user = userEvent.setup()
+    const { repositories } = renderAt('/requests/req_seed', (state) => {
+      withRequest(stored({ buyerName: 'Benin Fabrication Works' }))(state)
+      state.customers.push({ id: 'cu_b', companyId: DEV_COMPANY_ID, name: 'Benin Fabrication Works', kind: 'company', labels: [] })
+    })
+    await user.click(await screen.findByRole('button', { name: 'Create quotation' }))
+    await waitFor(async () => {
+      const id = (await repositories.requests.get(DEV_COMPANY_ID, 'req_seed'))?.quotationId
+      const made = await repositories.documents.get(DEV_COMPANY_ID, id ?? '')
+      expect(made?.customerId).toBe('cu_b')
+    })
+  })
+
+  it('lets go of the matched contact when the name is corrected', async () => {
+    const user = userEvent.setup()
+    const { repositories } = renderAt('/requests/req_seed', (state) => {
+      withRequest(stored({ customerId: 'cu_b' }))(state)
+      state.customers.push({ id: 'cu_b', companyId: DEV_COMPANY_ID, name: 'Benin Works', kind: 'company', labels: [] })
+    })
+    await waitFor(() => expect(says('Who asked')).toBe('Benin Works'))
+    await correct(user, 'Who asked', 'Warri Marine')
+    await waitFor(() => expect(says('Who asked')).toBe('Warri Marine'))
+    const saved = await repositories.requests.get(DEV_COMPANY_ID, 'req_seed')
+    expect(saved?.customerId).toBeUndefined()
+  })
+})
+
+describe('Guard — every door is checked the same way', () => {
+  it('refuses the same screenshot from "add another page" too', async () => {
+    const user = userEvent.setup()
+    shrink.mockResolvedValue(PIXEL)
+    readImage.mockResolvedValue({ text: RFQ, partial: false })
+    const print = (await fingerprintOf(PIXEL)) ?? ''
+    const { repositories } = renderAt(
+      '/requests/req_seed',
+      withRequest(stored({ pages: [page(print)] })),
+    )
+    await addAnotherPage(user)
+    expect(await screen.findByText(/already on REQ-0001/)).toBeInTheDocument()
+    expect((await repositories.requests.get(DEV_COMPANY_ID, 'req_seed'))?.pages).toHaveLength(1)
+  })
+
+  it('refuses one shared twice in the same breath, and one that starts the app', async () => {
+    readImage.mockResolvedValue({ text: 'Benin Fabrication Works', partial: false })
+    const print = (await fingerprintOf(PIXEL)) ?? ''
+    // Queued BEFORE the app exists: a cold start, where the list is not
+    // loaded yet when the picture lands.
+    queueShared(PIXEL)
+    queueShared(OTHER_PIXEL)
+    queueShared(OTHER_PIXEL)
+    const { repositories } = renderAt(
+      '/requests',
+      withRequest(stored({ pages: [page(print)] })),
+    )
+    await waitFor(async () => {
+      expect((await repositories.requests.list(DEV_COMPANY_ID)).length).toBeGreaterThan(1)
+    })
+    expect(await screen.findByText(/already on REQ-0002/)).toBeInTheDocument()
+    expect(
+      (await repositories.requests.list(DEV_COMPANY_ID)).map((row) => row.number).sort(),
+    ).toEqual(['REQ-0001', 'REQ-0002'])
+  })
+
+  it('fills only what is blank from a second page, and doubles no line', async () => {
+    const user = userEvent.setup()
+    shrink.mockResolvedValue(OTHER_PIXEL)
+    readImage.mockResolvedValue({ text: RFQ, partial: false })
+    const { repositories } = renderAt('/requests/req_seed', (state) => {
+      const { buyerReference: _none, ...seed } = stored({
+        buyerName: 'Corrected By Hand',
+        lineItems: [
+          { itemNumber: '32A66-10101', description: 'Hydraulic hose assembly', quantityMilli: 12_000 },
+        ],
+      })
+      withRequest(seed)(state)
+    })
+    await addAnotherPage(user)
+    await waitFor(async () => {
+      const saved = await repositories.requests.get(DEV_COMPANY_ID, 'req_seed')
+      expect(saved?.pages).toHaveLength(2)
+      expect(saved?.buyerName).toBe('Corrected By Hand')
+      expect(saved?.buyerReference).toBe('T-4471')
+      expect(saved?.deliveryLocation).toContain('Trans-Amadi')
+      expect(saved?.lineItems.map((line) => line.itemNumber)).toEqual(['32A66-10101', 'P012717'])
+    })
+  })
+})
+
+describe('Guard — the search covers ALL of a page', () => {
+  it('finds a part number below a very long email', async () => {
+    const user = userEvent.setup()
+    const long = Array.from({ length: 900 }, (_, i) => `word${i}`).join(' ')
+    renderAt(
+      '/requests',
+      withRequest(stored({ pages: [{ ...page('x'), text: `${long}\n77B21-90909 Gasket` }] })),
+    )
+    await user.type(await screen.findByRole('searchbox'), '77B21-90909')
+    expect(screen.getByRole('button', { name: /REQ-0001/ })).toBeInTheDocument()
+  })
+})
+
+describe('Guard — a share that starts the app waits for the records', () => {
+  it('is checked against what is saved, not against a list still empty', async () => {
+    readImage.mockResolvedValue({ text: 'Benin Fabrication Works', partial: false })
+    const print = (await fingerprintOf(PIXEL)) ?? ''
+    const { repositories } = seeded(withRequest(stored({ pages: [page(print)] })))
+    // A phone's first read takes a moment; the memory store's never does.
+    const slow = {
+      ...repositories,
+      requests: {
+        ...repositories.requests,
+        list: async (companyId: string) => {
+          await new Promise((resolve) => setTimeout(resolve, 150))
+          return repositories.requests.list(companyId)
+        },
+      },
+    }
+    queueShared(PIXEL)
+    render(
+      <App
+        repositories={slow}
+        companyId={DEV_COMPANY_ID}
+        router="memory"
+        initialPath="/requests"
+      />,
+    )
+    expect(await screen.findByText(/already on REQ-0001/)).toBeInTheDocument()
+    expect(await repositories.requests.list(DEV_COMPANY_ID)).toHaveLength(1)
   })
 })

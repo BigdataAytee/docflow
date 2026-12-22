@@ -693,6 +693,33 @@ describe('Requests are numbered, scoped and deleted whole', () => {
     expect(patched.buyerReference).toBe('080743')
   })
 
+  it('lets go of a contact, and keeps a page that is only words', async () => {
+    const created = await repos.requests.create(
+      {
+        ...enquiry(),
+        customerId: 'cus_1',
+        pages: [{ id: 'pg_words', text: 'pasted from an email', addedAt: '2026-12-20T09:00:00Z' }],
+      },
+      ctx('req-1'),
+    )
+    expect(created.customerId).toBe('cus_1')
+    await repos.requests.update(
+      created.id,
+      { buyerName: 'Warri Marine', customerId: undefined },
+      ctx('req-1-who'),
+    )
+    const read = await repos.requests.get(ACME, created.id)
+    expect(read?.customerId).toBeUndefined()
+    expect(read?.buyerName).toBe('Warri Marine')
+    expect(read?.pages[0]?.text).toBe('pasted from an email')
+    // And a patch that does not mention the contact leaves it alone.
+    const other = await repos.requests.create({ ...enquiry(), customerId: 'cus_1' }, ctx('req-2'))
+    await repos.requests.update(other.id, { buyerName: 'x' }, ctx('req-2-who'))
+    expect((await repos.requests.get(ACME, other.id))?.customerId).toBe('cus_1')
+    await repos.requests.remove(created.id, ctx('req-1-gone'))
+    expect(await repos.requests.get(ACME, created.id)).toBeNull()
+  })
+
   it('takes the page images with the request, and leaves nothing behind', async () => {
     const image = await repos.assets.store(
       {
