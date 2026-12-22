@@ -1,0 +1,162 @@
+/**
+ * WHAT HAPPENS THE MOMENT A PICTURE LANDS (the owner's decision, 22 Dec 2026).
+ *
+ * The whole interaction is: add picture → done. There is no form, no wizard
+ * and no confirmation step, so everything a form would have asked is decided
+ * here instead: the words are read off the image, the fields are extracted,
+ * the duplicates are checked, the customer is matched, and what cannot be
+ * worked out is left BLANK rather than demanded. Rule #1 at full strength.
+ *
+ * This file is pure. It takes what is already known — the picture, the words
+ * the phone read off it, the requests and customers that exist — and returns
+ * what should happen. The screen does it; the store writes it; neither
+ * decides it. That is what makes "no form" testable rather than a promise:
+ * every branch that could have become a question is visible in one place.
+ *
+ * ONE QUESTION IS ALLOWED, and only one: when nothing in the image names who
+ * sent it. A request with no customer cannot be quoted to anybody, so that is
+ * the single case where the app genuinely cannot proceed — and even then it
+ * is one tap from a short list, never a field.
+ */
+
+import type { Customer } from '../../data/repositories'
+import type { RequestRecord } from '../../domain/requests/types'
+import { duplicateVerdict } from '../../domain/requests/duplicates'
+import type { LocaleProfile } from '../../domain/locale/profile'
+import { readRfq, type RfqReading } from './rfq'
+
+/** The picture and the words the phone read off it. */
+export interface Landed {
+  readonly dataUrl?: string | undefined
+  readonly text: string
+  /** Whether the reader gave up part-way (§N carries this rather than hiding it). */
+  readonly partial?: boolean
+}
+
+export interface IngestInput {
+  readonly landed: Landed
+  readonly requests: readonly RequestRecord[]
+  readonly customers: readonly Customer[]
+  readonly profile?: LocaleProfile
+  readonly fingerprint?: string | undefined
+}
+
+/** A name the app could offer, with where it came from. */
+export interface NameOption {
+  readonly name: string
+  /** An existing contact, or a line lifted off the image. */
+  readonly customerId?: string
+}
+
+export type IngestPlan =
+  /** Refused: this exact picture is already a page of that request. */
+  | { readonly kind: 'same_image'; readonly request: RequestRecord }
+  /** Asked: the same buyer reference is already on that request. */
+  | {
+      readonly kind: 'same_reference'
+      readonly request: RequestRecord
+      readonly reading: RfqReading
+    }
+  /** Nothing in the way: make the record. */
+  | {
+      readonly kind: 'create'
+      readonly reading: RfqReading
+      readonly customerId?: string
+      /** Empty unless nobody could be named — then the one question's answers. */
+      readonly askWho: readonly NameOption[]
+    }
+
+/*
+ * Lines that could be a company, from the words on the picture.
+ *
+ * Deliberately crude, and that is the right trade here: these are TAP
+ * TARGETS, not an answer. A wrong suggestion costs one glance; a missing one
+ * costs a person nothing, because the question also offers every contact they
+ * already have. So the rule is simply "a line that reads like a name" —
+ * letters, two to six words, no colon, not a label, not a part number.
+ */
+const LABELLED = /:/
+const SHOUTY_LABEL =
+  /^(from|to|subject|date|re|ref|reference|rfq|tender|quotation|quote|attn|attention|dear|regards|thanks|sent)\b/i
+
+export function likelyNames(text: string, customers: readonly Customer[]): NameOption[] {
+  const seen = new Set<string>()
+  const options: NameOption[] = []
+
+  for (const raw of text.split('\n')) {
+    const line = raw.trim().replace(/^[-•*\d.)\s]+/, '')
+    if (line === '' || LABELLED.test(line) || SHOUTY_LABEL.test(line)) continue
+    const words = line.split(/\s+/)
+    if (words.length < 2 || words.length > 6) continue
+    // Mostly letters: a parts row is mostly digits and slashes.
+    const letters = (line.match(/\p{L}/gu) ?? []).length
+    if (letters < line.length * 0.6) continue
+    const key = line.toLocaleLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    options.push({ name: line })
+    if (options.length === 3) break
+  }
+
+  for (const customer of customers) {
+    const key = customer.name.toLocaleLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    options.push({ name: customer.name, customerId: customer.id })
+    if (options.length === 7) break
+  }
+
+  return options
+}
+
+/** The contact this enquiry is from, when the words name one we already have. */
+export function matchCustomer(
+  name: string | undefined,
+  customers: readonly Customer[],
+): Customer | undefined {
+  if (name === undefined) return undefined
+  const wanted = name.toLocaleLowerCase().trim()
+  if (wanted === '') return undefined
+  return (
+    customers.find((customer) => customer.name.toLocaleLowerCase() === wanted) ??
+    // A screenshot says "Okoro & Sons Ltd" where the contact says "Okoro &
+    // Sons". One containing the other is the same business far more often
+    // than it is two, and the worst case is a name shown that a tap corrects.
+    customers.find((customer) => {
+      const existing = customer.name.toLocaleLowerCase()
+      return existing.length > 3 && (wanted.includes(existing) || existing.includes(wanted))
+    })
+  )
+}
+
+/** Everything the app decides for itself, in one pass, before anything is written. */
+export function planIngest(input: IngestInput): IngestPlan {
+  const reading = readRfq(input.landed.text, input.profile)
+
+  const verdict = duplicateVerdict(
+    {
+      ...(input.fingerprint === undefined ? {} : { fingerprint: input.fingerprint }),
+      ...(reading.buyerReference === undefined
+        ? {}
+        : { buyerReference: reading.buyerReference }),
+    },
+    input.requests,
+  )
+  if (verdict.kind === 'same_image') return { kind: 'same_image', request: verdict.request }
+  if (verdict.kind === 'same_reference') {
+    return { kind: 'same_reference', request: verdict.request, reading }
+  }
+
+  const matched = matchCustomer(reading.buyerName, input.customers)
+  if (matched !== undefined) {
+    return { kind: 'create', reading, customerId: matched.id, askWho: [] }
+  }
+
+  // A name was read but matches nothing stored: that is NOT a question. The
+  // name goes on the record as the buyer, and the quotation offers it as a
+  // new contact later, when it is about to be printed on something.
+  if (reading.buyerName !== undefined) return { kind: 'create', reading, askWho: [] }
+
+  // Nothing named anybody. The one question.
+  return { kind: 'create', reading, askWho: likelyNames(input.landed.text, input.customers) }
+}

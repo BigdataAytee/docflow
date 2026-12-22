@@ -4311,6 +4311,34 @@ is issued. Four decisions came with the ask — its own `REQ-0001` series, two
 duplicate checks, four dates, and reuse of the storage, numbering, list, search
 and OCR that already exist. All four held.
 
+### Revised the same day: no form at all
+
+The first build asked for the picture, showed what it had read, and waited for
+Save. The owner's answer: that is a form, and a form is the thing this feature
+is supposed to abolish. **The whole interaction is now: add picture → done.**
+
+One tap picks the screenshot — share sheet, gallery, camera or clipboard — and
+everything else happens by itself: ML Kit reads the image on the phone, the
+fields are extracted, the record is numbered, dated, labelled, indexed and
+checked against what is already there, and the finished request is what
+appears next. No preview, no confirmation, no Save button, no field.
+
+What it may interrupt for is exactly two things, both one tap:
+
+* **A repeated buyer reference** — add as another page, or keep separate.
+* **Who it is from**, and ONLY when nothing on the picture named anybody, with
+  names lifted off the image and the contacts already stored as the answers.
+  When there is nothing to offer it says nothing: a question with no tappable
+  answer is a form by another name. The field stays blank and is correctable
+  on the request, like every other detail.
+
+Everything else the reader could not work out stays blank. A blank blocks
+nothing and is never worth a question (Rule #1).
+
+`src/features/requests/ingest.ts` is where that promise is kept honest: every
+branch that could have become a question is in one pure function, so "no form"
+is a thing the tests can check rather than a thing the screens promise.
+
 ### What it is, and what it deliberately is not
 
 A request is a first-class record and **not a document type**. It is numbered,
@@ -4353,7 +4381,22 @@ enquiries · a price arriving on the converted lines · a second page replacing
 the first · an edit not moving `changedAt` · a delete leaving the images · the
 store dropping what was read off the page · the inbox reaching for the network.
 
-### Found by walking it, not by a test
+### Also found by walking it, after the revision
+
+* **A field that had stopped listening.** Tapping a name in "Who is this
+  from?" wrote the buyer to the store and the field went on showing nothing:
+  `Field` copied its value at mount and never looked again. The record was
+  right and the screen was wrong, which is the worse of the two.
+* **A new file is invisible to the tracked-file sweeps until it is staged.**
+  `npm run verify` was green while `RequestDetail.tsx` carried a `text-left`
+  and a literal black, because the RTL and dark-mode sweeps read the files git
+  tracks and these were untracked. `git add` before the last verify, or the
+  sweeps are measuring the previous commit.
+* **A text scan cannot tell a mention from a use**, again: the comment
+  explaining why the overlay is not a literal black tripped the sweep that
+  refuses literal blacks.
+
+### Found by walking the first build, not by a test
 
 * The floating nav covered `Save request`. The list and the sheet now pad
   `calc(5.5rem + env(safe-area-inset-bottom))`. This is the same defect the
@@ -4367,15 +4410,35 @@ store dropping what was read off the page · the inbox reaching for the network.
 * The contrast sweep refused the eyebrow at `opacity-60` (3.89:1), and the
   large-text sweep caught the header scrolling sideways at 32px.
 
+### The share target, written and never run
+
+The main path on a phone is the Android share sheet, so it is built:
+`ACTION_SEND` and `ACTION_SEND_MULTIPLE` for `image/*` on the main activity,
+`SharedImages.java` copying the bytes off the borrowed URI immediately,
+`Capture.takeShared()` handing them to the web layer once, and
+`src/native/share-target.ts` + `SharedWatcher` collecting them wherever
+somebody happens to be standing. The inbox takes one picture at a time and
+announces when more are waiting, so sharing three screenshots at once makes
+three requests rather than one and two lost.
+
+**None of that Java has ever been compiled or run.** There is no Android SDK
+in the container this was written in. The web half is covered by tests —
+including a share landing while the inbox is already open, which is the case
+that strands a picture if nobody re-announces it — and the native half is walk
+11 below.
+
 ### Device walks waiting, from this feature
 
 These are the parts a browser cannot stand in for.
 
-11. **The Android share sheet.** Screenshot an email, Share, DocFlow — the
-    enquiry should open with the page attached. The intent path is wired on the
-    web side only; the plugin hand-off has never run.
-12. **ML Kit on a real screenshot.** Everything here was proved on pasted text.
-    What the reader does with a photographed email at an angle, in a dim
-    warehouse, is unknown.
+11. **The Android share sheet, end to end.** Screenshot an email, Share,
+    DocFlow — the enquiry should appear, finished, with the page attached.
+    Then share two at once. The Java is written and unbuilt.
+12. **ML Kit on a real screenshot**, through the new `readImage` plugin call.
+    Everything here was proved on text handed to the extractor directly. What
+    the reader does with a photographed email at an angle, in a dim warehouse,
+    is unknown — and in a browser there is no engine at all, so the record is
+    made with every field blank, which is §N behaving correctly and is also
+    all a browser can ever show.
 13. **A request added in airplane mode**, then force-quit, then reopened — the
     SQLite half of "survives", which the memory store cannot prove.

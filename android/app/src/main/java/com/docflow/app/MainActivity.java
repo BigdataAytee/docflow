@@ -16,5 +16,22 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(android.os.Bundle savedInstanceState) {
         registerPlugin(CapturePlugin.class);
         super.onCreate(savedInstanceState);
+        // A screenshot shared into the app while it was not running.
+        SharedImages.absorb(getContentResolver(), getIntent());
+    }
+
+    /**
+     * And one shared while it WAS running.
+     *
+     * `launchMode="singleTask"` means Android reuses this activity rather
+     * than starting another, so the second screenshot arrives here instead of
+     * in `onCreate` — which is exactly the case a trader hits when they share
+     * page two a moment after page one.
+     */
+    @Override
+    public void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        SharedImages.absorb(getContentResolver(), intent);
     }
 }

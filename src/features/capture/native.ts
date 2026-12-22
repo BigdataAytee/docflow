@@ -32,6 +32,7 @@ interface CapturePluginShape {
   listen(options: { locale: string }): Promise<{ text: string; partial: boolean }>
   stop(): Promise<void>
   readText(options: { source: string }): Promise<{ text: string; partial: boolean }>
+  readImage(options: { dataUrl: string }): Promise<{ text: string; partial: boolean }>
 }
 
 const Capture = registerPlugin<CapturePluginShape>('Capture')
@@ -102,6 +103,13 @@ export const nativeCapturePorts = (): CapturePorts => ({
       Capture.textAvailability().then(availabilityOf).catch(() => unavailable('no_engine')),
     read: (options) =>
       Capture.readText({ source: options.source })
+        .then(capturedOf)
+        .catch((thrown: unknown) => {
+          throw refusalOf(thrown)
+        }),
+    // The enquiry inbox's route: the app holds the picture already.
+    readImage: (options) =>
+      Capture.readImage({ dataUrl: options.dataUrl })
         .then(capturedOf)
         .catch((thrown: unknown) => {
           throw refusalOf(thrown)

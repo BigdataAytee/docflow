@@ -1,61 +1,42 @@
 /**
- * THE TWELVE GUARDS the enquiry inbox was asked for (22 Dec 2026).
+ * THE GUARDS the enquiry inbox was asked for (22 Dec 2026, revised).
  *
- * Each one drives the REAL screens against the real repositories, because the
- * lesson this repo keeps relearning is that a fixture proves a shape can be
- * filled and nothing more. So these assert what a person would see: the row,
- * the badge's number, the refusal, the prompt, the carried quantity.
+ * The feature is one gesture — drop the picture in, the app does the rest —
+ * so the guards are mostly one shape: ONE interaction, then assert that a
+ * complete record exists and that nothing was asked on the way.
  *
- * What they cannot prove is the two things only a phone can: ML Kit reading a
- * screenshot, and the Android share sheet handing one over. Those stay in
- * PLAN.md as device walks. Everything here runs with no network of any kind,
- * which is the offline guard's honest half: airplane mode on real hardware is
- * §Q's gate.
+ * Each drives the real screens against the real repositories, because a
+ * fixture proves a shape can be filled and nothing more. What they cannot
+ * prove is the two things only a phone can: ML Kit reading a photograph, and
+ * the Android share sheet handing one over. Those stay in PLAN.md as device
+ * walks. Everything here runs with no network of any kind, which is the
+ * offline guard's honest half — airplane mode on real hardware is §Q's gate.
  */
 
 import { describe, expect, it, vi } from 'vitest'
-
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { App } from '../../app/App'
 import { DEV_COMPANY_ID, devState } from '../../app/seed'
 import { createMemoryRepositories, type MemoryState } from '../../data/repositories'
-import type { RequestRecord } from '../../domain/requests/types'
 import type { MutationContext } from '../../data/repositories'
+import type { RequestRecord } from '../../domain/requests/types'
 import { fingerprintOf } from '../../domain/requests/fingerprint'
+import { queueShared } from '../../native/share-target'
 
 /*
- * A PICTURE, WITHOUT A CANVAS.
+ * THE PHONE'S TWO HALVES, STOOD IN FOR.
  *
- * `shrinkImage` decodes and re-encodes through a canvas, which jsdom does not
- * have — so the only part of the image path these can exercise is the part
- * that matters here: the bytes that come out, their fingerprint, and what the
- * sheet does with it. The shrinking itself is covered by `resize.test.ts` and
- * walked on the phone.
+ * `shrinkImage` decodes through a canvas, which jsdom has not got, and ML Kit
+ * needs a phone. Both are mocked to return fixed answers, and everything
+ * between them — extraction, numbering, dedupe, labelling, indexing — is the
+ * real code. The two mocked edges are precisely the two device walks.
  */
 const PIXEL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
 const OTHER_PIXEL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADElEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
-
-const shrink = vi.hoisted(() => vi.fn(async () => PIXEL))
-vi.mock('../photos/resize', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../photos/resize')>()),
-  shrinkImage: shrink,
-}))
-
-/** Hand the sheet a file, the way a gallery pick arrives. */
-const pick = async (user: ReturnType<typeof userEvent.setup>, label: string) => {
-  const input = screen
-    .getByRole('region', { name: 'New request' })
-    .querySelector<HTMLInputElement>('input[type="file"]')
-  expect(input, label).not.toBeNull()
-  await user.upload(input as HTMLInputElement, new File(['x'], 'rfq.png', { type: 'image/png' }))
-}
-
-/** Every mutation carries an idempotency key — the repositories require one. */
-const ctx = (what: string): MutationContext => ({ idempotencyKey: `test.${what}` })
 
 const RFQ = [
   'From: Procurement, Okoro & Sons',
@@ -66,6 +47,32 @@ const RFQ = [
   '1. 32A66-10101  Hydraulic hose assembly     12 pcs',
   '2. P012717      Filter element, fuel        6 pcs',
 ].join('\n')
+
+const shrink = vi.hoisted(() => vi.fn(async () => PIXEL))
+const readImage = vi.hoisted(() => vi.fn(async () => ({ text: '', partial: false })))
+
+vi.mock('../photos/resize', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../photos/resize')>()),
+  shrinkImage: shrink,
+}))
+
+vi.mock('../capture/ports', () => ({
+  capturePorts: () => ({
+    speech: {
+      availability: () => Promise.resolve({ ok: false, why: 'not_native' }),
+      listen: () => Promise.reject(new Error('not_native')),
+      stop: () => Promise.resolve(),
+    },
+    text: {
+      availability: () => Promise.resolve({ ok: true }),
+      read: () => Promise.reject(new Error('not_native')),
+      readImage,
+    },
+  }),
+}))
+
+/** Every mutation carries an idempotency key — the repositories require one. */
+const ctx = (what: string): MutationContext => ({ idempotencyKey: `test.${what}` })
 
 function seeded(over: (state: MemoryState) => void = () => undefined) {
   const state = devState()
@@ -88,7 +95,7 @@ function renderAt(path: string, over?: (state: MemoryState) => void) {
   return { state, repositories }
 }
 
-/** The page of a stored enquiry, with whatever fingerprint the test needs. */
+/** A page of a stored enquiry, with whatever fingerprint the test needs. */
 const page = (fingerprint: string): RequestRecord['pages'][number] => ({
   id: 'pg_1',
   assetId: 'as_page_1',
@@ -97,7 +104,7 @@ const page = (fingerprint: string): RequestRecord['pages'][number] => ({
   addedAt: '2026-12-20T09:00:00.000Z',
 })
 
-/** One stored enquiry, as the store would hold it after a save. */
+/** One stored enquiry, as the store would hold it after a drop-in. */
 const stored = (over: Partial<RequestRecord> = {}): RequestRecord => ({
   id: 'req_seed',
   companyId: DEV_COMPANY_ID,
@@ -107,15 +114,7 @@ const stored = (over: Partial<RequestRecord> = {}): RequestRecord => ({
   buyerName: 'Okoro & Sons',
   buyerReference: 'T-4471',
   lineItems: [{ description: 'Hydraulic hose assembly', quantityMilli: 12_000 }],
-  pages: [
-    {
-      id: 'pg_1',
-      assetId: 'as_page_1',
-      fingerprint: 'abc123',
-      text: 'Tender T-4471 — 32A66-10101 Hydraulic hose assembly 12 pcs',
-      addedAt: '2026-12-20T09:00:00.000Z',
-    },
-  ],
+  pages: [page('abc123')],
   ...over,
 })
 
@@ -125,30 +124,180 @@ const withRequest = (request: RequestRecord) => (state: MemoryState) => {
     id: request.pages[0]?.assetId ?? 'as_page_1',
     companyId: DEV_COMPANY_ID,
     kind: 'request_page',
-    dataUrl: 'data:image/png;base64,iVBORw0KGgo=',
+    dataUrl: PIXEL,
     createdAt: '2026-12-20T09:00:00.000Z',
   })
 }
 
-/** Paste an enquiry into the sheet and save it. */
-async function addByPaste(user: ReturnType<typeof userEvent.setup>, text = RFQ) {
-  await user.click(await screen.findByRole('button', { name: /New request/ }))
-  await user.type(await screen.findByLabelText('Paste the text'), text.slice(0, 1))
-  // `type` is slow on a long blob; the rest goes in as one paste, which is
-  // also what a person actually does with a screenshot's text.
-  await user.paste(text.slice(1))
-  await user.click(screen.getByRole('button', { name: 'Save request' }))
+/**
+ * THE WHOLE INTERACTION: open the chooser, pick a picture. That is all a
+ * person does, and all any of these tests do.
+ */
+async function dropIn(
+  user: ReturnType<typeof userEvent.setup>,
+  { from = /New request/ }: { from?: RegExp } = {},
+) {
+  await user.click(await screen.findByRole('button', { name: from }))
+  const input = screen
+    .getByRole('region', { name: 'New request' })
+    .querySelector<HTMLInputElement>('input[type="file"]')
+  await user.upload(input as HTMLInputElement, new File(['x'], 'rfq.png', { type: 'image/png' }))
 }
 
-describe('Guard 1 — numbers never repeat or skip', () => {
-  it('gives the second enquiry the next number, even after the first is deleted', async () => {
+describe('Guard — one picture makes a complete record, with nothing else asked', () => {
+  it('numbers it, dates it, labels it, reads it and shows it', async () => {
     const user = userEvent.setup()
+    shrink.mockResolvedValue(PIXEL)
+    readImage.mockResolvedValue({ text: RFQ, partial: false })
     const { repositories } = renderAt('/requests')
-    await addByPaste(user)
+
+    await dropIn(user)
+
+    // The finished request, not a form and not a preview.
+    expect(await screen.findByRole('heading', { name: 'REQ-0001' })).toBeInTheDocument()
+    const rows = await repositories.requests.list(DEV_COMPANY_ID)
+    expect(rows).toHaveLength(1)
+    const saved = rows[0]
+    expect(saved?.number).toBe('REQ-0001')
+    expect(saved?.buyerName).toContain('Okoro & Sons')
+    expect(saved?.buyerReference).toBe('T-4471')
+    expect(saved?.deadlineAt).toBe('2026-12-24')
+    expect(saved?.deliveryLocation).toContain('Trans-Amadi')
+    expect(saved?.lineItems).toHaveLength(2)
+    expect(saved?.pages).toHaveLength(1)
+    expect(saved?.pages[0]?.text).toContain('32A66-10101')
+    expect(saved?.receivedAt).not.toBe('')
+    // Not quoted yet, by default and without being set.
+    expect(saved?.quotationId).toBeUndefined()
+    expect(screen.getByText('Not quoted yet')).toBeInTheDocument()
+  })
+
+  it('shows no form at any point — no field, no save, no confirm', async () => {
+    const user = userEvent.setup()
+    readImage.mockResolvedValue({ text: RFQ, partial: false })
+    renderAt('/requests')
+
+    await user.click(await screen.findByRole('button', { name: /New request/ }))
+    const chooser = screen.getByRole('region', { name: 'New request' })
+    // The chooser is three ways to pick a picture and nothing else.
+    expect(chooser.querySelector('textarea')).toBeNull()
+    expect(
+      [...chooser.querySelectorAll('input')].filter((input) => input.type !== 'file'),
+    ).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: /^Save/ })).toBeNull()
+
+    const input = chooser.querySelector<HTMLInputElement>('input[type="file"]')
+    await user.upload(input as HTMLInputElement, new File(['x'], 'rfq.png', { type: 'image/png' }))
+
+    // And after: straight to the record. Nothing to confirm on the way.
+    await screen.findByRole('heading', { name: 'REQ-0001' })
+    expect(screen.queryByRole('button', { name: /^Save/ })).toBeNull()
+    expect(document.querySelectorAll('textarea')).toHaveLength(0)
+  })
+
+  it('keeps the picture and the record even when nothing can be read off it', async () => {
+    const user = userEvent.setup()
+    // A photograph of a lorry, a blurred screenshot, an engine that gave up.
+    readImage.mockRejectedValue(new Error('nothing_captured'))
+    const { repositories } = renderAt('/requests')
+
+    await dropIn(user)
+
+    await screen.findByRole('heading', { name: 'REQ-0001' })
+    const saved = (await repositories.requests.list(DEV_COMPANY_ID))[0]
+    // Blanks are fine. A blank never blocks anything and is never a question.
+    expect(saved?.pages).toHaveLength(1)
+    expect(saved?.buyerReference).toBeUndefined()
+    expect(saved?.lineItems).toEqual([])
+  })
+})
+
+describe('Guard — the one question, and only when nobody is named', () => {
+  it('asks who it is from, answerable in one tap', async () => {
+    const user = userEvent.setup()
+    readImage.mockResolvedValue({
+      text: 'Tender no. T-99\nBenin Fabrication Works\n1. ABC-1234 Widget 4 pcs',
+      partial: false,
+    })
+    const { repositories } = renderAt('/requests')
+
+    await dropIn(user)
+    await screen.findByRole('heading', { name: 'REQ-0001' })
+
+    // One question, with answers lifted off the picture and from the contacts
+    // already stored. No field anywhere in it.
+    const prompt = await screen.findByRole('region', { name: 'Who is this from?' })
+    expect(prompt.querySelector('input')).toBeNull()
+    await user.click(within(prompt).getByRole('button', { name: 'Benin Fabrication Works' }))
+
+    await waitFor(async () => {
+      const saved = (await repositories.requests.list(DEV_COMPANY_ID))[0]
+      expect(saved?.buyerName).toBe('Benin Fabrication Works')
+    })
+    expect(screen.queryByRole('region', { name: 'Who is this from?' })).toBeNull()
+    // And the SCREEN says so too. The walk found this apart: the record took
+    // the name and the field went on showing nothing, because it had copied
+    // its value once at mount.
+    await waitFor(() =>
+      expect(screen.getByLabelText('Who asked')).toHaveValue('Benin Fabrication Works'),
+    )
+  })
+
+  it('stays silent when it has nothing to offer, rather than asking a dead question', async () => {
+    const user = userEvent.setup()
+    // No name on the picture AND no contacts stored: a question here would
+    // have no tappable answer, which is a form by another name. So the field
+    // simply stays blank — and the request screen is where it gets corrected.
+    readImage.mockResolvedValue({ text: 'Tender no. T-99\n1. ABC-1234 Widget 4 pcs', partial: false })
+    renderAt('/requests')
+
+    await dropIn(user)
+    await screen.findByRole('heading', { name: 'REQ-0001' })
+    expect(screen.queryByRole('region', { name: 'Who is this from?' })).toBeNull()
+    expect(screen.getByLabelText('Who asked')).toHaveValue('')
+  })
+
+  it('does not ask when the picture names somebody', async () => {
+    const user = userEvent.setup()
+    readImage.mockResolvedValue({ text: RFQ, partial: false })
+    renderAt('/requests')
+
+    await dropIn(user)
+    await screen.findByRole('heading', { name: 'REQ-0001' })
+    expect(screen.queryByRole('region', { name: 'Who is this from?' })).toBeNull()
+  })
+
+  it('lets the question be left blank, and blocks nothing', async () => {
+    const user = userEvent.setup()
+    readImage.mockResolvedValue({
+      text: 'Tender no. T-99\nBenin Fabrication Works\n1. ABC-1234 Widget 4 pcs',
+      partial: false,
+    })
+    const { repositories } = renderAt('/requests')
+
+    await dropIn(user)
+    await screen.findByRole('heading', { name: 'REQ-0001' })
+    const prompt = await screen.findByRole('region', { name: 'Who is this from?' })
+    await user.click(within(prompt).getByRole('button', { name: /Leave it blank/ }))
+
+    expect(screen.queryByRole('region', { name: 'Who is this from?' })).toBeNull()
+    const saved = (await repositories.requests.list(DEV_COMPANY_ID))[0]
+    expect(saved?.buyerName).toBeUndefined()
+    // Still a complete, numbered, quotable record.
+    expect(saved?.number).toBe('REQ-0001')
+    expect(screen.getByRole('button', { name: /Create quotation/ })).toBeEnabled()
+  })
+})
+
+describe('Guard — numbers never repeat or skip', () => {
+  it('gives the next number even after one is deleted', async () => {
+    const user = userEvent.setup()
+    readImage.mockResolvedValue({ text: RFQ, partial: false })
+    const { repositories } = renderAt('/requests')
+    await dropIn(user)
     await screen.findByRole('heading', { name: 'REQ-0001' })
 
     const first = (await repositories.requests.list(DEV_COMPANY_ID))[0]
-    expect(first?.number).toBe('REQ-0001')
     await repositories.requests.remove(first?.id ?? '', ctx('remove'))
 
     const second = await repositories.requests.create(
@@ -161,30 +310,25 @@ describe('Guard 1 — numbers never repeat or skip', () => {
       },
       ctx('create'),
     )
-    // Not REQ-0001 again: a number a customer has seen is spent, and the
-    // high-water mark is what makes deleting safe.
+    // Not REQ-0001 again: a number is spent once it has existed.
     expect(second.number).toBe('REQ-0002')
   })
 })
 
-describe('Guard 2 — the same screenshot cannot be added twice', () => {
-  it('refuses it, names the request that has it, and will not save', async () => {
+describe('Guard — the same screenshot cannot be added twice', () => {
+  it('refuses it, names the request that has it, and writes nothing', async () => {
     const user = userEvent.setup()
     shrink.mockResolvedValue(PIXEL)
+    readImage.mockResolvedValue({ text: RFQ, partial: false })
     const fingerprint = await fingerprintOf(PIXEL)
-    expect(fingerprint).not.toBeNull()
-
     const { repositories } = renderAt(
       '/requests',
       withRequest(stored({ pages: [page(fingerprint ?? '')] })),
     )
-    await user.click(await screen.findByRole('button', { name: /New request/ }))
-    await pick(user, 'the sheet offers a file input')
 
-    // The refusal NAMES the record, because "already added" with no number is
-    // a dead end for somebody holding forty screenshots.
+    await dropIn(user)
+
     expect(await screen.findByText(/already have REQ-0001/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Save request' })).toBeDisabled()
     expect(await repositories.requests.list(DEV_COMPANY_ID)).toHaveLength(1)
   })
 
@@ -192,69 +336,72 @@ describe('Guard 2 — the same screenshot cannot be added twice', () => {
     const user = userEvent.setup()
     const fingerprint = await fingerprintOf(PIXEL)
     shrink.mockResolvedValue(OTHER_PIXEL)
-
-    renderAt(
+    readImage.mockResolvedValue({ text: 'Page two of the enquiry\n3. ZZ-9 Gasket 2 pcs', partial: false })
+    const { repositories } = renderAt(
       '/requests',
       withRequest(stored({ pages: [page(fingerprint ?? '')] })),
     )
-    await user.click(await screen.findByRole('button', { name: /New request/ }))
-    await pick(user, 'the sheet offers a file input')
 
-    // Page two of the same email is a different picture, and refusing it
-    // would be the duplicate check eating the multi-page case.
-    expect(screen.queryByText(/already have/)).toBeNull()
-    expect(screen.getByRole('button', { name: 'Save request' })).toBeEnabled()
+    await dropIn(user)
+
+    await waitFor(async () => {
+      expect(await repositories.requests.list(DEV_COMPANY_ID)).toHaveLength(2)
+    })
   })
 })
 
-describe('Guard 3 — a repeated buyer reference asks instead of duplicating', () => {
-  it('offers both answers and makes nothing until one is chosen', async () => {
+describe('Guard — a repeated buyer reference asks instead of duplicating', () => {
+  it('offers both answers, and writes nothing until one is tapped', async () => {
     const user = userEvent.setup()
+    shrink.mockResolvedValue(OTHER_PIXEL)
+    readImage.mockResolvedValue({ text: RFQ, partial: false })
     const { repositories } = renderAt('/requests', withRequest(stored()))
-    await addByPaste(user)
 
-    // T-4471 is already on REQ-0001. Neither silently blocked nor silently
-    // doubled: the owner is asked, because only they know which it is.
+    await dropIn(user)
+
     expect(await screen.findByText(/REQ-0001 already has reference T-4471/)).toBeInTheDocument()
     expect(await repositories.requests.list(DEV_COMPANY_ID)).toHaveLength(1)
 
     await user.click(screen.getByRole('button', { name: 'Keep as separate' }))
     await waitFor(async () => {
-      expect(await repositories.requests.list(DEV_COMPANY_ID)).toHaveLength(2)
+      const rows = await repositories.requests.list(DEV_COMPANY_ID)
+      expect(rows.map((row) => row.number)).toEqual(['REQ-0001', 'REQ-0002'])
     })
-    const rows = await repositories.requests.list(DEV_COMPANY_ID)
-    expect(rows.map((row) => row.number)).toEqual(['REQ-0001', 'REQ-0002'])
   })
 
-  it('adds the pages to the request the owner points at instead', async () => {
+  it('folds the pages into the named request when that is the answer', async () => {
     const user = userEvent.setup()
+    shrink.mockResolvedValue(OTHER_PIXEL)
+    readImage.mockResolvedValue({ text: RFQ, partial: false })
     const { repositories } = renderAt('/requests', withRequest(stored()))
-    await addByPaste(user)
-    await screen.findByText(/REQ-0001 already has reference T-4471/)
 
+    await dropIn(user)
+    await screen.findByText(/REQ-0001 already has reference T-4471/)
     await user.click(screen.getByRole('button', { name: /Add to REQ-0001/ }))
+
     await waitFor(async () => {
       const rows = await repositories.requests.list(DEV_COMPANY_ID)
-      // Still ONE record, with the second enquiry's lines folded into it.
       expect(rows).toHaveLength(1)
+      expect(rows[0]?.pages).toHaveLength(2)
       expect(rows[0]?.lineItems.length).toBeGreaterThan(1)
     })
   })
 })
 
-describe('Guard 8 — several pages hang on one request', () => {
-  it('keeps both pages and both images', async () => {
+describe('Guard — several pages hang on one request', () => {
+  it('adds another page in one tap, with the same processing', async () => {
     const user = userEvent.setup()
     shrink.mockResolvedValue(OTHER_PIXEL)
+    readImage.mockResolvedValue({ text: 'Page two\n3. ZZ-9 Gasket 2 pcs', partial: false })
     const { repositories } = renderAt('/requests/req_seed', withRequest(stored()))
 
-    await user.click(await screen.findByRole('button', { name: 'Add another page' }))
-    await pick(user, 'the sheet offers a file input')
-    await user.click(screen.getByRole('button', { name: 'Save request' }))
+    await dropIn(user, { from: /Add another page/ })
 
     await waitFor(async () => {
       const saved = await repositories.requests.get(DEV_COMPANY_ID, 'req_seed')
       expect(saved?.pages).toHaveLength(2)
+      // The second page's lines were read too, not just stored as a picture.
+      expect(saved?.lineItems.length).toBeGreaterThan(1)
     })
     const pages = (await repositories.assets.list(DEV_COMPANY_ID)).filter(
       (asset) => asset.kind === 'request_page',
@@ -263,22 +410,18 @@ describe('Guard 8 — several pages hang on one request', () => {
   })
 })
 
-describe('Guard 6 — the badge matches the untreated count', () => {
-  it('counts what is waiting on Home and stops counting once it is answered', async () => {
+describe('Guard — the badge matches the untreated count', () => {
+  it('counts what is waiting on Home', async () => {
     renderAt('/', (state) => {
       withRequest(stored())(state)
       state.requests.push(stored({ id: 'req_two', number: 'REQ-0002', pages: [] }))
     })
-
     const card = await screen.findByLabelText('2 requests')
     expect(within(card).getByText('2')).toBeInTheDocument()
   })
 
-  it('shows no badge at all when every enquiry has been answered', async () => {
+  it('shows no badge once every enquiry has been answered', async () => {
     renderAt('/', (state) => {
-      // A quotation this fixture puts there itself, rather than whichever one
-      // the dev seed happens to carry: the badge's whole claim is that the
-      // number follows the LINK, so the link has to be real.
       state.documents.push({
         id: 'doc_answer',
         companyId: DEV_COMPANY_ID,
@@ -293,21 +436,17 @@ describe('Guard 6 — the badge matches the untreated count', () => {
       })
       withRequest(stored({ quotationId: 'doc_answer' }))(state)
     })
-
-    // The tile is still there; the circle is not. A zero in a badge is a
-    // notification that nothing happened.
     const card = await screen.findByLabelText('Requests')
     expect(within(card).queryByText('0')).toBeNull()
   })
 })
 
-describe('Guard 4 — search finds a part number that only a page says', () => {
-  it('matches text that was never typed into a field', async () => {
+describe('Guard — search finds a part number that only a page says', () => {
+  it('matches the OCR text from the inbox', async () => {
     const user = userEvent.setup()
     renderAt('/requests', withRequest(stored()))
     await screen.findByText('REQ-0001')
 
-    // `32A66-10101` is in the page's OCR and in NO field of the record.
     await user.type(screen.getByRole('searchbox'), '32A66-10101')
     await waitFor(() => expect(screen.getByText('REQ-0001')).toBeInTheDocument())
 
@@ -315,27 +454,33 @@ describe('Guard 4 — search finds a part number that only a page says', () => {
     await user.type(screen.getByRole('searchbox'), 'crankshaft')
     await waitFor(() => expect(screen.queryByText('REQ-0001')).toBeNull())
   })
+
+  it('matches it from Home as well', async () => {
+    const user = userEvent.setup()
+    renderAt('/', withRequest(stored()))
+
+    await user.type(await screen.findByRole('searchbox'), '32A66-10101')
+    await user.click(await screen.findByRole('button', { name: 'REQ-0001' }))
+    expect(await screen.findByRole('heading', { name: 'REQ-0001' })).toBeInTheDocument()
+  })
 })
 
-describe('Guard 9 — all four dates are recorded', () => {
+describe('Guard — all four dates are recorded', () => {
   it('shows when it came in, when it is due, when it changed and when it was answered', async () => {
     const user = userEvent.setup()
     renderAt('/requests', withRequest(stored({ deadlineAt: '2026-12-24' })))
     await user.click(await screen.findByRole('button', { name: /REQ-0001/ }))
 
     await screen.findByRole('heading', { name: 'REQ-0001' })
-    // Assert the ROW, not the label: a heading with nothing under it is the
-    // failure these guards exist to catch.
     const dateOf = (question: string): string | undefined =>
       screen.getByText(question).parentElement?.querySelector('dd')?.textContent ?? undefined
     expect(dateOf('Came in')).toBe('2026-12-20')
     expect(dateOf('Last changed')).toBe('2026-12-20')
-    // Nothing has answered it, so the fourth date is blank rather than wrong.
     expect(dateOf('Quoted')).toBe('—')
     expect(screen.getByLabelText('They need it by')).toHaveValue('2026-12-24')
   })
 
-  it('moves "last changed" when a field is edited', async () => {
+  it('moves "last changed" when a detail is corrected', async () => {
     const user = userEvent.setup()
     const { repositories } = renderAt('/requests/req_seed', withRequest(stored()))
     const field = await screen.findByLabelText('Deliver to')
@@ -350,7 +495,7 @@ describe('Guard 9 — all four dates are recorded', () => {
   })
 })
 
-describe('Guards 5 and 7 — quoting, and what it carries', () => {
+describe('Guard — quoting, and what it carries', () => {
   it('stays untreated until a quotation exists, then carries the lines with no prices', async () => {
     const user = userEvent.setup()
     const { repositories } = renderAt('/requests/req_seed', withRequest(stored()))
@@ -372,22 +517,10 @@ describe('Guards 5 and 7 — quoting, and what it carries', () => {
   })
 
   it('reverts to untreated when that quotation is cancelled', async () => {
-    const quotationId = 'doc_void'
     renderAt('/requests/req_seed', (state) => {
-      withRequest(stored({ quotationId }))(state)
-      /*
-       * `frozenLabels: null`, not absent.
-       *
-       * The first version of this fixture left it out, and the command
-       * palette's index crashed on `frozen.printedTitle` — because
-       * `searchTerms` guards with `!== null` and `undefined` walks straight
-       * through it. The record type requires the field, so the fixture was
-       * modelling a document the app never stores; the lesson is the one in
-       * CLAUDE.md, from the other direction — a fixture that invents a shape
-       * proves nothing about the shapes that exist.
-       */
+      withRequest(stored({ quotationId: 'doc_void' }))(state)
       state.documents.push({
-        id: quotationId,
+        id: 'doc_void',
         companyId: DEV_COMPANY_ID,
         type: 'quotation',
         status: 'void',
@@ -399,13 +532,12 @@ describe('Guards 5 and 7 — quoting, and what it carries', () => {
         totalMinor: 0,
       })
     })
-
     // No toggle put it back: the void quotation stopped being an answer.
     expect(await screen.findByText('Not quoted yet')).toBeInTheDocument()
   })
 })
 
-describe('Guard 10 — deleting a request takes its images with it', () => {
+describe('Guard — deleting a request takes its images with it', () => {
   it('removes the page assets, not only the row', async () => {
     const user = userEvent.setup()
     const { repositories } = renderAt('/requests/req_seed', withRequest(stored()))
@@ -422,33 +554,33 @@ describe('Guard 10 — deleting a request takes its images with it', () => {
   })
 })
 
-describe('Guard 11 — an enquiry survives being reopened', () => {
-  it('is still there after the app is thrown away and rebuilt on the same store', async () => {
+describe('Guard — it survives being thrown away and reopened', () => {
+  it('comes back from the store with everything that was read off the page', async () => {
     const user = userEvent.setup()
+    readImage.mockResolvedValue({ text: RFQ, partial: false })
     const { repositories } = renderAt('/requests')
-    await addByPaste(user)
+    await dropIn(user)
     await screen.findByRole('heading', { name: 'REQ-0001' })
 
-    // A force-quit is the harshest version of this: nothing React held
-    // survives, and the record has to come back from the store alone — which
-    // is what reading the repository directly asks for.
     cleanup()
     const rows = await repositories.requests.list(DEV_COMPANY_ID)
     expect(rows).toHaveLength(1)
     expect(rows[0]?.buyerReference).toBe('T-4471')
     expect(rows[0]?.lineItems).toHaveLength(2)
+    expect(rows[0]?.pages[0]?.text).toContain('32A66-10101')
   })
 })
 
-describe('Guard 12 — none of it touches the network', () => {
-  it('adds and reads an enquiry with fetch torn out', async () => {
+describe('Guard — none of it touches the network', () => {
+  it('drops a picture in with fetch torn out', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
       throw new Error('the enquiry inbox reached for the network')
     })
     try {
       const user = userEvent.setup()
+      readImage.mockResolvedValue({ text: RFQ, partial: false })
       renderAt('/requests')
-      await addByPaste(user)
+      await dropIn(user)
       await screen.findByRole('heading', { name: 'REQ-0001' })
       expect(fetchSpy).not.toHaveBeenCalled()
     } finally {
@@ -457,16 +589,38 @@ describe('Guard 12 — none of it touches the network', () => {
   })
 })
 
-describe('Guard 4, the other half — Home finds an enquiry too', () => {
-  it('matches a part number from the home search box, not only the inbox', async () => {
-    const user = userEvent.setup()
-    renderAt('/', withRequest(stored()))
+describe('Guard — a screenshot shared in from another app', () => {
+  it('becomes a finished request with no tap at all', async () => {
+    readImage.mockResolvedValue({ text: RFQ, partial: false })
+    const { repositories } = renderAt('/requests')
+    await screen.findByText('No enquiries yet')
 
-    // The trader is standing on Home with a part number in their hand. The
-    // inbox having its own box is no help if this one cannot find it.
-    await user.type(await screen.findByRole('searchbox'), '32A66-10101')
-    const hit = await screen.findByRole('button', { name: 'REQ-0001' })
-    await user.click(hit)
+    // What the Android share sheet does: hands the bytes over. Nobody taps
+    // anything in the app — this is the whole of the main path.
+    queueShared(PIXEL)
+
     expect(await screen.findByRole('heading', { name: 'REQ-0001' })).toBeInTheDocument()
+    const saved = (await repositories.requests.list(DEV_COMPANY_ID))[0]
+    expect(saved?.buyerReference).toBe('T-4471')
+    expect(saved?.pages).toHaveLength(1)
+  })
+
+  it('takes one shared while the inbox is already open', async () => {
+    readImage.mockResolvedValue({ text: RFQ, partial: false })
+    const { repositories } = renderAt('/requests')
+    await screen.findByText('No enquiries yet')
+
+    queueShared(PIXEL)
+    await screen.findByRole('heading', { name: 'REQ-0001' })
+    // A route you are already on remounts nothing, so the second share is
+    // taken because arrivals are announced, not merely parked.
+    readImage.mockResolvedValue({ text: 'Tender no. T-9000\n1. ZZ-9 Gasket 2 pcs', partial: false })
+    shrink.mockResolvedValue(OTHER_PIXEL)
+    queueShared(OTHER_PIXEL)
+
+    await waitFor(async () => {
+      const rows = await repositories.requests.list(DEV_COMPANY_ID)
+      expect(rows.map((row) => row.number)).toEqual(['REQ-0001', 'REQ-0002'])
+    })
   })
 })

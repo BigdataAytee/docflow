@@ -110,7 +110,7 @@ export function RequestDetail({
         <button
           type="button"
           onClick={() => onOpenQuotation(live.id)}
-          className="raised tap-scale mt-3 w-full rounded-xl bg-surface p-3 text-left text-sm"
+          className="raised tap-scale mt-3 w-full rounded-xl bg-surface p-3 text-start text-sm"
         >
           {/*
             A DRAFT HAS NO REFERENCE, and the walk printed what happens when
@@ -267,7 +267,11 @@ export function RequestDetail({
 
       {zoomed !== null && (
         <div
-          className="fixed inset-0 z-50 grid place-items-center bg-black/80 p-4"
+          // A TOKEN, not a literal: a hardcoded black cannot follow the theme,
+          // and §F's sweep refuses one anywhere in the UI. (It reads the file
+          // as text, so naming the old class here would trip it too — the
+          // same "a mention reads as a use" trap CLAUDE.md records.)
+          className="fixed inset-0 z-50 grid place-items-center bg-navy/45 p-4"
           role="dialog"
           aria-label={strings.requests.pages}
           onClick={() => setZoomed(null)}

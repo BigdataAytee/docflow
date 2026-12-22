@@ -118,6 +118,19 @@ export interface TextRecognitionPort {
    * not worth making twice.
    */
   read(options: { readonly source: 'camera' | 'gallery' }): Promise<Captured>
+  /**
+   * Reads text out of an image the APP already holds.
+   *
+   * `read` above picks the picture itself and hands back words alone, which
+   * is right for a line item: the photograph was only ever a way of typing.
+   * The enquiry inbox KEEPS the picture — it is a page of the record, and
+   * the thing a person will zoom into when the reader got a digit wrong — so
+   * it picks the image, stores it, and asks for the words separately.
+   *
+   * Optional, because a browser has no engine at all and saying so is the
+   * port's job rather than a stub's.
+   */
+  readImage?(options: { readonly dataUrl: string }): Promise<Captured>
 }
 
 export interface CapturePorts {

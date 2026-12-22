@@ -219,7 +219,7 @@ export function RequestList({
                     <button
                       type="button"
                       onClick={() => onOpen(request)}
-                      className="raised tap-scale flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-surface p-3 text-left"
+                      className="raised tap-scale flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-surface p-3 text-start"
                     >
                       <span className="font-semibold tabular-nums">{request.number}</span>
                       <StatusBadge

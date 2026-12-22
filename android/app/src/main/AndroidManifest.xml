@@ -43,6 +43,25 @@
             </intent-filter>
 
             <!--
+              SHARING A SCREENSHOT INTO DOCFLOW (the enquiry inbox).
+
+              The main way an enquiry arrives: screenshot the customer's
+              email, Share, DocFlow. `singleTask` above means a second share
+              reaches `onNewIntent` rather than starting a new activity, which
+              is what keeps page two attached to the same running app.
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+
+            <!--
               Where an emailed auth link comes back to.
 
               Without this the app cannot be opened by a link at all, so a

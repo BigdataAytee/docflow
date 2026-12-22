@@ -621,13 +621,16 @@ export interface UiStrings {
     readonly readOff: string
     readonly quantityLine: string
     readonly addTitle: string
+    readonly addHint: string
+    readonly clipboardEmpty: string
+    readonly duplicateTitle: string
+    readonly whoTitle: string
+    readonly whoLater: string
     readonly addFromPhoto: string
     readonly addFromCamera: string
     readonly addPasted: string
-    readonly pasteHint: string
     readonly reading: string
     readonly readNothing: string
-    readonly save: string
     readonly saved: string
     readonly sameImage: string
     readonly sameReference: string
@@ -1842,13 +1845,16 @@ const EN: UiStrings = {
     quantityLine: '{quantity} × {description}',
     /* Adding one. */
     addTitle: 'New request',
+    addHint: 'Pick the screenshot. Everything else is read off it.',
+    clipboardEmpty: 'Nothing on the clipboard to add.',
+    duplicateTitle: 'You may already have this',
+    whoTitle: 'Who is this from?',
+    whoLater: 'Leave it blank for now',
     addFromPhoto: 'Add a screenshot',
     addFromCamera: 'Take a photo',
-    addPasted: 'Paste the text',
-    pasteHint: 'Paste a customer’s email or message. Nothing leaves this phone.',
+    addPasted: 'Paste',
     reading: 'Reading the page…',
     readNothing: 'Nothing could be read off that picture. It is still saved as a page — you can type the details in.',
-    save: 'Save request',
     saved: 'Saved as {number}',
     /* The duplicate checks. */
     sameImage: 'You already have {number} for this screenshot.',

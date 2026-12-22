@@ -286,6 +286,57 @@ public class CapturePlugin extends Plugin {
         openPicker(call, call.getString("source", "camera"));
     }
 
+    /**
+     * Screenshots shared into DocFlow since the last time this was asked.
+     *
+     * Handed over once and then forgotten, so a reload cannot make two
+     * records out of one share. Empty is the ordinary answer.
+     */
+    @PluginMethod
+    public void takeShared(PluginCall call) {
+        java.util.List<String> images = SharedImages.take();
+        com.getcapacitor.JSArray array = new com.getcapacitor.JSArray();
+        for (String image : images) array.put(image);
+        JSObject out = new JSObject();
+        out.put("images", array);
+        call.resolve(out);
+    }
+
+    /**
+     * Reads text out of an image the APP already holds.
+     *
+     * The enquiry inbox picks the screenshot itself — it has to, because it
+     * keeps the picture as a page of the record — so it cannot use the
+     * picker above, which hands back text and throws the image away. Same
+     * bundled Latin model, same on-device promise: nothing is fetched and
+     * nothing is sent.
+     */
+    @PluginMethod
+    public void readImage(PluginCall call) {
+        String dataUrl = call.getString("dataUrl", "");
+        if (dataUrl == null || dataUrl.isEmpty()) {
+            call.reject("nothing_captured");
+            return;
+        }
+
+        int comma = dataUrl.indexOf(',');
+        String payload = comma == -1 ? dataUrl : dataUrl.substring(comma + 1);
+        android.graphics.Bitmap bitmap;
+        try {
+            byte[] bytes = android.util.Base64.decode(payload, android.util.Base64.DEFAULT);
+            bitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+        } catch (Exception failure) {
+            call.reject("engine_failed");
+            return;
+        }
+        if (bitmap == null) {
+            call.reject("nothing_captured");
+            return;
+        }
+
+        recognise(call, InputImage.fromBitmap(bitmap, 0));
+    }
+
     private void openPicker(PluginCall call, String source) {
         Intent intent;
         if ("camera".equals(source)) {
@@ -324,7 +375,11 @@ public class CapturePlugin extends Plugin {
             return;
         }
 
-        // The bundled Latin model. Nothing is fetched and nothing is sent.
+        recognise(call, image);
+    }
+
+    /** The bundled Latin model. Nothing is fetched and nothing is sent. */
+    private void recognise(PluginCall call, InputImage image) {
         TextRecognizer reader = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
         reader.process(image)
             .addOnSuccessListener(text -> {

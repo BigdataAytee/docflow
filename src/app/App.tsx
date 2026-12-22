@@ -49,6 +49,7 @@ import { ListScreen } from './screens/ListScreen'
 import { BuilderScreen, NewDocumentScreen } from './screens/BuilderScreen'
 import { DocumentScreen } from './screens/DocumentScreen'
 import { ContactScreen, CustomersScreen, StatementScreen } from './screens/CustomersScreen'
+import { SharedWatcher } from './SharedWatcher'
 import { RequestScreen, RequestsScreen } from './screens/RequestsScreen'
 import { AnalyticsScreen } from './screens/AnalyticsScreen'
 import { SettingsIndexScreen, SettingsPanelScreen } from './screens/SettingsScreen'
@@ -310,7 +311,14 @@ function FirstRunGate({ children }: { children: ReactNode }) {
 
 export function AppRoutes() {
   return (
-    <Routes>
+    <>
+      {/*
+        A screenshot shared into DocFlow lands wherever somebody happens to be
+        standing, so the listener sits beside the routes rather than on one of
+        them. It renders nothing and moves anybody only when one arrived.
+      */}
+      <SharedWatcher />
+      <Routes>
       {/* The builder and the welcome page are full-screen: no tab bar under a
           five-step flow, which §G gives its own ✕ and footer. */}
       <Route path="/welcome" element={<WelcomeScreen />} />
@@ -362,7 +370,8 @@ export function AppRoutes() {
         <Route path="/settings/:panel" element={<SettingsPanelScreen />} />
         <Route path="*" element={<NotFound />} />
       </Route>
-    </Routes>
+      </Routes>
+    </>
   )
 }
 
