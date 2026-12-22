@@ -94,10 +94,13 @@ AFTER the money was typed leaves the field reading more than the sale. It
 bills nothing and says so, and the figure on screen is the one its owner
 typed. Decision 280.
 
-**Also seen, not fixed:** on Review, a short-paid cash sale labels its totals
-row "Received ₦100,000.00" while the headline says RECEIVED ₦60,000.00. The
-issued page says "Invoice total" there, because by then the invoice exists —
-the preview has no invoice to name yet. No figure is wrong; the label is.
+**Also seen, and since fixed (`dd52b18`):** on Review, a short-paid cash sale
+labelled its totals row "Received ₦100,000.00" while the headline said
+RECEIVED ₦60,000.00. The issued page says "Invoice total" there, because both
+figures freeze onto the record at issue and the preview had neither.
+`cashSaleSplit` knows them from the draft, so the preview now carries what the
+save will freeze — the issued page minus the invoice reference, which is the
+one thing that does not exist yet.
 
 ### Newly open, found while reconciling
 
