@@ -34,6 +34,13 @@ export interface DetailsStepProps {
   readonly enabledPaymentMethodCount: number
   /** §G's customer card: the list to search, and what the balance chip needs. */
   readonly customers: readonly Customer[]
+  /**
+   * A name §N heard that nobody in the book answers to (§G step 1).
+   *
+   * The picker opens holding it, so the near matches are listed and
+   * "+ Add <name>" is one tap. Nothing is written until that tap.
+   */
+  readonly heardCustomerName?: string
   readonly invoices: readonly BilledInvoice[]
   readonly payments: readonly Payment[]
   readonly onChange: (patch: Partial<DocumentDraft>) => void
@@ -163,6 +170,7 @@ export function DetailsStep({
   reference,
   enabledPaymentMethodCount,
   customers,
+  heardCustomerName,
   invoices,
   payments,
   onChange,
@@ -378,6 +386,7 @@ export function DetailsStep({
         <CustomerPicker
           customers={customers}
           {...(draft.customerId === undefined ? {} : { selectedId: draft.customerId })}
+          {...(heardCustomerName === undefined ? {} : { suggestedName: heardCustomerName })}
           invoices={invoices}
           payments={payments}
           onSelect={(id) => onChange({ customerId: id })}

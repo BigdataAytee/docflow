@@ -15,8 +15,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import { App } from './App'
+import { MemoryRouter } from 'react-router-dom'
+
+import { App, AppRoutes } from './App'
+import { CompanyProvider } from './context'
+import { AppDataProvider } from './store'
 import { devState, DEV_COMPANY_ID } from './seed'
+import { regionProfile } from '../features/settings/region'
 import { createMemoryRepositories, type MemoryState } from '../data/repositories'
 import { money } from '../domain/money/money'
 import { effectivePayments, invoiceOutstanding } from '../domain/payments/ledger'
@@ -4090,6 +4095,48 @@ describe('A photo on a line item (§E, §G step 2)', () => {
   })
 
   /**
+   * THE WEB APP'S GALLERY, END TO END (§N).
+   *
+   * §N's Scan paragraph keeps "a gallery/file entry point" in the web app and
+   * "Gallery/manual" on the ladder's Tier C, and the sheet-level tests cover
+   * what that screen offers and refuses. This is the half they cannot reach:
+   * that the chosen picture becomes a STORED ASSET and the line points at it.
+   *
+   * A browser is what jsdom is, so this is the ordinary path here — the same
+   * `capturePorts()` a visitor gets, refusing for the same reason.
+   */
+  it('carries a picture chosen in a browser onto the line that was typed', async () => {
+    const user = userEvent.setup()
+    const toDataURL = stubShrink()
+    const state = renderAt('/')
+
+    await user.click(await screen.findByRole('button', { name: /Photograph a document/ }))
+    await user.click(await screen.findByRole('button', { name: /Choose a picture/ }))
+    await user.upload(document.querySelector('input[type="file"]')!, shot())
+
+    /* The picture is there to be read from, and the words are typed beside it. */
+    await screen.findByRole('img', { name: /picture you chose/i })
+    const described = (await screen.findAllByLabelText(/Description|Item/i))[0]
+    await user.type(described!, '12 bundles of roofing sheets')
+    await user.click(screen.getByRole('button', { name: /Create the draft/ }))
+
+    const stored = () => state.assets.find((asset) => asset.kind === 'item_photo')
+    await waitFor(() => expect(stored(), 'the picture was never written').toBeDefined())
+
+    const typed = () =>
+      state.documents.find(
+        (row) => row.lineItems[0]?.description === '12 bundles of roofing sheets',
+      )
+    await waitFor(() => expect(typed(), 'the typed line never reached a draft').toBeDefined())
+    expect(
+      typed()?.lineItems[0]?.imageAssetId,
+      'the line reached the draft without the picture',
+    ).toBe(stored()?.id)
+    /* Shrunk to what a line item stores, like every other picture (§M). */
+    expect(toDataURL).toHaveBeenCalledWith('image/jpeg', 0.7)
+  })
+
+  /**
    * A ROW WITH NO PHOTO MUST LOOK FINISHED. Most traders will not attach one
    * most of the time, and Rule #1's "ignoring it costs nothing" is about what
    * the screen looks like as much as what it asks for — so the control is a
@@ -4113,6 +4160,112 @@ describe('A photo on a line item (§E, §G step 2)', () => {
     await openItems(user)
     await screen.findByText('Roofing sheets')
     expect(screen.queryByRole('button', { name: /Add a photo to/ })).toBeNull()
+  })
+})
+
+/**
+ * THE NAME SOMEBODY SAID, ON THE DOCUMENT THEY SAID IT FOR (§N, §G step 1).
+ *
+ * `capturedCustomerName` was written into route state by Home and read by
+ * nobody: speaking "Invoice for Okoro, 20 bags of cement at 5,000 each"
+ * produced a draft with the right lines and no customer, under a review
+ * screen whose placeholder promises "choose one in the next step".
+ *
+ * It arrives as ROUTE STATE here rather than through the capture sheet,
+ * because a browser has no speech port — `capturePorts()` refuses with
+ * `not_native`, which is §N working, and is why no test in this file could
+ * walk the spoken path. What is driven is the handover itself: exactly
+ * what `HomeScreen` passes, and everything downstream of it.
+ */
+describe('The customer a capture heard (§N, §G step 1)', () => {
+  const HEARD_LINES = [
+    { description: 'bags of cement', quantityMilli: 20_000, unitPriceMinor: 500_000 },
+  ]
+
+  const arriveAtNew = (
+    state: Record<string, unknown>,
+    over?: (seed: MemoryState) => void,
+  ) => {
+    const { state: seed, repositories } = seeded(over ?? (() => undefined))
+    render(
+      <CompanyProvider
+        companyId={DEV_COMPANY_ID}
+        repositories={repositories}
+        profile={regionProfile('NG')}
+      >
+        <AppDataProvider>
+          <MemoryRouter initialEntries={[{ pathname: '/new/invoice', state }]}>
+            <AppRoutes />
+          </MemoryRouter>
+        </AppDataProvider>
+      </CompanyProvider>,
+    )
+    return seed
+  }
+
+  const drafted = (seed: MemoryState) =>
+    seed.documents.find((row) => row.lineItems.length > 0)
+
+  it('puts a customer the book already holds onto the draft', async () => {
+    const seed = arriveAtNew(
+      { capturedItems: HEARD_LINES, capturedCustomerName: 'Ade Stores' },
+      (state) => {
+        state.customers.push(customer('cus_1', 'Ade Stores'))
+      },
+    )
+
+    await waitFor(() =>
+      expect(drafted(seed)?.customerId, 'the heard name never reached the draft').toBe('cus_1'),
+    )
+  })
+
+  /** Said out loud and written down are not the same shape. */
+  it('matches past the spacing and the capitals', async () => {
+    const seed = arriveAtNew(
+      { capturedItems: HEARD_LINES, capturedCustomerName: '  ade stores ' },
+      (state) => {
+        state.customers.push(customer('cus_1', 'Ade Stores'))
+      },
+    )
+
+    await waitFor(() => expect(drafted(seed)?.customerId).toBe('cus_1'))
+  })
+
+  /**
+   * AND NEVER THE NEARLY-RIGHT ONE. A loose match does not leave a field
+   * blank, it puts the WRONG customer on an invoice behind a name that
+   * looks right — "Ade" is not "Ade Stores", and a book holding "Ade
+   * Motors" too makes the guess a coin toss nobody asked for.
+   */
+  it('will not bill a near match', async () => {
+    const seed = arriveAtNew(
+      { capturedItems: HEARD_LINES, capturedCustomerName: 'Ade' },
+      (state) => {
+        state.customers.push(customer('cus_1', 'Ade Stores'))
+      },
+    )
+
+    await waitFor(() => expect(drafted(seed)).toBeDefined())
+    expect(drafted(seed)?.customerId, 'a near match was billed').toBeUndefined()
+  })
+
+  /**
+   * A NAME NOBODY ANSWERS TO IS OFFERED, NOT WRITTEN.
+   *
+   * §N: nothing "updates a customer without confirmation" — so a mis-heard
+   * name must leave no record behind. What it leaves is the picker holding
+   * it, which lists the near matches and offers "+ Add" in one tap, which
+   * is the card's own rule about never retyping what the app understood.
+   */
+  it('offers to add a name the book does not hold, and writes nobody', async () => {
+    const seed = arriveAtNew({ capturedItems: HEARD_LINES, capturedCustomerName: 'Okoro' })
+
+    expect(
+      await screen.findByRole('button', { name: /Add "Okoro"/ }),
+      'the heard name was dropped instead of offered',
+    ).toBeInTheDocument()
+    expect(seed.customers, 'a customer was created from a dictation').toHaveLength(0)
+    expect(drafted(seed)?.customerId).toBeUndefined()
   })
 })
 

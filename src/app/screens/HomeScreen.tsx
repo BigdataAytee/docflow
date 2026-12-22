@@ -308,6 +308,19 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
                 ...(result.customerName === undefined
                   ? {}
                   : { capturedCustomerName: result.customerName }),
+                /*
+                 * A PICTURE NOTHING COULD READ, carried rather than dropped
+                 * (§N).
+                 *
+                 * The gallery entry point only earns its place if the picture
+                 * survives the trip: a chooser that shows a file and then
+                 * forgets it is the dead control §N keeps out, with an extra
+                 * tap on top. It lands on the draft's first line, where the
+                 * words get typed beside it.
+                 */
+                ...(result.photoDataUrl === undefined
+                  ? {}
+                  : { capturedPhotoDataUrl: result.photoDataUrl }),
               },
             })
           }}

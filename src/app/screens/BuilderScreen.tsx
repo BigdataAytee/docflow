@@ -115,7 +115,7 @@ const isDocumentType = (value: string | undefined): value is DocumentType =>
 /** `/new/:type` — makes the draft once, then hands over to `/edit/:id`. */
 export function NewDocumentScreen() {
   const { type } = useParams<{ type: string }>()
-  const { company, actions } = useAppData()
+  const { company, customers, actions } = useAppData()
   const navigate = useNavigate()
   const started = useRef(false)
   /*
@@ -138,6 +138,17 @@ export function NewDocumentScreen() {
       unit?: string
     }[]
     capturedCustomerName?: string
+    /**
+     * A picture nothing could read, on its way to the line it belongs to
+     * (§N, §G step 2).
+     *
+     * §N keeps a gallery wherever recognition is absent — the web app and the
+     * ladder's Tier C both — and the picture only earns that entry point if
+     * it survives the trip. It arrives already shrunk to what a line item
+     * stores; what is left to do here is write the asset and point the line
+     * at it.
+     */
+    capturedPhotoDataUrl?: string
   } | null
 
   // §G: a receipt is evidence of a payment, so starting one records the
@@ -148,6 +159,36 @@ export function NewDocumentScreen() {
     if (started.current || needsPaymentFirst || !isDocumentType(type) || company === null) return
     started.current = true
     const lines = captured?.capturedItems ?? []
+    const picture = captured?.capturedPhotoDataUrl
+    /*
+     * THE NAME THAT WAS HEARD, matched against the book (§N, §G step 1).
+     *
+     * EXACT, after trimming and case — never a near match. §N's "missing
+     * fields stay blank" is about not guessing, and a loose match here would
+     * not leave a field blank, it would put the WRONG customer on an invoice
+     * and sit behind a name that looks right. "Ade" matching "Ade Stores" is
+     * convenient until the book also holds "Ade Motors".
+     *
+     * A MATCH IS WRITTEN WITH THE LINES AND NOWHERE ELSE, because a name
+     * without lines cannot arrive: the review screen's confirm is disabled
+     * until a line has a description, and the only other way out of that
+     * sheet is "Continue manually", which carries nothing. A branch for it
+     * would be a branch nothing can reach.
+     *
+     * Anything that does not match is carried to the builder instead, where
+     * the picker opens holding it: substring search finds the near ones and
+     * "+ Add <name>" makes the new one in a tap. Nothing is written to the
+     * customer book on the way — §N: nothing "updates a customer without
+     * confirmation", and a mis-heard name must not leave a record behind.
+     */
+    const heard = captured?.capturedCustomerName?.trim()
+    const sameName = (name: string) =>
+      name.trim().toLocaleLowerCase() === (heard ?? '').toLocaleLowerCase()
+    const known =
+      heard === undefined || heard === ''
+        ? undefined
+        : customers.find((row) => sameName(row.name))
+    const unmatched = known === undefined && heard !== undefined && heard !== '' ? heard : undefined
     void actions
       .createDraft(type, company.currency, company.defaultSignatureAssetId ?? undefined)
       .then(async (created) => {
@@ -164,7 +205,24 @@ export function NewDocumentScreen() {
          * every other path (Rule #3).
          */
         if (lines.length > 0) {
+          /*
+           * THE ASSET IS WRITTEN FIRST, and only the id it comes back with
+           * reaches the line — the same order as the signature pad and the
+           * per-line camera (§P). A line pointing at an asset the repository
+           * never accepted prints a broken thumbnail on a document that
+           * claims to show the goods.
+           *
+           * It goes on the FIRST line because that is the line somebody typed
+           * from it: the review screen offers one line under the picture, so
+           * the picture and the words it produced stay together.
+           */
+          const photoAssetId =
+            picture === undefined
+              ? undefined
+              : (await actions.storeAsset('item_photo', picture)).id
+
           await actions.updateDraft(created.id, {
+            ...(known === undefined ? {} : { customerId: known.id }),
             lineItems: lines.map((line, index) => ({
               id: `line_heard_${index}`,
               description: line.description,
@@ -173,6 +231,9 @@ export function NewDocumentScreen() {
                 ? {}
                 : { unitPriceMinor: line.unitPriceMinor }),
               ...(line.unit === undefined ? {} : { unit: line.unit }),
+              ...(index === 0 && photoAssetId !== undefined
+                ? { imageAssetId: photoAssetId }
+                : {}),
               taxable: true,
             })),
           })
@@ -184,9 +245,22 @@ export function NewDocumentScreen() {
         // invoice" rather than the draft's reference. It is a fact about how
         // somebody ARRIVED, which no record field can carry: a draft opened
         // from the list tomorrow is the same row, and is not new.
-        navigate(editDocumentPath(created.id), { replace: true, state: { created: true } })
+        navigate(editDocumentPath(created.id), {
+          replace: true,
+          state: {
+            created: true,
+            /*
+             * The heard name nobody in the book answers to, handed to the
+             * step that can do something about it. It is a fact about how
+             * somebody ARRIVED, like `created` — not a field on the record,
+             * because the draft has no name field: a document points at a
+             * CUSTOMER, and there is not one yet.
+             */
+            ...(unmatched === undefined ? {} : { heardCustomerName: unmatched }),
+          },
+        })
       })
-  }, [type, needsPaymentFirst, company, actions, navigate, captured])
+  }, [type, needsPaymentFirst, company, customers, actions, navigate, captured])
 
   if (!isDocumentType(type)) return <Navigate to={HOME} replace />
   if (needsPaymentFirst) return <NewReceiptFlow />
@@ -1082,6 +1156,16 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
   const { id } = useParams<{ id: string }>()
   const location = useLocation()
   const justCreated = (location.state as { created?: boolean } | null)?.created === true
+  /*
+   * A NAME SOMEBODY SAID THAT THE BOOK DOES NOT HOLD (§N, §G step 1).
+   *
+   * `NewDocumentScreen` matched what was heard against the customers and
+   * found nobody; rather than drop it — which is what happened until now,
+   * leaving somebody to retype a name the app had already understood — it
+   * rides here and the picker opens holding it.
+   */
+  const heardCustomerName = (location.state as { heardCustomerName?: string } | null)
+    ?.heardCustomerName
   const { profile, strings } = useCompany()
   const { company, customers, documents, payments, assets, loading, actions } = useAppData()
   const navigate = useNavigate()
@@ -1792,6 +1876,7 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
         problems={problems}
         composable={composable}
         composeOptions={composeOptions}
+        {...(heardCustomerName === undefined ? {} : { heardCustomerName })}
         onChange={(patch) => setState((latest) => (latest === null ? latest : edit(latest, patch)))}
         onAddCustomer={(fresh) => {
           // One write path: the store creates it and reloads, and the draft

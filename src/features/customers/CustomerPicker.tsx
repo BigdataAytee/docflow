@@ -38,6 +38,22 @@ export interface CustomerPickerProps {
   readonly payments: readonly Payment[]
   readonly onSelect: (id: string) => void
   readonly onAdd: (customer: NewCustomer) => void
+  /**
+   * A name that arrived with the document rather than from this card (§N).
+   *
+   * Speaking or photographing an order can produce a customer's name that
+   * matches nobody in the book. Dropping it costs the one thing this card's
+   * own "+ Add… carries whatever was typed" rule exists to protect: somebody
+   * retyping a name the app already understood is the moment they put the
+   * phone down. So the card opens with the name in its search, which lists
+   * the near matches and offers "+ Add <name>".
+   *
+   * IT IS A SUGGESTION AND NOTHING ELSE. No customer is created, nobody is
+   * selected, and §N's "nothing updates a customer without confirmation"
+   * holds: a mis-heard name leaves no record behind, only a box somebody can
+   * clear.
+   */
+  readonly suggestedName?: string
   /** Delivery documents carry no money, so no balance chip appears (§G, §I). */
   readonly showBalance?: boolean
 }
@@ -49,12 +65,21 @@ export function CustomerPicker({
   payments,
   onSelect,
   onAdd,
+  suggestedName,
   showBalance = true,
 }: CustomerPickerProps) {
   const { strings } = useCompany()
 
-  const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState('')
+  /*
+   * ONLY WITH NOBODY CHOSEN, and only as the starting state.
+   *
+   * A document that already points at a customer is not asking the question,
+   * and once this card has been used its own state is the truth — the
+   * initialiser runs once, so clearing the box keeps it clear.
+   */
+  const suggested = selectedId === undefined ? (suggestedName?.trim() ?? '') : ''
+  const [open, setOpen] = useState(suggested !== '')
+  const [query, setQuery] = useState(suggested)
   const [adding, setAdding] = useState(false)
 
   const selected = customers.find((row) => row.id === selectedId)

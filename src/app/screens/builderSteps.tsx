@@ -46,6 +46,8 @@ export interface StepBodyProps {
   readonly composable: ComposableDocument
   readonly composeOptions: Omit<ComposeOptions, 'profile'>
   readonly customers: readonly Customer[]
+  /** A name §N heard that nobody in the book answers to (§G step 1). */
+  readonly heardCustomerName?: string
   readonly invoices: readonly BilledInvoice[]
   readonly payments: readonly Payment[]
   readonly onChange: (patch: Partial<DocumentDraft>) => void
@@ -95,6 +97,9 @@ export function StepBody(props: StepBodyProps) {
            */
           enabledPaymentMethodCount={props.paymentMethodCount}
           customers={props.customers}
+          {...(props.heardCustomerName === undefined
+            ? {}
+            : { heardCustomerName: props.heardCustomerName })}
           invoices={props.invoices}
           payments={props.payments}
           onChange={props.onChange}

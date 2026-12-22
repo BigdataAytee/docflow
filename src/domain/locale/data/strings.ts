@@ -838,6 +838,20 @@ export interface UiStrings {
     readonly continueManually: string
     readonly tryAgain: string
     /**
+     * The line beside the picture chooser, where reading one is not possible.
+     *
+     * §N keeps the gallery wherever recognition is absent — Tier C's Scan
+     * column reads "Gallery/manual", and "the web app keeps a gallery/file
+     * entry point". So this says what choosing a picture DOES when nothing
+     * can read it: it comes along, and the words are typed beside it. It
+     * never implies the picture will be read.
+     */
+    readonly pictureKept: string
+    /** The hint over an empty line, under a picture nothing could read. */
+    readonly typeFromPicture: string
+    /** What a reader says about the picture itself. */
+    readonly pictureAlt: string
+    /**
      * Why it could not run, per refusal code.
      *
      * `notOnDevice` is the one §N exists for and it is deliberately blunt:
@@ -2018,6 +2032,10 @@ const EN: UiStrings = {
     confirm: 'Create the draft',
     continueManually: 'Continue manually',
     tryAgain: 'Try again',
+    pictureKept:
+      'The picture can still come with you — choose it and it lands on the draft, where you type what it says beside it.',
+    typeFromPicture: 'Nothing here can read a picture, so type what it says. It stays on the line.',
+    pictureAlt: 'The picture you chose',
     why: {
       not_native: 'This works on the phone app, not in a browser.',
       no_permission: 'Permission was declined. You can turn it on in your phone settings, or type it instead.',

@@ -34,11 +34,14 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import { useCompany } from '../../app/context'
 import type { DocumentType } from '../../domain/documents/types'
+import { format } from '../../domain/locale/data/strings'
 import { type ExtractedItem, extract } from '../ai/extract'
 import { type ReviewState, confirm, reviewOf } from '../ai/review'
+import { ACCEPTED, PhotoError, shrinkItemPhoto } from '../photos/resize'
 import { type CapturePorts, CaptureError, type CaptureRefusal } from './port'
 import { Icon, useFocusOnOpen } from '../../ui'
 
@@ -58,12 +61,53 @@ export interface CaptureSheetProps {
     readonly type?: DocumentType
     readonly customerName?: string
     readonly items: readonly ExtractedItem[]
+    /**
+     * A picture nothing could read, chosen anyway (§N).
+     *
+     * Already shrunk to what a line item stores, so the caller has an asset
+     * to write and not a phone-sized original. It arrives WITH the line
+     * somebody typed beside it, and belongs to that line.
+     */
+    readonly photoDataUrl?: string
   }) => void
 }
 
+/**
+ * The scan refusals §N answers with a GALLERY rather than a dead end.
+ *
+ * All three say the same thing — nothing here can read a picture: a browser
+ * (`not_native`), a phone with no OCR installed (`no_engine`, the ladder's
+ * Tier C), and a phone that could only read it by sending it away
+ * (`not_on_device`). §N gives all three one answer: Tier C's Scan column is
+ * "Gallery/manual", and "the web app keeps a gallery/file entry point ...
+ * where unavailable, manual entry remains and the limitation is stated".
+ *
+ * A DECLINED CAMERA is deliberately not here. That is the person's own
+ * answer rather than the device's, and §N's words for it already say where
+ * to change their mind.
+ */
+const PICTURE_STILL_OFFERED: readonly CaptureRefusal[] = [
+  'not_native',
+  'no_engine',
+  'not_on_device',
+]
+
 type Phase =
   | { readonly at: 'working' }
-  | { readonly at: 'review'; readonly state: ReviewState; readonly partial: boolean }
+  | {
+      readonly at: 'review'
+      readonly state: ReviewState
+      readonly partial: boolean
+      /**
+       * The chosen picture, when a picture is what was captured (§N).
+       *
+       * It takes the place of the verbatim text on this screen, because it
+       * IS what came in: §N's "source image beside the editable result".
+       */
+      readonly picture?: string
+    }
+  /** Nothing can read a picture here, so one can still be CHOSEN (§N). */
+  | { readonly at: 'pick'; readonly why: CaptureRefusal }
   | { readonly at: 'refused'; readonly why: CaptureRefusal }
 
 export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: CaptureSheetProps) {
@@ -88,14 +132,38 @@ export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: Ca
    * results then arrive against a call nobody is waiting on.
    */
   const started = useRef(false)
+  /** The §N picker's hidden input, clicked by the visible button. */
+  const file = useRef<HTMLInputElement | null>(null)
+  /** A picture that could not be read AS A FILE — not a refusal, a bad file. */
+  const [problem, setProblem] = useState<string | null>(null)
+  const [storing, setStoring] = useState(false)
 
   useEffect(() => {
     if (started.current) return
     started.current = true
 
-    const run = kind === 'speak'
-      ? ports.speech.listen({ locale: profile.locale })
-      : ports.text.read({ source: 'camera' })
+    /*
+     * AVAILABILITY IS ASKED, not assumed — which is what the port said all
+     * along and nothing did.
+     *
+     * `port.ts` documents `availability()` as "asked before the button is
+     * offered, so a phone that cannot do this shows a plain explanation
+     * instead of a control that fails when pressed". It was declared on both
+     * ports, implemented on both sides, and called by nothing but the test
+     * fixtures — the shape CLAUDE.md warns the declared-field sweep cannot
+     * see, because a fixture implementing a method makes it read as used.
+     *
+     * Asking it first is also the only way a browser reaches the picture
+     * chooser WITHOUT first starting a read it cannot finish.
+     */
+    const run = (kind === 'speak' ? ports.speech : ports.text)
+      .availability()
+      .then((availability) => {
+        if (!availability.ok) throw new CaptureError(availability.why)
+        return kind === 'speak'
+          ? ports.speech.listen({ locale: profile.locale })
+          : ports.text.read({ source: 'camera' })
+      })
 
     void run
       .then((captured) => {
@@ -109,6 +177,18 @@ export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: Ca
         /* Backing out is not a failure and is never reported as one. */
         if (why === 'cancelled') {
           onClose()
+          return
+        }
+        /*
+         * A picture that cannot be READ can still be CHOSEN (§N).
+         *
+         * The limitation is stated on that screen rather than swallowed, and
+         * typing stays the way on — "where unavailable, manual entry remains
+         * and the limitation is stated". Speaking has no equivalent: there is
+         * no file somebody already has that stands in for a recording.
+         */
+        if (kind === 'scan' && PICTURE_STILL_OFFERED.includes(why)) {
+          setPhase({ at: 'pick', why })
           return
         }
         setPhase({ at: 'refused', why })
@@ -148,9 +228,83 @@ export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: Ca
       }),
     )
 
+  /**
+   * A chosen picture, on its way to the draft (§N).
+   *
+   * SHRUNK HERE, with the same function the Items step uses, so what leaves
+   * this sheet is exactly what a line item stores — 640px at quality 0.7,
+   * inside `ITEM_PHOTO_BUDGET`. A phone-sized original would be a several-
+   * megabyte asset on a document that goes out over metered data, and the
+   * picture is a reference to type from, not an archive.
+   *
+   * IT LANDS ON THE REVIEW SCREEN, not straight on a draft — and that is the
+   * whole reason this is worth building. A line item's description is NOT
+   * editable in the Items step once the line exists: it is drawn as text
+   * beside the photo and the delete button. A picture handed to the builder
+   * on a nameless line would therefore be a row nobody could name, and the
+   * only way out of it would be to delete the line and lose the picture.
+   *
+   * So the words are typed HERE, beside the picture, on the screen that
+   * already edits descriptions, quantities and prices — and the line reaches
+   * the draft named, with the picture on it.
+   */
+  const chose = (picked: File | undefined) => {
+    if (picked === undefined) return
+    setProblem(null)
+    setStoring(true)
+    void shrinkItemPhoto(picked)
+      .then((dataUrl) => {
+        /*
+         * ONE EMPTY LINE, and no pretence that anything was read.
+         *
+         * `extract('')` rather than a hand-built `Extraction`: the review
+         * state comes from the same function every other capture uses, so
+         * there is one shape on this screen and not two. It carries no type,
+         * no customer and no items, which is exactly true — nothing was read.
+         */
+        setItems([{ description: '', quantityMilli: 1000 }])
+        setCustomerName('')
+        setPhase({
+          at: 'review',
+          state: reviewOf(extract('', { profile, currency })),
+          partial: false,
+          picture: dataUrl,
+        })
+      })
+      .catch((cause: unknown) => {
+        setStoring(false)
+        setProblem(
+          cause instanceof PhotoError && cause.field === 'not_an_image'
+            ? strings.photo.notAnImage
+            : format(strings.photo.failed, {
+                reason: cause instanceof Error ? cause.message : String(cause),
+              }),
+        )
+      })
+  }
+
   const title = kind === 'speak' ? s.speakTitle : s.scanTitle
 
-  return (
+  /*
+   * DRAWN INTO THE BODY, not into the screen that opened it.
+   *
+   * `Shell` puts the routed page inside `<main className="relative z-[1]">`,
+   * and `position` with a `z-index` makes that main a STACKING CONTEXT — so
+   * every z-index inside it is sorted among its own siblings and then the
+   * whole main is placed at 1. The bottom nav is a sibling of main at
+   * `z-20`, which puts it above this sheet whatever number is written here:
+   * `z-50` sorts the sheet inside main, not against the nav.
+   *
+   * On the phone that is a nav pill sitting ON the sheet's bottom button —
+   * "Create the draft" and "Continue manually" both land under it, and a tap
+   * there goes to the nav and navigates away from the sheet. Found by
+   * looking at the screen at 390×844; no test in this project could see it,
+   * because jsdom has no paint order and no hit testing.
+   *
+   * `ItemPhoto` met the same wall with its two-answer menu and the same
+   * portal is the answer: a sibling of main cannot be sorted inside it.
+   */
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0"
       role="dialog"
@@ -199,6 +353,69 @@ export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: Ca
           </div>
         )}
 
+        {/*
+          NOTHING HERE CAN READ A PICTURE, SO ONE IS STILL OFFERED (§N).
+
+          The limitation comes first, in the words that belong to the reason —
+          a browser, a phone with no OCR, a phone that would have to send it
+          away — and then what choosing a picture actually does. Both are
+          true before anything is tapped, which is the difference between this
+          and a control that explains itself only after it fails.
+
+          Two ways on, never one: the picture, and typing. §N's "manual entry
+          remains" is the second button, unchanged from every other refusal.
+        */}
+        {phase.at === 'pick' && (
+          <div className="space-y-3 py-4" data-capture-pick={phase.why}>
+            <p className="text-[13.5px] leading-relaxed" role="alert">
+              {s.why[phase.why] ?? s.why['engine_failed']}
+            </p>
+            <p className="text-[12.5px] opacity-70">{s.pictureKept}</p>
+            {/*
+              A BARE FILE INPUT, with no `capture` attribute — deliberately.
+
+              `ItemPhoto`'s two walks are the reason: `capture="environment"`
+              does not offer the camera, it goes straight to it, and a person
+              reaching for a picture they already have could not get to it.
+              This entry point exists for a picture that already exists, which
+              is what §N calls "a gallery/file entry point".
+            */}
+            <input
+              ref={file}
+              type="file"
+              accept={ACCEPTED}
+              className="sr-only"
+              onChange={(event) => {
+                const picked = event.target.files?.[0]
+                // Cleared, so choosing the SAME file twice still fires.
+                event.target.value = ''
+                chose(picked)
+              }}
+            />
+            <button
+              type="button"
+              disabled={storing}
+              data-capture-choose
+              onClick={() => file.current?.click()}
+              className="w-full rounded-full bg-brand py-3 text-[13.5px] font-semibold text-white disabled:opacity-70"
+            >
+              {strings.photo.chooseExisting}
+            </button>
+            <button
+              type="button"
+              onClick={() => onConfirmed({ items: [] })}
+              className="glass-pill min-h-tap w-full rounded-full text-[13.5px] font-semibold text-brand-ink"
+            >
+              {s.continueManually}
+            </button>
+            {problem !== null && (
+              <p role="alert" className="text-[12.5px] text-status-bad">
+                {problem}
+              </p>
+            )}
+          </div>
+        )}
+
         {phase.at === 'refused' && (
           <div className="space-y-3 py-4" data-capture-refused={phase.why}>
             <p className="text-[13.5px] leading-relaxed" role="alert">
@@ -228,21 +445,37 @@ export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: Ca
             )}
 
             {/*
-              WHAT THE PHONE ACTUALLY HEARD, verbatim (§N).
+              WHAT CAME IN, SHOWN AS IT CAME IN (§N).
 
-              The only way to tell a mis-hearing from a mis-parse: "20 bags"
-              read as "20 bugs" and "twenty bags" read as "20 bags" produce
-              the same-looking mistake in the list below and completely
-              different fixes.
+              For words, that is the text VERBATIM — the only way to tell a
+              mis-hearing from a mis-parse: "20 bags" read as "20 bugs" and
+              "twenty bags" read as "20 bags" produce the same-looking mistake
+              in the list below and completely different fixes.
+
+              For a picture nothing could read, it is the PICTURE — §N's
+              "source image beside the editable result". A "What the phone
+              heard" box over an empty string would be a box claiming a
+              reading that never happened.
             */}
-            <div className="rounded-xl bg-ink/[0.04] px-3 py-2">
-              <p className="text-[10px] font-semibold uppercase tracking-wide">{s.heard}</p>
-              <p className="mt-1 text-[12.5px] leading-relaxed" data-capture-original>
-                {phase.state.extraction.originalText}
-              </p>
-            </div>
+            {phase.picture === undefined ? (
+              <div className="rounded-xl bg-ink/[0.04] px-3 py-2">
+                <p className="text-[10px] font-semibold uppercase tracking-wide">{s.heard}</p>
+                <p className="mt-1 text-[12.5px] leading-relaxed" data-capture-original>
+                  {phase.state.extraction.originalText}
+                </p>
+              </div>
+            ) : (
+              <img
+                src={phase.picture}
+                alt={s.pictureAlt}
+                data-capture-picture
+                className="max-h-[38dvh] w-full rounded-xl object-contain"
+              />
+            )}
 
-            <p className="text-[12.5px] opacity-70">{s.reviewHint}</p>
+            <p className="text-[12.5px] opacity-70">
+              {phase.picture === undefined ? s.reviewHint : s.typeFromPicture}
+            </p>
 
             <label className="block">
               <span className="text-[11px] font-semibold uppercase tracking-wide">
@@ -281,6 +514,15 @@ export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: Ca
                       value={item.description}
                       onChange={(event) => setItem(index, { description: event.target.value })}
                       aria-label={strings.items.description}
+                      /*
+                        The field NAME as the placeholder, because on the
+                        picture path this box starts empty — and it would be
+                        the only empty box on the screen with nothing in it,
+                        between a customer field and a price field that both
+                        say what they are waiting for. On the spoken path it
+                        never shows: there are words in it.
+                      */
+                      placeholder={strings.items.description}
                       className="sunken min-h-tap w-full rounded-lg px-2.5 text-[13px]"
                     />
                     <div className="mt-2 flex gap-2">
@@ -326,7 +568,16 @@ export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: Ca
             */}
             <button
               type="button"
-              disabled={items.length === 0}
+              /*
+               * NOTHING, AND NOTHING NAMED, ARE BOTH NOTHING.
+               *
+               * A line with no description is a row the builder draws as
+               * blank text and gives no way to rename, so letting one
+               * through would hand somebody a dead row. The picture path
+               * starts on exactly that line, which is why the rule is here
+               * and not only in a comment.
+               */
+              disabled={items.length === 0 || items.every((item) => item.description.trim() === '')}
               data-capture-confirm
               onClick={() => {
                 const confirmed = confirm(
@@ -343,6 +594,8 @@ export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: Ca
                     ? {}
                     : { customerName: confirmed.customerName }),
                   items: confirmed.items,
+                  /* The picture goes with the line it belongs to (§N, §G). */
+                  ...(phase.picture === undefined ? {} : { photoDataUrl: phase.picture }),
                 })
               }}
               className="w-full rounded-full bg-brand py-3 text-[13.5px] font-semibold text-white disabled:opacity-70"
@@ -352,6 +605,7 @@ export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: Ca
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
