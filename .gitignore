@@ -38,6 +38,9 @@ coverage
 dist-site/
 dist-shots/
 dist-shots-png/
+dist-demo/
+# The one-file demo: a build artefact, rebuilt by `npm run demo:file`.
+docflow-demo.html
 
 # Capacitor native shells (§Q Phase 4)
 #

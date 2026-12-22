@@ -15,6 +15,10 @@ export default tseslint.config(
       'dist-site',
       'dist-shots',
       'dist-shots-png',
+      // The one-file demo's intermediate build (§T). Its `app.js` is 700 KB of
+      // minified browser bundle: linting it reported 1,148 undefined-global
+      // errors, which is the same "check nobody can pass" as the note below.
+      'dist-demo',
       'legacy',
       // The accepted design reference, for the same reason as `legacy`: it is
       // READ-ONLY reference, never imported, and not ours to fix. Its
@@ -145,7 +149,7 @@ export default tseslint.config(
   },
 
   {
-    files: ['tools/**/*.js', '*.config.js', '*.config.ts'],
+    files: ['tools/**/*.js', 'tools/**/*.mjs', '*.config.js', '*.config.ts'],
     languageOptions: { globals: globals.node },
   },
 )
