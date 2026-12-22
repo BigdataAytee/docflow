@@ -95,6 +95,21 @@ describe('The sign-out confirmation', () => {
   })
 
   /**
+   * Structure, because jsdom has no paint order: a browser found the nav pill
+   * sitting on "Stay signed in", which is what being inside main does.
+   */
+  it('is drawn outside the screen, where the nav cannot cover an answer', async () => {
+    wrap(
+      <main className="relative z-[1]">
+        <SignOutSheet onConfirm={vi.fn()} onCancel={vi.fn()} />
+      </main>,
+    )
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog.closest('main'), 'the sheet was drawn inside the screen').toBeNull()
+    expect(dialog.parentElement?.parentElement).toBe(document.body)
+  })
+
+  /**
    * §P and Rule #6 together: signing out is about the ACCOUNT, and records
    * are on the device with export free forever. Copy that implied otherwise
    * would frighten somebody out of a safe action.

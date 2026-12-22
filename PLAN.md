@@ -4365,9 +4365,9 @@ out of `main` from the start so the nav pill cannot land on the last row.
 Walked at 390x844: a tap on Paste hits Paste, and picking a file still goes
 straight to the finished request.
 
-STILL OPEN, and suspected rather than walked: `SignOutSheet` is rendered
-inside `main` with no portal, so its `z-[60]` sorts under the nav. The cause
-they all share is `relative z-[1]` on `Shell`'s main, which is there to sit
+`SignOutSheet` had the same fault, confirmed in a browser: on Home at 390x844
+the nav covered most of "Stay signed in". It is portalled out too. Settings
+draws no nav there, so it was never affected. The cause they all share is `relative z-[1]` on `Shell`'s main, which is there to sit
 above the ambient orbs.
 
 ### The picture is the record (22 Dec 2026)

@@ -25,6 +25,7 @@
  */
 
 import { useRef } from 'react'
+import { createPortal } from 'react-dom'
 
 import { useCompany } from '../../app/context'
 import { useFocusOnOpen } from '../../ui'
@@ -79,7 +80,15 @@ export function SignOutSheet({ onConfirm, onCancel }: SignOutSheetProps) {
     }
   }
 
-  return (
+  /*
+   * OUT OF THE SCREEN'S STACKING CONTEXT, like `CaptureSheet`.
+   *
+   * `Shell`'s main is `relative z-[1]`, so the `z-[60]` below only counts
+   * among main's own children and the nav, main's sibling at `z-20`, painted
+   * over this sheet. At 390x844 it covered most of "Stay signed in": the
+   * safe answer was the one a thumb could not reach.
+   */
+  return createPortal(
     <div
       className="fixed inset-0 z-[60] flex items-end justify-center bg-navy/45 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       // A tap on the dimmed page is the same answer as Escape, and for the
@@ -120,6 +129,7 @@ export function SignOutSheet({ onConfirm, onCancel }: SignOutSheetProps) {
           {a.signOutCancel}
         </button>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
