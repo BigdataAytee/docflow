@@ -257,7 +257,38 @@ export function DocumentList({
             {visible.map((row) => (
               <li
                 key={row.id}
-                className="flex items-center border-b border-brand/[0.07] last:border-0"
+                /*
+                  IT WRAPS, and at 200% text that is the whole row's answer.
+
+                  Found by the large-text sweep and then by looking at it: at
+                  32px root text "Record payment" hung 11px past the right
+                  edge of the screen, reading "Reco… payme…", and the
+                  reference beside it had already truncated to "INV…".
+
+                  The flex fix that suggests itself — `min-w-0` on the open
+                  button, so it finally yields — passes the sweep by throwing
+                  away the two things that identify a row: measured, the
+                  reference disappears entirely and ₦185,000.00 prints as
+                  ₦185,000. A guard goes green and the row becomes
+                  unreadable.
+
+                  So the row reflows instead of shrinking. At 390px nothing
+                  moves at all — measured identical, one line, same boxes. At
+                  200% the action drops to a line of its own, right-aligned
+                  and whole, and the reference, badge and amount keep their
+                  full width above it. That is what a large-text layout is
+                  for (§V).
+
+                  AND IT CHANGES A SMALL PHONE TOO, which the sweep never
+                  looked at because nothing there was clipped. At 320px every
+                  reference in this list read "INV…" — the one thing a trader
+                  scans a list for, truncated away so that a pill could sit
+                  on the row with its own label wrapped to two lines. The row
+                  now shows "INV-001  Not paid  ₦185,000.00" in full and
+                  gives the action its own line. Two rows on screen instead
+                  of three, and both of them legible.
+                */
+                className="flex flex-wrap items-center border-b border-brand/[0.07] last:border-0"
               >
                 <button
                   type="button"
@@ -348,11 +379,22 @@ export function DocumentList({
                       At 320px a reference, a badge, an amount and a fixed
                       pill do not fit on one line, and the pill was the thing
                       that would not give — so it pushed the row off the
-                      edge. It may now wrap its own label to two lines inside
-                      a tap-sized target, which is what a narrow phone has
-                      room for.
+                      edge. It may wrap its own label to two lines inside a
+                      tap-sized target.
+
+                      That used to be the whole answer for a narrow phone,
+                      and it was the wrong trade: squeezing the pill onto the
+                      row cost the reference, which truncated to "INV…" on
+                      every row at 320px. The row wraps now (see the `li`),
+                      so this cap is the backstop rather than the plan.
+
+                      `ms-auto` is for the line it gets to itself when the
+                      row wraps at large text: an action belongs at the end
+                      of a row, not under its reference. On one line it
+                      changes nothing — the open button's `flex-1` has
+                      already taken the space.
                     */
-                    className="glass-pill tap-scale me-[13px] min-h-tap max-w-[38%] shrink rounded-full px-2.5 py-1 text-[11px] font-semibold leading-tight text-brand-ink"
+                    className="glass-pill tap-scale ms-auto me-[13px] min-h-tap max-w-[38%] shrink rounded-full px-2.5 py-1 text-[11px] font-semibold leading-tight text-brand-ink"
                   
                   >
                     {row.action.label}
