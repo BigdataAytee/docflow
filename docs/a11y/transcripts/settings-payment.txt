@@ -7,13 +7,8 @@ button: Back
 heading: How you get paid
 StaticText: None switched on yet
 StaticText: PAYMENT METHODS
-StaticText: Bank transfer
-StaticText: No account details yet
-button: Add bank transfer
-StaticText: Cash on delivery
-StaticText: Pay the driver
-button: Cash on delivery
-StaticText: Add
+button: Bank transfer. No account details yet. Add
+button: Cash on delivery. Pay the driver. Off
 StaticText: PAYMENT LINKS
 button: Paystack. Paste your Paystack page link. Add
 button: Flutterwave. Paste your Flutterwave link. Add

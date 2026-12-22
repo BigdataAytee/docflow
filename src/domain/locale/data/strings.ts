@@ -416,9 +416,6 @@ export interface UiStrings {
     readonly savedAsDefault: string
     readonly undoDefault: string
     readonly doneWithLinks: string
-    readonly addBankTransfer: string
-    readonly editBankTransfer: string
-    readonly closeAccountForm: string
     readonly company: string
     readonly businessName: string
     readonly businessAddress: string
@@ -1576,9 +1573,6 @@ const EN: UiStrings = {
     savedAsDefault: 'Saved for your future documents too.',
     undoDefault: 'Just this one',
     doneWithLinks: 'Done',
-    addBankTransfer: 'Add bank transfer',
-    editBankTransfer: 'Edit account details',
-    closeAccountForm: 'Close account details',
     company: 'Company & logo',
     businessName: 'Business name',
     businessPhone: 'Phone',

@@ -60,10 +60,15 @@ export const currencyForCountry = (country: string, fallback: string): string =>
 /**
  * What a row says under the method's name.
  *
- * Bank transfer shows the live account (§J); anything else shows the one line
- * that explains what it means for the customer. Never a status word — the
- * chip on the right already says whether it is on, and a row that says "On"
- * twice has spent its second line saying nothing.
+ * Bank transfer shows the live account (§J); cash on delivery shows the one
+ * line that explains what it means for the customer. Never a status word —
+ * the word on the right already says whether it is on, and a row that says
+ * "On" twice has spent its second line saying nothing.
+ *
+ * A METHOD THIS DOES NOT KNOW GETS NO LINE, rather than somebody else's. The
+ * line is read out as part of the row now, so a card method arriving in
+ * Phase 5 inheriting "Pay the driver" would be a sentence spoken aloud that
+ * is not true.
  */
 function sublabelFor(
   id: string,
@@ -71,7 +76,8 @@ function sublabelFor(
   values: Readonly<Record<string, string>>,
   strings: UiStrings,
 ): string {
-  if (id !== 'bank_transfer') return strings.settings.cashOnDeliveryHint
+  if (id === 'cash_on_delivery') return strings.settings.cashOnDeliveryHint
+  if (id !== 'bank_transfer') return ''
 
   const filled = fields.map((field) => values[field.kind]?.trim()).filter((value) => value)
   return filled.length === 0 ? strings.settings.noAccountYet : filled.join(' · ')
@@ -128,6 +134,8 @@ function AccountDetails({
   onTouch,
   onCountry,
   onDone,
+  enabled,
+  onToggle,
 }: {
   country: string
   currency: string
@@ -139,6 +147,17 @@ function AccountDetails({
   onTouch: (kind: string) => void
   onCountry: (country: string) => void
   onDone: () => void
+  /**
+   * The switch, when there is already an account for it to switch (§J).
+   *
+   * Absent on the first fill, and that is the point: finishing the form is
+   * what switches the method on the first time, so a switch reading "Off"
+   * above a button that is about to turn it on would be the screen arguing
+   * with itself. Once the account exists, this is the only thing that
+   * changes it, and `onDone` no longer touches it at all.
+   */
+  enabled?: boolean
+  onToggle?: (next: boolean) => void
 }) {
   const { strings } = useCompany()
   // Built once: 240-odd names through a collator is not work to repeat on
@@ -221,6 +240,40 @@ function AccountDetails({
           </label>
         )
       })}
+
+      {/*
+        THE SWITCH, BESIDE WHAT IT SWITCHES (§J) — the same control, in the
+        same place, as every payment link below this card has.
+
+        It replaces the chip that used to sit in the row. A chip there was a
+        second tap target beside the one that opens this form, which is the
+        mis-tap `PaymentLinkSection` wrote "ONE ROW, ONE TAP TARGET" about:
+        with an account saved, the row carried a pencil AND a chip, and the
+        two of them took up 100px of a row whose whole job was to be tapped.
+      */}
+      {enabled !== undefined && onToggle !== undefined && (
+        <button
+          type="button"
+          role="switch"
+          aria-checked={enabled}
+          onClick={() => onToggle(!enabled)}
+          className="flex min-h-tap w-full items-center justify-between gap-3 rounded-xl bg-ink/[0.04] px-3 text-start text-xs font-medium"
+        >
+          {strings.settings.printOnInvoices}
+          <span
+            aria-hidden
+            className={`grid h-6 w-10 shrink-0 items-center rounded-full px-0.5 motion-safe:transition-colors ${
+              enabled ? 'bg-status-good' : 'bg-ink/20'
+            }`}
+          >
+            <span
+              className={`block size-5 rounded-full bg-surface motion-safe:transition-transform ${
+                enabled ? 'translate-x-4' : ''
+              }`}
+            />
+          </span>
+        </button>
+      )}
 
       {/*
         SAVE AND CLOSE, although every keystroke has already been saved.
@@ -312,6 +365,28 @@ export function PaymentSettings({
    * screen, and the form is what one of its rows opens.
    */
   const [openForm, setOpenForm] = useState<boolean>(() => bankTransferOn && !hasDetails)
+  /*
+   * WHETHER THERE WAS AN ACCOUNT WHEN THIS FORM OPENED, and not whether
+   * there is one now.
+   *
+   * It decides which of the two ways to switch bank transfer on is in play,
+   * and they must never both be:
+   *
+   *  · NO ACCOUNT YET — the switch is not drawn, and finishing the form is
+   *    what switches the method on. Somebody who typed in their account and
+   *    pressed "Save and close" has said what they want, and sending them
+   *    back to find a control is asking a question they already answered.
+   *  · AN ACCOUNT ALREADY — the switch is drawn, reading the real state, and
+   *    it is the only thing that changes it. Saving must not quietly undo
+   *    somebody who has just switched the method OFF, which is exactly what
+   *    an unconditional "finishing switches it on" would do.
+   *
+   * Taken from `hasDetails` as the form OPENS, because `hasDetails` becomes
+   * true halfway through typing — a switch that appeared under somebody's
+   * fingers mid-form, reading "Off", above a button about to turn it on, is
+   * the screen arguing with itself.
+   */
+  const [hadAccount, setHadAccount] = useState<boolean>(() => hasDetails)
 
   /*
    * WHEN A MISSING FIELD BECOMES A PROBLEM (§K).
@@ -353,112 +428,160 @@ export function PaymentSettings({
         {strings.settings.paymentMethods}
       </p>
       <ul className="glass-solid divide-y divide-ink/10 overflow-hidden rounded-2xl">
-        {methods.map((method) => (
-          <li key={method.id}>
-            <div className="flex items-center gap-3 p-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand-ink">
-                <Icon name={METHOD_ICONS[method.id] ?? 'credit-card'} className="size-[18px]" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-medium">{method.name}</span>
-                {/*
-                  §J: "the bank-transfer row shows the live account details".
-                  The row says what a customer will actually be told to pay
-                  into, so a stale or empty account is visible here rather
-                  than discovered on a sent invoice.
-                */}
-                <span className="block truncate text-xs opacity-70">
-                  {sublabelFor(method.id, fields, bankValues, strings)}
-                </span>
-              </span>
-              {/*
-                BANK TRANSFER OPENS ITS DETAILS; everything else just toggles.
+        {methods.map((method) => {
+          /*
+           * ONE ROW, ONE TAP TARGET — the rule the nine rows below these two
+           * already follow, now true for all eleven.
+           *
+           * These two were the odd ones on their own screen: a 50x44 pill in
+           * a row that was not a button, beside nine full-width rows with a
+           * chevron on the end. Switched on, bank transfer carried TWO pills
+           * side by side — a pencil and a chip — which is the mis-tap
+           * `PaymentLinkSection`'s own comment warns about: two competing
+           * targets in one row is how somebody switches a method off while
+           * reaching for its details.
+           *
+           * Same layout as a provider row, and the same grammar:
+           *
+           *  · A CHEVRON MEANS THERE IS SOMETHING BEHIND THIS. Bank transfer
+           *    has an account, so its row opens it and the switch lives in
+           *    there, beside the thing it switches.
+           *  · NO CHEVRON MEANS THE ROW IS THE ANSWER. Cash on delivery holds
+           *    nothing — there is no form to open and nothing to fill in — so
+           *    its row IS the switch, at the full width of the row, and it
+           *    stays one tap. Giving it a panel to open for the sake of
+           *    symmetry would be a tap added to a yes/no question (Rule #1).
+           */
+          const opensAccount = method.id === 'bank_transfer'
+          const subtitle = sublabelFor(method.id, fields, bankValues, strings)
+          /*
+           * THE STATE IN A WORD, read rather than tapped — and the same three
+           * words a provider row uses.
+           *
+           * "Add" is the off state of a method with nothing behind it yet,
+           * which only bank transfer can be: the row has something to invite,
+           * and "Off" would be a state nobody put it in. ON STILL WINS over
+           * it, because bank transfer switched on with an empty account is a
+           * real state the header counts — the row says so and the form
+           * underneath says what is missing, rather than the row quietly
+           * reading "Add" while the heading says one method is on.
+           */
+          const state = method.enabled
+            ? strings.settings.methodOn
+            : opensAccount && !hasDetails
+              ? strings.settings.methodAdd
+              : strings.settings.methodOff
 
-                "Add" on a method that needs an account cannot mean "switched
-                on" — there is nothing behind it yet. So this row's Add opens
-                the form, and switching the method on is what the form's
-                presence lets somebody do knowingly rather than by tapping a
-                chip above an empty account.
-              */}
-              {method.id === 'bank_transfer' && !method.enabled ? (
-                <button
-                  type="button"
-                  aria-expanded={openForm}
-                  aria-label={strings.settings.addBankTransfer}
-                  onClick={() => setOpenForm((open) => !open)}
-                  className="glass-pill min-h-tap shrink-0 rounded-full px-3 text-xs font-semibold text-brand-ink"
-                >
-                  {strings.settings.methodAdd}
-                </button>
-              ) : (
-                <>
-                  {method.id === 'bank_transfer' && (
-                    <button
-                      type="button"
-                      aria-expanded={openForm}
-                      aria-label={
-                        openForm
-                          ? strings.settings.closeAccountForm
-                          : strings.settings.editBankTransfer
-                      }
-                      onClick={() => setOpenForm((open) => !open)}
-                      className="glass-pill min-h-tap min-w-tap shrink-0 rounded-full px-2 text-brand-ink"
-                    >
-                      <Icon name="pencil" className="size-[15px]" />
-                    </button>
-                  )}
-                  {/*
-                    A toggle BUTTON rather than a switch, because the
-                    reference's two states say different things: "On" is a
-                    state you can end, "Add" is an invitation. `aria-pressed`
-                    keeps it a toggle for a screen reader, and the accessible
-                    name stays the method rather than the word on the chip.
-                  */}
-                  <button
-                    type="button"
-                    aria-pressed={method.enabled}
-                    aria-label={method.name}
-                    onClick={() => onToggleMethod(method.id, !method.enabled)}
-                    className={`min-h-tap shrink-0 rounded-full px-3 text-xs font-semibold ${
-                      method.enabled
-                        ? 'bg-status-good-tint text-status-good'
-                        : 'glass-pill text-brand-ink'
-                    }`}
-                  >
-                    {method.enabled ? strings.settings.methodOn : strings.settings.methodAdd}
-                  </button>
-                </>
-              )}
-            </div>
-
-            {method.id === 'bank_transfer' && openForm && (
-              <AccountDetails
-                country={country}
-                currency={accountCurrency}
-                fields={fields}
-                values={bankValues}
-                problems={problems}
-                showsProblem={showsProblem}
-                onValue={onBankValue}
-                onTouch={(kind) => setTouched((previous) => new Set(previous).add(kind))}
-                onCountry={onAccountCountry}
-                onDone={() => {
-                  /*
-                   * Switched on by finishing the form, when there is
-                   * something behind it. Somebody who filled in an account
-                   * and pressed "Save and close" has said what they want;
-                   * making them then find the chip is a second answer to a
-                   * question they already answered.
-                   */
-                  if (!bankTransferOn && problems.length === 0) {
-                    onToggleMethod('bank_transfer', true)
+          return (
+            <li key={method.id}>
+              <button
+                type="button"
+                {...(opensAccount
+                  ? { 'aria-expanded': openForm }
+                  : { 'aria-pressed': method.enabled })}
+                /*
+                 * COMPOSED, not left to the DOM — the lesson from the rows
+                 * below. The name a browser builds from these spans runs the
+                 * words together: "Bank transferNo account details yetAdd".
+                 * Written out it reads as three facts: which method, what it
+                 * holds, whether it prints.
+                 */
+                aria-label={
+                  subtitle === ''
+                    ? `${method.name}. ${state}`
+                    : `${method.name}. ${subtitle}. ${state}`
+                }
+                onClick={() => {
+                  if (!opensAccount) {
+                    onToggleMethod(method.id, !method.enabled)
+                    return
                   }
-                  setOpenForm(false)
+                  setHadAccount(hasDetails)
+                  setOpenForm((open) => !open)
                 }}
-              />
-            )}
-          </li>
-        ))}
+                className="flex w-full items-center gap-3 p-3 text-start"
+              >
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand/10 text-brand-ink">
+                  <Icon name={METHOD_ICONS[method.id] ?? 'credit-card'} className="size-[18px]" />
+                </span>
+
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium">{method.name}</span>
+                  {/*
+                    §J: "the bank-transfer row shows the live account details".
+                    The row says what a customer will actually be told to pay
+                    into, so a stale or empty account is visible here rather
+                    than discovered on a sent invoice.
+                  */}
+                  {subtitle !== '' && (
+                    <span className="block truncate text-[11.5px] opacity-70">{subtitle}</span>
+                  )}
+                </span>
+
+                <span
+                  data-method-state={method.id}
+                  className={`shrink-0 text-xs font-semibold ${
+                    method.enabled ? 'text-status-good' : 'opacity-70'
+                  }`}
+                >
+                  {state}
+                </span>
+                {opensAccount ? (
+                  <Icon
+                    name="chevron-right"
+                    className={`size-[15px] shrink-0 opacity-70 ${openForm ? 'rotate-90' : ''}`}
+                    aria-hidden
+                  />
+                ) : (
+                  /*
+                    THE COLUMN IS KEPT EVEN WITH NOTHING IN IT, so the state
+                    words line up down the card. A row whose word sat 15px
+                    further right than the one above it would read as a
+                    mistake rather than as a row with nothing to open.
+                  */
+                  <span aria-hidden className="w-[15px] shrink-0" />
+                )}
+              </button>
+
+              {opensAccount && openForm && (
+                <AccountDetails
+                  country={country}
+                  currency={accountCurrency}
+                  fields={fields}
+                  values={bankValues}
+                  problems={problems}
+                  showsProblem={showsProblem}
+                  onValue={onBankValue}
+                  onTouch={(kind) => setTouched((previous) => new Set(previous).add(kind))}
+                  onCountry={onAccountCountry}
+                  onDone={() => {
+                    /*
+                     * THE FIRST FILL SWITCHES IT ON, and only the first.
+                     *
+                     * Somebody who typed in their account and pressed "Save
+                     * and close" has said what they want; making them then
+                     * find a control is a second answer to a question they
+                     * already gave. But an account that was ALREADY there
+                     * has the switch above this button, so saying it again
+                     * here would overrule somebody who had just switched the
+                     * method off — the form undoing the form.
+                     */
+                    if (!hadAccount && !bankTransferOn && problems.length === 0) {
+                      onToggleMethod('bank_transfer', true)
+                    }
+                    setOpenForm(false)
+                  }}
+                  {...(hadAccount && problems.length === 0
+                    ? {
+                        enabled: bankTransferOn,
+                        onToggle: (next: boolean) => onToggleMethod('bank_transfer', next),
+                      }
+                    : {})}
+                />
+              )}
+            </li>
+          )
+        })}
       </ul>
 
       {/*

@@ -201,7 +201,7 @@ describe('An untouched settings screen reads empty, not invalid (§K)', () => {
    * What each one asserts is unchanged; only the door in front of it is new.
    */
   const openAccountForm = async (): Promise<void> => {
-    const edit = screen.queryByRole('button', { name: /account details|Add bank transfer/i })
+    const edit = screen.queryByRole('button', { name: /^Bank transfer\./ })
     if (edit !== null && edit.getAttribute('aria-expanded') === 'false') {
       await userEvent.click(edit)
     }

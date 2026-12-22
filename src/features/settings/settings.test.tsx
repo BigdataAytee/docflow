@@ -43,7 +43,7 @@ const METHODS = [
  * row showing live details for the same reason.
  */
 const openAccountForm = async (): Promise<void> => {
-  const edit = screen.queryByRole('button', { name: /account details|Add bank transfer/i })
+  const edit = screen.queryByRole('button', { name: /^Bank transfer\./ })
   if (edit !== null && edit.getAttribute('aria-expanded') === 'false') {
     await userEvent.click(edit)
   }
@@ -165,11 +165,16 @@ describe('One definition drives the form and the printed box (§J)', () => {
         onToggleMethod={onToggleMethod}
       />,
     )
-    // The chip says what tapping it will do: Add when off, On when on (§J).
-    const paystack = screen.getByRole('button', { name: 'Paystack' })
+    /*
+     * The row says where the method stands, and tapping the row is what
+     * changes it: "each off until added" (§J). Off rather than Add, because
+     * a method with nothing to fill in has nothing to add — "Add" is kept
+     * for bank transfer, whose row really does open something to add.
+     */
+    const paystack = screen.getByRole('button', { name: /^Paystack\./ })
     expect(paystack).toHaveAttribute('aria-pressed', 'false')
-    expect(paystack).toHaveTextContent('Add')
-    expect(screen.getByRole('button', { name: 'Bank transfer' })).toHaveTextContent('On')
+    expect(paystack).toHaveTextContent('Off')
+    expect(screen.getByRole('button', { name: /^Bank transfer\./ })).toHaveTextContent('On')
     await user.click(paystack)
     expect(onToggleMethod).toHaveBeenCalledWith('paystack', true)
   })
