@@ -8,10 +8,88 @@ claims nothing the gates have not proven (§X).
 
 ---
 
+## Where it stands (2026-12-22, `52e62e8`)
+
+**Nothing had been written here since `20d9159` (2026-09-21) — eleven commits
+ago.** Everything below was true when it was written. This section is what
+reconciling the file against the repository found; where a claim further down
+is now wrong it is corrected where it sits, not only here.
+
+`npm run verify` is green: **210 test files, 3549 passed, 25 skipped**. Thirty-
+three migrations are on disk, 0001–0033.
+
+### The eleven commits this file had not seen
+
+| Commit | What it did | What it moves below |
+| --- | --- | --- |
+| `3abd481` | A balance invoice prints the carried lines, the frozen total and every payment. The record had held them for a commit already; nothing drew them. | eleven-item run #1 |
+| `6c23a6d` | One part payment now issues the receipt and the balance invoice with it, instead of asking for two more presses that were easy to forget. | eleven-item run #1, #2 |
+| `a678020` | The strongest ambient orb was painted entirely behind the header — the owner's "the glow stopped showing", and every health check came back healthy. | §F polish |
+| `06ede24` | On-device speech and OCR engines, behind ports that refuse the cloud. | **Phase 6** |
+| `4f5a9e6` | Two tests were asserting the calendar rather than the feature: policy answers expire at 30 days and the suite read the real clock. | — |
+| `a29a4b6` | Home's two round buttons now open the §N review gate: what the phone HEARD, verbatim, above what was extracted from it. | **Phase 6** |
+| `15d6185` | The browser walk. Every store screenshot showed two different totals; Save on a complete invoice landed on a step that could not fix it. | the device-walk lists |
+| `827b903` | The gallery entry §N keeps for a browser, and the heard customer name reaching the draft it was spoken into. | Phase 6 |
+| `91ffab1` | Bank transfer and cash on delivery became full-width rows like the nine below them — the mis-tap `15d6185` left open as a design call. | eleven-item run #10 |
+| `e823757` | The contrast sweep was measuring at one device pixel per CSS pixel and letting a single antialiased pixel be "the text": 188 findings, **no colour in the app at fault**. | the visibility pass |
+| `52e62e8` | A list row reflows at 200% text instead of shrinking its own reference away. | the visibility pass |
+
+### The walk that happened, and what a device is still for
+
+`15d6185` walked the app in Chromium at 390×844 against `dist-shots` — real
+router, real repositories, records in them — because no phone was reachable.
+**A browser walk is not a device walk and this file does not promote one.**
+What it settles is the half a browser can answer. What it cannot touch is what
+only a phone has: screen brightness, Android's status bar, Android's own
+high-contrast switch, the system PDF viewer, haptics, and the hardware Back
+button.
+
+Against the ten waiting walks listed further down:
+
+| # | Browser half | Still device-only |
+| --- | --- | --- |
+| 1 Aurora / Ledger / Prism / Aria, strip names | rendered and read in Chromium | colour on a real panel |
+| 2 Mobile-money rows | grouping and the two-field form walked | — |
+| 3 Row actions | walked; the row changed again in `52e62e8` | — |
+| 4 Payment-method list, both themes | walked at 390×844 in `91ffab1`: eleven rows, 356×64, one control each | the real Paystack mark beside lettered badges |
+| 5 Item 1 end to end | not walked | — |
+| 6 Path B with a short payment | not walked | — |
+| 7 A photo surviving Saved items | not walked | the camera itself |
+| 8 Both themes at low brightness | **impossible in a browser** | all of it |
+| 9 One PDF of each type, read on the phone | sizes measured by `sweep:pdfsizes` | the phone's own viewer |
+| 10 Android's high-contrast switch | `prefers-contrast: more` measured by `sweep:contrast` | Android's switch, which is not the same setting |
+
+Items 5, 6 and 7 are browser-answerable and simply have not been walked. They
+are the cheapest thing left on this list.
+
+### Newly open, found while reconciling
+
+* **`0032_payment_links` and `0033_balance_statement` are written and this file
+  has never said whether they are applied.** "All twenty-nine are applied"
+  predates both. The remote cannot be read from here — run
+  `supabase migration list` before the next claim that the schema is in sync.
+* **The store-policy roster, as `npm run policy:check` printed it today:**
+  NOT verified — **23 unread, 17 blocked, 0 awaiting a person, 6 business
+  facts blank**, and **14 answers have aged past 30 days** and need re-reading
+  before submission. `4f5a9e6` is why the staleness prints out loud instead of
+  failing a test about the calendar.
+* **The four native-wiring items in the handoff are still exactly true**,
+  re-checked today: `wireBackButton`, `createNativeSharePort` and
+  `readContacts` have no caller anywhere in `src/`, `tools/` or `android/` —
+  not even a test — and `deviceId` still has two implementations on one key,
+  with the app using the erasable one.
+* **`PaymentSettings.tsx` is 615 lines**, against the ~300-line target.
+  `AccountDetails` is the piece to lift out, the way `PaymentLinkForm` already
+  was.
+* **`SignOutSheet` and `CommandPalette` still sort under the bottom nav.**
+
+---
+
 ## Handoff — start here (2026-09-15, `48284e7`)
 
 **The buildable list is done.** Every screen in the exact-screen reference has
-been walked and corrected against it; `npm run verify` is green at 2244 tests.
+been walked and corrected against it; `npm run verify` was green at 2244 tests
+the day this was written (3549 now — see Where it stands).
 What remains needs a deploy, a device, or a model — nothing remaining is
 blocked on more code being written here.
 
@@ -268,14 +346,20 @@ report.
 | Path B: a Totals step, and the bill a short payment makes | **done** | Details → Items → Totals → Design → Review. Subtotal, discount, tax at the company rate, total — then, in a card of its own, what the customer actually handed over. Everything above is computed; that one figure is stated, and the separation is the design. Leaving it alone costs nothing: "Paid in full", no invoice. Reducing it bills the FULL sale, allocates the payment to it, and the remainder becomes an ordinary debt in every balance. Caught a live double-count: the generated "Payment received" line stayed beside typed goods, so a ₦100,000 sale added up to ₦200,000 — and the new block would have billed a customer for it. |
 | Receipts: quotation → invoice → receipt, both entry points | **done** | "They've paid" takes the accept link's slot on an accepted quotation — the one pill there that cannot do anything, because it asks for a decision already made. Both doors run ONE implementation: the quotation navigates into the receipt flow with its id, the picker calls the same function. The bill is always created, in full, and the flow lands on Path A's page so a part payment needs no special case. The receipt names all three, each tappable. |
 | The device walk: both receipt journeys end to end | **not done** | Four defects found by the partial walk, none reachable by any test written for them. |
+| The browser walk, in a device's place | **done, and it is not the same thing** | `15d6185`, Chromium at 390×844 against `dist-shots`. Found two defects no test could: every store screenshot printed two different totals for one invoice, and Save on a complete invoice landed on a step with nothing wrong on it. What it cannot answer is listed under Where it stands. |
 | The navigation walk (Back chains, hardware Back, gesture bar) | **not done** | Nav placement and the Settings Back are confirmed on device; the rest is not. |
 
 ### Outstanding elsewhere
 
-* Eight `[[PLACEHOLDER]]` legal blanks — the machinery is done, the answers
-  are not. They go in `legal/values.json` (copy `legal/values.example.json`);
-  `npm run policy` lists what each one is and why it cannot be guessed, and
-  `npm run site` now REFUSES to publish a page still carrying one.
+* **Six** business facts are blank, not eight — counted from the tool on
+  2026-12-22, which is also the only count that can be trusted: this file said
+  eight here and six further down. `SUPABASE_REGION` is the one that has been
+  answered. The six are `LEGAL_ENTITY_NAME`, `REGISTERED_ADDRESS`,
+  `SUPPORT_EMAIL`, `GOVERNING_LAW`, `PRO_PRICE` and `EFFECTIVE_DATE`. The
+  machinery is done, the answers are not. They go in `legal/values.json` (copy
+  `legal/values.example.json`); `npm run policy:check` prints each one with
+  why it cannot be guessed, and `npm run site` REFUSES to publish a page still
+  missing one.
 * `frame-ancestors` and HSTS: the values and every host's config are
   generated (`docs/deploy/web-headers.md`) and `dist/_headers` ships with the
   bundle. Applying them is one act on whichever host serves `dist/`.
@@ -285,14 +369,14 @@ report.
 
 | Phase | Scope | Gate | State |
 | --- | --- | --- | --- |
-| **0** | Spikes and reconciliation | tier table + logo rung published; PLAN reconciled; terminology drafts in review; money tests green | **in progress** — spikes need devices |
+| **0** | Spikes and reconciliation | tier table + logo rung published; PLAN reconciled; terminology drafts in review; money tests green | **in progress** — PLAN reconciled against the repository on 2026-12-22 (see Where it stands); spikes need devices |
 | **1** | Foundation | cross-company denial; money/transition/label property tests; encrypted SQLite; auth ≤ legacy taps | **code complete, gate NOT passed** — 2 of 4 clauses unverifiable here (see below) |
 | **2** | Core offline app | the airplane-mode walk-through on a physical device | **code complete and routed** — gate needs a device |
 | **2.5** | Remaining improvements | each §L behaviour verified offline; "Kept" moves the moment an expense is added; a reissued receipt never increments income | **gate passed** |
 | **3** | Sync | five offline documents arrive once; two-device edits retain both; no chaos scenario double-counts, resurrects or alters a frozen label | **code complete** — gate verified at logic level |
 | 4 | Native polish | installable builds pass all flows on physical Android and iOS | not started |
 | **5** | Web + public links | cross-device visibility; token behaviour per §P; one payment per event | **part built** — 2 of §Q's 4 scope items whole (the public pages, the copy-link note); the repositories are built but nothing is deployed and per-user language is schema-only; webhooks verified for **one provider of three**. Gate NOT passed (0 of 3 clauses, needs the deploy) |
-| **6** | Local AI + logo | the §N six-step gate per tier; the §O definition of done | **part built** — Tier-B extractor and the ladder's logic; gate needs devices |
+| **6** | Local AI + logo | the §N six-step gate per tier; the §O definition of done | **part built** — the Tier-B extractor, the ladder's logic, the on-device speech and OCR engines behind cloud-refusing ports (`06ede24`), the review gate that shows what was HEARD above what was extracted (`a29a4b6`), and the browser's gallery entry (`827b903`). The logo engine is not built. Gate needs devices and the installs |
 | **7** | Admin, hardening, migration, launch | the §V checklist green end to end | **mostly built, gate NOT passed** — admin with server-enforced permissions, the legacy migration, the pen-check roster, the §T discoverability package, the marketing site, the store screenshots and policy questionnaire, backup and export, **all seven sweeps**, account deletion, the ratings prompt, store billing's non-device half, the unlock sheets, the D12 preparation, the shared-state rate limiter, and the auth limits — declared, probed by a gate step that is itself tested, and said in the app's own words. Everything still open needs a person: devices, store accounts, a deploy, §W's decisions — and the one act nobody here can perform, which is RUNNING the auth probe against a project |
 
 **The deploy has happened** (2026-09-15). Migrations 0001–0020 pushed;
@@ -4065,17 +4149,21 @@ short list of things only a person can do.
 | 1 | Invoice the balance (option A) | Done. `supersession.ts` holds the total at all six stages: issued, part paid, follow-up drafted, issued, settled, cancelled. One live follow-up at a time; cancelling returns the balance. |
 | 2 | Quotation → They've paid → invoice + receipt | Done, both doors, one implementation. |
 | 3 | Path B totals step | Done. Computed figures above, the stated one below. |
-| 4 | Aurora / Ledger / Prism / Aria + design strip names | Code done; the strip shows §H's names. **Walk outstanding.** |
+| 4 | Aurora / Ledger / Prism / Aria + design strip names | Code done; the strip shows §H's names. Rendered and read in Chromium (`15d6185`); **a real panel outstanding.** |
 | 5 | Waybill UNIT column, signature landing | Done. Dropped from table, Goods step and row summary together. |
 | 6 | Unified draft reference | Done, across six surfaces. |
 | 7 | Per-item photos | Done. Invoices, quotations, waybills; never receipts. |
 | 8 | Settings save confirmation | Done. Per-field tick driven by the promise settling. |
 | 9 | Visible row actions | Done. Never writes — the row navigates and the status moves where the document is. |
-| 10 | Payment-method rows, Invoice Fly layout | Done. 40px badge, subtitle, state, chevron, grouped. Eleven marks bundled. |
+| 10 | Payment-method rows, Invoice Fly layout | Done. 40px badge, subtitle, state, chevron, grouped. Eleven marks bundled. `91ffab1` finished it: bank transfer and cash on delivery were still 50×44 pills in rows that were not buttons, and an enabled method carried two pills side by side. Eleven rows, 356×64, one control each, measured in both themes. |
 | 11 | CAPTCHA | Client half done and inert. **Needs the dashboard switch.** |
 | — | Mobile money declared | Done. Seven operators, phone number + account name. |
 
 ### Device walks waiting
+
+**Read the table under Where it stands first** — `15d6185` and `91ffab1`
+walked the browser-answerable half of 1, 2, 3 and 4, and 5, 6 and 7 are
+browser-answerable and simply unwalked.
 
 1. Aurora, Ledger, Prism and Aria rendering, and the design strip's names.
 2. The mobile-money rows: grouping, the two-field form, the printed line.
@@ -4098,7 +4186,7 @@ short list of things only a person can do.
   `src/assets/providers/`. They will be the first provider with a real dark
   variant.
 - **Marks still on lettered badges**: MTN MoMo, M-Pesa, Wave, OPay, PalmPay.
-- **The six `[[PLACEHOLDER]]` legal facts** remain unanswered.
+- **The six blank business facts** remain unanswered (named under The owner's open list → Outstanding elsewhere).
 - **`frame-ancestors` / HSTS**: one act by whoever owns the web host.
 
 ## The visibility and legibility pass (2026-09-21)
@@ -4107,14 +4195,22 @@ Full write-up, with every before-and-after figure: `docs/a11y/visibility-pass.md
 
 | Part | What | State |
 | --- | --- | --- |
-| A | WCAG 2.2 AA in both themes, measured on composited pixels | Done. 435 failures of 1,702 → none. |
+| A | WCAG 2.2 AA in both themes, measured on composited pixels | Done. 435 failures of 1,702 → none. **Both figures were measured at one device pixel per CSS pixel**, which under-reports small text by about 40% (`e823757`). The app passes at 2×, where a phone actually is; the counts are the instrument's, not the app's. |
 | B | Printed type across all sixteen designs and four types | Done. Nothing under 8pt; body 10.1pt; the payable 14.3pt bold. |
 | C | The Home document cards | Done. 86 → 104px tall, label 12 → 14px, count 9.5 → 12px. |
 | D | Guards, each mutation-proved | Done. Eleven mutations, eleven red guards. |
 | E | The report | Written. **Device walks outstanding.** |
 
-Three new sweeps, none in `npm run verify` — each needs a browser:
-`sweep:contrast`, `sweep:pdfsizes`, `sweep:homecards`.
+Three new sweeps here, and six in all — none in `npm run verify`, because
+each needs a browser: `sweep:contrast`, `sweep:pdfsizes`, `sweep:homecards`,
+`sweep:largetext`, `sweep:responsive`, `sweep:screenreader`. All six are green
+as of `52e62e8`.
+
+**They run in a container now.** Every one of them died at launch — Playwright
+looks for the exact browser build it pinned and an image ships what it ships.
+`launchOptions()` in `tools/sweeps/serve.ts` takes `CHROMIUM_PATH` when it is
+set and is `launch()` exactly as before when it is not:
+`CHROMIUM_PATH=/opt/pw-browsers/chromium npm run sweep:contrast`.
 
 ### Standing cautions from this pass
 
@@ -4135,12 +4231,26 @@ Three new sweeps, none in `npm run verify` — each needs a browser:
   glass translucency and every text opacity in the app. The sweep asserts
   nothing regresses and that more than forty things get at least a quarter
   stronger, but no one has turned the setting on on a real phone and looked.
-- **The 200%-text case is guarded on Home only.** `sweep:homecards` measures
-  clipping at 200% for the four document cards. Nothing measures it for the
-  builder, the lists or Settings; `sweep:largetext` covers reflow, not
-  clipping.
+- ~~**The 200%-text case is guarded on Home only.**~~ Not since `52e62e8`.
+  `sweep:largetext` measures both shapes — the page scrolling sideways, and a
+  box with `overflow: hidden` shorter than its own content — across 21 routes
+  at 32px root text, and `sweep:homecards` still measures the four document
+  cards. The one finding it had was real: at 200% the list row pushed "Record
+  payment" 11px past the edge of the screen. The row reflows now.
+
+- **The contrast figures in this report were measured on a screen nobody
+  owns.** `e823757`: the sweep photographed at 1×, where a 10px glyph never
+  covers a whole pixel, so its darkest pixel is part background — 40% low on
+  small text. It also let a bucket holding 0.5% of a patch be "the text",
+  which on a 98-pixel patch is one antialiased pixel. 188 failures, 84 of them
+  one "·" in the demo banner. At 2× with the app untouched: one finding, and
+  it was `prefers-contrast: more` making a heading slightly worse rather than
+  a ratio under 4.5. Part E of `docs/a11y/visibility-pass.md` has the figures.
 
 ### Device walks waiting, from this pass
+
+These three are the ones a browser genuinely cannot stand in for — 8 and 10
+are device settings, and 9 is the phone's own PDF viewer.
 
 8. Both themes at low screen brightness, on: Home, a list, the builder, a
    document, and Settings.
