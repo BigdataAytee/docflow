@@ -40,6 +40,7 @@ import { reversalOf } from '../../domain/payments/ledger'
 import type { SqlDriver, SqlTransaction } from './driver'
 import { createDocumentRepository } from './documents'
 import { type MutationDeps, mutate, readBackBy } from './mutation'
+import { createRequestRepository } from './requests'
 import {
   assetColumns,
   companyColumns,
@@ -575,6 +576,29 @@ export function createSqliteRepositories(
         assetBack,
       )
     },
+    async discard(id, ctx) {
+      const row = await driver.get('select kind from assets where id = ?', [id])
+      if (row === null) return
+      // The narrow exception to "no delete", checked before the transaction
+      // opens: everything else in this table is evidence or identity under
+      // something a customer already holds (§P).
+      if (String(row['kind']) !== 'request_page') {
+        throw new RepositoryError('Only a request page may be discarded (§P).')
+      }
+      await run<{ id: string }>(
+        ctx,
+        {
+          entity: 'asset',
+          kind: 'delete',
+          write: async (tx) => {
+            await tx.run('delete from assets where id = ? and kind = ?', [id, 'request_page'])
+            return { id }
+          },
+          recordId: (record) => record.id,
+        },
+        async (_tx, recordId) => ({ id: recordId }),
+      )
+    },
   }
 
   /* ----------------------------------------------------------- link tokens */
@@ -668,6 +692,7 @@ export function createSqliteRepositories(
     companies,
     customers,
     documents: createDocumentRepository(driver, deps),
+    requests: createRequestRepository(driver, deps),
     recurrences,
     payments,
     items,

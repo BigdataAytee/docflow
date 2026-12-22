@@ -49,6 +49,7 @@ import {
   createItemRepository,
   createLinkTokenRepository,
   createShareEventRepository,
+  createRequestRepository,
 } from './catalogue'
 
 export function createCompanyRepository(db: SupabaseClient): CompanyRepository {
@@ -158,6 +159,7 @@ export function createSupabaseRepositories(db: SupabaseClient): Repositories {
     companies: createCompanyRepository(db),
     customers: createCustomerRepository(db),
     documents: createDocumentRepository(db),
+    requests: createRequestRepository(db),
     recurrences: createRecurrenceRepository(db),
     payments: createPaymentRepository(db),
     items: createItemRepository(db),

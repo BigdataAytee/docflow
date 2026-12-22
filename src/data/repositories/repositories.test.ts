@@ -509,10 +509,40 @@ describe('An asset is evidence: written once, never changed (§P)', () => {
     expect(await count('assets')).toBe(1)
   })
 
-  it('offers no way to change or remove one', () => {
+  it('offers no way to CHANGE one', () => {
     // Drawing again makes a NEW asset, so an issued document's mark cannot
-    // change under it (Rule #5). There is no update and no delete here.
-    expect(Object.keys(repos.assets).sort()).toEqual(['get', 'list', 'store'])
+    // change under it (Rule #5). There is no update here, and never will be.
+    expect(Object.keys(repos.assets)).not.toContain('update')
+    expect(Object.keys(repos.assets).sort()).toEqual(['discard', 'get', 'list', 'store'])
+  })
+
+  it('refuses to discard a signature, a logo, a photo — anything but a page', async () => {
+    /*
+     * `discard` exists for ONE kind: the screenshots of an enquiry, which
+     * deleting a request has to take with it (the owner's decision of 22 Dec
+     * 2026). Everything else in this table is evidence or identity under
+     * something a customer already holds, and this is where that is enforced
+     * rather than remembered.
+     *
+     * Asserted per kind rather than once, because the rule is about the KIND
+     * and a check against the wrong one would still pass a single case.
+     */
+    for (const kind of ['signature', 'delivery_photo', 'expense_photo', 'logo', 'item_photo'] as const) {
+      const stored = await repos.assets.store({ ...mark, kind }, ctx(`keep-${kind}`))
+      await expect(repos.assets.discard(stored.id, ctx(`drop-${kind}`))).rejects.toThrow(
+        /request page/i,
+      )
+      expect(await repos.assets.get(stored.id)).not.toBeNull()
+    }
+  })
+
+  it('discards a request page, because a deleted request must leave none behind', async () => {
+    const page = await repos.assets.store(
+      { ...mark, kind: 'request_page', dataUrl: 'data:image/jpeg;base64,AAAA' },
+      ctx('page-1'),
+    )
+    await repos.assets.discard(page.id, ctx('page-drop'))
+    expect(await repos.assets.get(page.id)).toBeNull()
   })
 
   it('never returns another company assets', async () => {
@@ -580,6 +610,114 @@ describe('Search matches the frozen label as well as the type (§D.3)', () => {
       'WAY-0001',
     ])
     expect(await repos.documents.search(ACME, 'WAY-0001')).toHaveLength(1)
+  })
+})
+
+/**
+ * THE ENQUIRY INBOX, against both stores (the owner's decision of 22 Dec 2026).
+ *
+ * Every one of these is about the STORE's promises rather than a screen's: the
+ * number is minted in here, the images go when the record goes, and a company
+ * never sees another's enquiries. The same suite runs in memory and on
+ * SQLite, because a rule that holds in the demo and not on the phone is not a
+ * rule.
+ */
+describe('Requests are numbered, scoped and deleted whole', () => {
+  const enquiry = (companyId = ACME) => ({
+    companyId,
+    receivedAt: '2026-12-20',
+    changedAt: '2026-12-20T09:00:00Z',
+    lineItems: [{ description: 'Hex bolt M12', quantityMilli: quantity(200) }],
+    pages: [],
+  })
+
+  it('numbers the first one REQ-0001 and counts up', async () => {
+    const first = await repos.requests.create(enquiry(), ctx('req-1'))
+    const second = await repos.requests.create(enquiry(), ctx('req-2'))
+    expect(first.number).toBe('REQ-0001')
+    expect(second.number).toBe('REQ-0002')
+  })
+
+  it('never hands out a number a deleted request had', async () => {
+    const first = await repos.requests.create(enquiry(), ctx('req-1'))
+    const second = await repos.requests.create(enquiry(), ctx('req-2'))
+    await repos.requests.remove(second.id, ctx('req-2-gone'))
+
+    // The count is one. The next number is still three: somebody may have
+    // REQ-0002 written on a quotation they sent.
+    expect((await repos.requests.create(enquiry(), ctx('req-3'))).number).toBe('REQ-0003')
+    expect(first.number).toBe('REQ-0001')
+  })
+
+  it("numbers each company's inbox on its own", async () => {
+    await repos.requests.create(enquiry(ACME), ctx('a-1'))
+    const rival = await repos.requests.create(enquiry(RIVAL), ctx('r-1'))
+    // Not REQ-0002: the rival's inbox is their own, and a number that counted
+    // across companies would leak how many enquiries somebody else has.
+    expect(rival.number).toBe('REQ-0001')
+  })
+
+  it('creates once however often the same add is replayed (§M)', async () => {
+    for (const _ of [1, 2, 3]) await repos.requests.create(enquiry(), ctx('req-same'))
+    expect(await repos.requests.list(ACME)).toHaveLength(1)
+  })
+
+  it("never returns another company's enquiries", async () => {
+    await repos.requests.create(enquiry(ACME), ctx('a-1'))
+    await repos.requests.create(enquiry(RIVAL), ctx('r-1'))
+    expect(await repos.requests.list(ACME)).toHaveLength(1)
+    const mine = (await repos.requests.list(ACME))[0]
+    expect(await repos.requests.get(RIVAL, mine?.id ?? '')).toBeNull()
+  })
+
+  it('refuses to rename a request, because its number is its name', async () => {
+    const created = await repos.requests.create(enquiry(), ctx('req-1'))
+    const patched = await repos.requests.update(
+      created.id,
+      { number: 'REQ-9999', buyerReference: '080743' },
+      ctx('req-1-patch'),
+    )
+    expect(patched.number).toBe('REQ-0001')
+    expect(patched.buyerReference).toBe('080743')
+  })
+
+  it('takes the page images with the request, and leaves nothing behind', async () => {
+    const image = await repos.assets.store(
+      {
+        companyId: ACME,
+        kind: 'request_page',
+        dataUrl: 'data:image/jpeg;base64,AAAA',
+        createdAt: '2026-12-20T09:00:00Z',
+      },
+      ctx('img-1'),
+    )
+    const created = await repos.requests.create(
+      {
+        ...enquiry(),
+        pages: [
+          {
+            id: 'pg_1',
+            assetId: image.id,
+            fingerprint: 'abc',
+            text: 'RFQ 080743',
+            addedAt: '2026-12-20',
+          },
+        ],
+      },
+      ctx('req-1'),
+    )
+
+    await repos.requests.remove(created.id, ctx('req-1-gone'))
+
+    expect(await repos.requests.get(ACME, created.id)).toBeNull()
+    // The picture is what the phone fills up with when this is forgotten.
+    expect(await repos.assets.get(image.id)).toBeNull()
+  })
+
+  it('treats deleting a request that is already gone as done', async () => {
+    const created = await repos.requests.create(enquiry(), ctx('req-1'))
+    await repos.requests.remove(created.id, ctx('gone-1'))
+    await expect(repos.requests.remove(created.id, ctx('gone-2'))).resolves.toBeUndefined()
   })
 })
 

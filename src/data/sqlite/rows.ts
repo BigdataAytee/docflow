@@ -45,6 +45,9 @@ import type {
   RecurrenceRecord,
   SavedItem,
   ShareEvent,
+  RequestRecord,
+  RequestLine,
+  RequestPage,
 } from '../repositories/types'
 
 /* ------------------------------------------------------------------ atoms */
@@ -536,3 +539,47 @@ export function upsert(
     params: names.map((name) => columns[name] as SqlValue),
   }
 }
+
+/* ---------------------------------------------------------------- requests */
+
+/**
+ * An enquiry, off the phone's own copy (the owner's decision of 22 Dec 2026).
+ *
+ * Lines and pages are JSON for the same reason line items are: they are a list
+ * the app reads whole and nothing queries inside — and a page's IMAGE is not
+ * in here at all, only the asset id that points at it, so a list of fifty
+ * requests does not drag fifty screenshots into memory.
+ */
+export const toRequest = (row: SqlRow): RequestRecord => ({
+  id: requiredText(row['id'], 'id'),
+  companyId: requiredText(row['company_id'], 'company_id'),
+  number: requiredText(row['number'], 'number'),
+  ...optional('customerId', text(row['customer_id'])),
+  ...optional('buyerName', text(row['buyer_name'])),
+  ...optional('buyerReference', text(row['buyer_reference'])),
+  ...optional('deliveryLocation', text(row['delivery_location'])),
+  receivedAt: requiredText(row['received_at'], 'received_at'),
+  ...optional('deadlineAt', text(row['deadline_at'])),
+  changedAt: requiredText(row['changed_at'], 'changed_at'),
+  ...optional('quotationId', text(row['quotation_id'])),
+  lineItems: parseJson<RequestLine[]>(row['line_items'], []),
+  pages: parseJson<RequestPage[]>(row['pages'], []),
+  ...optional('version', int(row['version'])),
+})
+
+export const requestColumns = (request: RequestRecord): Record<string, SqlValue> => ({
+  id: request.id,
+  company_id: request.companyId,
+  number: request.number,
+  customer_id: request.customerId ?? null,
+  buyer_name: request.buyerName ?? null,
+  buyer_reference: request.buyerReference ?? null,
+  delivery_location: request.deliveryLocation ?? null,
+  received_at: request.receivedAt,
+  deadline_at: request.deadlineAt ?? null,
+  changed_at: request.changedAt,
+  quotation_id: request.quotationId ?? null,
+  line_items: json(request.lineItems),
+  pages: json(request.pages),
+  version: request.version ?? 1,
+})

@@ -27,6 +27,13 @@ export type Entity =
    * stream would find a row with no line items and no total.
    */
   | 'recurrence'
+  /**
+   * A customer enquiry, before it is answered (the owner's decision of 22 Dec
+   * 2026). Its own entity for the same reason a recurrence has one: it is not
+   * a document, carries no total and no line prices, and a server reading the
+   * document stream would find a row that makes no sense as one.
+   */
+  | 'request'
 
 export type OperationKind = 'create' | 'update' | 'delete'
 

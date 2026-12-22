@@ -30,6 +30,7 @@ import {
   type ItemRepository,
   type LinkTokenRepository,
   type ShareEventRepository,
+  type RequestRepository,
   RepositoryError,
 } from '../repositories'
 import {
@@ -46,8 +47,11 @@ import {
   toItem,
   toLinkToken,
   toShareEvent,
+  toRequest,
+  fromRequest,
 } from './rows'
 import { insertOnce, orThrow } from './mutate'
+import { mintRequestNumber } from '../../domain/requests/numbering'
 
 /** One company's rows from one table, mapped, or a named failure. */
 async function listOf<T>(
@@ -190,9 +194,27 @@ export function createAssetRepository(db: SupabaseClient): AssetRepository {
     },
 
     async store(asset, ctx) {
-      // No update and no delete anywhere in this repository, and that is not
-      // tidiness: a signature behind an issued document is evidence (§P).
+      // No update anywhere in this repository, and that is not tidiness: a
+      // signature behind an issued document is evidence (§P).
       return toAsset(await insertOnce(db, 'assets', asset.companyId, ctx, fromAsset(asset)))
+    },
+
+    async discard(id) {
+      // The one deletable kind, named in the statement rather than checked
+      // beforehand: an id that turns out to be a signature deletes nothing,
+      // and then says so rather than reporting a success it did not have.
+      const removed = await db
+        .from('assets')
+        .delete()
+        .eq('id', id)
+        .eq('kind', 'request_page')
+        .select()
+      if (removed.error !== null) {
+        throw new RepositoryError(`Could not discard asset ${id}: ${removed.error.message}`)
+      }
+      if ((removed.data ?? []).length === 0) {
+        throw new RepositoryError('Only a request page may be discarded (§P).')
+      }
     },
   }
 }
@@ -235,6 +257,147 @@ export function createLinkTokenRepository(db: SupabaseClient): LinkTokenReposito
             .maybeSingle(),
         ),
       )
+    },
+  }
+}
+
+/**
+ * The enquiry inbox, server side (0034_requests.sql).
+ *
+ * THE NUMBER IS STILL MINTED BY THE WRITER, as it is on the device: read what
+ * exists, go one past the highest. Two phones can race — the unique index on
+ * (company_id, number) decides, and the loser's insert fails rather than
+ * quietly becoming a second REQ-0013.
+ *
+ * `remove` deletes the request and discards its page images. The images are
+ * `assets` rows of kind `request_page`, the one kind this build ever deletes:
+ * a screenshot of somebody's email is working material, not evidence under an
+ * issued document (§P).
+ */
+export function createRequestRepository(db: SupabaseClient): RequestRepository {
+  return {
+    list: (companyId) =>
+      listOf(db, 'requests', companyId, toRequest, (request) =>
+        request.order('received_at', { ascending: false }).order('id', { ascending: false }),
+      ),
+
+    async get(companyId, id) {
+      const found = await db
+        .from('requests')
+        .select('*')
+        .eq('company_id', companyId)
+        .eq('id', id)
+        .maybeSingle()
+      if (found.error !== null) {
+        throw new RepositoryError(`Could not read request ${id}: ${found.error.message}`)
+      }
+      return found.data === null ? null : toRequest(found.data as Row)
+    },
+
+    async create(request, ctx) {
+      /*
+       * THE MARK, MOVED FIRST, and the row written against the number it gave.
+       *
+       * Optimistically: the update carries the value it expects to replace, so
+       * two devices racing cannot both take REQ-0014 — the loser's update
+       * matches no row and it asks again with what the winner left. Three
+       * attempts, then it gives up rather than spinning: a screen waiting on a
+       * loop that cannot end is worse than an error somebody can retry.
+       *
+       * The device does this inside one SQLite transaction; PostgREST has no
+       * transaction to join, so the compare-and-set is what stands in for one.
+       * The unique index on (company_id, number) is the floor under both.
+       */
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const [existing, mark] = await Promise.all([
+          db.from('requests').select('number').eq('company_id', request.companyId),
+          db
+            .from('request_numbers')
+            .select('minted')
+            .eq('company_id', request.companyId)
+            .maybeSingle(),
+        ])
+        if (existing.error !== null) {
+          throw new RepositoryError(`Could not number the request: ${existing.error.message}`)
+        }
+        if (mark.error !== null) {
+          throw new RepositoryError(`Could not number the request: ${mark.error.message}`)
+        }
+
+        const seen = mark.data === null ? null : Number((mark.data as Row)['minted'] ?? 0)
+        const { number, minted } = mintRequestNumber({
+          minted: seen ?? 0,
+          existing: (existing.data ?? []).map((row) => ({
+            number: String((row as Row)['number'] ?? ''),
+          })),
+        })
+
+        const moved =
+          seen === null
+            ? await db
+                .from('request_numbers')
+                .insert({ company_id: request.companyId, minted })
+                .select()
+            : await db
+                .from('request_numbers')
+                .update({ minted })
+                .eq('company_id', request.companyId)
+                .eq('minted', seen)
+                .select()
+        // A lost race: somebody else moved the mark between the read and the
+        // write. Read it again rather than writing a number they just took.
+        if (moved.error !== null || (moved.data ?? []).length === 0) continue
+
+        return toRequest(
+          await insertOnce(db, 'requests', request.companyId, ctx, {
+            ...fromRequest({ ...request, number }),
+          }),
+        )
+      }
+      throw new RepositoryError('Could not reserve a request number. Please try again.')
+    },
+
+    async update(id, patch, ctx) {
+      // `number`, `id` and `companyId` are never patched — see the device's
+      // copy of this rule in `src/data/sqlite/requests.ts`.
+      const { id: _id, companyId: _companyId, number: _number, ...allowed } = patch
+      const written = await db
+        .from('requests')
+        .update({ ...fromRequest(allowed), idempotency_key: ctx.idempotencyKey })
+        .eq('id', id)
+        .select()
+        .maybeSingle()
+      return toRequest(orThrow(`Could not update request ${id}`, written) as Row)
+    },
+
+    async remove(id) {
+      const found = await db.from('requests').select('pages').eq('id', id).maybeSingle()
+      if (found.error !== null) {
+        throw new RepositoryError(`Could not read request ${id}: ${found.error.message}`)
+      }
+      if (found.data === null) return
+      const pages = (found.data as Row)['pages']
+      const assetIds = Array.isArray(pages)
+        ? (pages as { assetId?: string }[]).flatMap((page) =>
+            page.assetId === undefined ? [] : [page.assetId],
+          )
+        : []
+      if (assetIds.length > 0) {
+        // Only this kind, spelled out in the statement rather than trusted to
+        // the ids: a page id that somehow named a signature deletes nothing.
+        const images = await db
+          .from('assets')
+          .delete()
+          .eq('kind', 'request_page')
+          .in('id', assetIds)
+        if (images.error !== null) {
+          throw new RepositoryError(`Could not discard the pages: ${images.error.message}`)
+        }
+      }
+      const removed = await db.from('requests').delete().eq('id', id)
+      if (removed.error !== null) {
+        throw new RepositoryError(`Could not delete request ${id}: ${removed.error.message}`)
+      }
     },
   }
 }

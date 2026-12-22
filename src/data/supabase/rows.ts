@@ -40,6 +40,9 @@ import type {
   PaymentAllocation,
   SavedItem,
   ShareEvent,
+  RequestRecord,
+  RequestLine,
+  RequestPage,
 } from '../repositories'
 import type { DocumentType, FrozenLabels, LineItem } from '../../domain/documents/types'
 import { money } from '../../domain/money/money'
@@ -620,5 +623,55 @@ export function fromRecurrence(patch: Partial<RecurrenceRecord>): Row {
     day_of_month: patch.dayOfMonth,
     started_on: patch.startedOn,
     ended_on: patch.endedOn,
+  })
+}
+
+// ----------------------------------------------------------------- requests
+
+/**
+ * An enquiry, from the server's copy (0034_requests.sql).
+ *
+ * `line_items` and `pages` are jsonb, read whole: a request's lines are a list
+ * the screen shows and nothing queries inside, and a page carries the asset id
+ * of its image rather than the bytes.
+ */
+export function toRequest(row: Row): RequestRecord {
+  return {
+    id: String(row['id']),
+    companyId: String(row['company_id']),
+    number: String(row['number'] ?? ''),
+    receivedAt: day(row['received_at']) ?? '',
+    changedAt: stamp(row['changed_at']) ?? '',
+    lineItems: Array.isArray(row['line_items']) ? (row['line_items'] as RequestLine[]) : [],
+    pages: Array.isArray(row['pages']) ? (row['pages'] as RequestPage[]) : [],
+    ...omitNull({
+      customerId: text(row['customer_id']),
+      buyerName: text(row['buyer_name']),
+      buyerReference: text(row['buyer_reference']),
+      deliveryLocation: text(row['delivery_location']),
+      deadlineAt: day(row['deadline_at']),
+      quotationId: text(row['quotation_id']),
+      version: minor(row['version']) === 0 ? undefined : minor(row['version']),
+    }),
+  }
+}
+
+export function fromRequest(patch: Partial<RequestRecord>): Row {
+  return omitNull({
+    company_id: patch.companyId,
+    // `number` is deliberately absent from a PATCH's path but present on an
+    // insert: it is the record's name, and renaming it would strand anything
+    // written down. The repository never sends it twice.
+    number: patch.number,
+    customer_id: patch.customerId,
+    buyer_name: patch.buyerName,
+    buyer_reference: patch.buyerReference,
+    delivery_location: patch.deliveryLocation,
+    received_at: patch.receivedAt,
+    deadline_at: patch.deadlineAt,
+    changed_at: patch.changedAt,
+    quotation_id: patch.quotationId,
+    line_items: patch.lineItems,
+    pages: patch.pages,
   })
 }

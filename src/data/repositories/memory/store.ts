@@ -37,6 +37,8 @@ import {
   type SavedItem,
   type ShareEvent,
   type ShareEventRepository,
+  type RequestRecord,
+  type RequestRepository,
   RepositoryError,
 } from '../types'
 import {
@@ -46,6 +48,7 @@ import {
 } from '../../../domain/account/deletion'
 import { assertTransition, isDraft, isEvidenceSealed } from '../../../domain/documents/lifecycle'
 import { reversalOf } from '../../../domain/payments/ledger'
+import { mintRequestNumber } from '../../../domain/requests/numbering'
 
 let counter = 0
 const nextId = (prefix: string): string => `${prefix}_${(++counter).toString(36)}`
@@ -78,6 +81,7 @@ function reserveSeededIds(state: MemoryState): void {
     ...state.payments.map((row) => row.id),
     ...state.items.map((row) => row.id),
     ...state.expenses.map((row) => row.id),
+    ...state.requests.map((row) => row.id),
   ]
   for (const id of ids) {
     const suffix = id.slice(id.lastIndexOf('_') + 1)
@@ -111,6 +115,15 @@ export interface MemoryState {
   assets: AssetRecord[]
   linkTokens: LinkTokenRecord[]
   recurrences: RecurrenceRecord[]
+  requests: RequestRecord[]
+  /**
+   * The high-water mark of each company's request numbers (§M's machinery).
+   *
+   * A request can be deleted, so the highest number still present is not the
+   * highest ever handed out — see `mintRequestNumber`. Optional, so a fixture
+   * written before this existed still type-checks and simply starts at zero.
+   */
+  requestNumbers?: Record<string, number>
   /** Absent until somebody asks to leave. */
   deletion?: DeletionRequest
 }
@@ -127,6 +140,7 @@ export const emptyState = (): MemoryState => ({
   assets: [],
   linkTokens: [],
   recurrences: [],
+  requests: [],
 })
 
 export function createMemoryRepositories(state: MemoryState = emptyState()): Repositories {
@@ -498,12 +512,81 @@ export function createMemoryRepositories(state: MemoryState = emptyState()): Rep
       return state.assets.find((asset) => asset.id === id) ?? null
     },
     async store(asset, ctx) {
-      // No update, no delete. An asset behind an issued document is evidence
-      // (§P) — drawing again makes a new one rather than editing this one.
+      // No update. An asset behind an issued document is evidence (§P) —
+      // drawing again makes a new one rather than editing this one.
       return log.once(ctx, () => {
         const created: AssetRecord = { ...asset, id: nextId('ast') }
         state.assets.push(created)
         return created
+      })
+    },
+    async discard(id, ctx) {
+      log.once(ctx, () => {
+        const index = state.assets.findIndex((asset) => asset.id === id)
+        if (index === -1) return null
+        const asset = state.assets[index]
+        // The narrow exception, checked here rather than trusted: everything
+        // else in this table is evidence or identity under something already
+        // handed to a customer.
+        if (asset?.kind !== 'request_page') {
+          throw new RepositoryError('Only a request page may be discarded (§P).')
+        }
+        state.assets.splice(index, 1)
+        return null
+      })
+    },
+  }
+
+  /* ------------------------------------------------------------- requests */
+
+  const requests: RequestRepository = {
+    async list(companyId) {
+      return scoped(state.requests, companyId)
+    },
+    async get(companyId, id) {
+      return (
+        state.requests.find((request) => request.id === id && request.companyId === companyId) ??
+        null
+      )
+    },
+    async create(request, ctx) {
+      return log.once(ctx, () => {
+        // ONE PAST THE HIGHEST, read here rather than passed in: the number is
+        // the store's business, so no screen can hand out a duplicate.
+        const marks = (state.requestNumbers ??= {})
+        const { number, minted } = mintRequestNumber({
+          minted: marks[request.companyId] ?? 0,
+          existing: scoped(state.requests, request.companyId),
+        })
+        marks[request.companyId] = minted
+        const created: RequestRecord = { ...request, id: nextId('req'), number }
+        state.requests.push(created)
+        return created
+      })
+    },
+    async update(id, patch, ctx) {
+      return log.once(ctx, () => {
+        const index = state.requests.findIndex((request) => request.id === id)
+        const existing = index === -1 ? undefined : state.requests[index]
+        if (existing === undefined) throw new RepositoryError(`No request ${id}.`)
+        // `number`, `id` and `companyId` are not patchable: a request's number
+        // is its name, and renaming it would strand anything written down.
+        const { id: _id, companyId: _companyId, number: _number, ...allowed } = patch
+        const updated: RequestRecord = { ...existing, ...allowed }
+        state.requests[index] = updated
+        return updated
+      })
+    },
+    async remove(id, ctx) {
+      log.once(ctx, () => {
+        const index = state.requests.findIndex((request) => request.id === id)
+        const existing = index === -1 ? undefined : state.requests[index]
+        if (existing === undefined) return null
+        // The images go with it. Both or neither — see `RequestRepository`.
+        const ids = new Set(existing.pages.map((page) => page.assetId))
+        state.assets = state.assets.filter((asset) => !ids.has(asset.id))
+        state.requests.splice(index, 1)
+        return null
       })
     },
   }
@@ -553,5 +636,6 @@ export function createMemoryRepositories(state: MemoryState = emptyState()): Rep
     credits,
     assets,
     linkTokens,
+    requests,
   }
 }

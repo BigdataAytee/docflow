@@ -39,7 +39,7 @@
  * it fails with "no such column". That is exactly what happened when the four
  * contact and reference columns were added and this still read 6.
  */
-export const SCHEMA_VERSION = 19
+export const SCHEMA_VERSION = 20
 
 /**
  * Applied in order, inside one transaction, by `migrate`.
@@ -468,6 +468,58 @@ export const MIGRATIONS: readonly string[] = [
   `
   alter table documents add column billed_total_minor integer;
   alter table documents add column deductions text;
+  `,
+  /*
+   * THE ENQUIRY INBOX (the owner's decision of 22 Dec 2026).
+   *
+   * `number` is unique PER COMPANY and that is the floor under "numbers never
+   * repeat": the repository mints one past the highest inside the same
+   * transaction as the insert, and this refuses the race the repository cannot
+   * see — two writes in flight at once, or a synced row arriving with a number
+   * this phone has already used.
+   *
+   * A page's IMAGE is not in this table. `pages` holds the asset ids, the text
+   * and the fingerprints; the bytes live in `assets`, which is the one place
+   * images live, and deleting a request discards those rows in the same
+   * transaction.
+   *
+   * No total, no money column at all: a request is what somebody ASKED for,
+   * and what it is worth is the quotation's answer (Rule #3).
+   */
+  `
+  create table if not exists requests (
+    id text primary key,
+    company_id text not null,
+    number text not null,
+    customer_id text,
+    buyer_name text,
+    buyer_reference text,
+    delivery_location text,
+    received_at text not null,
+    deadline_at text,
+    changed_at text not null,
+    quotation_id text,
+    line_items text not null default '[]',
+    pages text not null default '[]',
+    version integer not null default 1
+  ) strict;
+
+  create unique index if not exists requests_number_idx on requests (company_id, number);
+
+  -- THE HIGH-WATER MARK, one row per company, which only ever goes up.
+  --
+  -- A request can be DELETED, unlike a document, which is voided — so the
+  -- highest number still present is not the highest ever handed out. Without
+  -- this, deleting REQ-0002 hands the next request REQ-0002, and somebody may
+  -- have written that number on a quotation they sent.
+  create table if not exists request_numbers (
+    company_id text primary key,
+    minted integer not null default 0
+  ) strict;
+  create index if not exists requests_company_idx on requests (company_id);
+  -- The list sorts by these two, and the badge counts over the third.
+  create index if not exists requests_received_idx on requests (company_id, received_at);
+  create index if not exists requests_deadline_idx on requests (company_id, deadline_at);
   `,
 ]
 

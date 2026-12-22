@@ -110,7 +110,7 @@ describe('What each backend hands over', () => {
     expect('companyId' in backend).toBe(false)
   })
 
-  it('hands over all twelve repositories either way', async () => {
+  it('hands over all thirteen repositories either way', async () => {
     for (const backend of [
       await createBackend({}, demo),
       await createBackend(
@@ -130,6 +130,7 @@ describe('What each backend hands over', () => {
         'linkTokens',
         'payments',
         'recurrences',
+        'requests',
         'shares',
       ])
     }

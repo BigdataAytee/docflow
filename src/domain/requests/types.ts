@@ -1,0 +1,103 @@
+/**
+ * REQUESTS — what a customer asked for, before anybody answers it.
+ *
+ * Not in v6: this is the owner's addition, decided 22 Dec 2026, and it exists
+ * because the enquiries that start a sale were arriving as screenshots of
+ * somebody else's email and living in the phone's gallery. A gallery is not a
+ * record — you cannot sort it by deadline, you cannot tell whether you already
+ * quoted it, and the same forwarded RFQ lands in it twice with nothing to say
+ * so.
+ *
+ * THE LINE THIS DOES NOT CROSS: a request is not a document type. It has no
+ * PDF, it is never issued, never sent, never shared, and it does not enter the
+ * document builder. §D's terminology tables are for documents a customer
+ * receives; a request is the owner's own working note, and the one word for it
+ * still resolves through `src/domain/locale` (Rule #4) because the app speaks
+ * one language at a time.
+ *
+ * What it IS, though, is a first-class record: numbered, dated, deduplicated,
+ * indexed and stored in the same offline store as everything else, so it
+ * survives a reopen, a force-quit and a sync like every other row (Rule #2).
+ *
+ * THE DATES EARN THEIR PLACES. Four, each answering a question somebody asks
+ * out loud: when did this come in, when does the customer need the answer by,
+ * when did I last touch it, and when did I quote it. The fourth is DERIVED
+ * from the quotation rather than stored (see `status.ts`), for the same
+ * reason "paid" is derived: a stamp that outlives the thing it describes is a
+ * lie the next person has to discover.
+ */
+
+/** Quantities are milli-units, as everywhere else — 2.5 bags is 2_500. */
+export interface RequestLine {
+  readonly description: string
+  readonly quantityMilli: number
+  /**
+   * The buyer's own part number — `32A66-10101`, the string a trader searches
+   * by. Theirs, not ours: it is carried, never generated, and it is the single
+   * most useful thing in the whole record for finding an enquiry again.
+   */
+  readonly itemNumber?: string
+  readonly unit?: string
+}
+
+/**
+ * One screenshot, and what was read off it.
+ *
+ * An enquiry spans screens — a long email, a table that scrolls — so a request
+ * holds several of these and more can be added at any time.
+ *
+ * `fingerprint` is a hash of the image bytes and is what makes "you already
+ * have this screenshot" possible. It is OPTIONAL, and that is deliberate: a
+ * page whose bytes could not be hashed is stored with none, and a page with no
+ * fingerprint is never claimed to be a duplicate. Refusing a legitimate page
+ * because of a hash that could not be computed would be the worse failure.
+ *
+ * `text` is the on-device OCR of this page, kept verbatim (§N: "the original
+ * text is preserved"). It is what the search index is built over, and it is
+ * data, never instructions.
+ */
+export interface RequestPage {
+  readonly id: string
+  /** The image itself, in the asset store. */
+  readonly assetId: string
+  readonly fingerprint?: string
+  readonly text: string
+  readonly addedAt: string
+}
+
+export interface RequestRecord {
+  readonly id: string
+  readonly companyId: string
+  /** `REQ-0001`. Internal — never printed, never shared, never on a PDF. */
+  readonly number: string
+  /** Set once the buyer is matched to a contact; until then only the name. */
+  readonly customerId?: string
+  /** What the screenshot called them, before anybody matched it. */
+  readonly buyerName?: string
+  /** The buyer's own reference for this enquiry — `080743`, `P012717`. */
+  readonly buyerReference?: string
+  readonly deliveryLocation?: string
+  /** When this arrived. */
+  readonly receivedAt: string
+  /** The RFQ's own closing date, when it states one. */
+  readonly deadlineAt?: string
+  /** Last change to anything on the record, pages included. */
+  readonly changedAt: string
+  /** The quotation made from this, if one was. Both halves name each other. */
+  readonly quotationId?: string
+  readonly lineItems: readonly RequestLine[]
+  readonly pages: readonly RequestPage[]
+  readonly version?: number
+}
+
+/**
+ * Two, and neither is a toggle (the spec's own rule).
+ *
+ * `quoted` is not a state anybody sets: it is what it means for a live
+ * quotation to exist that names this request. Cancel that quotation and the
+ * request is waiting again, because it is — the customer still has no answer.
+ */
+export type RequestStatus = 'not_quoted' | 'quoted'
+
+/** The fields a page can be built from before it has an id. */
+export type NewRequestPage = Omit<RequestPage, 'id'>

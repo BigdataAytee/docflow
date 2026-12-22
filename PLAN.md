@@ -491,7 +491,10 @@ gate:hosted" silently did nothing. One script now, with
 `--env-file-if-exists=.env`: exported shell variables and a gitignored `.env`
 both work, and `gate:hosted:local` is gone.
 
-**Thirty-three migrations** are written. `0021_recurrences` is applied on the
+**Thirty-four migrations** are written. `0034_requests` is the newest and has
+never been applied anywhere: it creates the enquiry inbox the owner asked for
+on 22 Dec 2026, with its own RLS policy, the same cross-company link trigger
+`0021` uses, and the per-company numbering mark. `0021_recurrences` is applied on the
 remote (`migration list` shows `local 0021 -> remote 0021`) and its RLS suite
 is green in CI. `0022_company_contact` adds the business's own phone, email
 and website — the footer strip every document ends with (§I).

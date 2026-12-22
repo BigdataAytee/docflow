@@ -32,6 +32,8 @@ export type { ShareEvent, ShareAction } from '../../share/events'
 export type { CreditNoteRecord } from '../../features/credits/issue'
 export type { Money } from '../../domain/money/money'
 export type { DocumentType, FrozenLabels, LineItem } from '../../domain/documents/types'
+export type { RequestRecord, RequestLine, RequestPage } from '../../domain/requests/types'
+import type { RequestRecord } from '../../domain/requests/types'
 
 export interface Company {
   readonly id: string
@@ -572,7 +574,18 @@ export interface AssetRecord {
   readonly id: string
   readonly companyId: string
   /** What this image is. A logo, a delivery photo and a signature seal alike (§P). */
-  readonly kind: 'signature' | 'delivery_photo' | 'expense_photo' | 'logo' | 'item_photo'
+  /**
+   * `request_page` is the one kind that can be DISCARDED (see `discard`): a
+   * screenshot of somebody's enquiry is working material, not evidence under
+   * an issued document.
+   */
+  readonly kind:
+    | 'signature'
+    | 'delivery_photo'
+    | 'expense_photo'
+    | 'logo'
+    | 'item_photo'
+    | 'request_page'
   /** A `data:` URL. Never a remote one — §M: nothing needed to open a saved document touches a CDN. */
   readonly dataUrl: string
   readonly createdAt: string
@@ -583,6 +596,20 @@ export interface AssetRepository {
   get(id: string): Promise<AssetRecord | null>
   /** Stores once. A replayed key returns the existing asset unchanged (§M). */
   store(asset: Omit<AssetRecord, 'id'>, ctx: MutationContext): Promise<AssetRecord>
+  /**
+   * Deletes one image — and ONLY a `request_page`.
+   *
+   * The no-delete rule above is not softened by this, it is made explicit: a
+   * signature, a delivery photo, a logo and an item photo are all evidence or
+   * identity under something a customer has already been handed, and this
+   * refuses every one of them. A request page is neither; deleting a request
+   * has to take its screenshots with it, or the phone fills with pictures of
+   * enquiries nobody can reach any more.
+   *
+   * Refuses with `RepositoryError` rather than returning false: a caller that
+   * asked to delete a signature has a bug, and a silent no would hide it.
+   */
+  discard(id: string, ctx: MutationContext): Promise<void>
 }
 
 /**
@@ -635,6 +662,39 @@ export interface AccountRepository {
   cancel(companyId: string, role: Role): Promise<Result<Lifecycle>>
 }
 
+/**
+ * THE ENQUIRY INBOX (the owner's decision of 22 Dec 2026).
+ *
+ * A request is not a document — no PDF, nothing issued, not in the builder —
+ * but it is a record with all the handling of one, which is why it is here
+ * rather than in a screen's own state: numbered, dated, deduplicated, stored
+ * offline and synced like everything else.
+ *
+ * THE NUMBER IS MINTED IN HERE, not by the screen that calls `create`. One
+ * past the highest, computed inside the same transaction as the insert, so
+ * "numbers never repeat" is a property of the store rather than a thing every
+ * caller has to remember. A screen cannot get it wrong because a screen is
+ * never asked.
+ */
+export interface RequestRepository {
+  list(companyId: string): Promise<RequestRecord[]>
+  get(companyId: string, id: string): Promise<RequestRecord | null>
+  /** The number is assigned here; pass everything else. */
+  create(
+    request: Omit<RequestRecord, 'id' | 'number'>,
+    ctx: MutationContext,
+  ): Promise<RequestRecord>
+  update(id: string, patch: Partial<RequestRecord>, ctx: MutationContext): Promise<RequestRecord>
+  /**
+   * Deletes the request AND the images of its pages, in one transaction.
+   *
+   * Both or neither: a half-done delete leaves either a record pointing at
+   * pictures that are gone or pictures nothing points at, and the second kind
+   * is invisible until the phone runs out of space.
+   */
+  remove(id: string, ctx: MutationContext): Promise<void>
+}
+
 export interface Repositories {
   readonly account: AccountRepository
   readonly companies: CompanyRepository
@@ -648,6 +708,7 @@ export interface Repositories {
   readonly credits: CreditNoteRepository
   readonly assets: AssetRepository
   readonly linkTokens: LinkTokenRepository
+  readonly requests: RequestRepository
 }
 
 export class RepositoryError extends Error {}
