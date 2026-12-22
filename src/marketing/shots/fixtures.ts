@@ -21,6 +21,7 @@
 import { type MemoryState, emptyState } from '../../data/repositories'
 import type { DocumentRecord } from '../../data/repositories/types'
 import { quantity } from '../../domain/documents/types'
+import { computeTotals } from '../../domain/money/totals'
 import { TERMINOLOGY_TABLES } from '../../domain/locale/data/terminology'
 import { regionProfile } from '../../features/settings/region'
 
@@ -34,7 +35,7 @@ interface MarketFixture {
   readonly amounts: readonly number[]
 }
 
-const MARKETS: Readonly<Record<string, MarketFixture>> = {
+export const MARKETS: Readonly<Record<string, MarketFixture>> = {
   NG: {
     company: 'Dynamic Renaissance Ltd',
     customers: [
@@ -111,6 +112,26 @@ const line = (id: string, description: string, units: number, minor?: number) =>
 })
 
 /**
+ * FOUR UNITS AND TWO UNITS THAT ADD UP TO THE AMOUNT.
+ *
+ * The prices used to be `amount / 6` and `amount / 12`, which comes to
+ * 4/6 + 2/12 = **five sixths** of the amount. The lines said ₦154,166.66
+ * while the record's `totalMinor` said ₦185,000.00, and both were on screen
+ * at once: the printed page totalled the lines, the balance strip under it
+ * read the stored figure. Found by opening the demo and reading the two
+ * numbers, not by any guard.
+ *
+ * Four of the first and two of the second, summing to the amount exactly.
+ * `amount` is always whole currency units, so `amount - 4 * first` is even
+ * and the second price is a whole number of minor units — no rounding to
+ * leave a kobo behind (Rule #3).
+ */
+const unitPrices = (amount: number): readonly [number, number] => {
+  const first = Math.floor(amount / 6)
+  return [first, (amount - first * 4) / 2]
+}
+
+/**
  * Issued documents, because a list of drafts is not what the app is for — and
  * because an issued document carries the reference and frozen labels a
  * screenshot should show (§M, Rule #5).
@@ -128,6 +149,20 @@ function documents(companyId: string, currency: string, market: MarketFixture): 
     market.customers.forEach((customer, index) => {
       const amount = market.amounts[index] ?? 0
       const money = spec.type !== 'waybill'
+      const [firstPrice, secondPrice] = unitPrices(amount)
+      const lineItems = [
+        line('li_1', 'Hardwood panels', 4, money ? firstPrice : undefined),
+        line('li_2', 'Fixings and fittings', 2, money ? secondPrice : undefined),
+      ]
+      /*
+       * The stored total comes from the SAME function a real issue uses, over
+       * the same lines, so the record cannot disagree with the page drawn from
+       * it. `showcase.ts` fixes this for the in-app samples and says why; the
+       * screenshot fixtures were left declaring a total by hand.
+       */
+      const totals = money
+        ? computeTotals({ type: spec.type, currency, lines: lineItems })
+        : null
       out.push({
         id: `${spec.type}_${index + 1}`,
         companyId,
@@ -135,14 +170,11 @@ function documents(companyId: string, currency: string, market: MarketFixture): 
         status: spec.status,
         customerId: customer.id,
         currency,
-        lineItems: [
-          line('li_1', 'Hardwood panels', 4, money ? Math.round(amount / 6) : undefined),
-          line('li_2', 'Fixings and fittings', 2, money ? Math.round(amount / 12) : undefined),
-        ],
+        lineItems,
         issueDate: `2026-0${index + 3}-1${index + 2}`,
         issuedReference: `${spec.prefix}-00${index + 1}`,
         frozenLabels: null,
-        totalMinor: money ? amount : 0,
+        totalMinor: totals?.payable.minor ?? 0,
         ...(spec.type === 'waybill'
           ? { deliveryAddress: customer.address, driverName: 'Musa', vehicleNumber: 'LAG-482' }
           : {}),
