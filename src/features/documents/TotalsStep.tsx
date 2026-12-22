@@ -23,7 +23,7 @@ import { format } from '../../domain/locale/data/strings'
 import { TYPE_PALETTE } from '../../ui'
 import { carriesMoney, type DocumentType } from '../../domain/documents/types'
 import { computeTotals } from '../../domain/money/totals'
-import { type Money, percentToPpm } from '../../domain/money/money'
+import { money, type Money, percentToPpm } from '../../domain/money/money'
 import { parseAmount } from '../../domain/money/parse'
 import { minorUnitsFor } from '../../domain/locale/bank-fields'
 import { cashSaleSplit } from '../payments/cashSale'
@@ -307,10 +307,51 @@ function PaidNow({
   const { ink } = TYPE_PALETTE[draft.type]
   const scale = minorUnitsFor(draft.currency)
 
-  const [touched, setTouched] = useState(false)
-  const [typed, setTyped] = useState('')
+  /*
+   * WHAT SOMEBODY ALREADY SAID CAME IN, honoured instead of overwritten.
+   *
+   * Found by walking Path B (§Q Phase 7). "New sale / cash payment" asks
+   * "How much came in?" FIRST — that screen exists for nothing else — and
+   * ₦60,000 was typed into it. Then ₦100,000 of goods was listed. Then the
+   * §Q journey opens this step, and the receipt that printed said RECEIVED
+   * ₦100,000 and PAID NOW ₦100,000, with no bill for the rest.
+   * Forty thousand naira that never arrived, from OPENING a step and
+   * touching nothing. Skipping this step printed ₦60,000 correctly, which is
+   * the giveaway: the figure was right until somebody looked at it.
+   *
+   * `touched` was component state starting false on every mount, so a figure
+   * stated on ANOTHER SCREEN read as "nothing stated yet", and the effect
+   * below wrote the goods total over it.
+   *
+   * AND IT DOES NOT DRIFT AFTERWARDS, which is a change of behaviour and the
+   * reason two tests here were rewritten rather than worked around.
+   *
+   * "The payment follows the total" cannot be made safe by a cleverer
+   * condition. Equality was tried: honour a stated figure only while it
+   * differs from the goods. It fails on the second visit, because by then
+   * this step's own default is sitting in the draft looking exactly like
+   * something a person said. There is no way to tell them apart after the
+   * fact, so the figure stands: §206 records the payment FIRST and makes the
+   * document evidence of it, and adding a ₦7,500 delivery line to a list is
+   * not a customer handing over ₦7,500 more (Rule #3). It is ₦7,500 owed,
+   * which is the whole point of this flow.
+   *
+   * A draft carrying no figure at all still follows the goods — nobody has
+   * said anything it could contradict, and that is the paid-in-full default
+   * the hint describes.
+   *
+   * The case this costs: a discount applied AFTER the money was typed leaves
+   * the field reading more than the sale. It says "this clears it" and bills
+   * nothing, which is true, and the figure on screen is the one its owner
+   * typed rather than one the app decided for them.
+   */
+  const stated = draft.paidAmountMinor
+  const [held, setHeld] = useState(stated !== undefined)
+  const [typed, setTyped] = useState(() =>
+    stated === undefined ? '' : majorFor(money(draft.currency, stated)),
+  )
 
-  const paidMinor = touched ? (parseAmount(typed, { scale }) ?? 0) : total.minor
+  const paidMinor = held ? (parseAmount(typed, { scale }) ?? 0) : total.minor
   const split = cashSaleSplit({ total, paidMinor })
 
   /*
@@ -333,9 +374,9 @@ function PaidNow({
           data-paid-now
           inputMode="decimal"
           className="sunken mt-1.5 min-h-tap w-full rounded-[10px] px-3 text-[17px] font-semibold tabular-nums"
-          value={touched ? typed : majorFor(total)}
+          value={held ? typed : majorFor(total)}
           onChange={(event) => {
-            setTouched(true)
+            setHeld(true)
             setTyped(event.target.value)
           }}
         />

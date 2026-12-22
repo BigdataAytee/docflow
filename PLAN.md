@@ -62,6 +62,41 @@ Against the ten waiting walks listed further down:
 Items 5, 6 and 7 are browser-answerable and simply have not been walked. They
 are the cheapest thing left on this list.
 
+**Walked 2026-12-22, all three.** Two defects, both money,
+neither reachable by any test that existed:
+
+* **Item 5, after cancelling the follow-up.** The original invoice said "The
+  balance of this is billed on INV-0004" and "₦100,000.00 billed on INV-0004"
+  with "Invoice the balance" between them — the offer appearing precisely
+  because the app knew that document had stopped asking. And after a SECOND
+  part payment the same two lines named the REPLACED follow-up while the
+  toast, the list and the debt had all moved to its successor. Fixed:
+  `DocumentScreen` asks `liveFollowUpFor`, which is what every other reader of
+  that relationship already used.
+* **Item 6, Path B.** "How much came in?" was answered ₦60,000, ₦100,000 of
+  goods was listed, and the receipt printed RECEIVED ₦100,000 — forty thousand
+  naira that never arrived, with no bill for the rest, from OPENING the Totals
+  step and touching nothing. Skipping that step printed ₦60,000 correctly.
+  Fixed: the step starts from the figure the draft carries.
+* **Item 7 came back clean.** The picture attaches, survives the trip to
+  Saved items and back, survives the draft save, and prints beside its
+  description with `alt=""`. A saved item re-added from the suggestion brings
+  no picture, which is right: saved items are a description and a price.
+
+**The design question item 6 leaves open, for the owner.** The paid-now figure
+now stands until somebody changes it, where it used to follow the goods total
+— two tests asserted the old behaviour by name and were rewritten with the
+reasoning on them. §206 ("starting one from Home records a payment first") and
+Rule #3 point this way: adding a ₦7,500 delivery line is not a customer
+handing over ₦7,500 more. The case it costs: a discount applied AFTER the
+money was typed leaves the field reading more than the sale. It bills nothing
+and says so, and the figure on screen is the one its owner typed.
+
+**Also seen, not fixed:** on Review, a short-paid cash sale labels its totals
+row "Received ₦100,000.00" while the headline says RECEIVED ₦60,000.00. The
+issued page says "Invoice total" there, because by then the invoice exists —
+the preview has no invoice to name yet. No figure is wrong; the label is.
+
 ### Newly open, found while reconciling
 
 * **`0032_payment_links` and `0033_balance_statement` are written and this file

@@ -518,6 +518,67 @@ describe('Invoice the balance (§G, §K)', () => {
     expect(split?.textContent).toContain('₦95,000.00 billed on INV-0043')
   })
 
+  /**
+   * WHAT THE WALK FOUND (§Q Phase 7), both shapes.
+   *
+   * The screen searched the document list itself — `find(doc =>
+   * doc.billsBalanceOfId === record.id)` — instead of asking
+   * `liveFollowUpFor`, which every other reader of this relationship uses.
+   * So it named a document that had stopped asking for the money, and when
+   * there were two it named whichever came first in the array.
+   *
+   * Both assert the RENDERED words, not the shape of a lookup: the banner a
+   * person reads, the strip they read under it, and the bar that is supposed
+   * to come back.
+   */
+  it('stops naming a follow-up once it is cancelled', async () => {
+    renderAt('/doc/doc_inv', withFollowUpAt('void'))
+    await screen.findByRole('main')
+
+    expect(
+      screen.queryByText(/The balance of this is billed on/),
+      'the balance came back here when that document was cancelled',
+    ).toBeNull()
+    expect(
+      document.querySelector('[data-balance-split]'),
+      'the split says the money is being asked for somewhere it is not',
+    ).toBeNull()
+    // And the bar that says what is owed HERE is back.
+    expect(await screen.findByText(/₦95,000.00 left/)).toBeInTheDocument()
+  })
+
+  it('offers to bill the balance and says it is billed — never both', async () => {
+    renderAt('/doc/doc_inv', withFollowUpAt('void'))
+    await screen.findByRole('main')
+
+    // The offer is right: a cancelled follow-up does not block a new one.
+    expect(screen.getByRole('button', { name: 'Invoice the balance' })).toBeInTheDocument()
+    // Which is exactly why the banner beside it must not say it is billed.
+    expect(screen.queryByText(/The balance of this is billed on/)).toBeNull()
+  })
+
+  it('names the live follow-up, not the one it replaced', async () => {
+    renderAt('/doc/doc_inv', (state) => {
+      withFollowUpAt('issued')(state)
+      // A second part payment replaces the first follow-up with a smaller one.
+      state.documents.push({
+        ...state.documents[state.documents.length - 1]!,
+        id: 'doc_follow_2',
+        issuedReference: 'INV-0044',
+        totalMinor: 80_000_00,
+        supersedesId: 'doc_follow',
+      })
+    })
+    await screen.findByRole('main')
+
+    expect(await screen.findByText(/The balance of this is billed on INV-0044/)).toBeInTheDocument()
+    expect(
+      screen.queryByText(/billed on INV-0043/),
+      'INV-0043 was replaced; sending somebody to it shows them a figure that is no longer owed',
+    ).toBeNull()
+    expect(document.querySelector('[data-balance-split]')?.textContent).toContain('INV-0044')
+  })
+
   /** CONDITION 3: one follow-up at a time. */
   it('does not offer a second follow-up while one is live', async () => {
     renderAt('/doc/doc_inv', withFollowUpAt('issued'))
@@ -4336,7 +4397,7 @@ describe('Path B totals, and the bill a short payment produces', () => {
    * gone from receipts — correctly, a receipt computes nothing — and the sum
    * first appeared on the saved document.
    */
-  it('shows what the items add up to, and follows them', async () => {
+  it('shows what the items add up to, and keeps the money that was stated', async () => {
     const user = userEvent.setup()
     renderAt('/new/receipt')
 
@@ -4345,19 +4406,74 @@ describe('Path B totals, and the bill a short payment produces', () => {
     expect(screen.getByText('Subtotal')).toBeInTheDocument()
     expect(paidField(), 'the payment was not prefilled to the total').toHaveValue('100000')
 
-    // A second line moves it, because the step reads the LIST rather than a
-    // figure somebody typed once.
+    /*
+     * A SECOND LINE MOVES THE SALE AND NOT THE MONEY, which is the opposite
+     * of what this test used to require, and the walk is why (§Q Phase 7).
+     *
+     * ₦100,000 was stated on the screen that asks "How much came in?" before
+     * any of this. Adding ₦7,500 of delivery to the list is not that
+     * customer handing over ₦7,500 more — it is ₦7,500 owed, and billing it
+     * is what this flow exists for (§206, Rule #3). The subtotal follows the
+     * list; the one stated figure stays stated.
+     */
     await user.click(screen.getByRole('button', { name: 'Items' }))
     await addGoods(user, 'Delivery', '1', '7500')
     await openTotals(user)
-    expect(paidField()).toHaveValue('107500')
+    expect(screen.getAllByText('₦107,500.00').length, 'the sale follows the list').toBeGreaterThan(0)
+    expect(paidField(), 'the money somebody stated moved on its own').toHaveValue('100000')
+    expect(paidSection()?.textContent).toContain('₦7,500.00')
+  })
+
+  /**
+   * WHAT THE WALK FOUND (§Q Phase 7, Rule #3).
+   *
+   * Path B states the money FIRST — "Record what came in first. The document
+   * is evidence of it." — and this step replaced it with the goods total on
+   * mount, because `touched` started false and the effect wrote the mirror
+   * onto the draft. ₦60,000 came in, ₦100,000 of goods was listed, and the
+   * receipt printed RECEIVED ₦100,000 with no bill for the rest: forty
+   * thousand naira that never arrived, from opening a step.
+   */
+  it('keeps what came in when the goods are worth more (§206)', async () => {
+    const user = userEvent.setup()
+    renderAt('/new/receipt')
+
+    await cashPath(user, 'Mama Bisi', '60000')
+    await user.click(screen.getByRole('button', { name: 'Items' }))
+    await addGoods(user, 'Cement, 20 bags', '20', '5000')
+    await openTotals(user)
+
+    expect(paidField(), 'the money stated on the first screen was replaced').toHaveValue('60000')
+    expect(paidSection()?.textContent, 'the rest is not being billed').toContain('₦40,000.00')
+  })
+
+  it('issues a receipt for what came in, and bills the rest', async () => {
+    const user = userEvent.setup()
+    const state = renderAt('/new/receipt')
+
+    await cashPath(user, 'Mama Bisi', '60000')
+    await user.click(screen.getByRole('button', { name: 'Items' }))
+    await addGoods(user, 'Cement, 20 bags', '20', '5000')
+    await openTotals(user)
+    await user.click(screen.getByRole('button', { name: 'Review' }))
+    await user.click(await screen.findByRole('button', { name: /Save/ }))
+
+    const receipt = () => state.documents.find((row) => row.type === 'receipt')
+    await waitFor(() => expect(receipt()?.status).toBe('issued'))
+    // §V: a receipt's total is the PAYMENT. ₦40,000 of it never arrived.
+    expect(receipt()?.totalMinor, 'the receipt says more arrived than did').toBe(60_000_00)
+
+    const bill = state.documents.find((row) => row.type === 'invoice')
+    expect(bill, 'nobody was billed for the rest of the sale').toBeDefined()
+    expect(bill?.totalMinor).toBe(100_000_00)
+    expect(receipt()?.balanceAfterMinor).toBe(40_000_00)
   })
 
   /**
    * DISCOUNT AND TAX BELONG HERE. A cash sale often involves knocking
    * something off at the point of sale, and it has to print.
    */
-  it('applies a discount and a tax, and the payment follows the total', async () => {
+  it('applies a discount and a tax, and still shows the money that was stated', async () => {
     const user = userEvent.setup()
     renderAt('/new/receipt')
 
@@ -4366,8 +4482,17 @@ describe('Path B totals, and the bill a short payment produces', () => {
     await user.clear(discount)
     await user.type(discount, '10')
 
-    // ₦100,000 less 10% is ₦90,000, and the payment prefills to it.
-    await waitFor(() => expect(paidField()).toHaveValue('90000'))
+    // ₦100,000 less 10% is ₦90,000 — the SALE moves.
+    await waitFor(() => expect(screen.getByText('₦90,000.00')).toBeInTheDocument())
+    /*
+     * The money does not. ₦100,000 was stated before the discount existed,
+     * and a discount is a decision about the price, not about what was
+     * handed over. It clears the bill, so nothing is billed — and the figure
+     * on the screen is the one its owner typed. The cost of this choice,
+     * written down rather than hidden: the receipt then says more arrived
+     * than the sale came to, until somebody corrects it here.
+     */
+    expect(paidField()).toHaveValue('100000')
     expect(paidSection()?.textContent).toContain('This clears it')
   })
 

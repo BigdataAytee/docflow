@@ -379,7 +379,35 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
    * other.
    */
   const billsBalanceOf = documents.find((doc) => doc.id === record.billsBalanceOfId)
-  const balanceBilledBy = documents.find((doc) => doc.billsBalanceOfId === record.id)
+  /*
+   * THE ONE THAT IS ACTUALLY ASKING, not the first one with the link on it.
+   *
+   * `liveFollowUpFor` is the question — a draft has not asked yet, a
+   * cancelled one has stopped asking, a replaced one has handed the question
+   * to its successor — and every other reader of this relationship already
+   * uses it: Home's Outstanding, the customer balance, the ageing report, the
+   * status badge, and the gate on offering a second follow-up. This screen,
+   * the one that NAMES the document, searched the list itself and took
+   * whatever came first.
+   *
+   * Found by walking it (§Q Phase 7). Cancel a follow-up and the original
+   * said, in one column, inches apart: "The balance of this is billed on
+   * INV-0004" · "₦100,000.00 billed on INV-0004" · "Invoice the balance" —
+   * the offer appearing precisely because `canBillBalance` knew that document
+   * had stopped asking. Record a second part payment and the banner named
+   * INV-0004 while the toast, the list and the debt itself had moved to
+   * INV-0005: the right amount beside the wrong reference, pointing at a
+   * document marked "Replaced by" and showing a different figure.
+   *
+   * A DRAFT STILL SHOWS, which is this file's existing behaviour and a
+   * separate question from the one the walk found. The strip below is
+   * unaffected either way: it asks for `live`, so a draft follow-up leaves
+   * the paid-so-far bar in place, exactly as before.
+   */
+  const live = liveFollowUpFor(record.id, documents)
+  const balanceBilledBy =
+    live ??
+    documents.find((doc) => doc.billsBalanceOfId === record.id && doc.status === 'draft')
 
   /*
    * ASKING FOR THE REST — what is still owed on a part-paid invoice.
@@ -1746,7 +1774,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
               money that did not arrive, the other leaves something to chase
               on a document that is not chasing it.
             */}
-            {balanceBilledBy !== undefined && balanceBilledBy.status !== 'draft' ? (
+            {live !== undefined ? (
               <div className="glass rounded-2xl p-4" data-balance-split>
                 <p className="text-sm font-semibold">
                   {format(strings.payments.splitReceived, {
@@ -1760,8 +1788,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
                     amount: formatMoney(
                       paidSoFar(record.id, total, payments, mineCredits).left,
                     ),
-                    reference:
-                      balanceBilledBy.issuedReference ?? strings.savedDocument.notIssuedYet,
+                    reference: live.issuedReference ?? strings.savedDocument.notIssuedYet,
                   })}
                 </p>
               </div>
