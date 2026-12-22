@@ -323,8 +323,10 @@ function PaidNow({
    * stated on ANOTHER SCREEN read as "nothing stated yet", and the effect
    * below wrote the goods total over it.
    *
-   * AND IT DOES NOT DRIFT AFTERWARDS, which is a change of behaviour and the
-   * reason two tests here were rewritten rather than worked around.
+   * AND IT DOES NOT DRIFT AFTERWARDS, which is a change of behaviour, the
+   * reason two tests here were rewritten rather than worked around, and the
+   * owner's call: decision 280, taken 2026-12-22 with the cost below in
+   * front of them.
    *
    * "The payment follows the total" cannot be made safe by a cleverer
    * condition. Equality was tried: honour a stated figure only while it

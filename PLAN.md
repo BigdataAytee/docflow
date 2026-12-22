@@ -83,14 +83,16 @@ neither reachable by any test that existed:
   description with `alt=""`. A saved item re-added from the suggestion brings
   no picture, which is right: saved items are a description and a price.
 
-**The design question item 6 leaves open, for the owner.** The paid-now figure
-now stands until somebody changes it, where it used to follow the goods total
-— two tests asserted the old behaviour by name and were rewritten with the
-reasoning on them. §206 ("starting one from Home records a payment first") and
-Rule #3 point this way: adding a ₦7,500 delivery line is not a customer
-handing over ₦7,500 more. The case it costs: a discount applied AFTER the
-money was typed leaves the field reading more than the sale. It bills nothing
-and says so, and the figure on screen is the one its owner typed.
+**The design question item 6 raised — decided by the owner, 2026-12-22: the
+figure stands.** The paid-now figure holds what somebody stated until
+somebody changes it, where it used to follow the goods total; two tests
+asserted the old behaviour by name and were rewritten with the reasoning on
+them. §206 ("starting one from Home records a payment first") and Rule #3
+point the same way: adding a ₦7,500 delivery line is not a customer handing
+over ₦7,500 more. The case it costs, accepted with it: a discount applied
+AFTER the money was typed leaves the field reading more than the sale. It
+bills nothing and says so, and the figure on screen is the one its owner
+typed. Decision 280.
 
 **Also seen, not fixed:** on Review, a short-paid cash sale labels its totals
 row "Received ₦100,000.00" while the headline says RECEIVED ₦60,000.00. The
@@ -3941,6 +3943,7 @@ vectors of a few hundred bytes.
 | 276 | A probe never touches an endpoint that sends mail, and stops at a ceiling | A mail-bomb check that mail-bombs is not a check; the address in a reset request is chosen by whoever is asking. The ceiling is the second lock: a wrong number in the declaration must not be able to turn the gate into the flood it is checking for. | `src/domain/auth/limits.ts` |
 | 277 | The provider's English never reaches the screen | `error.message` put "Email rate limit exceeded" in front of a person in a product with seven locales, in jargon, at the worst possible moment — and told whoever was probing how the system is built. Classified by status first, code next, prose last, and said in our own words. | `src/features/auth/refusal.ts` |
 | 278 | A gate step CI can never run is exported and driven against a stub | Decision 158 is a pentest entry point that was written, committed and never called. A step that needs a project nobody has is the same shape of lie, so the auth step takes its host as an argument and a test points it at a server that answers the way a limiter does. | `supabase/tests/hosted-gate.test.ts` |
+| 280 | A figure somebody stated about money stands until a person changes it | Decided by the owner on 2026-12-22, after the walk found the other way round printing ₦100,000 received where ₦60,000 had been typed. The goods are a list being edited; the money is a fact somebody stated, and §206 records the payment FIRST and makes the document evidence of it. No condition can tell this step's own stale default from a statement after the fact, so there is nothing cleverer to try. The accepted cost: a discount applied after the money was typed leaves the field above the sale. | `src/features/documents/TotalsStep.tsx` |
 | 279 | The deploy's cost is a numbered list, not a sentence that gets patched | "Two further items… a third now joins them" had quietly reached ten. The device remainder has had a table since it was three items long; the server remainder now has one too, and the test counts the rows against the sentence that summarises them. | `PLAN.md`, `src/sweeps/plan.test.ts` |
 
 ## Deviations from the spec
