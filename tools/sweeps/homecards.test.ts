@@ -22,7 +22,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { chromium } from 'playwright'
 
-import { BUILD, serve } from './serve'
+import { BUILD, serve, launchOptions } from './serve'
 
 /** §F's floor for anything a thumb has to hit. */
 const MIN_TAP = 44
@@ -41,7 +41,7 @@ interface CardBox {
 
 const measure = async (width: number, textScale: number): Promise<CardBox[]> => {
   const { origin, close } = await serve(BUILD)
-  const browser = await chromium.launch()
+  const browser = await chromium.launch(launchOptions())
   try {
     const context = await browser.newContext({
       viewport: { width, height: 780 },
@@ -136,7 +136,7 @@ describe.runIf(process.env.SWEEP === '1')('The four Home cards fit and can be hi
    */
   it('keeps the grid two across, with no sideways scroll', async () => {
     const { origin, close } = await serve(BUILD)
-    const browser = await chromium.launch()
+    const browser = await chromium.launch(launchOptions())
     try {
       const context = await browser.newContext({ viewport: { width: PHONE, height: 780 } })
       const page = await context.newPage()

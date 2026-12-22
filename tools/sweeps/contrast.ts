@@ -63,6 +63,34 @@ export const requiredRatio = (px: number, weight: number): number =>
  */
 export const NON_TEXT_RATIO = 3
 
+/**
+ * The share of a patch its background must hold for the patch to be a patch.
+ *
+ * Measured in Chromium at 390x844: 61% behind a bold word, 68% behind a line
+ * of body text, 96% behind a separator glyph — against 6% in a two-pixel
+ * sliver of a line clipped at the bottom edge of the viewport, which is a
+ * blur gradient with no majority colour in it at all.
+ */
+const DOMINANT_BACKGROUND = 0.35
+
+/**
+ * The fewest pixels a bucket can hold and still be a glyph's core.
+ *
+ * Cores measured here: 30 pixels for "Demo" at 11px bold, 59 for a line of
+ * 11px body text, 68 for "Privacy & terms" at 12.5px. Fringe buckets in the
+ * same patches: one pixel each. Four is below every core seen and above
+ * every speck.
+ *
+ * TEXT ONLY, and the exception is the point. A 14px chevron is a stroke a
+ * pixel and a half wide: it has no fully-inked pixel anywhere in it, so a
+ * core floor rejects its ink and answers with the fringe instead — twenty-
+ * five chevrons on /settings read 1.95:1 that way, while a person looking at
+ * the screen sees an ordinary chevron. WCAG 1.4.11 asks about the colour of
+ * the graphical object, which for line art is the darkest ink it reaches.
+ * Hairlines are why `core` is a caller's decision rather than a constant.
+ */
+const CORE_PIXELS = 4
+
 export interface Sample {
   /** Pixels as RGBA, four numbers each, in the order a canvas gives them. */
   readonly data: ArrayLike<number>
@@ -91,6 +119,33 @@ export interface Sample {
  * was nothing drawn: an empty box, or text the same colour as what is behind
  * it. The caller reports that as its own kind of finding rather than as a
  * ratio, because a ratio of 1 and "nothing was painted" are different bugs.
+ *
+ * AND NULL WHEN THERE IS NOTHING TO MEASURE, which is the harder half and
+ * the one this got wrong. A share alone cannot tell a glyph from a speck:
+ * half a percent of a small patch is ONE PIXEL, and one anti-aliased pixel
+ * was enough to be promoted to "the text" and answered for. That produced 84
+ * of 188 failures on a clean app, all of them the "·" in the demo banner —
+ * a glyph so small it has no fully-inked pixel anywhere in it, only a fringe
+ * of singles. Measured in Chromium at 390x844: the words either side of that
+ * separator, in the same colour on the same tint, carry cores of 30 and 59
+ * pixels and clear AA comfortably; the separator's best candidate was a
+ * single pixel at 3.04:1. The colour was never the problem; the sample was.
+ *
+ * So two floors, both read off those measurements:
+ *
+ *  · A BACKGROUND HAS TO BE DOMINANT. Real line boxes here come out 61% to
+ *    96% background. A patch whose commonest bucket is a small minority is
+ *    not a line of text on a surface — it is a smear of blur, gradient or
+ *    edge — and the whole method rests on the background being the mode.
+ *    The 2px slivers of a line clipped at the bottom of the viewport came
+ *    out at 6%, and every one of them answered with a ratio.
+ *  · A FOREGROUND HAS TO BE A GLYPH. Cores measured here run 30 to 68
+ *    pixels; the fringe of a tiny glyph is singles. Four is the floor: below
+ *    it there is no ink to read, whatever the arithmetic would say.
+ *
+ * Both say "cannot measure", never "passes". A patch skipped here is one the
+ * caller never counts, which is why the sweep also asserts how MUCH it
+ * measured — a floor that quietly swallowed the screen would show up there.
  */
 export function separate(
   sample: Sample,
@@ -104,6 +159,11 @@ export function separate(
    * definition, so it can never be picked while the glyph core is there.
    */
   minimumShare = 0.005,
+  /**
+   * Whether the foreground has to be a glyph core (text) or may be the
+   * extreme ink of line art (an icon). See CORE_PIXELS.
+   */
+  core = true,
 ): { foreground: Rgb; background: Rgb; coverage: number } | null {
   const { data } = sample
   const totals = new Map<number, { r: number; g: number; b: number; n: number }>()
@@ -146,12 +206,16 @@ export function separate(
 
   const background = buckets[0]
   if (background === undefined) return null
+  /* No dominant background: a smear, not a line of text on a surface. */
+  if (background.share < DOMINANT_BACKGROUND) return null
 
   const backgroundLuminance = luminance(background.colour)
   let foreground: (typeof buckets)[number] | undefined
   let furthest = 0
   for (const bucket of buckets.slice(1)) {
     if (bucket.share < minimumShare) continue
+    /* A speck of anti-aliasing is not a glyph, whatever its share. */
+    if (core && bucket.share * counted < CORE_PIXELS) continue
     const distance = Math.abs(luminance(bucket.colour) - backgroundLuminance)
     if (distance > furthest) {
       furthest = distance

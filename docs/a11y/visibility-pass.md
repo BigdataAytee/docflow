@@ -20,6 +20,11 @@ CI downloads none.
 **1,702 lines of text**, across 22 routes, at 390px, in light and dark.
 **435 failed WCAG 2.2 AA before. None fail now.**
 
+> Measured at one device pixel per CSS pixel, which Part E shows is 40% low
+> on small text. The fixes below are real and the ratios are the right shape;
+> the absolute numbers on 10px lines were pessimistic. Re-measured at 2×, the
+> app clears AA with more headroom than this table claims.
+
 The ratios are measured on composited PIXELS: the page is photographed and
 the colours are read out of the image. A muted line in this app is
 `text-ink/60` inside a glass surface at 70% over a gradient page under a
@@ -194,3 +199,100 @@ And two ways the size sweep was: it drew page one only (so it never saw a
 total, and its overflow check passed by never seeing a footer), and it read
 the receipt's "Paid now" caption as a total — the caption is small on
 purpose; the number is what must be 14pt.
+
+---
+
+## Part E — the fourth way it was wrong: one device pixel
+
+Months after Part A, `sweep:contrast` failed again: **126 of 886 lines in
+light, 62 of 885 in dark**, on an app nobody had restyled. Part A says none
+fail. One of the two was lying.
+
+**It was the sweep.** Nothing in the app had moved. Every one of those 188
+failures was the instrument.
+
+### The measurement, at three densities
+
+The same line — a /settings sublabel, 10px, ink at 70% over its card —
+photographed in Chromium at 390×844 and read with this sweep's own method:
+
+| Device pixels per CSS pixel | Darkest ink found | Pixels at it | Ratio |
+| --- | --- | --- | --- |
+| 1 | `#6c708f` | 4 | **4.70:1** |
+| 2 | `#494e74` | 45 | **7.80:1** |
+| 3 | `#494e74` | 121 | **7.80:1** |
+
+At 1× a 10px glyph never covers a whole pixel, so its darkest pixel is part
+background and the sweep answered with a colour the design never specified —
+**40% low**. At 2× the ink lands exactly on the arithmetic (the token at 70%
+over the card) and stays there at 3×. It has converged, and 2× is where.
+
+One device pixel per CSS pixel is also a screen nobody owns. Every phone this
+app is for is 2× or 3×.
+
+### And the second mechanism: half a percent of a small patch is one pixel
+
+`separate()` took any bucket holding 0.5% of a patch as a candidate for "the
+text". In a 98-pixel patch that is one pixel. The "·" between "Demo" and the
+sentence in the demo banner is a glyph with **no fully-inked pixel anywhere
+in it** — 94 pixels of tint and four singles of fringe, no two alike. The
+darkest single was promoted to "the ink" and answered 3.04:1, on a banner
+whose words, in that very colour on that very tint, carry cores of 30 and 59
+pixels and clear AA.
+
+**84 of the 188 were that separator**, once per route per theme.
+
+The same arithmetic, pointed the other way, produced the rest: a line resting
+on the bottom edge of the viewport was photographed as the two pixels of it
+that fitted — background and fringe, no ink — because the patch was clamped
+on two sides and never checked afterwards. "Privacy & terms" measured 1.34:1
+that way, and 13:1 one scroll later with the same line fully in view.
+
+### What changed, and what did not
+
+**The app: nothing.** Not one colour, token or class — except one line that
+the re-run found honestly, below.
+
+The sweep:
+
+| Change | Why |
+| --- | --- |
+| `DENSITY = 2` | Measure a screen that exists. Patch rects are CSS pixels; the photograph is device pixels, so the crop scales. |
+| Patch = line ∩ viewport, and skipped under 6px either way | A sliver of a line is not the line. Four screens are walked, so nothing is lost by declining to measure one. |
+| `DOMINANT_BACKGROUND = 0.35` | Real line boxes here are 61–96% background. A patch with no majority colour is a smear, not text on a surface. |
+| `CORE_PIXELS = 4`, text only | A glyph has a core; a speck is not a glyph. Line art is exempt: a 14px chevron is a 1.5px stroke with no fully-inked pixel, and holding it to a core answers with its fringe — 25 chevrons on /settings read 1.95:1 that way, while the screen shows an ordinary chevron. WCAG 1.4.11 asks about the colour of the object. |
+| `launchOptions()` in `serve.ts` | Every sweep in this folder died before measuring anything in a cloud container: Playwright looks for the exact build it pinned. `CHROMIUM_PATH` points at the browser that is there. Unset, `launch()` behaves as before. |
+
+### The one real finding
+
+With the instrument fixed, **one** thing failed, and it was not a ratio under
+4.5. Under `prefers-contrast: more`, "Payments" on a document measured
+4.85:1 against 5.15:1 with the preference off — a setting somebody turns on
+to be helped, making one heading fractionally harder to read. The heading's
+ink was left where it was while the strip under it banded a shade lighter.
+
+`--invoice-ink` in dark now moves to its own stronger stop under that
+preference (`200 210 255`, 6.5:1 on that strip, measured), and `.card-strip`
+joins the surfaces the block already makes opaque — it paints with an image,
+so `background-color: rgb(var(--surface))` had never touched it.
+
+### Proved by reverting
+
+| Reverted | Red? |
+| --- | --- |
+| `DENSITY` back to 1 | 89 light, 21 dark, 1 icon, 6 under the preference, 2 on paper |
+| The viewport clamp | 3 light, 2 dark, 6 under the preference |
+| `--brand-ink` in dark taken towards its background | 47 text, 30 icons, 47 under the preference — the loosened instrument still catches a real colour bug, which was the thing to prove |
+| `CORE_PIXELS` to 0 | Its two unit tests, and **nothing in the app** |
+| `DOMINANT_BACKGROUND` to 0 | Its unit test, and **nothing in the app** |
+
+The last two are stated plainly because the distinction matters here: at 2×
+neither artifact occurs any more, so those floors are not catching a live
+bug. They are the floor under the density fix — written from the pixel counts
+above, exercised by their own fixtures, and there so that a change of density
+or an 8px label cannot quietly bring the phantom back.
+
+And `contrast.ts` now has tests at all. This file's header has claimed since
+Part A that "the arithmetic is tested without a browser", and there was no
+test of any kind. That gap is how a half-percent floor went unexamined: it
+was never written down what half a percent of a small patch is.

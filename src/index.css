@@ -1161,6 +1161,17 @@
     --field-border: rgb(var(--edge) / 0.55);
     --header-ink-muted: rgb(231 236 255);
     --stat-label: rgb(231 236 255);
+    /*
+     * A SECTION HEADING ON A DOCUMENT, lifted along its own hue.
+     *
+     * With the preference ON, "Payments" measured 4.85:1 against 5.15:1
+     * with it off — the heading ink unchanged while the strip under it
+     * banded a shade lighter. Nobody turns this on to lose a tenth of a
+     * ratio. §F's hue is kept and only the stop moves, which is this
+     * block's whole rule: how strongly a thing is stated, never which
+     * colour states it. 6.5:1 on that strip, measured.
+     */
+    --invoice-ink: 200 210 255;
   }
 
   /*
@@ -1175,6 +1186,18 @@
     background-color: rgb(var(--surface));
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+
+  /*
+   * AND THE STRIP ACROSS A CARD'S TOP, which this rule had missed because it
+   * is painted by an IMAGE rather than by `background-color`. In dark that
+   * image is 90% opaque, and the tenth coming from underneath was enough to
+   * take "Payments" on a document from 5.15:1 to 4.85:1 with the preference
+   * ON: a setting somebody turns on to be helped, making one heading
+   * fractionally harder to read. Same colours, no alpha.
+   */
+  .dark .card-strip {
+    background-image: linear-gradient(180deg, rgb(58 68 118), rgb(48 57 102));
   }
 
   /*

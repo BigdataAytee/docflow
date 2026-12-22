@@ -17,6 +17,30 @@ import { extname, join } from 'node:path'
 /** The screenshot build: the same components, with records in them. */
 export const BUILD = join(process.cwd(), 'dist-shots')
 
+/**
+ * How to start a browser, when the one Playwright expects is not the one
+ * installed.
+ *
+ * `chromium.launch()` goes looking for the exact build its own version
+ * pinned, and a cloud container has whatever its image shipped. Every sweep
+ * in this folder then dies before measuring anything —
+ * "Executable doesn't exist at .../chromium_headless_shell-1194/..." — which
+ * reads like a broken suite and is actually a missing path. Set
+ * CHROMIUM_PATH to the browser that IS there and they all run.
+ *
+ * Unset, this is `launch()` exactly as it was: a developer machine with
+ * `npx playwright install` behind it needs nothing.
+ */
+export const launchOptions = (): {
+  executablePath?: string
+  args?: string[]
+} => {
+  const browser = process.env.CHROMIUM_PATH
+  return browser === undefined || browser === ''
+    ? {}
+    : { executablePath: browser, args: ['--headless', '--no-sandbox'] }
+}
+
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',

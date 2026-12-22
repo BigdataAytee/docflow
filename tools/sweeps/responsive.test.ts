@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest'
 import { chromium } from 'playwright'
 
 import { NARROWEST, type Overflow, overflowAt, reportOf } from './responsive'
-import { BUILD, ROUTES, serve } from './serve'
+import { BUILD, ROUTES, serve, launchOptions } from './serve'
 
 /* Re-exported so the older sweeps keep importing from where they always have. */
 export { BUILD, ROUTES, serve }
@@ -30,7 +30,7 @@ describe.runIf(process.env.SWEEP === '1')('Nothing scrolls sideways at 320px (§
     ).toBe(true)
 
     const { origin, close } = await serve(BUILD)
-    const browser = await chromium.launch()
+    const browser = await chromium.launch(launchOptions())
     const findings: Overflow[] = []
 
     try {

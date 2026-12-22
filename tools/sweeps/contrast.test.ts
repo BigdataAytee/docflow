@@ -32,7 +32,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { chromium } from 'playwright'
 
-import { BUILD, ROUTES, serve } from './serve'
+import { BUILD, ROUTES, serve, launchOptions } from './serve'
 import {
   NON_TEXT_RATIO,
   contrastRatio,
@@ -134,13 +134,29 @@ const COLLECT = [
   "      const key = [Math.round(rect.x), Math.round(rect.y), text.slice(0, 12)].join('|')",
   '      if (seen.has(key)) continue',
   '      seen.add(key)',
+  '      /*',
+  '       * THE PART OF THE LINE THAT IS ON SCREEN, which is what gets',
+  '       * photographed. The box used to be the line clamped on two sides',
+  '       * only, so a line resting on the bottom edge of the viewport was',
+  '       * photographed as the two pixels of it that fitted: the top of the',
+  '       * glyphs, which is background and fringe and no ink at all. Every',
+  '       * one of those answered with a ratio. "Privacy & terms" came out at',
+  '       * 1.34:1 that way, and at 13:1 one scroll later with the same line',
+  '       * fully in view — and the sweep walks four screens, so there is no',
+  '       * line it loses by declining to measure a sliver of one.',
+  '       */',
+  '      const seenLeft = Math.max(0, Math.floor(rect.left))',
+  '      const seenTop = Math.max(0, Math.floor(rect.top))',
+  '      const seenRight = Math.min(innerWidth, Math.ceil(rect.right))',
+  '      const seenBottom = Math.min(innerHeight, Math.ceil(rect.bottom))',
+  '      if (seenRight - seenLeft < 6 || seenBottom - seenTop < 6) continue',
   '      out.push({',
   '        label: text.slice(0, 44),',
   "        kind: el.closest('article[aria-label]') !== null ? 'paper' : 'screen',",
-  '        x: Math.max(0, Math.floor(rect.left)),',
-  '        y: Math.max(0, Math.floor(rect.top)),',
-  '        width: Math.ceil(Math.min(rect.width, innerWidth - rect.left)),',
-  '        height: Math.ceil(Math.min(rect.height, innerHeight - rect.top)),',
+  '        x: seenLeft,',
+  '        y: seenTop,',
+  '        width: seenRight - seenLeft,',
+  '        height: seenBottom - seenTop,',
   '        px: parseFloat(style.fontSize),',
   '        weight: parseInt(style.fontWeight, 10) || 400,',
   "        source: el.tagName.toLowerCase() + '.' + String(el.className || '').slice(0, 90),",
@@ -176,13 +192,19 @@ const COLLECT = [
   "    const named = owner.getAttribute('aria-label') || owner.textContent || ''",
   '    const cls = owner.className',
   "    const clsText = typeof cls === 'string' ? cls : cls && cls.baseVal ? cls.baseVal : ''",
+  '    /* On-screen part only, as above: half an icon is not an icon. */',
+  '    const iconLeft = Math.max(0, Math.floor(rect.left))',
+  '    const iconTop = Math.max(0, Math.floor(rect.top))',
+  '    const iconRight = Math.min(innerWidth, Math.ceil(rect.right))',
+  '    const iconBottom = Math.min(innerHeight, Math.ceil(rect.bottom))',
+  '    if (iconRight - iconLeft < 10 || iconBottom - iconTop < 10) continue',
   '    out.push({',
   "      label: named.trim().slice(0, 44) || 'icon',",
   "      kind: 'icon',",
-  '      x: Math.max(0, Math.floor(rect.left)),',
-  '      y: Math.max(0, Math.floor(rect.top)),',
-  '      width: Math.ceil(Math.min(rect.width, innerWidth - rect.left)),',
-  '      height: Math.ceil(Math.min(rect.height, innerHeight - rect.top)),',
+  '      x: iconLeft,',
+  '      y: iconTop,',
+  '      width: iconRight - iconLeft,',
+  '      height: iconBottom - iconTop,',
   '      px: 0,',
   '      weight: 0,',
   "      source: 'svg in ' + owner.tagName.toLowerCase() + '.' + clsText.slice(0, 80),",
@@ -205,7 +227,23 @@ const COLLECT = [
  * half of the build talks to a browser at all, since it has no DOM lib, so
  * the argument goes into the source.
  */
-const READ = `(async ({ url, patches }) => {
+/**
+ * THE DENSITY A PHONE ACTUALLY HAS.
+ *
+ * This ran at 1 device pixel per CSS pixel, which is a screen nobody owns —
+ * every phone this app is for is 2x or 3x — and at 1x a 10px glyph never
+ * covers a whole pixel. Its darkest pixel is part background, so the method
+ * answered with a colour the design never specified: the same line of
+ * /settings sublabel measures 4.70:1 at 1x and 7.80:1 at 2x, where the ink
+ * lands exactly on the arithmetic (ink at 80% over the card). At 3x it is
+ * 7.80:1 again — it has converged, and 2x is where.
+ *
+ * That gap is a measurement error of 40%, and it was being read as the app's
+ * contrast. Thirty-six "failures" on this pass were it.
+ */
+const DENSITY = 2
+
+const READ = `(async ({ url, patches, density }) => {
   const image = new Image()
   await new Promise((done, fail) => {
     image.onload = done
@@ -217,11 +255,14 @@ const READ = `(async ({ url, patches }) => {
   canvas.height = image.height
   const context = canvas.getContext('2d', { willReadFrequently: true })
   context.drawImage(image, 0, 0)
+  /* Patches are in CSS pixels; the photograph is in device pixels. */
   return patches.map((patch) => {
-    const width = Math.min(patch.width, canvas.width - patch.x)
-    const height = Math.min(patch.height, canvas.height - patch.y)
+    const x = Math.round(patch.x * density)
+    const y = Math.round(patch.y * density)
+    const width = Math.min(Math.round(patch.width * density), canvas.width - x)
+    const height = Math.min(Math.round(patch.height * density), canvas.height - y)
     if (width < 1 || height < 1) return null
-    return Array.from(context.getImageData(patch.x, patch.y, width, height).data)
+    return Array.from(context.getImageData(x, y, width, height).data)
   })
 })`
 
@@ -230,12 +271,12 @@ const scan = async (
   contrast: 'no-preference' | 'more' = 'no-preference',
 ): Promise<Finding[]> => {
   const { origin, close } = await serve(BUILD)
-  const browser = await chromium.launch()
+  const browser = await chromium.launch(launchOptions())
   const findings: Finding[] = []
   try {
     const context = await browser.newContext({
       viewport: VIEWPORT,
-      deviceScaleFactor: 1,
+      deviceScaleFactor: DENSITY,
       colorScheme: theme,
       contrast,
     })
@@ -253,13 +294,18 @@ const scan = async (
         if (patches.length > 0) {
           const shot = await page.screenshot({ type: 'png' })
           const url = `data:image/png;base64,${shot.toString('base64')}`
-          const call = `(${READ})(${JSON.stringify({ url, patches })})`
+          const call = `(${READ})(${JSON.stringify({ url, patches, density: DENSITY })})`
           const samples = (await scratch.evaluate(call)) as (number[] | null)[]
 
           patches.forEach((patch, index) => {
             const data = samples[index]
             if (data == null) return
-            const found = separate({ data })
+            /*
+             * A chevron is a hairline: no core, and asking for one answers
+             * with its fringe. Text is held to the core rule; line art is
+             * read at its darkest ink, which is what 1.4.11 asks about.
+             */
+            const found = separate({ data }, undefined, patch.kind !== 'icon')
             /*
              * Nothing to compare. Either the patch was empty, or the ink and
              * what is behind it are the same colour — reported by the test
@@ -373,6 +419,107 @@ const underMoreContrast = async () => {
   }
   return insisted
 }
+
+/**
+ * A patch of pixels, as a canvas hands them over: RGBA, four per pixel.
+ *
+ * Built from a list of [colour, how many] so a test reads as the picture it
+ * is describing — "mostly tint, thirty pixels of ink" — rather than as an
+ * array nobody can check by eye.
+ */
+const patchOf = (...runs: readonly (readonly [Rgb, number])[]): number[] => {
+  const data: number[] = []
+  for (const [colour, count] of runs) {
+    for (let n = 0; n < count; n += 1) data.push(colour.r, colour.g, colour.b, 255)
+  }
+  return data
+}
+
+const TINT = { r: 250, g: 238, b: 218 }
+const WARN_INK = { r: 133, g: 79, b: 11 }
+const FRINGE = [
+  { r: 218, g: 194, b: 162 },
+  { r: 227, g: 206, b: 177 },
+  { r: 171, g: 130, b: 77 },
+  { r: 215, g: 191, b: 157 },
+]
+
+/**
+ * THE ARITHMETIC, WITHOUT A BROWSER — which this file's own header has
+ * claimed all along, while `contrast.ts` had no test of any kind. That gap
+ * is how a half-percent floor went eighteen months without anyone asking
+ * what half a percent of a small patch is. It is one pixel.
+ *
+ * Every number below was measured in Chromium at 390x844 against
+ * `dist-shots`, in the demo banner and on /settings, and the pixel counts
+ * are the real ones.
+ */
+describe('Telling a glyph from a speck (§F)', () => {
+  it('reads a word: a dominant tint and a core of ink', () => {
+    const found = separate({ data: patchOf([TINT, 275], [WARN_INK, 30], [FRINGE[0]!, 9]) })
+
+    expect(found?.background).toEqual(TINT)
+    expect(found?.foreground).toEqual(WARN_INK)
+    expect(contrastRatio(found!.foreground, found!.background)).toBeGreaterThan(4.5)
+  })
+
+  /**
+   * THE ONE THIS IS FOR. The "·" between "Demo" and the sentence after it,
+   * at 11px: 94 pixels of tint and four single pixels of fringe, no two the
+   * same and not one of them fully inked. A half-percent floor on a patch
+   * this size is one pixel, so the darkest speck was promoted to "the text"
+   * and answered 3.04:1 — on a banner whose words, in that very colour on
+   * that very tint, clear AA. 84 of 188 failures on a clean app were this.
+   */
+  it('declines a glyph too small to have a core', () => {
+    const found = separate({
+      data: patchOf([TINT, 94], [FRINGE[0]!, 1], [FRINGE[1]!, 1], [FRINGE[2]!, 1], [FRINGE[3]!, 1]),
+    })
+
+    expect(found, 'a single anti-aliased pixel was read as the text').toBeNull()
+  })
+
+  /** Four is the floor, and four is a glyph: the boundary is asserted. */
+  it('reads an ink of four pixels, and not of three', () => {
+    const core = (n: number) => separate({ data: patchOf([TINT, 200], [WARN_INK, n]) })
+
+    expect(core(4)?.foreground).toEqual(WARN_INK)
+    expect(core(3)).toBeNull()
+  })
+
+  /**
+   * AND THE SLIVER, which is the same bug wearing the other hat. A line
+   * resting on the bottom edge of the viewport used to be photographed as
+   * the two pixels of it that fitted — a blur gradient with no majority
+   * colour anywhere in it. Those answered with ratios too: "Privacy &
+   * terms" at 1.34:1, and at 13:1 one scroll later, fully in view.
+   */
+  it('declines a patch with no background to speak of', () => {
+    const smear = separate({
+      data: patchOf(
+        [{ r: 193, g: 198, b: 210 }, 11],
+        [{ r: 186, g: 191, b: 203 }, 10],
+        [{ r: 190, g: 195, b: 207 }, 9],
+        [{ r: 176, g: 181, b: 195 }, 8],
+        [{ r: 168, g: 173, b: 187 }, 7],
+        [{ r: 160, g: 165, b: 180 }, 7],
+        [{ r: 152, g: 157, b: 172 }, 7],
+        [{ r: 144, g: 149, b: 164 }, 7],
+      ),
+    })
+
+    expect(smear, 'a two-pixel sliver of a line was measured as a line').toBeNull()
+  })
+
+  /** What it must never do: skip text that genuinely cannot be read. */
+  it('still catches ink that nearly matches what it sits on', () => {
+    const faint = { r: 197, g: 201, b: 213 }
+    const found = separate({ data: patchOf([{ r: 227, g: 231, b: 242 }, 300], [faint, 40]) })
+
+    expect(found?.foreground).toEqual(faint)
+    expect(contrastRatio(found!.foreground, found!.background)).toBeLessThan(4.5)
+  })
+})
 
 describe.runIf(process.env.SWEEP === '1')('The app can be read, in both themes (§F)', () => {
   it('finds text on every route to measure', async () => {

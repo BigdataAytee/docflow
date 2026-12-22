@@ -35,7 +35,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { chromium } from 'playwright'
 
-import { BUILD, serve } from './serve'
+import { BUILD, serve, launchOptions } from './serve'
 
 /** Exact: 72 points to the inch over 96 CSS px to the inch. */
 const ptOf = (px: number): number => px * (72 / 96)
@@ -153,7 +153,7 @@ const WRAPPED_LABELS = [
 
 const open = async () => {
   const { origin, close } = await serve(BUILD)
-  const browser = await chromium.launch()
+  const browser = await chromium.launch(launchOptions())
   const context = await browser.newContext({ viewport: { width: 1000, height: 1400 } })
   const page = await context.newPage()
   await page.goto(`${origin}/sizes.html`, { waitUntil: 'networkidle' })

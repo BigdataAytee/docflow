@@ -33,7 +33,7 @@ import {
   inversionOf,
   reportOf as orderReportOf,
 } from './readingorder'
-import { BUILD, ROUTES, serve } from './serve'
+import { BUILD, ROUTES, serve, launchOptions } from './serve'
 
 /** Where the spoken-order transcripts live, for the D12 pass to read. */
 const TRANSCRIPTS = join(process.cwd(), 'docs', 'a11y', 'transcripts')
@@ -326,7 +326,7 @@ describe.runIf(process.env.SWEEP === '1')('The real app, through the accessibili
     expect(existsSync(join(BUILD, 'shots.html')), 'build it first: npm run shots:build').toBe(true)
 
     const { origin, close } = await serve(BUILD)
-    const browser = await chromium.launch()
+    const browser = await chromium.launch(launchOptions())
     const findings: Finding[] = []
     const inversions: Inversion[] = []
 

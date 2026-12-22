@@ -13,14 +13,14 @@ import { describe, expect, it } from 'vitest'
 import { chromium } from 'playwright'
 
 import { LARGE_TEXT_PX, type Clipped, applyLargeText, clippedAt, reportOf } from './largetext'
-import { BUILD, ROUTES, serve } from './serve'
+import { BUILD, ROUTES, serve, launchOptions } from './serve'
 
 describe.runIf(process.env.SWEEP === '1')(`Nothing is clipped at ${LARGE_TEXT_PX}px text (§V)`, () => {
   it('checks every route with records in it', async () => {
     expect(existsSync(join(BUILD, 'shots.html')), 'build it first: npm run shots:build').toBe(true)
 
     const { origin, close } = await serve(BUILD)
-    const browser = await chromium.launch()
+    const browser = await chromium.launch(launchOptions())
     const findings: Clipped[] = []
 
     try {
