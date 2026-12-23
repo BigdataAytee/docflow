@@ -23,7 +23,7 @@ import { format } from '../domain/locale/data/strings'
 import type { ShareResult, SharePort, SharedFile } from './port'
 import { saveFile, type SaveFile } from './save'
 import type { ShareText } from './text'
-import { useFocusOnOpen } from '../ui'
+import { Sheet, SheetHead } from '../ui'
 
 export interface ShareSheetProps {
   readonly port: SharePort
@@ -47,8 +47,6 @@ export function ShareSheet({
   sharedCount = 0,
   lastSharedAt,
 }: ShareSheetProps) {
-  // Opening this panel moves focus into it, and its name is announced.
-  const panel = useFocusOnOpen<HTMLElement>()
   const { strings } = useCompany()
   const s = strings.share
 
@@ -86,23 +84,8 @@ export function ShareSheet({
   }
 
   return (
-    <section
-      ref={panel}
-      tabIndex={-1}
-      className="glass-solid rounded-2xl p-4 outline-none"
-      aria-label={s.title}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <h2 className="text-sm font-semibold">{s.title}</h2>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={strings.common.cancel}
-          className="min-h-tap min-w-tap text-lg leading-none opacity-70"
-        >
-          ✕
-        </button>
-      </div>
+    <Sheet label={s.title} onDismiss={onClose}>
+      <SheetHead title={s.title} close={strings.common.cancel} onClose={onClose} />
 
       {/* Nothing sent unseen: the exact text, before it goes anywhere. */}
       <p className="mt-3 text-xs font-medium opacity-70">{s.preview}</p>
@@ -179,7 +162,7 @@ export function ShareSheet({
           {lastSharedAt !== undefined && ` · ${format(s.lastSharedOn, { date: lastSharedAt })}`}
         </p>
       )}
-    </section>
+    </Sheet>
   )
 }
 

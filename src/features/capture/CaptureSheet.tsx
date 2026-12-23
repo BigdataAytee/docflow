@@ -401,7 +401,7 @@ export function CaptureSheet({ kind, ports, currency, customers = [], onClose, o
    */
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0"
+      className="fixed inset-0 z-50 flex items-end justify-center scrim p-0"
       role="dialog"
       aria-modal="true"
       aria-label={title}

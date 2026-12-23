@@ -977,7 +977,7 @@ describe('Guard — the quotation and the request name each other', () => {
 
     // Cancelled the way a person cancels one, on the quotation's own screen.
     open(`/doc/${first}`)
-    await user.click(await screen.findByRole('button', { name: 'Actions' }))
+    await user.click(await screen.findByRole('button', { name: 'More' }))
     await user.click(await screen.findByRole('button', { name: 'Cancel this document' }))
     await user.click(screen.getByRole('button', { name: 'Cancel it' }))
     await waitFor(async () =>

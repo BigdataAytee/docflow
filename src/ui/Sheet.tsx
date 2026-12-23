@@ -29,7 +29,7 @@ export function Sheet({ label, onDismiss, children }: SheetProps) {
   const panel = useFocusOnOpen<HTMLElement>()
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0"
+      className="fixed inset-0 z-50 flex items-end justify-center scrim p-0"
       role="dialog"
       aria-modal="true"
       aria-label={label}
@@ -51,5 +51,22 @@ export function Sheet({ label, onDismiss, children }: SheetProps) {
       </section>
     </div>,
     document.body,
+  )
+}
+
+/** What it is, and the way out of it. */
+export function SheetHead({ title, close, onClose }: { title: string; close: string; onClose: () => void }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <h2 className="text-sm font-semibold">{title}</h2>
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label={close}
+        className="min-h-tap min-w-tap text-lg leading-none opacity-70"
+      >
+        ✕
+      </button>
+    </div>
   )
 }

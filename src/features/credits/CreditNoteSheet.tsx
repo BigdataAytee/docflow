@@ -19,7 +19,7 @@ import { minorUnitsFor } from '../../domain/locale/bank-fields'
 import type { CreditNote } from '../../domain/payments/ledger'
 import { formatMoney } from '../customers/formatMoney'
 import { creditableRemaining } from './issue'
-import { useFocusOnOpen } from '../../ui'
+import { Sheet, SheetHead } from '../../ui'
 
 export interface CreditNoteSheetProps {
   readonly invoiceId: string
@@ -40,8 +40,6 @@ export function CreditNoteSheet({
   onClose,
   error,
 }: CreditNoteSheetProps) {
-  // Opening this panel moves focus into it, and its name is announced.
-  const panel = useFocusOnOpen<HTMLElement>()
   const { strings } = useCompany()
   const c = strings.credits
 
@@ -57,23 +55,8 @@ export function CreditNoteSheet({
   const canIssue = minor > 0 && minor <= remaining.minor && reason.trim() !== ''
 
   return (
-    <section
-      ref={panel}
-      tabIndex={-1}
-      className="glass-solid rounded-2xl p-4 outline-none"
-      aria-label={c.sheetTitle}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <h2 className="text-sm font-semibold">{c.sheetTitle}</h2>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={strings.common.cancel}
-          className="min-h-tap min-w-tap text-lg leading-none opacity-70"
-        >
-          ✕
-        </button>
-      </div>
+    <Sheet label={c.sheetTitle} onDismiss={onClose}>
+      <SheetHead title={c.sheetTitle} close={strings.common.cancel} onClose={onClose} />
 
       <p className="mt-1 text-xs opacity-70">
         {format(c.against, { reference: invoiceReference })}
@@ -141,6 +124,6 @@ export function CreditNoteSheet({
           {error}
         </p>
       )}
-    </section>
+    </Sheet>
   )
 }

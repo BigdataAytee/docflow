@@ -20,6 +20,7 @@ export interface UiStrings {
     readonly back: string
     readonly next: string
     readonly cancel: string
+    readonly close: string
     readonly search: string
     readonly loading: string
     readonly retry: string
@@ -1025,16 +1026,11 @@ export interface UiStrings {
     readonly failed: string
   }
   readonly revision: {
-    readonly action: string
     readonly explain: string
-    readonly make: string
-    readonly openExisting: string
-    readonly alreadyExists: string
     readonly badge: string
     readonly supersededBy: string
     readonly supersedes: string
     readonly openIt: string
-    readonly checkTheDate: string
     readonly failed: string
   }
   readonly reissue: {
@@ -1073,11 +1069,10 @@ export interface UiStrings {
     readonly deleteDraft: string
     readonly deleteDraftAsk: string
     readonly deleteDraftWhy: string
+    readonly more: string
     /**
-     * §G's four actions per type, as pill labels.
-     *
-     * Short because four sit in a 2×2 grid on a phone; each still says what
-     * it DOES rather than naming a noun — "Copy signing link", not "Link".
+     * What can be done with a document (`features/documents/actions.ts`).
+     * Short, and each says what it DOES rather than naming a noun.
      */
     readonly action: {
       readonly sharePdf: string
@@ -1086,30 +1081,12 @@ export interface UiStrings {
       readonly chase: string
       readonly copyAcceptLink: string
       readonly theyPaid: string
-      readonly duplicateRev2: string
+      readonly edit: string
       readonly recordAnswer: string
       readonly voidAndReissue: string
       readonly openInvoice: string
       readonly copySigningLink: string
       readonly addPhoto: string
-    }
-    /**
-     * Why a pill is dark, said rather than left to be guessed (§N).
-     *
-     * Each is a fact about the document. None of them apologise, and none
-     * say "not available" — an owner who is told that has learnt nothing.
-     */
-    readonly blocked: {
-      readonly notIssued: string
-      readonly notDispatched: string
-      readonly sealed: string
-      readonly voided: string
-      readonly noInvoice: string
-      readonly answered: string
-      readonly replaced: string
-      readonly nothingToConvert: string
-      readonly noPayment: string
-      readonly nothingOwed: string
     }
   }
   readonly design: {
@@ -1343,6 +1320,7 @@ const EN: UiStrings = {
     back: 'Back',
     next: 'Next',
     cancel: 'Cancel',
+    close: 'Close',
     search: 'Search',
     loading: 'Loading',
     retry: 'Try again',
@@ -2350,18 +2328,13 @@ const EN: UiStrings = {
     failed: 'That could not be recorded: {reason}',
   },
   revision: {
-    // §G calls it "duplicate as Rev 2", and Rev is what a quotation says in
-    // the trades this is built for. The sentence around it is the plain part.
-    action: 'Make Rev {number}',
-    explain: 'A fresh copy to change and send. The one they already have stays exactly as it is.',
-    make: 'Make Rev {number}',
-    openExisting: 'Rev {number} already exists.',
-    alreadyExists: 'There is already a newer version of this.',
+    // The button is "Edit" (`savedDocument.action.edit`); Rev is what the page
+    // itself prints, because that is what tells the customer which is newer.
+    explain: 'This is a new version of {reference}. The one they already have stays exactly as it is.',
     badge: 'Rev {number}',
     supersededBy: 'Replaced by Rev {number}',
     supersedes: 'Replaces {reference}',
     openIt: 'Open it',
-    checkTheDate: 'Set how long this one is good for.',
     failed: 'That could not be copied: {reason}',
   },
   reissue: {
@@ -2400,7 +2373,7 @@ const EN: UiStrings = {
       sharePdf: 'Share PDF',
       convert: 'Convert to…',
       recordPayment: 'Record a payment',
-      chase: 'Chase this money',
+      chase: 'Chase',
       /*
        * What it DOES, not what it puts on the clipboard.
        *
@@ -2416,33 +2389,16 @@ const EN: UiStrings = {
        * the same act reached from the other end (§G).
        */
       theyPaid: 'They’ve paid',
-      duplicateRev2: 'Make Rev {number}',
-      recordAnswer: 'Record their answer',
+      edit: 'Edit {label}',
+      recordAnswer: 'Their answer',
       voidAndReissue: 'Void and reissue',
       openInvoice: 'Open the invoice',
       copySigningLink: 'Ask them to sign',
       addPhoto: 'Add photo',
     },
-    blocked: {
-      notIssued: 'Issue it first',
-      notDispatched: 'Send it on its way first',
-      sealed: 'Signed for — sealed',
-      voided: 'Already void',
-      noInvoice: 'Not against an invoice',
-      answered: 'Already answered',
-      replaced: 'A newer one took its place',
-      nothingToConvert: 'Nothing to convert to',
-      noPayment: 'No payment left to acknowledge',
-      /*
-       * The FIGURE, not a sentence. An owner reading a settled invoice wants
-       * the number — nothing left, nothing to chase — and "0" says it in the
-       * width a pill actually has. The words are for reasons a person has to
-       * act on; this one is arithmetic.
-       */
-      nothingOwed: '0',
-    },
     continueEditing: 'Carry on editing',
     deleteDraft: 'Delete this draft',
+    more: 'More',
     deleteDraftAsk: 'Delete this draft?',
     deleteDraftWhy: 'It was never sent, so nothing else changes. This cannot be undone.',
   },

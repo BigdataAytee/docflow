@@ -21,7 +21,7 @@
 import { useState } from 'react'
 
 import { useCompany } from '../../app/context'
-import { useFocusOnOpen } from '../../ui'
+import { Sheet } from '../../ui'
 import { format } from '../../domain/locale/data/strings'
 import type { SharePort } from '../../share/port'
 
@@ -49,21 +49,13 @@ export function SigningLinkSheet({
   const { strings } = useCompany()
   const p = strings.publicLink
 
-  // Opening this takes focus, so the name of what was just made is the first
-  // thing announced rather than a URL appearing silently somewhere below.
-  const panel = useFocusOnOpen<HTMLElement>()
   const [copied, setCopied] = useState(false)
   const [busy, setBusy] = useState(false)
 
   const capability = port.capability()
 
   return (
-    <section
-      ref={panel}
-      tabIndex={-1}
-      className="glass-solid rounded-2xl p-4 outline-none"
-      aria-label={format(p.signingLinkTitle, { label: typeLabel })}
-    >
+    <Sheet label={format(p.signingLinkTitle, { label: typeLabel })} onDismiss={onClose}>
       <h2 className="text-sm font-semibold">
         {format(p.signingLinkTitle, { label: typeLabel })}
       </h2>
@@ -123,6 +115,6 @@ export function SigningLinkSheet({
       >
         {format(p.backTo, { label: typeLabel })}
       </button>
-    </section>
+    </Sheet>
   )
 }

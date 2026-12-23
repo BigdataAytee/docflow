@@ -4634,3 +4634,30 @@ These are the parts a browser cannot stand in for.
 15. **Search a real enquiry.** Add a real emailed RFQ and a long scrolling
     screenshot, then search a part code, half of it, and the buyer's phone
     number. The right page opens with the box ON the word. Then in airplane mode.
+
+---
+
+## Simplification (23 Dec 2026)
+
+A saved document shows at most three buttons and **More**, above the page so
+they are in reach without scrolling. The first is what most likely comes next:
+record the payment, share the quotation, ask for the signature. The rules are
+in `src/features/documents/actions.ts` and nowhere else.
+
+**Two deliberate deviations, noted per Rule #1.**
+
+* §G lists four actions per type and §N was read as "keep the ones that cannot
+  act, greyed, with a reason". Now only what can be done is shown. A receipt
+  used to open with three of its four buttons switched off.
+* §G says "duplicate as Rev 2". The button says **Edit quotation** (in the
+  business's own word for one). An issued quotation is still never altered
+  (Rule #5): editing makes a new draft that takes its place, the builder says
+  so, and the page still prints "Rev 2 · Replaces QUO-0009".
+
+Payment, chasing, their answer, repeat, convert, credit, cancel, photo, signing
+and sharing each open in the one `Sheet`. Before, they were panels further down
+a long page.
+
+Guards: `actions.test.ts` tries every combination of facts, and
+`npm run test:buttons` counts the buttons on each document page and now
+presses three deep, because what More opens was out of its reach.

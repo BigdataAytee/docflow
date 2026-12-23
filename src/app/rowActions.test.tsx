@@ -23,6 +23,7 @@ import { createMemoryRepositories } from '../data/repositories'
 import type { MemoryState } from '../data/repositories'
 import { money } from '../domain/money/money'
 import { rowActionFor } from '../features/documents/rowAction'
+import { allActions } from './pressAction'
 
 const NGN = (minor: number) => money('NGN', minor)
 
@@ -236,10 +237,7 @@ describe('A row action never changes a status (§G, §V)', () => {
     // The document is on screen, which is where the real control lives —
     // rather than a status quietly moved on a list.
     expect((await screen.findAllByText('WAY-0001')).length).toBeGreaterThan(0)
-    expect(
-      screen.queryByRole('button', { name: 'Record payment' }),
-      'a delivery offered a money action',
-    ).toBeNull()
+    expect(await allActions(), 'a delivery offered a money action').not.toContain('Record a payment')
   })
 })
 

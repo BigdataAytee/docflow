@@ -28,15 +28,15 @@ import {
   balanceInvoiceDraft,
   billBalanceKeyFor,
 } from '../../features/payments/billBalance'
+import { effectivePayments } from '../../domain/payments/ledger'
 import { deductionsFrom } from '../../domain/payments/balanceStatement'
 import { canBillBalance, liveFollowUpFor } from '../../domain/payments/supersession'
 import { nextSequence } from '../../features/documents/reference'
-import { PageHeader, SkeletonList, StatusBadge } from '../../ui'
+import { PageHeader, Sheet, SheetHead, SkeletonList, StatusBadge } from '../../ui'
 import { BuilderCard } from '../../features/documents/BuilderCard'
-import type { UiStrings } from '../../domain/locale/data/strings'
 import { LivePreview, documentSheets } from '../../features/documents/LivePreview'
-import { ActionGrid } from '../../features/documents/ActionGrid'
-import { documentActions } from '../../features/documents/actions'
+import { ActionBar } from '../../features/documents/ActionBar'
+import { documentActions, type ActionId } from '../../features/documents/actions'
 import {
   composableOf,
   composeOptionsOf,
@@ -46,7 +46,7 @@ import {
 } from '../../features/documents/composition'
 import { templateById } from '../../pdf/templates'
 import { PaidSoFarBar } from '../../features/payments/PaidSoFarBar'
-import { PaymentList } from '../../features/payments/PaymentList'
+import { PaymentList, RecordPaymentSheet } from '../../features/payments/PaymentList'
 import { planUndo } from '../../features/payments/undoPayment'
 import { ConfirmSheet } from '../../ui/ConfirmSheet'
 import { RepeatToggle } from '../../features/recurring/RepeatToggle'
@@ -56,7 +56,6 @@ import { VoidError, type VoidableDocument, canVoid, voidDocument } from '../../f
 import { CreditNoteSheet } from '../../features/credits/CreditNoteSheet'
 import {
   canRevise,
-  chainOf,
   reviseDocument,
   revisionNumberOf,
   supersededBy,
@@ -118,10 +117,6 @@ import { requestBehind } from '../../domain/requests/convert'
 import { offeredReference } from '../../features/documents/draftReference'
 import { displayStatus, totalOf } from '../derive'
 import { localDay } from '../../domain/dates/calendar'
-
-/** Brings the part of the page a button is about to the middle of it. */
-const bringIntoView = (id: string): void =>
-  document.getElementById(id)?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
 
 export function DocumentScreen({ today = todayIso() }: { today?: string }) {
   const { id } = useParams<{ id: string }>()
@@ -201,11 +196,11 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
   const [reissueProblem, setReissueProblem] = useState<string | null>(null)
   const [answerProblem, setAnswerProblem] = useState<string | null>(null)
   const [crediting, setCrediting] = useState(false)
-  /* Opened BY the four pills, rather than living under them (§G). */
   const [linking, setLinking] = useState(false)
   const [photoOpen, setPhotoOpen] = useState(false)
-  /* Cancel is a correction, not a primary action — it sits behind More. */
-  const [more, setMore] = useState(false)
+  const [answering, setAnswering] = useState(false)
+  const [repeating, setRepeating] = useState(false)
+  const [paying, setPaying] = useState(false)
 
   /*
    * The row's offer, opened once the document is here (§G).
@@ -217,7 +212,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
   useEffect(() => {
     if (rowAction === undefined || actedOnArrival.current) return
     actedOnArrival.current = true
-    if (rowAction === 'record_payment') setMore(true)
+    if (rowAction === 'record_payment') setPaying(true)
     if (rowAction === 'sign') setSigning(true)
   }, [rowAction])
   const [creditProblem, setCreditProblem] = useState<string | null>(null)
@@ -293,8 +288,6 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
   const customer = customers.find((row) => row.id === record?.customerId)
 
   const [discarding, setDiscarding] = useState(false)
-  /** How many times "Record a payment" was pressed: each opens the form. */
-  const [taking, setTaking] = useState(0)
 
   const mine = useMemo(
     () =>
@@ -659,7 +652,6 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
 
   // Where this offer sits in its chain — all derived, nothing stored (§G).
   const revisionNumber = revisionNumberOf(documents, record)
-  const nextRevisionNumber = chainOf(documents, record).length + 1
   const newerRevision = supersededBy(documents, record.id)
   const revisedFrom = documents.find((row) => row.id === record.supersedesId) ?? null
 
@@ -783,13 +775,132 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
     total,
   }
 
-  // Cancelling is offered wherever the lifecycle allows it; whether it will
-  // actually go through is the sheet's business, because the refusal needs
-  // room to explain itself.
-  const canVoidOrCredit = record.status !== 'void' && (canVoid(voidable, payments) || isInvoice)
 
   const timesShared = shareCount(shares, record.id)
   const latestShare = lastShared(shares, record.id)
+
+  const offered = documentActions({
+    type: record.type,
+    status: record.status,
+    answerable: answers.length > 0,
+    linkable: repositories.publicPages,
+    revisable: canRevise(record) && newerRevision === null,
+    owes: isInvoice && outstanding.minor > 0 && record.customerId !== undefined,
+    billable: billable !== null,
+    repeatable:
+      !repeatsUnavailable && (recurrence === null || recurrence.endedOn !== undefined),
+    // Not when a card above already names the invoice and opens it.
+    ...(linkedInvoice === null || cameFromQuotation !== undefined || billedAlso !== undefined
+      ? {}
+      : { linkedInvoiceId: linkedInvoice.id }),
+    reissuable: canReissue(record, payments),
+    dispatched: nextDeliveryStep(record) === null,
+    hasPhoto: deliveryPhotoUrl !== undefined,
+    cancellable: canVoid(voidable, payments) || isInvoice,
+  })
+
+  const a = strings.savedDocument.action
+  const actionLabels: Readonly<Record<ActionId, string>> = {
+    continue_editing: strings.savedDocument.continueEditing,
+    delete_draft: strings.savedDocument.deleteDraft,
+    share_pdf: a.sharePdf,
+    convert: a.convert,
+    record_payment: a.recordPayment,
+    chase: a.chase,
+    bill_balance: strings.payments.billBalance,
+    repeat: strings.recurring.repeat,
+    credit: strings.credits.sheetTitle,
+    // Rule #4: "Edit quotation", in whatever word this business uses for one.
+    edit: format(a.edit, { label: typeInSentence(profile, record.type) }),
+    record_answer: a.recordAnswer,
+    copy_accept_link: a.copyAcceptLink,
+    they_paid: a.theyPaid,
+    open_invoice: a.openInvoice,
+    void_and_reissue: a.voidAndReissue,
+    send_out: strings.signature.sendOnItsWay,
+    sign: a.copySigningLink,
+    add_photo: a.addPhoto,
+    cancel: strings.voidIt.title,
+  }
+
+  const attachPhoto = async (dataUrl: string): Promise<void> => {
+    // Stored first, then referenced: a document may only name an asset the
+    // repository accepted (§P).
+    const asset = await actions.storeAsset('delivery_photo', dataUrl)
+    const attached = attachDeliveryPhoto(record, asset.id)
+    await actions.attachDeliveryPhoto(attached.documentId, attached.assetId)
+    setPhotoOpen(false)
+  }
+
+  const repeat = (
+    <RepeatToggle
+      recurrence={recurrence}
+      unavailable={repeatsUnavailable}
+      today={today}
+      onStart={() => {
+        void actions.startRepeat(record.id, record.issueDate ?? today)
+      }}
+      onStop={() => {
+        void actions.stopRepeat(record.id, today)
+      }}
+    />
+  )
+
+  /** Each opens the one place that does the job; none does it here twice. */
+  const act = (action: ActionId): void => {
+    switch (action) {
+      case 'continue_editing':
+        return navigate(editDocumentPath(record.id))
+      case 'delete_draft':
+        return setDiscarding(true)
+      case 'share_pdf':
+        return setSharing(true)
+      case 'convert':
+        return setConverting(true)
+      // The honest route to a receipt: §G says it follows money ARRIVING.
+      case 'record_payment':
+        return setPaying(true)
+      case 'chase':
+        return setTone('softer')
+      case 'bill_balance':
+        return billTheBalance()
+      case 'repeat':
+        return setRepeating(true)
+      case 'credit':
+        setCreditProblem(null)
+        return setCrediting(true)
+      // An issued one is never altered (Rule #5): this is a copy that takes
+      // its place, and the builder says so.
+      case 'edit':
+        return makeRevision()
+      case 'record_answer':
+        return setAnswering(true)
+      case 'copy_accept_link':
+        return setLinking(true)
+      // The receipt flow does the whole act: it bills the quotation, issues
+      // that invoice, and opens where the money is recorded.
+      case 'they_paid':
+        return navigate(newDocumentPath('receipt'), { state: { quotationId: record.id } })
+      case 'open_invoice':
+        if (record.linkedInvoiceId !== undefined) navigate(documentPath(record.linkedInvoiceId))
+        return
+      case 'void_and_reissue':
+        return reissueReceipt()
+      case 'send_out':
+        void actions.transition(record.id, 'dispatched')
+        return
+      // The pad first, because the customer is usually standing there; a link
+      // for one who is not is offered inside it.
+      case 'sign':
+        setSignProblem(null)
+        return setSigning(true)
+      case 'add_photo':
+        return setPhotoOpen(true)
+      case 'cancel':
+        setVoidProblem(null)
+        return setVoiding(true)
+    }
+  }
 
   /*
    * NO NAV BELOW THIS PAGE, so no room reserved for one.
@@ -909,6 +1020,10 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
         </div>
       )}
 
+      <div className="px-4 pt-4">
+        <ActionBar actions={offered} labels={actionLabels} strings={strings} onAction={act} />
+      </div>
+
       {/*
         The document itself (§4): what it is, which design, on what paper —
         then the page.
@@ -956,24 +1071,6 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
       </section>
 
       <div className="doc-actions px-4 pb-2 pt-4">
-        {record.status === 'draft' && (
-          <button
-            type="button"
-            className="raised tap-scale min-h-tap w-full rounded-full bg-gradient-to-b from-brand-light to-brand px-4 text-sm font-semibold text-white"
-            onClick={() => navigate(editDocumentPath(id))}
-          >
-            {strings.savedDocument.continueEditing}
-          </button>
-        )}
-        {record.status === 'draft' && (
-          <button
-            type="button"
-            className="doc-action min-h-tap rounded-full border-status-bad/30 px-3 text-[12.5px] font-semibold text-status-bad"
-            onClick={() => setDiscarding(true)}
-          >
-            {strings.savedDocument.deleteDraft}
-          </button>
-        )}
         {discarding && (
           <ConfirmSheet
             title={strings.savedDocument.deleteDraftAsk}
@@ -989,175 +1086,22 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
         )}
 
         {/*
-          §G'S FOUR, AS A GRID (§G, §N).
-
-          "Actions, four per type" — and they keep their places. What used to
-          be here was a stack of full-width buttons appearing and disappearing
-          as the delivery lifecycle advanced, so the layout moved under the
-          owner's thumb and a control that was not possible yet simply was not
-          there to ask about. The lifecycle is unchanged; the pill that cannot
-          act says which step comes first.
-
-          The transitions that MOVE the lifecycle — sending a delivery on its
-          way, marking it on the way — stay below as their own controls. They
-          are not among §G's four, and a delivery that can never be dispatched
-          is a delivery whose signing link never unlocks.
-        */}
-        {!sharing && !converting && !voiding && !crediting && (
-          <ActionGrid
-            actions={documentActions({
-              type: record.type,
-              status: record.status,
-              dispatched: record.status === 'dispatched' || record.status === 'delivered',
-              signed: record.status === 'delivered',
-              ...(record.linkedInvoiceId === undefined
-                ? {}
-                : { linkedInvoiceId: record.linkedInvoiceId }),
-              /* Whether there is still money to take — §G's paid-so-far. */
-              owes: isInvoice && outstanding.minor > 0,
-              /*
-               * Whether a receipt still has a payment to re-acknowledge.
-               * `canReissue` reads the ledger; `documentActions` deliberately
-               * knows nothing about money, so the answer is handed to it.
-               */
-              reissuable: canReissue(record, payments),
-              linkable: repositories.publicPages,
-              answerable: answers.length > 0,
-              revisable: canRevise(record) && newerRevision === null,
-            })}
-            strings={strings}
-            revision={nextRevisionNumber}
-            onAction={(id) => {
-              /*
-               * THEY'VE PAID — one navigation, and no writing on this screen.
-               *
-               * The receipt flow does the whole act: it bills the quotation,
-               * issues that invoice, and drops onto the page where the money
-               * is recorded. Doing any of it here would be a second
-               * implementation of the same journey, free to disagree with the
-               * one the picker reaches — and "both entry points produce the
-               * same thing" is a property worth having by construction rather
-               * than by test.
-               */
-              if (id === 'they_paid') {
-                return navigate(newDocumentPath('receipt'), {
-                  state: { quotationId: record.id },
-                })
-              }
-              if (id === 'share_pdf') return setSharing(true)
-              if (id === 'convert') return setConverting(true)
-              if (id === 'void_and_reissue') {
-                // A receipt's correction is void AND reissue, in one act. Any
-                // other type's is the void sheet, which offers a credit note.
-                return record.type === 'receipt' ? reissueReceipt() : setVoiding(true)
-              }
-              /*
-               * Recording a payment is the honest route to a receipt, and the
-               * reason "convert an invoice to a receipt" is not offered: §G
-               * says a receipt is evidence of a payment, so it follows money
-               * ARRIVING rather than being spun out of the request for it.
-               */
-              if (id === 'record_payment') return setTaking((times) => times + 1)
-              if (id === 'chase') {
-                setTone((current) => current ?? 'softer')
-                return bringIntoView('action-target-chase')
-              }
-              if (id === 'record_answer') return bringIntoView('action-target-record_answer')
-              if (id === 'duplicate_rev2') return makeRevision()
-              if (id === 'open_invoice' && record.linkedInvoiceId !== undefined) {
-                return navigate(documentPath(record.linkedInvoiceId))
-              }
-
-              /*
-                THE PILL OPENS THE CONTROL — it does not scroll to a copy of
-                it. The first version of this pointed at duplicate controls
-                further down the page, which is how the screen came to carry
-                NINE actions where §G asks for four: "Copy signing link" and
-                "Copy a link for them to sign" were the same act under two
-                names, as were "Add photo" and "Add a photo", and "Convert
-                to…" and "Turn this into something else".
-
-                Those duplicates are gone. What owned the job — minting the
-                link, recording the handoff, storing the asset before the
-                document names it — is now opened BY the pill instead of
-                sitting beneath it.
-              */
-              /*
-                THE PAD, not a link row.
-                
-                "Ask them to sign" is what an owner does at the gate: they
-                hand the phone over and the customer signs on it. That is the
-                common case by a long way, and it used to take two taps
-                through a row offering to copy a URL — which is the remote
-                case, and the rarer one.
-
-                The remote link is not lost; it is offered INSIDE the sheet,
-                for when the customer is not standing there.
-              */
-              if (id === 'copy_signing_link') {
-                setSignProblem(null)
-                return setSigning(true)
-              }
-              if (id === 'copy_accept_link') return setLinking(true)
-              if (id === 'add_photo') return setPhotoOpen(true)
-            }}
-          />
-        )}
-
-        {/*
-          §G's sign action, and §Q's Phase 2 gate: "create and sign a delivery
-          document". One tap here, one sheet, and the delivery is signed for
-          (Rule #1).
-        */}
-
-        {/*
-          ONE STATUS CONTROL, not three buttons (§G, §M).
-
-          "Send it on its way", "Mark it on the way" and "Confirm delivery"
-          were three full-width buttons competing with §G's four actions. They
-          are not actions on the document — they are the delivery's STATE
-          moving forward — and only ever one of them applies at a time. So
-          there is one control, and it says which step is next.
-
-          The lifecycle is untouched: something that never left cannot have
-          arrived (§M), so `nextDeliveryStep` still gates dispatch before
-          signing, and "on the way" is still the optional middle a delivery
-          may skip (Rule #1).
-        */}
-        {!signing && deliveryStatusStep(record) !== null && (
-          <>
-            {canSign(record) && (
-              <p className="text-center text-xs opacity-70">{strings.signature.onItsWay}</p>
-            )}
-            <button
-              type="button"
-              className="min-h-tap w-full rounded-full border border-edge/10 bg-surface px-4 text-sm font-medium"
-              onClick={() => {
-                const next = deliveryStatusStep(record)
-                if (next === null) return
-                if (next.kind === 'sign') {
-                  setSignProblem(null)
-                  setSigning(true)
-                  return
-                }
-                void actions.transition(record.id, next.step)
-              }}
-            >
-              {statusLabel(deliveryStatusStep(record), strings)}
-            </button>
-          </>
-        )}
-
-        {/*
           §G's fourth delivery action, and §E's "delivery photo asset". It is
           what settles an argument three weeks later: the stack at the gate,
           the plate number, the state the goods arrived in. It seals with the
           signature, because a photo added after the customer signed would
           change what the record says happened (§P).
         */}
-        {(photoOpen || deliveryPhotoUrl !== undefined) && (
+        {photoOpen && deliveryPhotoUrl === undefined && (
+          <Sheet label={strings.photo.title} onDismiss={() => setPhotoOpen(false)}>
+            <SheetHead title={strings.photo.title} close={strings.common.cancel} onClose={() => setPhotoOpen(false)} />
+            <p className="mt-0.5 mb-3 text-xs opacity-70">{strings.photo.explain}</p>
+            <PhotoButton onPhoto={attachPhoto} />
+          </Sheet>
+        )}
+
+        {deliveryPhotoUrl !== undefined && (
           <section
-            id="action-target-add_photo"
             className="glass rounded-2xl p-4"
             aria-label={strings.photo.title}
           >
@@ -1167,48 +1111,45 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
             </p>
             {canAttachPhoto(record) ? (
               <PhotoButton
-                {...(deliveryPhotoUrl === undefined ? {} : { currentUrl: deliveryPhotoUrl })}
-                onPhoto={async (dataUrl) => {
-                  // Stored first, then referenced: a document may only name
-                  // an asset the repository accepted (§P).
-                  const asset = await actions.storeAsset('delivery_photo', dataUrl)
-                  const attached = attachDeliveryPhoto(record, asset.id)
-                  await actions.attachDeliveryPhoto(attached.documentId, attached.assetId)
-                }}
+                currentUrl={deliveryPhotoUrl}
+                onPhoto={attachPhoto}
               />
             ) : (
-              deliveryPhotoUrl !== undefined && (
-                <img
-                  src={deliveryPhotoUrl}
-                  alt={strings.photo.taken}
-                  className="max-h-48 w-full rounded-xl object-cover"
-                />
-              )
+              <img
+                src={deliveryPhotoUrl}
+                alt={strings.photo.taken}
+                className="max-h-48 w-full rounded-xl object-cover"
+              />
             )}
           </section>
         )}
 
-        {linking && canSign(record) && !signing && <CopyLinkRow anchorId="action-target-copy_signing_link" documentId={record.id} kind="sign"
-            typeLabel={labels.printedTitle}
-            reference={record.issuedReference ?? record.id}
-            recipient={customer?.name ?? ''}
-            port={port}
-            onSent={() => {
-              // A handed-off signing link is a handoff like any other (§M).
-              const event = shareEventFor({
-                id: `pending:${record.id}`,
-                companyId: record.companyId,
-                documentId: record.id,
-                at: new Date().toISOString(),
-                result: { outcome: 'handed_off', channel: 'sheet' },
-                deviceId: deviceId(),
-              })
-              if (event !== null) {
-                const { id: _id, companyId: _companyId, ...rest } = event
-                void actions.recordShare(rest)
-              }
-            }}
-          />}
+        {linking && canSign(record) && !signing && (
+          <Sheet label={strings.publicLink.copySign} onDismiss={() => setLinking(false)}>
+            <SheetHead title={strings.publicLink.copySign} close={strings.common.cancel} onClose={() => setLinking(false)} />
+            <CopyLinkRow documentId={record.id} kind="sign"
+              typeLabel={labels.printedTitle}
+              reference={record.issuedReference ?? record.id}
+              recipient={customer?.name ?? ''}
+              port={port}
+              onSent={() => {
+                // A handed-off signing link is a handoff like any other (§M).
+                const event = shareEventFor({
+                  id: `pending:${record.id}`,
+                  companyId: record.companyId,
+                  documentId: record.id,
+                  at: new Date().toISOString(),
+                  result: { outcome: 'handed_off', channel: 'sheet' },
+                  deviceId: deviceId(),
+                })
+                if (event !== null) {
+                  const { id: _id, companyId: _companyId, ...rest } = event
+                  void actions.recordShare(rest)
+                }
+              }}
+            />
+          </Sheet>
+        )}
 
         {signing && (
           <SignDeliverySheet
@@ -1380,21 +1321,6 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
         )}
 
         {/*
-          §G'S TWO RECEIPT ACTIONS USED TO BE DRAWN TWICE.
-
-          "Open what it paid for" and "Cancel and draw a new one" stood here
-          as their own buttons, and the four-action grid above also carries
-          `open_invoice` and `void_and_reissue` — the same two acts under two
-          sets of words. A receipt showed SIX actions where §G asks for four,
-          and two of them did the same thing as two others.
-
-          They are the grid's now. The behaviour moved with them: the grid's
-          `void_and_reissue` opened a sheet that only VOIDED, which is half of
-          what its own name promises — `reissueReceipt` below is the whole act
-          and is what the pill runs.
-        */}
-
-        {/*
           §G's other route for a receipt whose payment came back: there is
           nothing left to acknowledge, so a plain cancel is the honest action.
         */}
@@ -1427,13 +1353,36 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
           type table, in `deriveQuotationState` and in the list of statuses a
           quotation may be converted from — and nothing could reach either.
         */}
-        {answers.length > 0 && (
-          <section
-            id="action-target-record_answer"
-            className="glass rounded-2xl p-4"
-            aria-label={strings.answer.title}
-          >
-            <h2 className="text-sm font-semibold">{strings.answer.title}</h2>
+        {linking && repositories.publicPages && answers.length > 0 && (
+          <Sheet label={strings.publicLink.copyAccept} onDismiss={() => setLinking(false)}>
+            <SheetHead title={strings.publicLink.copyAccept} close={strings.common.cancel} onClose={() => setLinking(false)} />
+            <CopyLinkRow documentId={record.id} kind="accept"
+              typeLabel={labels.printedTitle}
+              reference={record.issuedReference ?? record.id}
+              recipient={customer?.name ?? ''}
+              port={port}
+              onSent={() => {
+                // A handed-off signing link is a handoff like any other (§M).
+                const event = shareEventFor({
+                  id: `pending:${record.id}`,
+                  companyId: record.companyId,
+                  documentId: record.id,
+                  at: new Date().toISOString(),
+                  result: { outcome: 'handed_off', channel: 'sheet' },
+                  deviceId: deviceId(),
+                })
+                if (event !== null) {
+                  const { id: _id, companyId: _companyId, ...rest } = event
+                  void actions.recordShare(rest)
+                }
+              }}
+            />
+          </Sheet>
+        )}
+
+        {answering && answers.length > 0 && (
+          <Sheet label={strings.answer.title} onDismiss={() => setAnswering(false)}>
+            <SheetHead title={strings.answer.title} close={strings.common.cancel} onClose={() => setAnswering(false)} />
             <p className="mt-0.5 text-xs opacity-70">{strings.answer.explain}</p>
             <div className="mt-3 flex gap-2">
               {answers.map((answer) => (
@@ -1442,6 +1391,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
                   type="button"
                   className="min-h-tap flex-1 rounded-xl border border-edge/10 bg-surface px-3 text-sm font-medium"
                   onClick={() => {
+                    setAnswering(false)
                     setAnswerProblem(null)
                     let decision
                     try {
@@ -1472,28 +1422,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
                 </button>
               ))}
             </div>
-            {linking && repositories.publicPages && <CopyLinkRow anchorId="action-target-copy_accept_link" documentId={record.id} kind="accept"
-            typeLabel={labels.printedTitle}
-            reference={record.issuedReference ?? record.id}
-            recipient={customer?.name ?? ''}
-            port={port}
-            onSent={() => {
-              // A handed-off signing link is a handoff like any other (§M).
-              const event = shareEventFor({
-                id: `pending:${record.id}`,
-                companyId: record.companyId,
-                documentId: record.id,
-                at: new Date().toISOString(),
-                result: { outcome: 'handed_off', channel: 'sheet' },
-                deviceId: deviceId(),
-              })
-              if (event !== null) {
-                const { id: _id, companyId: _companyId, ...rest } = event
-                void actions.recordShare(rest)
-              }
-            }}
-          />}
-          </section>
+          </Sheet>
         )}
 
         {recordedAnswer !== null && (
@@ -1585,56 +1514,6 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
           />
         )}
 
-        {/*
-          CORRECTIONS SIT BEHIND "MORE" (§G, Rule #5).
-
-          Cancelling competed visually with the four actions — a destructive
-          control in the same shape and the same row as Share PDF. Rule #5
-          makes it a correction rather than a thing an owner does in passing,
-          so it takes one deliberate tap to reveal.
-
-          The §G pill still opens the sheet directly; this is the second way
-          in, for somebody who came looking rather than being offered it.
-        */}
-        {canVoidOrCredit && !voiding && !crediting && !more && (
-          <button
-            type="button"
-            className="min-h-tap w-full rounded-full px-4 text-xs font-medium opacity-70"
-            onClick={() => setMore(true)}
-          >
-            {strings.savedDocument.actions}
-          </button>
-        )}
-
-        {canVoidOrCredit && !voiding && !crediting && more && (
-          // A fragment, not a flex row: the grid pairs these two itself now,
-          // and a nested row inside a grid cell was what held the page 40px
-          // wider than a 320px phone at 200% text.
-          <>
-            <button
-              type="button"
-              className="doc-action min-h-tap rounded-full border-status-bad/30 px-3 text-[12.5px] font-semibold text-status-bad"
-              onClick={() => {
-                setVoidProblem(null)
-                setVoiding(true)
-              }}
-            >
-              {strings.voidIt.title}
-            </button>
-            {isInvoice && record.status !== 'void' && (
-              <button
-                type="button"
-                className="doc-action min-h-tap rounded-full border-brand/30 px-3 text-[12.5px] font-semibold text-brand-ink"
-                onClick={() => {
-                  setCreditProblem(null)
-                  setCrediting(true)
-                }}
-              >
-                {strings.credits.sheetTitle}
-              </button>
-            )}
-          </>
-        )}
 
         {voiding && (
           <VoidSheet
@@ -1902,27 +1781,6 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
               <PaidSoFarBar bar={paidSoFar(record.id, total, payments, mineCredits)} />
             )}
 
-            {/*
-              ASKING FOR THE REST, from where the rest is written down.
-
-              The bar says "₦50,000 paid of ₦145,000 · ₦95,000 left" and there
-              was nothing to press: the owner made a second invoice by hand,
-              retyping the balance off the screen behind them.
-
-              Beside the balance rather than in the four-action row, which §G
-              fills — and only while an invoice has been PART paid. An
-              untouched one wants chasing, not a second bill; a settled one has
-              no remainder.
-            */}
-            {billable !== null && (
-              <button
-                type="button"
-                onClick={billTheBalance}
-                className="raised tap-scale min-h-tap w-full rounded-2xl bg-surface px-4 text-[13px] font-semibold text-brand-ink"
-              >
-                {strings.payments.billBalance}
-              </button>
-            )}
             {billProblem !== null && (
               <p role="alert" className="text-[12px] leading-relaxed text-status-bad">
                 {billProblem}
@@ -1975,101 +1833,101 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
               </p>
             )}
 
-            <BuilderCard
-              title={strings.payments.title}
-              icon="cash"
-              ink={TYPE_PALETTE[record.type].ink}
-            >
-            <PaymentList
-              openTimes={taking}
-              payments={mine}
-              prefill={prefillAmount(record.id, total, payments, mineCredits)}
-              onRecord={(input) => {
-                if (customer === undefined) return
-                /*
-                 * ONE ACT, TWO DOCUMENTS (§K, §V).
-                 *
-                 * The money lands, and the receipt and the balance invoice
-                 * follow it without another tap. It used to take three
-                 * gestures — record, then a button for the receipt, then a
-                 * third for the balance — and the last two were easy to
-                 * forget, so a customer who paid half got no evidence and no
-                 * bill for the rest.
-                 *
-                 * THE PAYMENT IS WRITTEN FIRST, always. The money is the fact
-                 * and the documents describe it: if the app dies between
-                 * them the ledger is still right, because Outstanding is
-                 * computed from payments and the original still carries the
-                 * debt while no live follow-up exists. Pressing again is
-                 * idempotent on both keys (§M). The other order would leave
-                 * a receipt for money nothing had recorded.
-                 */
-                void settleAndBill({
-                  input,
-                  customerId: customer.id,
-                })
-              }}
-              onUndo={(payment) => {
-                setSettlementProblem(null)
-                setSettled(null)
-                const plan = planUndo(payment, documents, payments)
-                if (plan.kind === 'blocked') {
-                  const reference =
-                    documents.find((row) => row.id === plan.by)?.issuedReference ?? ''
-                  setSettlementProblem(format(strings.payments.undoLater, { reference }))
-                  return
-                }
-                // The money first, as when it was taken: the papers describe it.
-                void (async () => {
-                  await actions.reversePayment(payment.id)
-                  for (const id of plan.discard) await actions.discardDraft(id)
-                  for (const id of plan.cancel) await actions.transition(id, 'void')
-                })().catch((cause: unknown) =>
-                  setSettlementProblem(
-                    format(strings.payments.undoFailed, {
-                      reason: cause instanceof Error ? cause.message : String(cause),
-                    }),
-                  ),
-                )
-              }}
-              onReceipt={(payment) => {
-                // §G: "originals are never altered; links persist". The link
-                // lives on the receipt (`paymentId`), so a second tap finds
-                // the one that exists instead of minting more evidence for
-                // one event.
-                const existing = receiptForPayment(documents, payment.id)
-                if (existing !== null) {
-                  navigate(documentPath(existing.id))
-                  return
-                }
-                void actions
-                  .createDraftWithKey(
-                    receiptRecordFor({
-                      payment,
-                      description: format(strings.newReceipt.lineAgainst, {
-                        label: typeInSentence(profile, 'invoice'),
-                        reference: record.issuedReference ?? '',
+            {effectivePayments(mine).length > 0 && (
+              <BuilderCard
+                title={strings.payments.title}
+                icon="cash"
+                ink={TYPE_PALETTE[record.type].ink}
+              >
+                <PaymentList
+                payments={mine}
+                onUndo={(payment) => {
+                  setSettlementProblem(null)
+                  setSettled(null)
+                  const plan = planUndo(payment, documents, payments)
+                  if (plan.kind === 'blocked') {
+                    const reference =
+                      documents.find((row) => row.id === plan.by)?.issuedReference ?? ''
+                    setSettlementProblem(format(strings.payments.undoLater, { reference }))
+                    return
+                  }
+                  // The money first, as when it was taken: the papers describe it.
+                  void (async () => {
+                    await actions.reversePayment(payment.id)
+                    for (const id of plan.discard) await actions.discardDraft(id)
+                    for (const id of plan.cancel) await actions.transition(id, 'void')
+                  })().catch((cause: unknown) =>
+                    setSettlementProblem(
+                      format(strings.payments.undoFailed, {
+                        reason: cause instanceof Error ? cause.message : String(cause),
                       }),
-                      linkedInvoiceId: record.id,
-                    }),
-                    receiptKeyFor(payment.id),
+                    ),
                   )
-                  .then((created) => navigate(editDocumentPath(created.id)))
-              }}
-            />
+                }}
+                onReceipt={(payment) => {
+                  // §G: "originals are never altered; links persist". The link
+                  // lives on the receipt (`paymentId`), so a second tap finds
+                  // the one that exists instead of minting more evidence for
+                  // one event.
+                  const existing = receiptForPayment(documents, payment.id)
+                  if (existing !== null) {
+                    navigate(documentPath(existing.id))
+                    return
+                  }
+                  void actions
+                    .createDraftWithKey(
+                      receiptRecordFor({
+                        payment,
+                        description: format(strings.newReceipt.lineAgainst, {
+                          label: typeInSentence(profile, 'invoice'),
+                          reference: record.issuedReference ?? '',
+                        }),
+                        linkedInvoiceId: record.id,
+                      }),
+                      receiptKeyFor(payment.id),
+                    )
+                    .then((created) => navigate(editDocumentPath(created.id)))
+                }}
+              />
 
-            </BuilderCard>
+              </BuilderCard>
+            )}
 
-            <BuilderCard
-              id="action-target-chase"
-              title={strings.chase.title}
-              icon="bell"
-              ink={TYPE_PALETTE[record.type].ink}
-            >
-              {outstanding.minor <= 0 ? (
-                <p className="mt-1 text-xs opacity-70">{strings.chase.nothingToChase}</p>
-              ) : (
-                <>
+            {paying && (
+              <RecordPaymentSheet
+                prefill={prefillAmount(record.id, total, payments, mineCredits)}
+                onClose={() => setPaying(false)}
+                onRecord={(input) => {
+                  if (record.customerId === undefined) return
+                  /*
+                   * ONE ACT, TWO DOCUMENTS (§K, §V).
+                   *
+                   * The money lands, and the receipt and the balance invoice
+                   * follow it without another tap. It used to take three
+                   * gestures — record, then a button for the receipt, then a
+                   * third for the balance — and the last two were easy to
+                   * forget, so a customer who paid half got no evidence and no
+                   * bill for the rest.
+                   *
+                   * THE PAYMENT IS WRITTEN FIRST, always. The money is the fact
+                   * and the documents describe it: if the app dies between
+                   * them the ledger is still right, because Outstanding is
+                   * computed from payments and the original still carries the
+                   * debt while no live follow-up exists. Pressing again is
+                   * idempotent on both keys (§M). The other order would leave
+                   * a receipt for money nothing had recorded.
+                   */
+                  void settleAndBill({
+                    input,
+                    customerId: record.customerId,
+                  })
+                }}
+              />
+            )}
+
+            {tone !== null && outstanding.minor > 0 && (
+              <Sheet label={strings.chase.title} onDismiss={() => setTone(null)}>
+                <SheetHead title={strings.chase.title} close={strings.common.cancel} onClose={() => setTone(null)} />
                   <div className="mt-3 flex gap-2">
                     {(['softer', 'firmer'] as const).map((option) => (
                       <button
@@ -2098,9 +1956,8 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
                       />
                     </>
                   )}
-                </>
-              )}
-            </BuilderCard>
+              </Sheet>
+            )}
 
             {/*
               The schedule comes from the STORE, not from this screen.
@@ -2110,17 +1967,13 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
               catch-up engine — idempotent keys, bounded missed periods —
               was reachable from nothing.
             */}
-            <RepeatToggle
-              recurrence={recurrence}
-              unavailable={repeatsUnavailable}
-              today={today}
-              onStart={() => {
-                void actions.startRepeat(record.id, record.issueDate ?? today)
-              }}
-              onStop={() => {
-                void actions.stopRepeat(record.id, today)
-              }}
-            />
+            {recurrence !== null && recurrence.endedOn === undefined && !repeating && repeat}
+            {repeating && (
+              <Sheet label={strings.recurring.repeat} onDismiss={() => setRepeating(false)}>
+                <SheetHead title={strings.recurring.repeat} close={strings.common.cancel} onClose={() => setRepeating(false)} />
+                {repeat}
+              </Sheet>
+            )}
           </>
         )}
 
@@ -2149,62 +2002,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
  * the wrong number.
  */
 
-/**
- * The ONE step a delivery's status can take next (§M, §G).
- *
- * Three buttons used to sit on the screen for this — send it on its way, mark
- * it on the way, confirm delivery — and only ever one of them applied. They
- * are not actions on the document; they are its state moving forward, and §G's
- * four actions are what the space beside them is for.
- *
- * The ORDER is the lifecycle's, unchanged. Something that never left cannot
- * have arrived (§M), so dispatch comes before signing; "on the way" is the
- * optional middle a delivery may skip, because one signed for from "sent out"
- * is signed for just as well and a compulsory extra tap buys nothing (Rule #1).
- */
-/** The word for whichever step is next. One control, one label. */
-function statusLabel(
-  next: ReturnType<typeof deliveryStatusStep>,
-  strings: UiStrings,
-): string {
-  if (next === null) return ''
-  if (next.kind === 'sign') return strings.signature.confirmDelivery
-  return next.step === 'dispatched'
-    ? strings.signature.sendOnItsWay
-    : strings.signature.markOnTheWay
-}
-
-function deliveryStatusStep(
-  record: Parameters<typeof canSign>[0] & Parameters<typeof nextDeliveryStep>[0],
-): { kind: 'transition'; step: 'dispatched' | 'in_transit' } | { kind: 'sign' } | null {
-  /*
-   * THE REQUIRED STEP ONLY. Dispatch first, because something that never left
-   * cannot have arrived (§M) — then signing.
-   *
-   * "On the way" is NOT here, and leaving it out is the point. It is the
-   * optional middle: §G's own reasoning is that a delivery signed for from
-   * "sent out" is signed for just as well, and a compulsory extra tap buys
-   * nothing (Rule #1). Putting it in this control made it compulsory —
-   * a dispatched delivery offered "Mark it on the way" INSTEAD of "Confirm
-   * delivery", so the owner had to walk a step the spec calls optional
-   * before they could do the one they came for.
-   */
-  /*
-   * DISPATCH ONLY. Signing used to be the second half of this control, and
-   * it is now the "Ask them to sign" pill — so keeping it here would put the
-   * same act on screen twice, which is the duplication that took this page
-   * to nine actions in the first place.
-   *
-   * The order is still the lifecycle's: something that never left cannot
-   * have arrived (§M), so this is what has to happen before the pill can do
-   * anything.
-   */
-  const out = nextDeliveryStep(record)
-  return out === null ? null : { kind: 'transition', step: out }
-}
-
 function CopyLinkRow({
-  anchorId,
   documentId,
   kind,
   typeLabel,
@@ -2213,8 +2011,6 @@ function CopyLinkRow({
   port,
   onSent,
 }: {
-  /** Where the action pill scrolls to, so the pill and the control agree. */
-  anchorId: string
   documentId: string
   kind: 'accept' | 'sign'
   typeLabel: string
@@ -2231,14 +2027,14 @@ function CopyLinkRow({
 
   if (!online) {
     return (
-      <p id={anchorId} className="text-center text-[11px] opacity-70">
+      <p className="text-center text-[11px] opacity-70">
         {strings.publicLink.needsInternet}
       </p>
     )
   }
 
   return (
-    <div id={anchorId} className="space-y-1">
+    <div className="space-y-1">
       <button
         type="button"
         className="min-h-tap w-full rounded-xl border border-edge/10 bg-surface px-4 text-sm font-medium"

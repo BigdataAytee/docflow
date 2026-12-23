@@ -22,6 +22,8 @@ that a phone was tried.
 * **Voice works in that browser**, offline too, after one 58 MB download, and
   nothing said is sent anywhere. Not tried on a phone.
 * **Setting up** carries on after a reload.
+* **A saved document shows three buttons and More.** An invoice had eight, one
+  of them twice. What cannot be done now is not shown.
 * **The "Your question" box** on Business is hidden: nothing could answer it.
 
 ### What the microphone gets right

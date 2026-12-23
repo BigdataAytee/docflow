@@ -27,7 +27,7 @@ import type { DocumentType } from '../../domain/documents/types'
 import { carriesMoney } from '../../domain/documents/types'
 import type { ConvertibleDocument } from './convert'
 import { conversionsFor } from './convert'
-import { useFocusOnOpen } from '../../ui'
+import { Sheet, SheetHead } from '../../ui'
 
 export interface ConvertSheetProps {
   readonly document: ConvertibleDocument
@@ -47,29 +47,12 @@ export function ConvertSheet({
   onClose,
   error,
 }: ConvertSheetProps) {
-  // Opening this panel moves focus into it, and its name is announced.
-  const panel = useFocusOnOpen<HTMLElement>()
   const { profile, strings } = useCompany()
   const options = conversionsFor(document)
 
   return (
-    <section
-      ref={panel}
-      tabIndex={-1}
-      className="glass-solid rounded-2xl p-4 outline-none"
-      aria-label={strings.convert.title}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <h2 className="text-sm font-semibold">{strings.convert.title}</h2>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={strings.common.cancel}
-          className="min-h-tap min-w-tap text-lg leading-none opacity-70"
-        >
-          ✕
-        </button>
-      </div>
+    <Sheet label={strings.convert.title} onDismiss={onClose}>
+      <SheetHead title={strings.convert.title} close={strings.common.cancel} onClose={onClose} />
 
       {options.length === 0 ? (
         <p className="mt-2 text-sm opacity-70">{strings.convert.nothingToConvert}</p>
@@ -133,6 +116,6 @@ export function ConvertSheet({
           {error}
         </p>
       )}
-    </section>
+    </Sheet>
   )
 }

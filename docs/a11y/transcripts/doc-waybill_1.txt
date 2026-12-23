@@ -8,10 +8,9 @@ StaticText: WAY-001
 heading: WAYBILL
 StaticText: Okoro & Sons
 StaticText: Sent out
-StaticText: WAYBILL · Classic · A4 portrait
 group: Actions
-button: Share PDF
 button: Ask them to sign
-button: Convert to…
+button: Share PDF
 button: Add photo
-button: Actions
+button: More
+StaticText: WAYBILL · Classic · A4 portrait

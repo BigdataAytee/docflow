@@ -1192,6 +1192,11 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
   }
 
   const record = documents.find((document) => document.id === id)
+  /** The issued quotation this draft will take the place of (Rule #5). */
+  const newVersionOf =
+    record?.type === 'quotation'
+      ? (documents.find((row) => row.id === record.supersedesId)?.issuedReference ?? undefined)
+      : undefined
 
   const [state, setState] = useState<BuilderState | null>(null)
   // The four design choices, together — they are stored together, they are
@@ -1990,6 +1995,11 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
         setState(goToStep(state, clampStep(target, stepKeysFor(state.draft).length)))
       }}
     >
+      {newVersionOf !== undefined && (
+        <p className="glass mb-3 rounded-2xl px-4 py-3 text-xs">
+          {format(strings.revision.explain, { reference: newVersionOf })}
+        </p>
+      )}
       {enquiry !== undefined && (
         <button
           type="button"

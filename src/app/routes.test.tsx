@@ -26,6 +26,7 @@ import { createMemoryRepositories, type MemoryState } from '../data/repositories
 import { money } from '../domain/money/money'
 import { effectivePayments, invoiceOutstanding } from '../domain/payments/ledger'
 import { quantity } from '../domain/documents/types'
+import { allActions, findAction, pressAction } from './pressAction'
 
 const NGN = (m: number) => money('NGN', m)
 
@@ -111,7 +112,7 @@ const revealMore = async (): Promise<void> => {
    * nothing, returned quietly, and every assertion after it failed looking
    * for a control that was never revealed.
    */
-  await userEvent.click(await screen.findByRole('button', { name: 'Actions' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'More' }))
 }
 
 describe('Every page is reachable (§G)', () => {
@@ -318,10 +319,9 @@ describe('Invoice the balance (§G, §K)', () => {
 
   /** THE ONE THIS IS FOR. */
   it('draws a draft for exactly what is outstanding, linked both ways', async () => {
-    const user = userEvent.setup()
     const state = renderAt('/doc/doc_inv', partPaid(50_000_00))
 
-    await user.click(await screen.findByRole('button', { name: 'Invoice the balance' }))
+    await pressAction('Invoice the balance')
     await waitFor(() => expect(state.documents).toHaveLength(2))
 
     const follow = state.documents.find((d) => d.id !== 'doc_inv')
@@ -406,10 +406,9 @@ describe('Invoice the balance (§G, §K)', () => {
 
   /** And the follow-up carries the other end of the link. */
   it('records on the follow-up which invoice it chases', async () => {
-    const user = userEvent.setup()
     const state = renderAt('/doc/doc_inv', partPaid(50_000_00))
 
-    await user.click(await screen.findByRole('button', { name: 'Invoice the balance' }))
+    await pressAction('Invoice the balance')
     await waitFor(() => expect(state.documents).toHaveLength(2))
 
     const follow = state.documents.find((d) => d.id !== 'doc_inv')
@@ -552,7 +551,7 @@ describe('Invoice the balance (§G, §K)', () => {
     await screen.findByRole('main')
 
     // The offer is right: a cancelled follow-up does not block a new one.
-    expect(screen.getByRole('button', { name: 'Invoice the balance' })).toBeInTheDocument()
+    expect(await allActions()).toContain('Invoice the balance')
     // Which is exactly why the banner beside it must not say it is billed.
     expect(screen.queryByText(/The balance of this is billed on/)).toBeNull()
   })
@@ -583,14 +582,12 @@ describe('Invoice the balance (§G, §K)', () => {
   it('does not offer a second follow-up while one is live', async () => {
     renderAt('/doc/doc_inv', withFollowUpAt('issued'))
     await screen.findByRole('main')
-    expect(screen.queryByRole('button', { name: 'Invoice the balance' })).toBeNull()
+    expect(await allActions()).not.toContain('Invoice the balance')
   })
 
   it('offers one again once the follow-up is cancelled', async () => {
     renderAt('/doc/doc_inv', withFollowUpAt('void'))
-    expect(
-      await screen.findByRole('button', { name: 'Invoice the balance' }),
-    ).toBeInTheDocument()
+    expect(await allActions()).toContain('Invoice the balance')
   })
 
   /**
@@ -599,11 +596,10 @@ describe('Invoice the balance (§G, §K)', () => {
    * anything, or every figure that reads the ledger goes wrong at once.
    */
   it('leaves the original’s ledger exactly as it was', async () => {
-    const user = userEvent.setup()
     const state = renderAt('/doc/doc_inv', partPaid(50_000_00))
     const before = state.payments.length
 
-    await user.click(await screen.findByRole('button', { name: 'Invoice the balance' }))
+    await pressAction('Invoice the balance')
     await waitFor(() => expect(state.documents).toHaveLength(2))
 
     expect(state.payments).toHaveLength(before)
@@ -616,7 +612,7 @@ describe('Invoice the balance (§G, §K)', () => {
     const user = userEvent.setup()
     const state = renderAt('/doc/doc_inv', partPaid(50_000_00))
 
-    const button = await screen.findByRole('button', { name: 'Invoice the balance' })
+    const button = await findAction('Invoice the balance')
     await user.click(button)
     await waitFor(() => expect(state.documents).toHaveLength(2))
   })
@@ -629,13 +625,13 @@ describe('Invoice the balance (§G, §K)', () => {
   it('is not offered on an invoice nobody has paid', async () => {
     renderAt('/doc/doc_inv', billed)
     await screen.findByRole('main')
-    expect(screen.queryByRole('button', { name: 'Invoice the balance' })).toBeNull()
+    expect(await allActions()).not.toContain('Invoice the balance')
   })
 
   it('is not offered once the invoice is settled', async () => {
     renderAt('/doc/doc_inv', partPaid(145_000_00))
     await screen.findByRole('main')
-    expect(screen.queryByRole('button', { name: 'Invoice the balance' })).toBeNull()
+    expect(await allActions()).not.toContain('Invoice the balance')
   })
 })
 
@@ -1612,20 +1608,13 @@ describe('Sharing a document (§B, §G, §M)', () => {
     // The draft's own action is there, so the screen has rendered.
     expect(await screen.findByRole('button', { name: 'Carry on editing' })).toBeInTheDocument()
 
-    /*
-     * Present and DARK, not absent (§N). A draft has no frozen reference and
-     * no issued page, so there is nothing to send — and the pill says that
-     * rather than leaving a gap the owner has to interpret.
-     */
-    const share = screen.getByRole('button', { name: 'Share PDF' })
-    expect(share).toBeDisabled()
-    expect(share.textContent).toMatch(/issue it first/i)
+    // It has no frozen reference and no issued page: nothing to send.
+    expect(await allActions()).toEqual(['Carry on editing', 'Delete this draft'])
   })
 
   it('composes the message from the document, the customer and the ledger', async () => {
-    const user = userEvent.setup()
     renderAt('/doc/doc_issued', issued)
-    await user.click(await screen.findByRole('button', { name: 'Share PDF' }))
+    await pressAction('Share PDF')
 
     const sheet = screen.getByLabelText('Send this document')
     expect(sheet).toHaveTextContent('Invoice INV-0042')
@@ -1636,7 +1625,6 @@ describe('Sharing a document (§B, §G, §M)', () => {
   })
 
   it('carries no money in a delivery document message (§G, §I, §V)', async () => {
-    const user = userEvent.setup()
     renderAt('/doc/doc_way', (state) => {
       state.customers.push(customer())
       state.documents.push({
@@ -1659,7 +1647,7 @@ describe('Sharing a document (§B, §G, §M)', () => {
       })
     })
 
-    await user.click(await screen.findByRole('button', { name: 'Share PDF' }))
+    await pressAction('Share PDF')
     const sheet = screen.getByLabelText('Send this document')
     expect(sheet).toHaveTextContent('Waybill WB-0007')
     expect(sheet).not.toHaveTextContent('₦')
@@ -1667,7 +1655,6 @@ describe('Sharing a document (§B, §G, §M)', () => {
   })
 
   it('keeps the word the document was issued under after a region change (§D.2)', async () => {
-    const user = userEvent.setup()
     renderAt('/doc/doc_way', (state) => {
       state.customers.push(customer())
       state.documents.push({
@@ -1693,7 +1680,7 @@ describe('Sharing a document (§B, §G, §M)', () => {
       if (company !== undefined) state.companies[0] = { ...company, localeRegion: 'GB' }
     })
 
-    await user.click(await screen.findByRole('button', { name: 'Share PDF' }))
+    await pressAction('Share PDF')
     const sheet = screen.getByLabelText('Send this document')
     expect(sheet).toHaveTextContent('Waybill WB-0007')
     expect(sheet).not.toHaveTextContent('Delivery note')
@@ -1702,7 +1689,7 @@ describe('Sharing a document (§B, §G, §M)', () => {
   it('records the handoff against the document, and never a delivery', async () => {
     const user = userEvent.setup()
     const state = renderAt('/doc/doc_issued', issued)
-    await user.click(await screen.findByRole('button', { name: 'Share PDF' }))
+    await pressAction('Share PDF')
 
     // jsdom has no navigator.share, so the port reports no sheet and the
     // screen offers the clipboard instead — the honest capability path (§N).
@@ -1720,7 +1707,6 @@ describe('Sharing a document (§B, §G, §M)', () => {
   })
 
   it('shows the handoff count on the next visit', async () => {
-    const user = userEvent.setup()
     renderAt('/doc/doc_issued', (state) => {
       issued(state)
       state.shares.push({
@@ -1734,7 +1720,7 @@ describe('Sharing a document (§B, §G, §M)', () => {
       })
     })
 
-    await user.click(await screen.findByRole('button', { name: 'Share PDF' }))
+    await pressAction('Share PDF')
     expect(screen.getByText(/Sent once/)).toBeInTheDocument()
     expect(screen.getByText(/Last sent 11 Sep 2026/)).toBeInTheDocument()
   })
@@ -1869,21 +1855,14 @@ describe('Converting a document (§G, §M)', () => {
     })
     expect(within(await pageHeader()).getByText('REC-0003')).toBeInTheDocument()
 
-    /*
-     * §G: "A receipt is evidence of a payment" — there is nothing to turn it
-     * into, and the pill says so rather than vanishing. That answers the
-     * question directly on screen: no, an invoice does not become a receipt.
-     */
-    const convert = screen.getByRole('button', { name: 'Convert to…' })
-    expect(convert).toBeDisabled()
-    expect(convert.textContent).toMatch(/nothing to convert/i)
+    expect(await allActions()).not.toContain('Convert to…')
   })
 
   it('makes a draft invoice from a quotation, leaving the quotation untouched', async () => {
     const user = userEvent.setup()
     const state = renderAt('/doc/doc_quote', (state) => quote(state))
 
-    await user.click(await screen.findByRole('button', { name: 'Convert to…' }))
+    await pressAction('Convert to…')
     await user.click(screen.getByRole('button', { name: 'Turn into Invoice' }))
 
     await waitFor(() => expect(state.documents).toHaveLength(2))
@@ -1908,7 +1887,7 @@ describe('Converting a document (§G, §M)', () => {
     const user = userEvent.setup()
     const state = renderAt('/doc/doc_quote', (state) => quote(state))
 
-    await user.click(await screen.findByRole('button', { name: 'Convert to…' }))
+    await pressAction('Convert to…')
     await user.click(screen.getByRole('button', { name: 'Turn into Waybill' }))
 
     await waitFor(() => expect(state.documents).toHaveLength(2))
@@ -1936,7 +1915,7 @@ describe('Converting a document (§G, §M)', () => {
       })
     })
 
-    await user.click(await screen.findByRole('button', { name: 'Convert to…' }))
+    await pressAction('Convert to…')
     expect(screen.getByText('Already made: Invoice')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Turn into Invoice' })).not.toBeInTheDocument()
 
@@ -2101,6 +2080,7 @@ describe('The Repeat toggle keeps its answer (§L4)', () => {
     renderAt('/doc/doc_inv', repeatable)
     const user = userEvent.setup()
 
+    await pressAction('Repeat')
     await user.click(await screen.findByRole('button', { name: 'Not repeating' }))
     expect(await screen.findByRole('button', { name: 'Repeating' })).toBeInTheDocument()
 
@@ -2124,6 +2104,7 @@ describe('The Repeat toggle keeps its answer (§L4)', () => {
     renderAt('/doc/doc_inv', repeatable)
     const user = userEvent.setup()
 
+    await pressAction('Repeat')
     await user.click(await screen.findByRole('button', { name: 'Not repeating' }))
     await user.click(await screen.findByRole('button', { name: 'Repeating' }))
 
@@ -2313,8 +2294,10 @@ describe('A saved delivery asserts no payment relationship (§V, §G)', () => {
     expect(screen.queryByText(/paid of/i)).not.toBeInTheDocument()
     expect(screen.queryByText('Payments')).not.toBeInTheDocument()
     expect(screen.queryByText(/chase/i)).not.toBeInTheDocument()
-    expect(screen.queryByText('Repeat')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /record a payment/i })).not.toBeInTheDocument()
+    const offered = await allActions()
+    for (const money of ['Record a payment', 'Chase', 'Repeat', 'Invoice the balance']) {
+      expect(offered).not.toContain(money)
+    }
   })
 
   it('prints no currency, subtotal or payable anywhere on the screen', async () => {
@@ -2508,9 +2491,7 @@ describe('Cancelling and crediting (Rule #5, §G)', () => {
       })
     })
     expect(within(await pageHeader()).getByText('WB-0007')).toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: 'Cancel this document' }),
-    ).not.toBeInTheDocument()
+    expect(await allActions()).not.toContain('Cancel this document')
   })
 })
 
@@ -3108,24 +3089,15 @@ describe('Signing (§G, §I, §P)', () => {
     }
 
     it('offers to send an issued one on its way, then to sign for it', async () => {
-      const user = userEvent.setup()
       const state = renderAt('/doc/doc_way', delivery('issued'))
 
-      /*
-       * A delivery that never left cannot have arrived (§M), so the pill is
-       * DARK and says which step comes first — rather than being absent and
-       * leaving the owner to discover the order by its appearing later.
-       */
-      const waiting = await screen.findByRole('button', { name: 'Ask them to sign' })
-      expect(waiting).toBeDisabled()
-      expect(waiting.textContent).toMatch(/on its way first/i)
-
-      await user.click(await screen.findByRole('button', { name: 'Send it on its way' }))
+      // A delivery that never left cannot have arrived (§M).
+      expect(await allActions()).not.toContain('Ask them to sign')
+      await pressAction('Send it on its way')
 
       await waitFor(() => expect(state.documents[0]?.status).toBe('dispatched'))
-      await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'Ask them to sign' })).not.toBeDisabled(),
-      )
+      expect(await screen.findByRole('button', { name: 'Ask them to sign' })).toBeInTheDocument()
+      expect(await allActions()).not.toContain('Send it on its way')
     })
 
     /*
@@ -3162,7 +3134,7 @@ describe('Signing (§G, §I, §P)', () => {
 
       // The pill opens the control; the control mints and copies (§G).
       // The pad opens first; the link is the secondary path inside it.
-      await user.click(await screen.findByRole('button', { name: 'Ask them to sign' }))
+      await pressAction('Ask them to sign')
       await user.click(await screen.findByRole('button', { name: /send a link instead/i }))
       await user.click(await screen.findByRole('button', { name: /copy a link/i }))
 
@@ -3185,7 +3157,7 @@ describe('Signing (§G, §I, §P)', () => {
       const user = userEvent.setup()
       const state = renderAt('/doc/doc_way', delivery('dispatched'))
 
-      await user.click(await screen.findByRole('button', { name: 'Ask them to sign' }))
+      await pressAction('Ask them to sign')
       await user.click(await screen.findByRole('button', { name: /send a link instead/i }))
       const button = await screen.findByRole('button', { name: /copy a link/i })
       await user.click(button)
@@ -3203,7 +3175,7 @@ describe('Signing (§G, §I, §P)', () => {
       const user = userEvent.setup()
       const state = renderAt('/doc/doc_way', delivery('dispatched'))
 
-      await user.click(await screen.findByRole('button', { name: 'Ask them to sign' }))
+      await pressAction('Ask them to sign')
       await user.type(screen.getByLabelText('Who received it?'), 'Bisi Adeyemi')
       await user.type(screen.getByLabelText('Their role'), 'Storekeeper')
       await sign(user)
@@ -3227,7 +3199,7 @@ describe('Signing (§G, §I, §P)', () => {
     it('asks who received it before taking a mark, rather than discarding one', async () => {
       const user = userEvent.setup()
       renderAt('/doc/doc_way', delivery('dispatched'))
-      await user.click(await screen.findByRole('button', { name: 'Ask them to sign' }))
+      await pressAction('Ask them to sign')
 
       // No pad at all until there is a name — a signature already drawn must
       // never be thrown away for a rule nobody was told about.
@@ -3242,7 +3214,7 @@ describe('Signing (§G, §I, §P)', () => {
       const user = userEvent.setup()
       const state = renderAt('/doc/doc_way', delivery('dispatched'))
 
-      await user.click(await screen.findByRole('button', { name: 'Ask them to sign' }))
+      await pressAction('Ask them to sign')
       await user.type(screen.getByLabelText('Who received it?'), 'Bisi Adeyemi')
       await sign(user)
       await waitFor(() => expect(state.documents[0]?.status).toBe('delivered'))
@@ -3252,17 +3224,10 @@ describe('Signing (§G, §I, §P)', () => {
        * §P: evidence is captured ONCE. `delivered` is terminal, and a second
        * signature would overwrite the first while the customer holding the
        * earlier PDF had no way to know it had changed.
-       *
-       * The pill keeps its place and goes dark carrying "sealed" — the same
-       * answer the repository gives, in the place somebody would ask for it.
-       * A missing button proved only that nothing could be tapped.
        */
-      const again = screen.getByRole('button', { name: 'Ask them to sign' })
-      expect(again).toBeDisabled()
-      expect(again.textContent).toMatch(/sealed/i)
-
-      // The lifecycle control is gone entirely: there is no step left.
-      expect(screen.queryByRole('button', { name: 'Send it on its way' })).not.toBeInTheDocument()
+      const offered = await allActions()
+      expect(offered).not.toContain('Ask them to sign')
+      expect(offered).not.toContain('Send it on its way')
     })
 
     it('is offered on no other type', async () => {
@@ -3286,12 +3251,12 @@ describe('Signing (§G, §I, §P)', () => {
         })
       })
       expect(within(await pageHeader()).getByText('INV-0042')).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Ask them to sign' })).not.toBeInTheDocument()
+      expect(await allActions()).not.toContain('Ask them to sign')
     })
   })
 })
 
-describe('Duplicate as Rev 2 (§G, Rule #5, §M)', () => {
+describe('Editing a quotation that was sent (§G, Rule #5, §M)', () => {
   const offer = (over: Partial<MemoryState['documents'][number]> = {}) => (state: MemoryState) => {
     state.customers.push(customer())
     state.documents.push({
@@ -3326,19 +3291,18 @@ describe('Duplicate as Rev 2 (§G, Rule #5, §M)', () => {
 
   it('offers it on a quotation that has been sent', async () => {
     renderAt('/doc/doc_quote', offer())
-    expect(await screen.findByRole('button', { name: 'Make Rev 2' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Edit quotation' })).toBeInTheDocument()
   })
 
   it('offers it on one the customer rejected, which is the whole point', async () => {
     renderAt('/doc/doc_quote', offer({ status: 'rejected' }))
-    expect(await screen.findByRole('button', { name: 'Make Rev 2' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Edit quotation' })).toBeInTheDocument()
   })
 
   it('offers nothing on a draft, which can simply be edited', async () => {
     renderAt('/doc/doc_quote', offer({ status: 'draft', issuedReference: null, frozenLabels: null }))
     expect(await screen.findByRole('button', { name: 'Carry on editing' })).toBeInTheDocument()
-    // Dark, and it says why: there is nothing sent to make a second one of.
-    expect(screen.getByRole('button', { name: /Make Rev/ })).toBeDisabled()
+    expect(await allActions()).not.toContain('Edit quotation')
   })
 
   it('offers nothing on an invoice, whose corrections are void or credit (Rule #5)', async () => {
@@ -3362,14 +3326,13 @@ describe('Duplicate as Rev 2 (§G, Rule #5, §M)', () => {
       })
     })
     expect(within(await pageHeader()).getByText('INV-0042')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Make Rev/ })).not.toBeInTheDocument()
+    expect((await allActions()).filter((name) => name.startsWith('Edit'))).toEqual([])
   })
 
   it('copies the work into a new draft and leaves the original untouched', async () => {
-    const user = userEvent.setup()
     const state = renderAt('/doc/doc_quote', offer())
 
-    await user.click(await screen.findByRole('button', { name: 'Make Rev 2' }))
+    await pressAction('Edit quotation')
     await waitFor(() => expect(state.documents).toHaveLength(2))
 
     const original = state.documents.find((d) => d.id === 'doc_quote')
@@ -3387,14 +3350,14 @@ describe('Duplicate as Rev 2 (§G, Rule #5, §M)', () => {
     expect(rev2?.supersedesId).toBe('doc_quote')
     expect(rev2?.customerId).toBe('cus_1')
     expect(rev2?.lineItems[0]?.description).toBe('Bag of cement')
-    // The builder opened on it.
+    // The builder opened on it, and says what became of the one they have.
     expect(await screen.findByRole('button', { name: /Next/ })).toBeInTheDocument()
+    expect(screen.getByText(/new version of QUO-0009/)).toBeInTheDocument()
   })
 
   it('does not carry the validity date, which would arrive already expired', async () => {
-    const user = userEvent.setup()
     const state = renderAt('/doc/doc_quote', offer())
-    await user.click(await screen.findByRole('button', { name: 'Make Rev 2' }))
+    await pressAction('Edit quotation')
     await waitFor(() => expect(state.documents).toHaveLength(2))
 
     const rev2 = state.documents.find((d) => d.id !== 'doc_quote')
@@ -3426,8 +3389,8 @@ describe('Duplicate as Rev 2 (§G, Rule #5, §M)', () => {
       })
     })
 
-    // No second Rev 2: the notice IS the link.
-    expect(await screen.findByRole('button', { name: /Make Rev/ })).toBeDisabled()
+    // No second one: the notice IS the link.
+    expect(await allActions()).not.toContain('Edit quotation')
     expect(screen.queryByRole('button', { name: 'Open it' })).not.toBeInTheDocument()
 
     await user.click(await screen.findByRole('button', { name: /Replaced by QUO-0014/ }))
@@ -3509,7 +3472,6 @@ describe('Duplicate as Rev 2 (§G, Rule #5, §M)', () => {
   })
 
   it('makes Rev 3 from Rev 2, counting the chain', async () => {
-    const user = userEvent.setup()
     const state = renderAt('/doc/doc_rev2', (seed) => {
       offer()(seed)
       seed.documents.push({
@@ -3533,7 +3495,7 @@ describe('Duplicate as Rev 2 (§G, Rule #5, §M)', () => {
       })
     })
 
-    await user.click(await screen.findByRole('button', { name: 'Make Rev 3' }))
+    await pressAction('Edit quotation')
     await waitFor(() => expect(state.documents).toHaveLength(3))
     expect(state.documents.find((d) => d.supersedesId === 'doc_rev2')).toBeTruthy()
   })
@@ -3634,21 +3596,15 @@ describe('Void and reissue a receipt (§G, Rule #5, §V)', () => {
       })
     }
 
-  /*
-   * THROUGH THE FOUR-ACTION GRID, which is where these two live now.
-   *
-   * They used to be standalone buttons further down the page — "Cancel and
-   * draw a new one" and "Open what it paid for" — while the grid ALSO carried
-   * `void_and_reissue` and `open_invoice`. A receipt showed six actions where
-   * §G asks for four, two of them doing the same thing as two others under
-   * different words.
-   */
-  it('offers both of §G’s receipt actions, and exactly four in total', async () => {
+  it('offers sharing and the invoice, with the correction behind More', async () => {
     renderAt('/doc/doc_rct', withReceipt())
-    const grid = await screen.findByRole('group', { name: /actions/i })
-    expect(grid.querySelectorAll('button')).toHaveLength(4)
-    expect(within(grid).getByRole('button', { name: 'Void and reissue' })).toBeInTheDocument()
-    expect(within(grid).getByRole('button', { name: 'Open the invoice' })).toBeInTheDocument()
+    const bar = await screen.findByRole('group', { name: 'Actions' })
+    expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Share PDF',
+      'Open the invoice',
+      'More',
+    ])
+    expect(await allActions()).toContain('Void and reissue')
 
     // And the old pair is gone rather than merely moved.
     expect(screen.queryByRole('button', { name: 'Cancel and draw a new one' })).toBeNull()
@@ -3656,22 +3612,18 @@ describe('Void and reissue a receipt (§G, Rule #5, §V)', () => {
   })
 
   it('opens what the payment settled — the link was stored and unreachable', async () => {
-    const user = userEvent.setup()
     renderAt('/doc/doc_rct', withReceipt())
-    await user.click(await screen.findByRole('button', { name: 'Open the invoice' }))
+    await pressAction('Open the invoice')
     expect(within(await pageHeader()).getByText('INV-0042')).toBeInTheDocument()
   })
 
   it('offers neither on an invoice, whose corrections are void or credit', async () => {
     renderAt('/doc/doc_inv', paid)
     expect(within(await pageHeader()).getByText('INV-0042')).toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: 'Void and reissue' }),
-    ).not.toBeInTheDocument()
+    expect(await allActions()).not.toContain('Void and reissue')
   })
 
   it('cancels the old one and opens a fresh draft for the same payment', async () => {
-    const user = userEvent.setup()
     const state = renderAt('/doc/doc_rct', withReceipt())
 
     /*
@@ -3680,7 +3632,7 @@ describe('Void and reissue a receipt (§G, Rule #5, §V)', () => {
      * button beneath it did the void AND drew the replacement. Now there is
      * one control and it does both.
      */
-    await user.click(await screen.findByRole('button', { name: 'Void and reissue' }))
+    await pressAction('Void and reissue')
     await waitFor(() => expect(state.documents).toHaveLength(3))
 
     const cancelled = state.documents.find((d) => d.id === 'doc_rct')
@@ -3700,7 +3652,6 @@ describe('Void and reissue a receipt (§G, Rule #5, §V)', () => {
   })
 
   it('never moves the money, in either direction (§V)', async () => {
-    const user = userEvent.setup()
     const state = renderAt('/doc/doc_rct', withReceipt())
     /*
      * THE PILL DOES THE WHOLE ACT. It used to open a sheet that only VOIDED
@@ -3708,7 +3659,7 @@ describe('Void and reissue a receipt (§G, Rule #5, §V)', () => {
      * button beneath it did the void AND drew the replacement. Now there is
      * one control and it does both.
      */
-    await user.click(await screen.findByRole('button', { name: 'Void and reissue' }))
+    await pressAction('Void and reissue')
     await waitFor(() => expect(state.documents).toHaveLength(3))
 
     // One payment, unchanged, still allocated to the same invoice. Cancelling
@@ -3743,18 +3694,12 @@ describe('Void and reissue a receipt (§G, Rule #5, §V)', () => {
     expect(screen.getByRole('button', { name: 'Cancel this document' })).toBeInTheDocument()
   })
 
-  /*
-   * SAID, NOT HIDDEN (§N). The standalone button used to vanish on a cancelled
-   * receipt; the grid keeps its four and darkens the one that cannot act, with
-   * the reason under it — which is what tells somebody WHY rather than leaving
-   * them to notice an absence.
-   */
-  it('cannot cancel one already cancelled, and says so', async () => {
+  it('cannot cancel one already cancelled', async () => {
     renderAt('/doc/doc_rct', withReceipt({ status: 'void' }))
     expect(within(await pageHeader()).getByText('REC-0003')).toBeInTheDocument()
-    const pill = screen.getByRole('button', { name: 'Void and reissue' })
-    expect(pill).toBeDisabled()
-    expect(pill).toHaveTextContent(/already void|void/i)
+    const offered = await allActions()
+    expect(offered).not.toContain('Void and reissue')
+    expect(offered).not.toContain('Cancel this document')
   })
 
   it('says at both ends which receipt replaced which, without numbering them', async () => {
@@ -3918,6 +3863,7 @@ describe('Recording the customer’s answer (§G, §P)', () => {
 
   it('offers both answers on an offer that has been made', async () => {
     renderAt('/doc/doc_quote', offered())
+    await pressAction('Their answer')
     expect(await screen.findByRole('button', { name: 'They accepted' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'They turned it down' })).toBeInTheDocument()
   })
@@ -3926,7 +3872,8 @@ describe('Recording the customer’s answer (§G, §P)', () => {
     const user = userEvent.setup()
     const state = renderAt('/doc/doc_quote', offered())
 
-    await user.click(await screen.findByRole('button', { name: 'They accepted' }))
+    await pressAction('Their answer')
+    await user.click(screen.getByRole('button', { name: 'They accepted' }))
     await waitFor(() => expect(state.documents[0]?.status).toBe('accepted'))
 
     // Reference, labels and totals untouched: an answer is not an edit.
@@ -3938,17 +3885,17 @@ describe('Recording the customer’s answer (§G, §P)', () => {
   it('records a refusal, which is what Rev 2 exists for', async () => {
     const user = userEvent.setup()
     const state = renderAt('/doc/doc_quote', offered())
-    await user.click(await screen.findByRole('button', { name: 'They turned it down' }))
+    await pressAction('Their answer')
+    await user.click(screen.getByRole('button', { name: 'They turned it down' }))
     await waitFor(() => expect(state.documents[0]?.status).toBe('rejected'))
     // And the answer opens the door Rev 2 was built for.
-    expect(await screen.findByRole('button', { name: 'Make Rev 2' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Edit quotation' })).toBeInTheDocument()
   })
 
   it('shows the answer afterwards and offers no way to change it (§P)', async () => {
     renderAt('/doc/doc_quote', offered('accepted'))
     expect(await screen.findByText(/Answered Accepted/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'They accepted' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'They turned it down' })).not.toBeInTheDocument()
+    expect(await allActions()).not.toContain('Their answer')
   })
 
   it('offers nothing on a draft, which nobody has been offered', async () => {
@@ -3958,7 +3905,7 @@ describe('Recording the customer’s answer (§G, §P)', () => {
       if (row !== undefined) seed.documents[0] = { ...row, issuedReference: null, frozenLabels: null }
     })
     expect(await screen.findByRole('button', { name: 'Carry on editing' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'They accepted' })).not.toBeInTheDocument()
+    expect(await allActions()).not.toContain('Their answer')
   })
 
   it('offers nothing on any other type', async () => {
@@ -3982,14 +3929,14 @@ describe('Recording the customer’s answer (§G, §P)', () => {
       })
     })
     expect(within(await pageHeader()).getByText('INV-0042')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'They accepted' })).not.toBeInTheDocument()
+    expect(await allActions()).not.toContain('Their answer')
   })
 
   it('offers a link for the customer to accept on their own phone (§G)', async () => {
     const user = userEvent.setup()
     const state = renderAt('/doc/doc_quote', offered())
 
-    await user.click(await screen.findByRole('button', { name: 'Ask them to accept' }))
+    await pressAction('Ask them to accept')
     await user.click(
       await screen.findByRole('button', { name: 'Copy a link for them to accept' }),
     )
@@ -4013,12 +3960,11 @@ describe('Recording the customer’s answer (§G, §P)', () => {
     const user = userEvent.setup()
     const state = renderAt('/doc/doc_quote', offered())
 
-    await user.click(await screen.findByRole('button', { name: 'They accepted' }))
+    await pressAction('Their answer')
+    await user.click(screen.getByRole('button', { name: 'They accepted' }))
     await waitFor(() => expect(state.documents[0]?.status).toBe('accepted'))
 
-    await user.click(
-      await screen.findByRole('button', { name: 'Convert to…' }),
-    )
+    await pressAction('Convert to…')
     expect(await screen.findByLabelText('Turn this into something else')).toBeInTheDocument()
   })
 })
@@ -4796,8 +4742,9 @@ describe('A paid quotation becomes a bill and its evidence (§G, §K)', () => {
      */
     it('offers it on nothing else', async () => {
       renderAt('/doc/doc_quo', (state) => accepted(state, { status: 'sent' }))
-      await screen.findByRole('button', { name: 'Ask them to accept' })
-      expect(screen.queryByRole('button', { name: /They.{0,3}ve paid/ })).toBeNull()
+      const names = await allActions()
+      expect(names).toContain('Ask them to accept')
+      expect(names.filter((name) => /They.{0,3}ve paid/.test(name))).toEqual([])
     })
   })
 
@@ -5059,12 +5006,11 @@ describe('The photo on a delivery (§G, §E, §P)', () => {
   }
 
   it('offers it on a delivery that exists as a document', async () => {
-    const user = userEvent.setup()
     renderAt('/doc/doc_way', delivery('dispatched'))
 
     // The card opens from §G's pill now; it no longer sits open underneath
     // a second button that did the same thing.
-    await user.click(await screen.findByRole('button', { name: 'Add photo' }))
+    await pressAction('Add photo')
     expect(await screen.findByLabelText('Proof of delivery')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /add a photo/i })).toBeInTheDocument()
   })
@@ -5074,7 +5020,7 @@ describe('The photo on a delivery (§G, §E, §P)', () => {
     const toDataURL = stubShrink()
     const state = renderAt('/doc/doc_way', delivery('dispatched'))
 
-    await user.click(await screen.findByRole('button', { name: 'Add photo' }))
+    await pressAction('Add photo')
     await screen.findByRole('button', { name: /add a photo/i })
     await user.upload(document.querySelector('input[type="file"]')!, photo())
 
@@ -5096,7 +5042,7 @@ describe('The photo on a delivery (§G, §E, §P)', () => {
     stubShrink()
     const state = renderAt('/doc/doc_way', delivery('dispatched'))
 
-    await user.click(await screen.findByRole('button', { name: 'Add photo' }))
+    await pressAction('Add photo')
     await screen.findByRole('button', { name: /add a photo/i })
     await user.upload(document.querySelector('input[type="file"]')!, photo())
     await waitFor(() => expect(state.documents[0]?.deliveryPhotoAssetId).toBeTruthy())
@@ -5127,21 +5073,7 @@ describe('The photo on a delivery (§G, §E, §P)', () => {
     expect(await screen.findByRole('img', { name: 'Photo attached' })).toBeInTheDocument()
     expect(screen.getByText(/cannot be changed/)).toBeInTheDocument()
 
-    /*
-     * CHANGED DELIBERATELY, and the contract is stronger than it was.
-     *
-     * This asserted the photo control was ABSENT once signed for. §G asks for
-     * four actions per type and §N says an unavailable capability is said
-     * rather than hidden, so the pill stays in its place, disabled, carrying
-     * the reason — "Signed for — sealed". §P is unchanged and is what these
-     * two lines now check directly: it cannot be pressed, and the page says
-     * why. A missing button proved only that nothing could be tapped; this
-     * proves nothing can be tapped AND that the person is told the record is
-     * closed rather than left to wonder where the button went.
-     */
-    const photo = screen.getByRole('button', { name: /add photo/i })
-    expect(photo).toBeDisabled()
-    expect(photo.textContent).toMatch(/sealed/i)
+    expect(await allActions()).not.toContain('Add photo')
   })
 
   it('offers nothing on a delivery nobody has issued', async () => {
@@ -5179,9 +5111,8 @@ describe('The photo on a delivery (§G, §E, §P)', () => {
   })
 
   it('says so when the chosen file is not a photo', async () => {
-    const opener = userEvent.setup()
     renderAt('/doc/doc_way', delivery('dispatched'))
-    await opener.click(await screen.findByRole('button', { name: 'Add photo' }))
+    await pressAction('Add photo')
     await screen.findByRole('button', { name: /add a photo/i })
 
     // `user.upload` filters by the input's `accept`, so it would drop this
@@ -5314,18 +5245,17 @@ describe('Every enabled action does something (§G, §N)', () => {
     // Nothing minting links is on screen until the pill is pressed.
     expect(screen.queryByRole('button', { name: /copy a link/i })).toBeNull()
 
-    await user.click(await screen.findByRole('button', { name: 'Ask them to sign' }))
+    await pressAction('Ask them to sign')
     await user.click(await screen.findByRole('button', { name: /send a link instead/i }))
     expect(await screen.findByRole('button', { name: /copy a link/i })).toBeInTheDocument()
   })
 
   it('opens the proof-of-delivery card from its pill, with no duplicate below', async () => {
-    const user = userEvent.setup()
     renderAt('/doc/doc_way', dispatched)
 
     expect(screen.queryByLabelText('Proof of delivery')).toBeNull()
 
-    await user.click(await screen.findByRole('button', { name: 'Add photo' }))
+    await pressAction('Add photo')
     expect(await screen.findByLabelText('Proof of delivery')).toBeInTheDocument()
   })
 

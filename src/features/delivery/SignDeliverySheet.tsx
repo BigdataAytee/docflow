@@ -13,7 +13,7 @@ import { useState } from 'react'
 
 import { useCompany } from '../../app/context'
 import { SignaturePad } from '../signature/SignaturePad'
-import { useFocusOnOpen } from '../../ui'
+import { Sheet, SheetHead } from '../../ui'
 
 export interface SignDeliverySheetProps {
   readonly onSign: (input: {
@@ -35,8 +35,6 @@ export interface SignDeliverySheetProps {
 }
 
 export function SignDeliverySheet({ onSign, onClose, error, onSendLink }: SignDeliverySheetProps) {
-  // Opening this panel moves focus into it, and its name is announced.
-  const panel = useFocusOnOpen<HTMLElement>()
   const { strings } = useCompany()
   const s = strings.signature
 
@@ -46,23 +44,8 @@ export function SignDeliverySheet({ onSign, onClose, error, onSendLink }: SignDe
   const named = signerName.trim() !== ''
 
   return (
-    <section
-      ref={panel}
-      tabIndex={-1}
-      className="glass-solid rounded-2xl p-4 outline-none"
-      aria-label={s.confirmDelivery}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <h2 className="text-sm font-semibold">{s.confirmDelivery}</h2>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={strings.common.cancel}
-          className="min-h-tap min-w-tap text-lg leading-none opacity-70"
-        >
-          ✕
-        </button>
-      </div>
+    <Sheet label={s.confirmDelivery} onDismiss={onClose}>
+      <SheetHead title={s.confirmDelivery} close={strings.common.cancel} onClose={onClose} />
       <p className="mt-1 text-xs opacity-70">{s.sealed}</p>
 
       <label className="mt-3 block text-xs font-medium opacity-70" htmlFor="sign-who">
@@ -124,6 +107,6 @@ export function SignDeliverySheet({ onSign, onClose, error, onSendLink }: SignDe
           {s.sendLinkInstead}
         </button>
       )}
-    </section>
+    </Sheet>
   )
 }

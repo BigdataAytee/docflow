@@ -8,23 +8,12 @@ StaticText: INV-001
 heading: INVOICE
 StaticText: Okoro & Sons
 StaticText: Not paid
-StaticText: INVOICE · Classic · A4 portrait
 group: Actions
-button: Share PDF
-button: Convert to…
 button: Record a payment
-button: Chase this money
-button: Actions
+button: Share PDF
+button: Chase
+button: More
+StaticText: INVOICE · Classic · A4 portrait
 StaticText: ₦0.00 paid of ₦185,000.00
 StaticText: ₦185,000.00 left
 progressbar: ₦0.00 paid of ₦185,000.00
-heading: PAYMENTS
-StaticText: No payments yet
-StaticText: Record one when the money arrives.
-button: Record a payment
-heading: CHASE THIS MONEY
-button: Softer
-button: Firmer
-StaticText: Repeat
-StaticText: This one is a one-off.
-button: Not repeating

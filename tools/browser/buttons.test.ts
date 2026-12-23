@@ -52,6 +52,7 @@ const SCREENS = [
 const CONTROLS =
   'button,a[href],[role=button],[role=switch],[role=tab],summary,input[type=checkbox],input[type=radio]'
 const AT_ONCE = 4
+const DEEP = 3
 
 interface Control {
   readonly index: number
@@ -126,6 +127,8 @@ const controlsOn = (page: Page): Promise<Control[]> =>
       const name = (element.getAttribute('aria-label') ?? element.textContent ?? '')
         .trim()
         .replace(/\s+/g, ' ')
+        // A new reference ends in this device's own letters, and each visit is a new device.
+        .replace(/\b([A-Z]+-\d+)-[0-9A-Z]{2}\b/g, '$1')
       return [
         {
           index,
@@ -162,6 +165,34 @@ describe.skipIf(process.env.BROWSER !== '1' || !existsSync(BUILD))('No dead butt
     await browser.close()
     await server.close()
   })
+
+  /** Three buttons and More (Rule #1): the count a person sees, not the one in the code. */
+  it('a document offers at most four buttons, all of them live, none twice', async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+    const documents = SCREENS.filter((path) => path.startsWith('/doc/'))
+    expect(documents.length).toBeGreaterThan(4)
+    for (const path of documents) {
+      await page.goto(server.origin + path)
+      await page.locator('[data-action-bar]').waitFor()
+      await settle(page)
+      const all = await page.$$eval('main button', (found) =>
+        found.map((one) => ({
+          name: one.getAttribute('aria-label') ?? one.textContent ?? '',
+          off: (one as HTMLButtonElement).disabled,
+          bar: one.closest('[data-action-bar]') !== null,
+          low: one.getBoundingClientRect().bottom,
+        })),
+      )
+      const bar = all.filter((one) => one.bar)
+      expect(bar.length, path).toBeGreaterThan(0)
+      expect(bar.length, path).toBeLessThanOrEqual(4)
+      expect(all.filter((one) => one.off).map((one) => one.name), path).toEqual([])
+      const beside = all.filter((one) => !one.bar).map((one) => one.name)
+      expect(bar.map((one) => one.name).filter((name) => beside.includes(name)), path).toEqual([])
+      expect(Math.max(...bar.map((one) => one.low)), `${path}: in reach without scrolling`).toBeLessThan(844)
+    }
+    await page.close()
+  }, 60_000)
 
   it('every control on every screen does something', async () => {
     const dead: Dead[] = []
@@ -208,37 +239,40 @@ describe.skipIf(process.env.BROWSER !== '1' || !existsSync(BUILD))('No dead butt
       for (let path = waiting.shift(); path !== undefined; path = waiting.shift()) {
         const first = await open(path)
         const start = first.url()
-        const controls = await controlsOn(first)
+        const onArrival = await controlsOn(first)
         await first.context().close()
         const done = new Set<string>()
 
-        for (const control of controls) {
-          if (control.chosen || done.has(control.key)) continue
-          done.add(control.key)
-          const page = await open(path)
-          const why = await press(page, control)
-          pressed += 1
-          if (why !== null) dead.push({ screen: path, press: control.key, why })
-
-          // What the press brought up on this same screen: sheets, forms.
-          await settle(page)
-          const raised = why === null && page.url() === start ? await controlsOn(page) : []
-          await page.context().close()
-          for (const second of raised) {
-            if (second.chosen || done.has(second.key)) continue
-            if (controls.some((row) => row.key === second.key)) continue
-            done.add(second.key)
-            const again = await open(path)
-            await press(again, control)
-            await settle(again)
-            const result = await press(again, second)
-            pressed += 1
-            if (result !== null) {
-              dead.push({ screen: path, press: `${control.key} → ${second.key}`, why: result })
+        /*
+         * Everything `how` brought up, and everything THAT brings up: More,
+         * then what is in it, then the sheet one of those opens. Two deep
+         * stopped at the names inside More and never pressed what they open.
+         */
+        const follow = async (how: readonly Control[], found: readonly Control[]) => {
+          for (const control of found) {
+            if (control.chosen || done.has(control.key)) continue
+            done.add(control.key)
+            const page = await open(path)
+            for (const step of how) {
+              await press(page, step)
+              await settle(page)
             }
-            await again.context().close()
+            const why = await press(page, control)
+            pressed += 1
+            if (why !== null) {
+              dead.push({ screen: path, press: [...how, control].map((row) => row.key).join(' → '), why })
+            }
+            await settle(page)
+            const further = why === null && how.length < DEEP - 1 && page.url() === start
+            const raised = further ? await controlsOn(page) : []
+            await page.context().close()
+            await follow(
+              [...how, control],
+              raised.filter((row) => !onArrival.some((other) => other.key === row.key)),
+            )
           }
         }
+        await follow([], onArrival)
       }
     }
 

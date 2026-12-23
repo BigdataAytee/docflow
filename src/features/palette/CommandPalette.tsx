@@ -148,7 +148,7 @@ export function CommandPalette({ open, onClose, onGo, index }: CommandPalettePro
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 p-4 pt-[10vh] backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center scrim p-4 pt-[10vh] backdrop-blur-sm"
       // A click on the backdrop closes, the same as Escape. The overlay is
       // not a control and carries no role: the dialog below is the thing.
       onMouseDown={(event) => {

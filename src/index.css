@@ -877,6 +877,11 @@
     grid-column: 1 / -1;
   }
 
+  /* Behind a sheet. Dark in both modes: the ink token inverts, and lit the page up. */
+  .scrim {
+    background-color: rgb(0 0 0 / 0.5);
+  }
+
   /* The reference's pill: a raised control, not a filled one. */
   .doc-action {
     background-image: var(--pill-image);

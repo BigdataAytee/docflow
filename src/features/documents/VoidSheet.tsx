@@ -13,7 +13,7 @@
  */
 
 import { useCompany } from '../../app/context'
-import { EmptyState, useFocusOnOpen } from '../../ui'
+import { EmptyState, Sheet, SheetHead } from '../../ui'
 import type { VoidableDocument } from './void'
 import { alternativesFor, reasonsVoidIsBlocked } from './void'
 import type { CreditNote, Payment } from '../../domain/payments/ledger'
@@ -37,8 +37,6 @@ export function VoidSheet({
   onClose,
   error,
 }: VoidSheetProps) {
-  // Opening this panel moves focus into it, and its name is announced.
-  const panel = useFocusOnOpen<HTMLElement>()
   const { strings } = useCompany()
   const v = strings.voidIt
 
@@ -46,23 +44,8 @@ export function VoidSheet({
   const alternatives = alternativesFor(document, payments, creditNotes)
 
   return (
-    <section
-      ref={panel}
-      tabIndex={-1}
-      className="glass-solid rounded-2xl p-4 outline-none"
-      aria-label={v.title}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <h2 className="text-sm font-semibold">{v.title}</h2>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={strings.common.cancel}
-          className="min-h-tap min-w-tap text-lg leading-none opacity-70"
-        >
-          ✕
-        </button>
-      </div>
+    <Sheet label={v.title} onDismiss={onClose}>
+      <SheetHead title={v.title} close={strings.common.cancel} onClose={onClose} />
 
       {blockers.includes('already_void') && (
         <p className="mt-2 text-sm opacity-70">{v.alreadyVoid}</p>
@@ -131,6 +114,6 @@ export function VoidSheet({
           {error}
         </p>
       )}
-    </section>
+    </Sheet>
   )
 }

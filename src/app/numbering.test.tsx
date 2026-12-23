@@ -26,6 +26,7 @@ import { devState, DEV_COMPANY_ID } from './seed'
 import { createMemoryRepositories } from '../data/repositories'
 import type { MemoryState } from '../data/repositories'
 import type { DocumentType } from '../domain/documents/types'
+import { pressAction } from './pressAction'
 
 /** An account a customer could actually pay into, so §J's gate opens. */
 const PAID_BY_TRANSFER = {
@@ -334,7 +335,7 @@ describe('A converted document gets a number of its own (§G, §M)', () => {
     const user = userEvent.setup()
     const state = renderAt('/doc/doc_quote', quoteWithOwnNumber)
 
-    await user.click(await screen.findByRole('button', { name: 'Convert to…' }))
+    await pressAction('Convert to…')
     await user.click(screen.getByRole('button', { name: 'Turn into Invoice' }))
 
     await waitFor(() => {
@@ -356,7 +357,7 @@ describe('A converted document gets a number of its own (§G, §M)', () => {
     const user = userEvent.setup()
     const state = renderAt('/doc/doc_quote', quoteWithOwnNumber)
 
-    await user.click(await screen.findByRole('button', { name: 'Convert to…' }))
+    await pressAction('Convert to…')
     await user.click(screen.getByRole('button', { name: 'Turn into Invoice' }))
 
     await waitFor(() =>
@@ -406,7 +407,7 @@ describe('A credit note is numbered in its own series (§M)', () => {
   }
 
   const issueACredit = async (user: ReturnType<typeof userEvent.setup>) => {
-    await user.click(await screen.findByRole('button', { name: 'Actions' }))
+    await user.click(await screen.findByRole('button', { name: 'More' }))
     await user.click(await screen.findByRole('button', { name: 'Credit some of this back' }))
     await user.type(screen.getByLabelText('How much?'), '1000')
     await user.type(screen.getByLabelText('Why?'), 'Short delivery')

@@ -101,7 +101,7 @@ describe.skipIf(!ENABLED)('records and everywhere they show', () => {
     expect(await text('/')).toContain('₦50,000.00')
 
     await page.goto(origin + invoice)
-    await button('Record a payment').last().click()
+    await button('Record a payment').click()
     await page.locator('input[inputmode=decimal]').last().fill('20000')
     await button('Record it').click()
     await page.getByText('Payment saved').waitFor()
@@ -277,6 +277,7 @@ describe.skipIf(!ENABLED)('records and everywhere they show', () => {
     await page.goto(origin + quotation)
     // The logo reaches the page, and so the PDF, which is drawn from it.
     await page.locator('.a4-sheet img').first().waitFor({ state: 'attached' })
+    await button('More').click()
     await button('Convert to…').click()
     await button('Turn into Invoice').click()
     await page.waitForURL((url) => url.pathname !== quotation)

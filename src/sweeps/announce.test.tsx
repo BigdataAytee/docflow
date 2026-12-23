@@ -138,8 +138,8 @@ describe('An opened panel takes focus (§V)', () => {
 
   it('lands focus on the panel, so its name is the next thing announced', async () => {
     renderVoidSheet()
-    const panel = await screen.findByRole('region', { name: strings.voidIt.title })
-    await waitFor(() => expect(document.activeElement).toBe(panel))
+    const panel = await screen.findByRole('dialog', { name: strings.voidIt.title })
+    await waitFor(() => expect(document.activeElement).toBe(panel.firstElementChild))
   })
 
   it('hands focus back to whatever had it, when that is still on the page', async () => {
@@ -158,8 +158,8 @@ describe('An opened panel takes focus (§V)', () => {
     const trigger = screen.getByRole('button', { name: 'Open' })
     await user.click(trigger)
 
-    const panel = await screen.findByRole('region', { name: strings.voidIt.title })
-    await waitFor(() => expect(document.activeElement).toBe(panel))
+    const panel = await screen.findByRole('dialog', { name: strings.voidIt.title })
+    await waitFor(() => expect(document.activeElement).toBe(panel.firstElementChild))
 
     // Closed from a DIFFERENT control, so "focus went back to the opener" and
     // "focus never moved off the thing just clicked" are distinguishable. The
@@ -173,7 +173,7 @@ describe('An opened panel takes focus (§V)', () => {
   it('is wired into every sheet in the app, including ones written later', () => {
     // A panel that appears without taking focus is silent, and the failure is
     // invisible to everyone who can see the screen. Cheaper to assert than to
-    // rediscover: every *Sheet.tsx uses the hook.
+    // rediscover: every *Sheet.tsx uses the hook, or the one Sheet that does.
     const roots = ['src/features', 'src/share']
     const sheets: string[] = []
     const walk = (dir: string) => {
@@ -186,9 +186,10 @@ describe('An opened panel takes focus (§V)', () => {
     for (const root of roots) walk(root)
 
     expect(sheets.length).toBeGreaterThan(5)
+    expect(readFileSync('src/ui/Sheet.tsx', 'utf8')).toContain('useFocusOnOpen<')
     for (const sheet of sheets) {
-      expect(readFileSync(sheet, 'utf8'), `${sheet} opens without taking focus`).toContain(
-        'useFocusOnOpen',
+      expect(readFileSync(sheet, 'utf8'), `${sheet} opens without taking focus`).toMatch(
+        /useFocusOnOpen|<Sheet\b/,
       )
     }
   })
