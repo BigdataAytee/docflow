@@ -807,7 +807,12 @@ export function DocumentPage({
                 </div>
               )}
 
-              <div className="shrink-0 text-end">
+              {/*
+                At the right margin whatever is beside it. With nothing beside
+                it the row put it on the left, still set flush right, so its
+                name hung under the end of its caption.
+              */}
+              <div data-signature className="ms-auto shrink-0 text-end">
                 {/*
                   §I: the actual captured signature, then a short ~76px rule,
                   then the localised caption and the signer's name. The mark
