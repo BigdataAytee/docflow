@@ -13,8 +13,11 @@ term: Documents
 StaticText: 12
 term: Photos, logos, signatures
 StaticText: 3 KB
-button: Export all my data
-StaticText: Your documents and export are never locked, on any plan.
+button: Back up all my records
+StaticText: No backup saved from here yet.
+StaticText: Your records are only in this browser. If it is cleared or the phone is lost, a backup is the only way to get them back. Keep the file somewhere else, like your email.
+StaticText: Your documents and backups are never locked, on any plan.
+StaticText: A backup goes back into an empty DocFlow: open it on the new phone or browser and choose “Put a backup back” on the first screen.
 StaticText: See what happens when two phones edit at once
 StaticText: A worked example. Nothing on this device changes.
 button: Show me

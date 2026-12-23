@@ -22,7 +22,7 @@ button: They need it by 24 Dec 2026
 StaticText: Deliver to
 button: Deliver to Ifo, Ogun State
 heading: What they asked for
-StaticText: Read off the screenshot. Change anything that is wrong.
+StaticText: Read off the pages. Change anything that is wrong.
 StaticText: Description
 button: Description Hydraulic hose assembly
 StaticText: Their part number
