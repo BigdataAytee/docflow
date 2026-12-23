@@ -115,7 +115,7 @@ const DATED: readonly [DocumentType, Partial<DocumentRecord>, string[]][] = [
   ],
 ]
 
-describe.each(TEMPLATES.filter((t) => t.headerStyle !== 'condensed').map((t) => [t.name, t] as const))('%s', (_name, template) => {
+describe.each(TEMPLATES.map((t) => [t.name, t] as const))('%s', (_name, template) => {
   it.each(DATED)('says what each date on a %s is, once', (type, dates, printed) => {
     expect(datesOn(print(record(type, dates), template))).toEqual(printed)
   })
@@ -124,6 +124,22 @@ describe.each(TEMPLATES.filter((t) => t.headerStyle !== 'condensed').map((t) => 
     const page = print(record('waybill', { deliveryAddress: 'Site 4, Lekki Phase 1' }), template)
     expect(count(page, 'Site 4, Lekki Phase 1')).toBe(1)
     expect(count(page, 'Ogunlana Drive')).toBe(0)
+  })
+
+  it('prints the customer and what a revision replaces, whole', () => {
+    const page = print(record('quotation'), template)
+    expect(count(page, customer.name)).toBe(1)
+    expect(count(page, 'Ogunlana Drive')).toBe(1)
+    expect(count(page, 'Replaces DOC-0000')).toBe(1)
+    // jsdom has no layout: the class is the only sign of a name cut short.
+    expect(page.querySelector('.truncate')).toBeNull()
+  })
+
+  it('has no empty box on a delivery', () => {
+    const boxes = [...print(record('waybill'), template).querySelectorAll('[style*="background-color"]')]
+    for (const box of boxes.filter((one) => one.childElementCount > 0)) {
+      expect(box.textContent?.trim()).not.toBe('')
+    }
   })
 
   it('falls back to the customer’s own address', () => {

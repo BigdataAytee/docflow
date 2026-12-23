@@ -217,6 +217,26 @@ export const Dates = ({ model, className = '' }: { model: PageModel; className?:
   </dl>
 )
 
+const cellTint = (ink: string) => ({ backgroundColor: `${ink}14` })
+
+/** One tinted cell of Compact's band. */
+const Cell = ({ ink, label, className, headline = false, children }: {
+  ink: string
+  label: string
+  className: string
+  headline?: boolean
+  children: ReactNode
+}) => (
+  <div
+    className={`px-[8px] py-[4px] ${className}`}
+    style={cellTint(ink)}
+    {...(headline ? { 'data-headline': true } : {})}
+  >
+    <p className="font-bold uppercase opacity-60">{label}</p>
+    {children}
+  </div>
+)
+
 /* -------------------------------------------------------------- the rules */
 
 const Rule = ({ ink, opacity = 1, height = 3 }: { ink: string; opacity?: number; height?: number }) => (
@@ -552,7 +572,7 @@ export function DocumentHeader({ model, template, ink, logo, formatAmount }: Doc
         </>
       )
 
-    /* Compact — one full-width accent line, then a three-cell strip. */
+    /* Compact — one full-width accent line, then a strip of cells. */
     case 'condensed':
       return (
         <>
@@ -565,37 +585,41 @@ export function DocumentHeader({ model, template, ink, logo, formatAmount }: Doc
           <header className="flex items-center justify-between gap-[16px]">
             {logo}
             <Name model={model} className="min-w-0 flex-1 text-[16px]" />
-            <Title model={model} ink={ink} className="text-[20px]" />
+            {/* The number, and what this one replaces, where every design has them. */}
+            <div className="shrink-0 text-end">
+              <Title model={model} ink={ink} className="text-[20px]" />
+              <Ref model={model} />
+            </div>
           </header>
           <Rule ink={ink} opacity={0.75} height={2} />
           {/*
-            The figure is the FOURTH CELL of the strip, not a block above it.
-            Compact's whole idea is that the facts sit in one band; lifting
-            the amount out of it would be every other design's header.
+            Everything else is ONE BAND of cells: who, when, how much. As many
+            as there are facts, so a delivery has no empty one where the money
+            would be; the customer's is the wide one, and wraps, because it is
+            the one holding a name and an address.
           */}
-          <div className="mt-[8px] grid grid-cols-4 gap-[8px] text-[12.5px]">
-            {[
-              [model.partyLabel, model.party.name],
-              ['', model.reference],
-              [model.dates[0]?.label ?? '', model.dates[0]?.value ?? ''],
-              [model.headline?.label ?? '', model.headline === null ? '' : formatAmount(model.headline.amount.minor, model.headline.amount.currency)],
-            ].map(([label, value], cell) => (
-              <div
-                key={cell}
-                className="px-[8px] py-[4px]"
-                style={{ backgroundColor: `${template.ink}14` }}
-                /*
-                  The fourth cell IS this design's headline, so it carries the
-                  marker the completeness guard looks for. Without it Compact
-                  reads as a design with no amount at the top — which is the
-                  thing the guard exists to catch, and it caught this.
-                */
-                {...(cell === 3 && model.headline !== null ? { 'data-headline': true } : {})}
-              >
-                {label !== '' && <p className="font-bold uppercase opacity-60">{label}</p>}
-                <p className="truncate font-medium tabular-nums">{value}</p>
-              </div>
-            ))}
+          <div className="mt-[8px] flex gap-[8px] text-[12.5px]">
+            <Cell ink={template.ink} label={model.partyLabel} className="min-w-0 flex-1">
+              <p className="break-words font-semibold">{model.party.name}</p>
+              {model.party.address !== undefined && (
+                <p className="break-words opacity-80">{model.party.address}</p>
+              )}
+            </Cell>
+            <dl data-dates className="flex shrink-0 gap-[8px]">
+              {model.dates.map(({ label, value }) => (
+                <div key={`${label}:${value}`} className="px-[8px] py-[4px]" style={cellTint(template.ink)}>
+                  <dt className="font-bold uppercase opacity-60">{label}</dt>
+                  <dd className="whitespace-nowrap font-medium tabular-nums">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {model.headline !== null && (
+              <Cell ink={template.ink} label={model.headline.label} className="shrink-0" headline>
+                <p className="whitespace-nowrap font-bold tabular-nums">
+                  {formatAmount(model.headline.amount.minor, model.headline.amount.currency)}
+                </p>
+              </Cell>
+            )}
           </div>
         </>
       )
@@ -1185,7 +1209,7 @@ export function contentInset(template: TemplateDefinition): {
 /**
  * Whether the header has already presented the party and the dates.
  *
- * Compact's three-cell strip IS that block — the thumb shows it where the
+ * Compact's strip of cells IS that block — the thumb shows it where the
  * party section would otherwise sit — so the page must not draw it a second
  * time. Caught by the test that walks all sixteen looking for the party
  * exactly once: the first version printed "Adeola Hardware" twice on a
