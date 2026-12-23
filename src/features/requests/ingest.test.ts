@@ -7,7 +7,8 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { planIngest, likelyNames, matchCustomer } from './ingest'
+import { likelyNames, matchCustomer, withPage } from './ingest'
+import { readRfq } from './rfq'
 import type { Customer } from '../../data/repositories'
 import type { RequestRecord } from '../../domain/requests/types'
 
@@ -38,72 +39,33 @@ const existing = (over: Partial<RequestRecord> = {}): RequestRecord => ({
   ...over,
 })
 
-describe('What a landed picture decides for itself', () => {
-  it('reads the fields and creates, asking nothing', () => {
-    const plan = planIngest({ landed: { text: RFQ }, requests: [], customers: [] })
-    expect(plan.kind).toBe('create')
-    if (plan.kind !== 'create') return
-    expect(plan.reading.buyerReference).toBe('T-4471')
-    expect(plan.reading.deadlineAt).toBe('2026-12-24')
-    expect(plan.reading.lineItems).toHaveLength(1)
-    // THE POINT: nothing to answer.
-    expect(plan.askWho).toEqual([])
+describe('What the words on a page decide for themselves', () => {
+  const read = (text: string, customers: Customer[] = [], held = existing()) =>
+    withPage(held, [], readRfq(text), customers)
+
+  it('fills the details in', () => {
+    const found = read(RFQ)
+    expect(found.buyerReference).toBe('T-4471')
+    expect(found.deadlineAt).toBe('2026-12-24')
+    expect(found.lineItems).toHaveLength(1)
   })
 
   it('matches the buyer to a contact already stored', () => {
-    const plan = planIngest({
-      landed: { text: RFQ },
-      requests: [],
-      customers: [customer('cu_1', 'Okoro & Sons')],
-    })
-    expect(plan.kind === 'create' && plan.customerId).toBe('cu_1')
+    expect(read(RFQ, [customer('cu_1', 'Okoro & Sons')]).customerId).toBe('cu_1')
   })
 
-  it('keeps a buyer it has never met without asking about it', () => {
-    const plan = planIngest({
-      landed: { text: RFQ },
-      requests: [],
-      customers: [customer('cu_1', 'Someone Else Ltd')],
-    })
-    // A new name is not a question. It is written down and offered as a new
-    // contact later, when a quotation is about to carry it.
-    expect(plan.kind === 'create' && plan.customerId).toBeUndefined()
-    expect(plan.kind === 'create' && plan.askWho).toEqual([])
+  it('keeps a buyer it has never met, as a name', () => {
+    const found = read(RFQ, [customer('cu_1', 'Someone Else Ltd')])
+    expect(found.customerId).toBeUndefined()
+    expect(found.buyerName).toContain('Okoro')
   })
 
-  it('asks once, and only when nothing names anybody', () => {
-    const plan = planIngest({
-      landed: { text: 'Tender no. T-99\nHobart Machine Works\n1. ABC-123 Widget 4 pcs' },
-      requests: [],
-      customers: [customer('cu_1', 'Adeyemi Hardware')],
-    })
-    expect(plan.kind).toBe('create')
-    if (plan.kind !== 'create') return
-    const names = plan.askWho.map((option) => option.name)
-    // Lifted off the image first, then the contacts already there.
-    expect(names).toContain('Hobart Machine Works')
-    expect(names).toContain('Adeyemi Hardware')
-    expect(plan.askWho.every((option) => option.name.trim() !== '')).toBe(true)
-  })
-
-  it('refuses a picture it already has, by name', () => {
-    const plan = planIngest({
-      landed: { text: RFQ },
-      fingerprint: 'abc',
-      requests: [existing()],
-      customers: [],
-    })
-    expect(plan.kind === 'same_image' && plan.request.number).toBe('REQ-0012')
-  })
-
-  it('asks about a repeated reference rather than doubling it', () => {
-    const plan = planIngest({
-      landed: { text: RFQ },
-      fingerprint: 'zzz',
-      requests: [existing({ buyerReference: 'T-4471' })],
-      customers: [],
-    })
-    expect(plan.kind === 'same_reference' && plan.request.number).toBe('REQ-0012')
+  /** The words can arrive after somebody has started typing. Theirs stands. */
+  it('never writes over what a person put there', () => {
+    const typed = existing({ buyerName: 'Ada', buyerReference: 'MINE-1', deadlineAt: '2027-01-01' })
+    const found = { ...typed, ...read(RFQ, [customer('cu_1', 'Okoro & Sons')], typed) }
+    expect(found).toMatchObject({ buyerName: 'Ada', buyerReference: 'MINE-1', deadlineAt: '2027-01-01' })
+    expect(found.customerId).toBeUndefined()
   })
 })
 

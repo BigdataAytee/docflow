@@ -23,14 +23,14 @@
  * name on every control, and no spinner or blank frame at any point.
  */
 
-import { useMemo, useState } from 'react'
+import { memo, useDeferredValue, useEffect, useMemo, useState } from 'react'
 
 import { useCompany } from '../../app/context'
-import { EmptyState, Icon, SkeletonList, StatusBadge } from '../../ui'
+import { EmptyState, Icon, SkeletonList, StatusBadge, useDrawn } from '../../ui'
 import { format } from '../../domain/locale/data/strings'
 import { statusOf, urgencyOf, type LinkedQuotation } from '../../domain/requests/status'
 import type { RequestRecord } from '../../domain/requests/types'
-import { matchRequest, type Hit } from './match'
+import { matchRequest, readyToSearch, type Hit } from './match'
 import { PageViewer } from './PageViewer'
 import { fullPage, previewOf, type ImageOf } from './preview'
 import { Thumb } from './Thumb'
@@ -39,6 +39,12 @@ import { Why } from './Why'
 import { keepRequestView, readRequestView, type RequestView } from './viewMode'
 
 export type RequestFilter = 'all' | 'not_quoted' | 'quoted'
+
+/** A request, and why a search found it. */
+interface Found {
+  readonly request: RequestRecord
+  readonly hit: Hit | null
+}
 
 export interface RequestListProps {
   readonly requests: readonly RequestRecord[] | null
@@ -61,11 +67,32 @@ export function RequestList({
   onOpen,
   onAdd,
 }: RequestListProps) {
-  const { showDate, strings } = useCompany()
+  const { strings } = useCompany()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<RequestFilter>('all')
   const [view, setView] = useState<RequestView>(readRequestView)
-  const [viewing, setViewing] = useState<{ request: RequestRecord; hit: Hit | null } | null>(null)
+  const [opened, setViewing] = useState<Found | null>(null)
+  // As it is NOW: its pages may still be being drawn and read while it is open.
+  const viewing = opened === null ? null : { ...opened, request: requests?.find(({ id }) => id === opened.request.id) ?? opened.request }
+  // The letters go in at once; the list follows a moment behind them.
+  const typed = useDeferredValue(query).trim()
+
+  /* Made ready while nothing else is happening, a few at a time. */
+  useEffect(() => {
+    if (requests === null) return
+    let at = 0
+    let next: ReturnType<typeof setTimeout>
+    const some = (): void => {
+      const until = performance.now() + 8
+      for (let one = requests[at]; one !== undefined && performance.now() < until; one = requests[at]) {
+        readyToSearch(one, nameOf(one.customerId))
+        at += 1
+      }
+      if (at < requests.length) next = setTimeout(some, 20)
+    }
+    next = setTimeout(some, 200)
+    return () => clearTimeout(next)
+  }, [requests, nameOf])
 
   const visible = useMemo(() => {
     if (requests === null) return null
@@ -80,9 +107,8 @@ export function RequestList({
      * page is folded once and kept, so a keystroke compares strings the phone
      * already holds: no network, and nothing to wait for.
      */
-    const typed = query.trim()
     return byFilter
-      .flatMap((request): { request: RequestRecord; hit: Hit | null }[] => {
+      .flatMap((request): Found[] => {
         if (typed === '') return [{ request, hit: null }]
         const hit = matchRequest(request, typed, nameOf(request.customerId))
         return hit === null ? [] : [{ request, hit }]
@@ -92,9 +118,13 @@ export function RequestList({
           b.request.receivedAt.localeCompare(a.request.receivedAt) ||
           b.request.number.localeCompare(a.request.number),
       )
-  }, [requests, quotations, filter, query, nameOf])
+  }, [requests, quotations, filter, typed, nameOf])
 
-  const missed = (requests ?? []).filter((request) => (unreadOf(request) ?? 'blank') !== 'blank').length
+  const [missed, reading] = useMemo(() => {
+    const states = (requests ?? []).map(unreadOf)
+    const waiting = states.filter((state) => state === 'waiting').length
+    return [states.filter((state) => (state ?? 'blank') !== 'blank').length - waiting, waiting]
+  }, [requests])
 
   const filters: readonly { id: RequestFilter; label: string }[] = [
     { id: 'all', label: strings.requests.filterAll },
@@ -106,24 +136,6 @@ export function RequestList({
     { id: 'gallery', label: strings.requests.viewGallery, icon: 'list' },
     { id: 'tiles', label: strings.requests.viewTiles, icon: 'grid' },
   ] as const
-
-  /** The picture itself, in either view. A tap on it opens the picture. */
-  const face = (request: RequestRecord, hit: Hit | null, who: string, frame: string) => (
-    <button
-      type="button"
-      onClick={() =>
-        request.pages.length === 0 ? onOpen(request, query.trim()) : setViewing({ request, hit })
-      }
-      aria-label={`${format(strings.requests.pagesOf, { number: request.number })} · ${who}`}
-      className="tap-scale block shrink-0 rounded-lg"
-    >
-      <Thumb
-        preview={previewOf(request, imageOf, strings.requests.pageMissing, strings.requests.fileUnnamed)}
-        count={request.pages.length}
-        className={frame}
-      />
-    </button>
-  )
 
   return (
     /*
@@ -222,6 +234,11 @@ export function RequestList({
           {format(strings.requests.searchMissed, { count: String(missed) })}
         </p>
       )}
+      {query.trim() !== '' && reading > 0 && (
+        <p role="status" className="mt-3 text-xs">
+          {format(strings.requests.searchReading, { count: String(reading) })}
+        </p>
+      )}
 
       <div className="mt-4">
         {visible === null && <SkeletonList rows={3} label={strings.common.loading} />}
@@ -234,89 +251,31 @@ export function RequestList({
           <EmptyState title={strings.requests.noMatch} body={strings.requests.noneBody} />
         )}
 
-        {visible !== null && visible.length > 0 && view === 'tiles' && (
-          <ul className="grid grid-cols-3 gap-2">
-            {visible.map(({ request, hit }) => (
-              <li key={request.id}>
-                {face(
-                  request,
-                  hit,
-                  nameOf(request.customerId) || request.buyerName || strings.requests.buyerUnknown,
-                  'aspect-[3/4] w-full',
-                )}
-                {hit !== null && <Why hit={hit} />}
-                <UnreadBadge request={request} />
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {visible !== null && visible.length > 0 && view === 'gallery' && (
-          <ul className="space-y-3">
-            {visible.map(({ request, hit }) => {
-              const quoted = statusOf(request, quotations) === 'quoted'
-              const urgency = urgencyOf(request, today)
-              // `||`: a detail cleared by hand is an empty string, and blank too.
-              const who =
-                nameOf(request.customerId) || request.buyerName || strings.requests.buyerUnknown
-              return (
-                <li key={request.id} className="raised flex flex-wrap gap-3 rounded-2xl bg-surface p-2">
-                  {face(request, hit, who, 'h-36 w-28')}
-                  <button
-                    type="button"
-                    onClick={() => onOpen(request, query.trim())}
-                    // A floor in rem: at double-size text the words drop under
-                    // the picture instead of being squeezed off the side.
-                    className="flex min-w-[8rem] flex-1 flex-col items-start gap-1 py-1 text-start"
-                  >
-                    <span className="font-semibold tabular-nums">{request.number}</span>
-                    <span className="max-w-full truncate text-sm">{who}</span>
-                    {request.buyerReference ? (
-                      <span className="max-w-full truncate text-xs opacity-70">
-                        {request.buyerReference}
-                      </span>
-                    ) : null}
-                    <span className="text-xs opacity-70 tabular-nums">
-                      {strings.requests.received} {showDate(request.receivedAt)}
-                    </span>
-                    {request.deadlineAt ? (
-                      <span className="text-xs opacity-70 tabular-nums">
-                        {strings.requests.deadline} {showDate(request.deadlineAt)}
-                      </span>
-                    ) : null}
-                    {hit !== null && <Why hit={hit} />}
-                    <span className="mt-auto flex flex-wrap gap-1">
-                      <StatusBadge
-                        status={quoted ? 'quoted' : 'not_quoted'}
-                        tone={quoted ? 'good' : 'info'}
-                        label={quoted ? strings.requests.quoted : strings.requests.notQuoted}
-                      />
-                      <UnreadBadge request={request} />
-                      {urgency !== 'none' && (
-                        <StatusBadge
-                          status={urgency === 'passed' ? 'overdue' : 'due_soon'}
-                          tone={urgency === 'passed' ? 'bad' : 'warn'}
-                          label={
-                            urgency === 'passed'
-                              ? strings.requests.overdue
-                              : strings.requests.dueSoon
-                          }
-                        />
-                      )}
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
+        {visible !== null && visible.length > 0 && (
+          <Rows
+            found={visible}
+            quotations={quotations}
+            nameOf={nameOf}
+            imageOf={imageOf}
+            today={today}
+            typed={typed}
+            view={view}
+            shows={`${filter}·${typed}`}
+            onOpen={onOpen}
+            onView={setViewing}
+          />
         )}
       </div>
 
       {viewing !== null && (
         <PageViewer
-          pages={viewing.request.pages.map((page) =>
-            fullPage(page, imageOf, strings.requests.pageMissing, strings.requests.fileUnnamed),
-          )}
+          count={viewing.request.pages.length}
+          pageAt={(index) => {
+            const page = viewing.request.pages[index]
+            return page === undefined
+              ? undefined
+              : fullPage(page, imageOf, strings.requests.pageMissing, strings.requests.fileUnnamed)
+          }}
           title={viewing.request.number}
           start={viewing.hit?.page ?? 0}
           find={query.trim()}
@@ -327,3 +286,129 @@ export function RequestList({
     </section>
   )
 }
+
+/**
+ * The rows themselves, apart from the box they are searched with: typing
+ * redraws the box, and these only when what they show has changed.
+ */
+const Rows = memo(function Rows({
+  found,
+  quotations,
+  nameOf,
+  imageOf,
+  today,
+  typed,
+  view,
+  shows,
+  onOpen,
+  onView,
+}: Pick<RequestListProps, 'quotations' | 'nameOf' | 'imageOf' | 'today' | 'onOpen'> & {
+  readonly found: readonly Found[]
+  readonly typed: string
+  readonly view: RequestView
+  /** What the list is narrowed to: another list starts from its top. */
+  readonly shows: string
+  readonly onView: (found: Found) => void
+}) {
+  const { showDate, strings } = useCompany()
+  const { count, end } = useDrawn(found.length, 'requests', shows === 'all·' ? '' : shows)
+  const drawn = found.slice(0, count)
+
+  /** The picture itself, in either view. A tap on it opens the picture. */
+  const face = (request: RequestRecord, hit: Hit | null, who: string, frame: string) => (
+    <button
+      type="button"
+      onClick={() =>
+        request.pages.length === 0 ? onOpen(request, typed) : onView({ request, hit })
+      }
+      aria-label={`${format(strings.requests.pagesOf, { number: request.number })} · ${who}`}
+      className="tap-scale block shrink-0 rounded-lg"
+    >
+      <Thumb
+        preview={previewOf(request, imageOf, strings.requests.pageMissing, strings.requests.fileUnnamed)}
+        count={request.pages.length}
+        className={frame}
+      />
+    </button>
+  )
+
+  return (
+    <>
+      {view === 'tiles' ? (
+        <ul className="grid grid-cols-3 gap-2">
+          {drawn.map(({ request, hit }) => (
+            <li key={request.id} className="row-lazy">
+              {face(
+                request,
+                hit,
+                nameOf(request.customerId) || request.buyerName || strings.requests.buyerUnknown,
+                'aspect-[3/4] w-full',
+              )}
+              {hit !== null && <Why hit={hit} />}
+              <UnreadBadge request={request} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <ul className="space-y-3">
+          {drawn.map(({ request, hit }) => {
+            const quoted = statusOf(request, quotations) === 'quoted'
+            const urgency = urgencyOf(request, today)
+            // `||`: a detail cleared by hand is an empty string, and blank too.
+            const who =
+              nameOf(request.customerId) || request.buyerName || strings.requests.buyerUnknown
+            return (
+              <li key={request.id} className="row-lazy raised flex flex-wrap gap-3 rounded-2xl bg-surface p-2">
+                {face(request, hit, who, 'h-36 w-28')}
+                <button
+                  type="button"
+                  onClick={() => onOpen(request, typed)}
+                  // A floor in rem: at double-size text the words drop under
+                  // the picture instead of being squeezed off the side.
+                  className="flex min-w-[8rem] flex-1 flex-col items-start gap-1 py-1 text-start"
+                >
+                  <span className="font-semibold tabular-nums">{request.number}</span>
+                  <span className="max-w-full truncate text-sm">{who}</span>
+                  {request.buyerReference ? (
+                    <span className="max-w-full truncate text-xs opacity-70">
+                      {request.buyerReference}
+                    </span>
+                  ) : null}
+                  <span className="text-xs opacity-70 tabular-nums">
+                    {strings.requests.received} {showDate(request.receivedAt)}
+                  </span>
+                  {request.deadlineAt ? (
+                    <span className="text-xs opacity-70 tabular-nums">
+                      {strings.requests.deadline} {showDate(request.deadlineAt)}
+                    </span>
+                  ) : null}
+                  {hit !== null && <Why hit={hit} />}
+                  <span className="mt-auto flex flex-wrap gap-1">
+                    <StatusBadge
+                      status={quoted ? 'quoted' : 'not_quoted'}
+                      tone={quoted ? 'good' : 'info'}
+                      label={quoted ? strings.requests.quoted : strings.requests.notQuoted}
+                    />
+                    <UnreadBadge request={request} />
+                    {urgency !== 'none' && (
+                      <StatusBadge
+                        status={urgency === 'passed' ? 'overdue' : 'due_soon'}
+                        tone={urgency === 'passed' ? 'bad' : 'warn'}
+                        label={
+                          urgency === 'passed'
+                            ? strings.requests.overdue
+                            : strings.requests.dueSoon
+                        }
+                      />
+                    )}
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <div ref={end} />
+    </>
+  )
+})

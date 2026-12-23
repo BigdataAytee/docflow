@@ -513,7 +513,24 @@ describe('An asset is evidence: written once, never changed (§P)', () => {
     // Drawing again makes a NEW asset, so an issued document's mark cannot
     // change under it (Rule #5). There is no update here, and never will be.
     expect(Object.keys(repos.assets)).not.toContain('update')
-    expect(Object.keys(repos.assets).sort()).toEqual(['discard', 'get', 'list', 'store'])
+    expect(Object.keys(repos.assets).sort()).toEqual(['bytes', 'discard', 'get', 'list', 'listDrawn', 'store'])
+  })
+
+  /** What opens the app must not read hundreds of screenshots to do it. */
+  it('lists what is drawn without the pages of enquiries, and still counts them', async () => {
+    const put = (kind: 'signature' | 'request_page', body: string) =>
+      repos.assets.store(
+        { companyId: ACME, kind, dataUrl: `data:image/png;base64,${body}`, createdAt: '2026-12-20T09:00:00.000Z' },
+        ctx(`${kind}.${body}`),
+      )
+    const before = await repos.assets.bytes(ACME)
+    const mark = await put('signature', 'AAAA')
+    const shot = await put('request_page', 'BBBBBBBB')
+    const drawn = (await repos.assets.listDrawn(ACME)).map((asset) => asset.id)
+    expect(drawn).toContain(mark.id)
+    expect(drawn).not.toContain(shot.id)
+    expect((await repos.assets.get(shot.id))?.dataUrl).toContain('BBBBBBBB')
+    expect((await repos.assets.bytes(ACME)) - before).toBe(9)
   })
 
   it('refuses to discard a signature, a logo, a photo — anything but a page', async () => {

@@ -29,22 +29,16 @@ import { useState } from 'react'
 import { useCompany } from '../../app/context'
 import { Icon, type IconName } from '../../ui'
 import { ACCEPTED } from '../photos/resize'
-import { format } from '../../domain/locale/data/strings'
 import { Sheet } from '../../ui/Sheet'
 
 export interface SourceChooserProps {
-  /** What was chosen, as it is. The caller reads it and does everything else. */
-  readonly onFile: (file: File) => void | Promise<void>
+  /** What was chosen, as it is. The caller closes this and does everything else. */
+  readonly onFiles: (files: readonly File[]) => void
   /** Text from the clipboard when it holds words rather than a picture. */
-  readonly onText?: (text: string) => void | Promise<void>
+  readonly onText: (text: string) => void
   readonly onCancel: () => void
-  readonly busy?: boolean
-  /** Which page is being read, when there are several. */
-  readonly progress?: string | undefined
   /** Another page of an enquiry already here, rather than a new one. */
   readonly adding?: boolean
-  /** Why the last picture was refused, said where the tap happened. */
-  readonly refused?: string | null
 }
 
 /** The picture or file on the clipboard, or null when there is none. */
@@ -61,31 +55,14 @@ async function clipboardFile(): Promise<File | null> {
 }
 
 export function SourceChooser({
-  onFile,
+  onFiles,
   onText,
   onCancel,
-  busy = false,
-  progress,
   adding = false,
-  refused = null,
 }: SourceChooserProps) {
   const { strings } = useCompany()
   const title = adding ? strings.requests.addPage : strings.requests.addTitle
   const [problem, setProblem] = useState<string | null>(null)
-
-  const take = (file: File | undefined): void => {
-    if (file === undefined) return
-    setProblem(null)
-    // Nothing is refused for its kind. What reaches here is a file that could
-    // not be opened at all: one still in the cloud, or no room to keep it.
-    void Promise.resolve(onFile(file)).catch((cause: unknown) =>
-      setProblem(
-        format(strings.requests.fileFailed, {
-          reason: cause instanceof Error ? cause.message : String(cause),
-        }),
-      ),
-    )
-  }
 
   /** The shape every choice shares: one row, one icon, one tap. */
   const ROW =
@@ -95,16 +72,15 @@ export function SourceChooser({
     <label className={ROW}>
       <input
         type="file"
-        disabled={busy}
         {...(from === 'files' ? {} : { accept: ACCEPTED })}
-        {...(from === 'camera' ? { capture: 'environment' as const } : {})}
+        {...(from === 'camera' ? { capture: 'environment' as const } : { multiple: true })}
         className="sr-only"
         onChange={(event) => {
-          const picked = event.target.files?.[0]
+          const picked = [...(event.target.files ?? [])]
           // Cleared, so picking the SAME file twice still fires a change —
           // which is exactly the gesture the duplicate check exists for.
           event.target.value = ''
-          take(picked)
+          if (picked.length > 0) onFiles(picked)
         }}
       />
       <Icon name={icon} size={1.15} />
@@ -128,7 +104,7 @@ export function SourceChooser({
             setProblem(null)
             void clipboardFile()
               .then(async (file) => {
-                if (file !== null) return take(file)
+                if (file !== null) return onFiles([file])
                 // Words rather than a picture: still an enquiry, just one
                 // with no picture to zoom into.
                 const text = await navigator.clipboard.readText().catch(() => '')
@@ -136,7 +112,7 @@ export function SourceChooser({
                   setProblem(strings.requests.clipboardEmpty)
                   return
                 }
-                return onText?.(text)
+                onText(text)
               })
               .catch(() => setProblem(strings.requests.clipboardEmpty))
           }}
@@ -146,14 +122,9 @@ export function SourceChooser({
         </button>
       </div>
 
-      {busy && (
-        <p role="status" className="mt-3 text-xs opacity-70">
-          {progress ?? strings.requests.reading}
-        </p>
-      )}
-      {(problem ?? refused) !== null && (
+      {problem !== null && (
         <p role="alert" className="mt-3 text-xs text-status-bad">
-          {problem ?? refused}
+          {problem}
         </p>
       )}
 

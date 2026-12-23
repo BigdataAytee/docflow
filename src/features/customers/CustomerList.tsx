@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { useCompany } from '../../app/context'
 import type { Customer } from '../../data/repositories'
-import { EmptyState, SkeletonList, StatusBadge } from '../../ui'
+import { EmptyState, SkeletonList, StatusBadge, useDrawn } from '../../ui'
 import { format } from '../../domain/locale/data/strings'
 import { type BilledInvoice, customerBalances, hasOutstanding } from './balance'
 import { filterByLabels, labelsInUse } from './labels'
@@ -68,6 +68,8 @@ export function CustomerList({
         .some((v) => v.toLocaleLowerCase().includes(q)),
     )
   }, [customers, query, selectedLabels])
+
+  const drawn = useDrawn(visible?.length ?? 0, 'customers', `${query.trim()}${selectedLabels.join()}`)
 
   return (
     <section className="px-4 py-4">
@@ -179,7 +181,7 @@ export function CustomerList({
 
         {visible !== null && visible.length > 0 && (
           <ul className="space-y-2">
-            {visible.map((customer) => (
+            {visible.slice(0, drawn.count).map((customer) => (
               <li key={customer.id}>
                 <CustomerCard
                   customer={customer}
@@ -192,6 +194,7 @@ export function CustomerList({
             ))}
           </ul>
         )}
+        <div ref={drawn.end} />
       </div>
     </section>
   )

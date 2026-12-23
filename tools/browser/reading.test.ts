@@ -88,6 +88,7 @@ describe.skipIf(!ENABLED)('reading a picture in the browser', () => {
       .first()
       .setInputFiles({ name: 'mail.png', mimeType: 'image/png', buffer })
     await page.getByRole('heading', { name: 'REQ-0001' }).waitFor()
+    await page.getByRole('progressbar').waitFor({ state: 'detached' })
 
     await page.goto(`${site.origin}/requests`)
     const box = page.getByRole('searchbox')

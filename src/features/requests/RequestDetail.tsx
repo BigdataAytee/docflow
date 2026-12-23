@@ -31,7 +31,7 @@ import { Field } from './Field'
 import { matchRequest } from './match'
 import { ReadingNote } from './Reading'
 import { PageViewer } from './PageViewer'
-import { fullPage, type ImageOf } from './preview'
+import { fullPage, smallPage, type ImageOf } from './preview'
 import { Thumb } from './Thumb'
 import { Marked } from './Why'
 import { Sheet } from '../../ui/Sheet'
@@ -54,11 +54,19 @@ export interface RequestDetailProps {
   readonly onAddPage: () => void
   /** Another try at a page nobody managed to read. */
   readonly onReadAgain: (page: RequestPage) => void
-  /** The page being read this moment. */
-  readonly rereading?: string | undefined
   /** Hands over the file a page came from. */
   readonly onOpenFile: (file: PageFile) => void
   readonly onDelete: () => void
+}
+
+function PageNote({
+  page,
+  onReadAgain,
+}: {
+  readonly page: RequestPage | undefined
+  readonly onReadAgain: (page: RequestPage) => void
+}) {
+  return page === undefined ? null : <ReadingNote page={page} onRetry={() => onReadAgain(page)} />
 }
 
 export function RequestDetail({
@@ -75,7 +83,6 @@ export function RequestDetail({
   onOpenQuotation,
   onAddPage,
   onReadAgain,
-  rereading,
   onOpenFile,
   onDelete,
 }: RequestDetailProps) {
@@ -85,8 +92,9 @@ export function RequestDetail({
 
   /* A page whose picture is gone still says so: a row that quietly vanished is
      how a lost screenshot goes unnoticed for a month. */
-  const pages = request.pages.map((page) => 
-    fullPage(page, imageOf, strings.requests.pageMissing, strings.requests.fileUnnamed),
+  const alone = request.pages.length === 1
+  const pages = request.pages.map((page) =>
+    (alone ? fullPage : smallPage)(page, imageOf, strings.requests.pageMissing, strings.requests.fileUnnamed),
   )
 
   /** Each original once, however many pages came out of it. */
@@ -186,13 +194,7 @@ export function RequestDetail({
             >
               <Thumb preview={page} className={pages.length === 1 ? 'h-72 w-full' : 'h-60 w-full'} />
             </button>
-            {page.page !== undefined && (
-              <ReadingNote
-                page={page.page}
-                busy={rereading === page.page.id}
-                onRetry={() => page.page !== undefined && onReadAgain(page.page)}
-              />
-            )}
+            <PageNote page={request.pages[index]} onReadAgain={onReadAgain} />
           </li>
         ))}
       </ul>
@@ -334,7 +336,13 @@ export function RequestDetail({
 
       {zoomed !== null && (
         <PageViewer
-          pages={pages}
+          count={request.pages.length}
+          pageAt={(index) => {
+            const page = request.pages[index]
+            return page === undefined
+              ? undefined
+              : fullPage(page, imageOf, strings.requests.pageMissing, strings.requests.fileUnnamed)
+          }}
           start={zoomed}
           find={find}
           title={request.number}

@@ -4664,6 +4664,46 @@ presses three deep, because what More opens was out of its reach.
 
 ---
 
+## Speed: nobody waits (23 Dec 2026)
+
+Measured on the built site with 300 enquiries, 400 pictures, 600 documents and
+150 customers in it (`npm run test:speed`), before and after. The second pair
+is the same machine slowed to a quarter.
+
+| What | Before | After | Before, 4x slower | After, 4x slower |
+| --- | --- | --- | --- | --- |
+| Drop a 4000 px picture: request on screen | 2,489 ms | 40 ms | | |
+| ... its picture showing | 2,489 ms | 53 ms | | |
+| ... its words read | 2,489 ms | 984 ms | | |
+| Search enquiries, slowest key | 123 ms | 18 ms | 501 ms | 25 ms |
+| Save one change to a request | 367 ms | 26 ms | 651 ms | 35 ms |
+| Start to Home | 843 ms | 248 ms | 960 ms | 473 ms |
+| Open the enquiry list | 62 ms | 45 ms | 241 ms | 51 ms |
+| Memory the page holds | 301 MB | 46 MB | | |
+
+What was slow, and what was done:
+
+* **The record waited for the reader.** Now it is written first, and
+  `src/app/intake` keeps, draws and reads the file behind whatever is open.
+  Progress is Tesseract's own. An app closed half-way takes it up again.
+* **Every save read everything back, each full-size picture included,** and so
+  did opening the app and coming back to it. Now a save reads what it changed,
+  and a picture is fetched when somebody looks at it.
+* **The list was drawn whole and searched cold.** Rows are drawn as they are
+  reached, and the words are made ready while nothing else is happening.
+* **The reader was given too much.** 1.2 to 4 million pixels were tried on real
+  enquiries: at 1.2 one part's name was lost, from 1.8 nothing was. It is given
+  2.4. A second look at a doubtful page still happens, after everybody's first.
+* **A PDF gives every page's words before any page is drawn.**
+
+Changed on the way: a repeated reference is asked about on the new request,
+which already exists, instead of before it is made. Several files added at once
+land on the list. A picture is recognised by
+its own bytes, so one added before today can be added once more.
+
+Not measured: a real phone, Safari, and an account's records, which still come
+from the server.
+
 ## Requests: every word found, any file taken (23 Dec 2026)
 
 **What went wrong.** The one-file demo was built with the picture reader

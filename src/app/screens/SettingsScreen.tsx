@@ -34,7 +34,6 @@ import { TaxSettings } from '../../features/settings/TaxSettings'
 import { AccountSettings } from '../../features/settings/AccountSettings'
 import { DataAndSync } from '../../features/settings/DataAndSync'
 import { ReturnBand } from '../../features/settings/ReturnBand'
-import { dataUrlBytes } from '../../features/settings/storage'
 import { HelpSettings } from '../../features/settings/HelpSettings'
 import { LegalSettings } from '../../features/settings/LegalSettings'
 import { SignOutSheet } from '../../features/auth/SignOutSheet'
@@ -545,7 +544,7 @@ function AppearancePanel() {
  */
 function DataAndSyncPanel() {
   const { companyId, repositories, strings } = useCompany()
-  const { documents, assets, actions } = useAppData()
+  const { documents, actions } = useAppData()
   const navigate = useNavigate()
   const { putBack } = repositories
 
@@ -560,9 +559,18 @@ function DataAndSyncPanel() {
     }
   }, [repositories, companyId, documents.length])
 
-  // §G's "storage used", counted from what the company actually holds. Every
-  // asset is a data URL, so the bytes are in hand rather than estimated.
-  const assetBytes = assets.reduce((total, asset) => total + dataUrlBytes(asset.dataUrl), 0)
+  // §G's "storage used", counted by the store from what the company holds.
+  const [assetBytes, setAssetBytes] = useState(0)
+  useEffect(() => {
+    let here = true
+    void repositories.assets.bytes(companyId).then(
+      (bytes) => here && setAssetBytes(bytes),
+      () => undefined,
+    )
+    return () => {
+      here = false
+    }
+  }, [repositories, companyId])
 
   return (
     <DataAndSync

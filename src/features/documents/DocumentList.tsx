@@ -13,7 +13,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useCompany } from '../../app/context'
 import { labelInSentence, pluralInSentence, pluralLabel } from '../../domain/locale/profile'
 import { format } from '../../domain/locale/data/strings'
-import { EmptyState, Icon, SkeletonList, StatusBadge, TYPE_PALETTE, typeBand } from '../../ui'
+import { EmptyState, Icon, SkeletonList, StatusBadge, TYPE_PALETTE, typeBand, useDrawn } from '../../ui'
 import { carriesMoney, type DocumentType } from '../../domain/documents/types'
 import type { Money } from '../../domain/money/money'
 import { formatMoney } from '../customers/formatMoney'
@@ -131,6 +131,7 @@ export function DocumentList({
         .some((v) => v.toLocaleLowerCase().includes(q)),
     )
   }, [rows, query])
+  const drawn = useDrawn(visible?.length ?? 0, type, query.trim())
 
   return (
     /*
@@ -257,7 +258,7 @@ export function DocumentList({
 
         {visible !== null && visible.length > 0 && (
           <ul className="glass overflow-hidden rounded-[18px]">
-            {visible.map((row) => (
+            {visible.slice(0, drawn.count).map((row) => (
               <li
                 key={row.id}
                 /*
@@ -407,6 +408,7 @@ export function DocumentList({
             ))}
           </ul>
         )}
+        <div ref={drawn.end} />
       </div>
 
       {/* The create button is a FAB on the list page, never in the nav (§F). */}

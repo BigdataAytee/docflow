@@ -51,6 +51,7 @@ import { BuilderScreen, NewDocumentScreen } from './screens/BuilderScreen'
 import { DocumentScreen } from './screens/DocumentScreen'
 import { ContactScreen, CustomersScreen, StatementScreen } from './screens/CustomersScreen'
 import { SharedWatcher } from './SharedWatcher'
+import { IntakeProvider } from './intake/Intake'
 import { RequestScreen, RequestsScreen } from './screens/RequestsScreen'
 import { AnalyticsScreen } from './screens/AnalyticsScreen'
 import { SettingsIndexScreen, SettingsPanelScreen } from './screens/SettingsScreen'
@@ -321,7 +322,7 @@ function FirstRunGate({ children }: { children: ReactNode }) {
 
 export function AppRoutes() {
   return (
-    <>
+    <IntakeProvider>
       {/*
         A screenshot shared into DocFlow lands wherever somebody happens to be
         standing, so the listener sits beside the routes rather than on one of
@@ -381,7 +382,7 @@ export function AppRoutes() {
         <Route path="*" element={<NotFound />} />
       </Route>
       </Routes>
-    </>
+    </IntakeProvider>
   )
 }
 

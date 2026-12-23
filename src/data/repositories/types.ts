@@ -610,7 +610,17 @@ export interface AssetRecord {
 }
 
 export interface AssetRepository {
+  /** Every image, pictures of enquiries and all: for a backup, not for a screen. */
   list(companyId: string): Promise<AssetRecord[]>
+  /**
+   * The images a document or Settings may draw: all but the pages of enquiries.
+   *
+   * Those are screenshots by the hundred. Reading them to open the app was
+   * most of what the app held; `get` fetches one when somebody looks at it.
+   */
+  listDrawn(companyId: string): Promise<AssetRecord[]>
+  /** What they all take up, for Settings. */
+  bytes(companyId: string): Promise<number>
   get(id: string): Promise<AssetRecord | null>
   /** Stores once. A replayed key returns the existing asset unchanged (§M). */
   store(asset: Omit<AssetRecord, 'id'>, ctx: MutationContext): Promise<AssetRecord>

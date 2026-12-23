@@ -16,7 +16,7 @@
 /** Written by the service worker, read here. */
 export const SHARED_CACHE = 'docflow-shared'
 
-async function takeShared(): Promise<File[]> {
+async function fromServiceWorker(): Promise<File[]> {
   if (!('caches' in globalThis) || !(await caches.has(SHARED_CACHE))) return []
   const cache = await caches.open(SHARED_CACHE)
   const files: File[] = []
@@ -65,7 +65,7 @@ export function onShared(listener: () => void): () => void {
  */
 export async function pollShared(): Promise<number> {
   try {
-    const files = await takeShared()
+    const files = await fromServiceWorker()
     if (files.length > 0) queueFiles(files)
     return files.length
   } catch {
@@ -73,23 +73,11 @@ export async function pollShared(): Promise<number> {
   }
 }
 
-/** How many are waiting to become requests. */
-export const sharedCount = (): number => queued.length
-
-/**
- * ONE of them, handed over once.
- *
- * One at a time because each may ask something, and because the duplicate
- * check on the second has to see the record the first one made. The inbox
- * comes back for the next when it has finished with this one; it used to be
- * told straight away, and two copies of a screenshot shared together were
- * both read before either was saved.
- */
-export function takeOneShared(): File | undefined {
-  const [first, ...rest] = queued
-  if (first === undefined) return undefined
-  queued = rest
-  return first
+/** Everything waiting to become requests, and nothing is waiting any more. */
+export function takeShared(): readonly File[] {
+  const files = queued
+  queued = []
+  return files
 }
 
 /** Dropped on the page or pasted into it: the same line, taken one at a time. */

@@ -11,6 +11,7 @@
  *    immutability rule only once it reaches SQLite.
  */
 
+import { dataUrlBytes } from '../bytes'
 import { CUSTOMER_IN_USE, ISSUED_STAYS } from '../refusals'
 import {
   type AccountRepository,
@@ -567,6 +568,12 @@ export function createMemoryRepositories(state: MemoryState = emptyState()): Rep
   const assets: AssetRepository = {
     async list(companyId) {
       return scoped(state.assets, companyId)
+    },
+    async listDrawn(companyId) {
+      return scoped(state.assets, companyId).filter((asset) => asset.kind !== 'request_page')
+    },
+    async bytes(companyId) {
+      return scoped(state.assets, companyId).reduce((total, { dataUrl }) => total + dataUrlBytes(dataUrl), 0)
     },
     async get(id) {
       return state.assets.find((asset) => asset.id === id) ?? null

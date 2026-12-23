@@ -13,3 +13,4 @@ export { NO_GLASS_CLASS, applyGlass, glassFactsOf, wantsGlass, type GlassFacts }
 export { useFocusOnOpen } from './focus'
 export { Sheet, SheetHead, type SheetProps } from './Sheet'
 export { ConfirmSheet, type ConfirmSheetProps } from './ConfirmSheet'
+export { useDrawn, type Drawn } from './useDrawn'

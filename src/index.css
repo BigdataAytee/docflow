@@ -1215,3 +1215,12 @@
     opacity: 1;
   }
 }
+
+/*
+ * A row of a long list that nobody can see costs nothing to lay out or paint.
+ * The height is a guess until it has been drawn once, and remembered after.
+ */
+.row-lazy {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 9.5rem;
+}

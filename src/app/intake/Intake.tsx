@@ -1,0 +1,264 @@
+/**
+ * WHERE EVERYTHING DROPPED IN GOES (the owner's prompt of 23 Dec 2026).
+ *
+ * "The request appears the instant you drop the file, with the picture there,
+ * and the reading happens quietly behind it while you carry on."
+ *
+ * ABOVE THE ROUTES, so walking away from a screen stops nothing: the reading
+ * used to belong to the list, and the record waited for it. Now the record is
+ * written first and everything else is added to it (`pages.ts`).
+ *
+ * What it may ask is exactly one thing, and it asks AFTER, on the request
+ * itself: a reference another request already has. (Who it is from is asked
+ * there too, by the screen, from the record.) An app closed before the answer
+ * keeps the two apart, which loses nothing.
+ */
+
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+
+import { todayIso } from '../../domain/dates/calendar'
+import { format } from '../../domain/locale/data/strings'
+import { duplicateVerdict } from '../../domain/requests/duplicates'
+import { fingerprintOf } from '../../domain/requests/fingerprint'
+import { readingOf, type RequestPage, type RequestRecord } from '../../domain/requests/types'
+import { capturePorts } from '../../features/capture/ports'
+import { kindOf, nameOf } from '../../features/requests/files/land'
+import { withPage } from '../../features/requests/ingest'
+import { readRfq } from '../../features/requests/rfq'
+import { useCompany } from '../context'
+import { useAppData } from '../store'
+import { showFile } from './live'
+import { pageWork, type PageWork } from './pages'
+
+/** Something to say, and the request it is about, if it is about one. */
+export interface Note {
+  readonly text: string
+  readonly requestId?: string | undefined
+}
+
+/** A reference on two requests: the one that had it first, and what it is. */
+export interface Repeated {
+  readonly requestId: string
+  readonly reference: string
+}
+
+export interface Intake {
+  /**
+   * Each file a request of its own, or all of them pages of `into`. Answers
+   * with the requests made, as soon as they exist and long before they are read.
+   */
+  take(files: readonly Blob[], into?: string): Promise<readonly RequestRecord[]>
+  takeText(text: string, into?: string): Promise<readonly RequestRecord[]>
+  readAgain(requestId: string, page: RequestPage): void
+  /** By the request that came second. */
+  readonly repeated: ReadonlyMap<string, Repeated>
+  answer(requestId: string, answer: 'add' | 'separate'): Promise<void>
+  readonly note: Note | null
+  clearNote(): void
+}
+
+const IntakeContext = createContext<Intake | null>(null)
+
+export function useIntake(): Intake {
+  const value = useContext(IntakeContext)
+  if (value === null) throw new Error('useIntake must be used inside an IntakeProvider.')
+  return value
+}
+
+const wordsOf = (request: RequestRecord): string => request.pages.map((page) => page.text).join('\n')
+
+export function IntakeProvider({ children }: { readonly children: ReactNode }) {
+  const { profile, repositories, strings } = useCompany()
+  const { actions, loading } = useAppData()
+  const [repeated, setRepeated] = useState<ReadonlyMap<string, Repeated>>(new Map())
+  const repeatedNow = useRef(repeated)
+  repeatedNow.current = repeated
+  const [note, setNote] = useState<Note | null>(null)
+
+  // Work goes on across renders, so it reads these as they are and not as
+  // they were when it began.
+  const here = useRef({ actions, profile, repositories, strings })
+  here.current = { actions, profile, repositories, strings }
+
+  /** Made here and never looked at for a repeated reference yet. */
+  const fresh = useRef(new Set<string>())
+  /** Added to another request, and which. */
+  const moved = useRef(new Map<string, string>())
+  const line = useRef<Promise<unknown>>(Promise.resolve())
+
+  const [work] = useState<PageWork>(() => {
+    const homeOf = (id: string): string => moved.current.get(id) ?? id
+    return pageWork({
+      actions: () => here.current.actions,
+      assetOf: (id) => here.current.repositories.assets.get(id),
+      discard: (id) =>
+        here.current.repositories.assets.discard(id, { idempotencyKey: `asset.discard:${id}` }).catch(() => undefined),
+      homeOf,
+      details: (stored, words) =>
+        withPage(stored, [], readRfq(words, here.current.profile), here.current.actions.now().customers),
+      onRead: (request) => ask(request),
+      onProblem: (id, cause) => setNote({ text: failure(cause), requestId: homeOf(id) }),
+    })
+  })
+
+  const failure = (cause: unknown): string =>
+    format(here.current.strings.requests.fileFailed, {
+      reason: cause instanceof Error ? cause.message : String(cause),
+    })
+
+  /** Once for each request, when its reference is first known. */
+  const ask = (request: RequestRecord): void => {
+    if (!fresh.current.has(request.id) || !request.buyerReference) return
+    fresh.current.delete(request.id)
+    const others = here.current.actions.now().requests.filter((held) => held.id !== request.id)
+    const verdict = duplicateVerdict({ buyerReference: request.buyerReference }, others)
+    if (verdict.kind !== 'same_reference') return
+    const found = { requestId: verdict.request.id, reference: request.buyerReference }
+    setRepeated((held) => new Map(held).set(request.id, found))
+  }
+
+  /** Puts one page where it belongs, or says why not. Everything goes through here, in turn. */
+  const place = async (page: RequestPage, into: string | undefined, words: string): Promise<RequestRecord | null> => {
+    const { actions, profile, strings } = here.current
+    const verdict = duplicateVerdict({ fingerprint: page.fingerprint }, actions.now().requests)
+    if (verdict.kind === 'same_image') {
+      // Refused, and NAMED: "already added" with no number is a dead end for
+      // somebody holding forty screenshots.
+      setNote({ text: format(strings.requests.sameImage, { number: verdict.request.number }), requestId: into })
+      return null
+    }
+    const reading = readRfq(words, profile)
+    const { customers } = actions.now()
+    if (into !== undefined) {
+      return actions.updateRequest(into, (stored) => withPage(stored, [page], reading, customers))
+    }
+    const blank = { receivedAt: todayIso(), changedAt: page.addedAt, lineItems: [], pages: [] }
+    const { customerId, ...known } = withPage({ ...blank, id: '', companyId: '', number: '' }, [page], reading, customers)
+    const created = await actions.addRequest({
+      ...blank,
+      ...known,
+      ...(customerId === undefined ? {} : { customerId }),
+    })
+    fresh.current.add(created.id)
+    if (words !== '') ask(created)
+    return created
+  }
+
+  const inTurn = <T,>(job: () => Promise<T>): Promise<T> => {
+    const mine = line.current.then(job, job)
+    line.current = mine.catch(() => undefined)
+    return mine
+  }
+
+  const newPage = async (print: string | Uint8Array<ArrayBuffer>): Promise<RequestPage> => {
+    const fingerprint = await fingerprintOf(print)
+    return {
+      id: `pg_${crypto.randomUUID()}`,
+      ...(fingerprint === null ? {} : { fingerprint }),
+      text: '',
+      addedAt: new Date().toISOString(),
+    }
+  }
+
+  const takeOne = async (file: Blob, into: string | undefined): Promise<RequestRecord | null> => {
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    const kind = kindOf(bytes, file.type)
+    const page: RequestPage = {
+      ...(await newPage(bytes)),
+      reading: 'waiting',
+      ...(kind === 'picture'
+        ? {}
+        : { file: { name: nameOf(file), type: kind === 'pdf' ? 'application/pdf' : file.type } }),
+    }
+    // Drawn from the file itself until there is a copy of it to draw.
+    if (kind === 'picture') showFile(page.id, file)
+    const placed = await place(page, into, '')
+    if (placed !== null) work.keep(placed.id, page.id, file, bytes)
+    return placed
+  }
+
+  const intake = useMemo<Omit<Intake, 'repeated' | 'note'>>(() => {
+    const take: Intake['take'] = (files, into) => {
+      setNote(null)
+      // Wakes while the record is written. Only for a picture: a PDF or a
+      // document has its own words, and most of the time needs no reader.
+      if (files.some((file) => file.type.startsWith('image/'))) capturePorts().text.warm?.()
+      return inTurn(async () => {
+        const made: RequestRecord[] = []
+        for (const file of files) {
+          try {
+            const placed = await takeOne(file, into)
+            if (placed !== null) made.push(placed)
+          } catch (cause) {
+            // One that cannot be opened: still in the cloud, or no room for it.
+            setNote({ text: failure(cause), requestId: into })
+          }
+        }
+        return made
+      })
+    }
+    return {
+      take,
+      takeText(text, into) {
+        setNote(null)
+        return inTurn(async () => {
+          const page = { ...(await newPage(encodeURIComponent(text))), text }
+          const placed = await place(page, into, text)
+          return placed === null ? [] : [placed]
+        })
+      },
+      readAgain(requestId, page) {
+        void here.current.actions
+          .updateRequest(requestId, (stored) => ({
+            pages: stored.pages.map((held) => (held.id === page.id ? { ...held, reading: 'waiting' as const } : held)),
+          }))
+          .then(() => work.resume(requestId, { ...page, reading: 'waiting' }))
+      },
+      clearNote: () => setNote(null),
+      async answer(requestId, answer) {
+        const found = repeatedNow.current.get(requestId)
+        setRepeated((held) => new Map([...held].filter(([id]) => id !== requestId)))
+        if (found === undefined || answer === 'separate') return
+        const { actions } = here.current
+        // The pages are on the other request before they leave this one: an
+        // app closed between the two has them twice, never not at all.
+        const joined = await actions.updateRequest(found.requestId, (stored) => {
+          const from = actions.now().requests.find((held) => held.id === requestId)
+          if (from === undefined) return null
+          moved.current.set(requestId, found.requestId)
+          return withPage(stored, from.pages, readRfq(wordsOf(from), here.current.profile), actions.now().customers)
+        })
+        if (joined === null) return
+        await actions.updateRequest(requestId, () => ({ pages: [] }))
+        await actions.removeRequest(requestId)
+      },
+    }
+    // Everything it uses is read when it is used.
+  }, [])
+
+  /*
+   * WHAT WAS LEFT HALF DONE when the app was last closed, taken up again. Once:
+   * anything waiting later than this was put there by this same visit.
+   */
+  const resumed = useRef(false)
+  useEffect(() => {
+    if (loading || resumed.current) return
+    resumed.current = true
+    for (const request of here.current.actions.now().requests) {
+      const files = new Set<string>()
+      for (const page of request.pages) {
+        const undrawn = page.assetId === undefined && page.file?.type === 'application/pdf' && readingOf(page) === 'read'
+        if (page.reading !== 'waiting' && page.unsure !== true && !undrawn) continue
+        const file = page.assetId === undefined ? page.file?.assetId : undefined
+        // One PDF is opened once, however many of its pages are wanted.
+        if (file !== undefined && files.has(file)) continue
+        if (file !== undefined) files.add(file)
+        work.resume(request.id, page)
+      }
+    }
+  }, [loading, work])
+
+  const value = useMemo<Intake>(() => ({ ...intake, repeated, note }), [intake, repeated, note])
+  return <IntakeContext.Provider value={value}>{children}</IntakeContext.Provider>
+}
+

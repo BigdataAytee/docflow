@@ -12,45 +12,52 @@
  * extra listener to leak.
  */
 
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-import { REQUESTS } from './paths'
-import { onShared, pollShared, sharedCount } from '../web/share-target'
+import { useIntake } from './intake/Intake'
+import { REQUESTS, requestPath } from './paths'
+import { onShared, pollShared, takeShared } from '../web/share-target'
 
 export function SharedWatcher() {
   const navigate = useNavigate()
+  const inbox = useIntake()
+  const intake = useRef(inbox)
+  intake.current = inbox
 
   useEffect(() => {
     let live = true
 
     const look = (): void => {
-      void pollShared().then((count) => {
-        // Only move somebody when something actually arrived. A poll that
-        // finds nothing must never navigate — that would yank a person off
-        // the screen they were using every time they switched apps.
-        if (live && count > 0) navigate(REQUESTS)
-      })
+      // Finds nothing most times, and then nothing moves: a poll that
+      // navigated would yank a person off the screen they were using every
+      // time they switched apps. What it finds goes through `onShared`.
+      void pollShared()
     }
 
-    look()
     const onVisible = (): void => {
       if (document.visibilityState === 'visible') look()
     }
     document.addEventListener('visibilitychange', onVisible)
 
     /*
-     * And go to the inbox when a picture is waiting but nothing is taking it.
-     *
-     * The inbox takes one share at a time, and it only listens while its own
-     * list is on screen. Share two screenshots at once, or share one while
-     * standing on a request, and the rest would sit in the queue with nobody
-     * subscribed — this is what goes back for them.
+     * ONE goes straight to what it made; several land on the list, where every
+     * one of them can be seen being read. Refused, the list says why.
      */
-    const stop = onShared(() => {
-      if (live && sharedCount() > 0) navigate(REQUESTS)
-    })
+    const take = (): void => {
+      const files = takeShared()
+      if (files.length === 0) return
+      void intake.current.take(files).then((made) => {
+        if (!live) return
+        const [only] = made
+        navigate(made.length === 1 && files.length === 1 && only !== undefined ? requestPath(only.id) : REQUESTS)
+      })
+    }
+    const stop = onShared(take)
+    // And whatever was handed over before there was anybody to hear of it.
+    take()
 
+    look()
     return () => {
       live = false
       stop()

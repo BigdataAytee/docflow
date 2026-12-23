@@ -74,6 +74,7 @@ npm test            # money property tests + lifecycle tests (blocking)
 npm run build       # must stay green on every commit
 npm run verify      # all four, in the order CI runs them
 npm run test:browser # the BUILT site in a real browser: records survive, engines run
+npm run test:speed  # how long every screen, search, save and drop takes, a year of records in it
 npm run test:buttons # presses every control on every screen: no dead buttons
 npm run test:tail   # the suite, last 30 lines, EXIT CODE INTACT
 ```
@@ -85,6 +86,15 @@ greyed out because the thing behind it does not exist, no button whose handler
 is empty. A control may be switched off only while the person can still switch
 it on (a form half filled in, a delivery not yet sent), and then it says how.
 `npm run test:buttons` presses everything; a new screen goes in its list.
+
+### Nobody waits
+
+**The record first, the work behind it.** A file dropped in is a request at
+once (`src/app/intake`); keeping, drawing and reading it happen afterwards and
+are written to the record as they finish. A save re-reads what it changed and
+nothing else; pictures of enquiries are fetched when one is looked at. The
+budgets are in `tools/browser/speed.test.ts`: 200 ms to open or save, 100 ms
+to search. A new screen goes in its list.
 
 ### Guards
 

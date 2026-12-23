@@ -32,14 +32,12 @@ function payloadOf(dataUrl: string): string {
  * once as `image/jpeg` and once as `image/jpg` still matches itself — the
  * header is metadata about the bytes, not the bytes.
  */
-export async function fingerprintOf(dataUrl: string): Promise<string | null> {
+export async function fingerprintOf(source: string | Uint8Array<ArrayBuffer>): Promise<string | null> {
   const subtle = globalThis.crypto?.subtle
   if (subtle === undefined) return null
 
-  const payload = payloadOf(dataUrl)
-  if (payload.trim() === '') return null
-
-  const bytes = new TextEncoder().encode(payload)
+  const bytes = typeof source === 'string' ? new TextEncoder().encode(payloadOf(source).trim()) : source
+  if (bytes.length === 0) return null
   const digest = await subtle.digest('SHA-256', bytes)
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 }

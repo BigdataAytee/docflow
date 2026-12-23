@@ -10,7 +10,8 @@
 import type { PageFile, RequestPage, RequestRecord } from '../../domain/requests/types'
 
 export type Preview =
-  | { readonly kind: 'image'; readonly src: string; readonly page?: RequestPage }
+  /** `rough`: the small copy, standing in until the page itself has come. */
+  | { readonly kind: 'image'; readonly src: string; readonly page?: RequestPage; readonly rough?: boolean }
   | { readonly kind: 'text'; readonly text: string; readonly page?: RequestPage }
 
 /** What a file with no picture of its own is called: its name, and what it is. */
@@ -20,12 +21,18 @@ export const fileTitle = (file: PageFile, unnamed: string): string => {
   return kind === '' ? name : `${name}\n${kind.toUpperCase()}`
 }
 
-export type ImageOf = (assetId: string) => string | undefined
+/** Null while it is being fetched; undefined when there is none to fetch. */
+export type ImageOf = (page: RequestPage) => string | null | undefined
 
 /** One page at full size: what the viewer and the request screen draw. */
 export function fullPage(page: RequestPage, imageOf: ImageOf, missing: string, unnamed = ''): Preview {
-  const src = page.assetId === undefined ? undefined : imageOf(page.assetId)
-  if (src !== undefined) return { kind: 'image', src, page }
+  const src = imageOf(page)
+  if (typeof src === 'string') return { kind: 'image', src, page }
+  if (src === null) {
+    return page.thumb === undefined
+      ? { kind: 'text', text: page.text }
+      : { kind: 'image', src: page.thumb, rough: true }
+  }
   if (page.assetId === undefined && page.file !== undefined) {
     const title = fileTitle(page.file, unnamed)
     return { kind: 'text', text: page.text.trim() === '' ? title : `${title}\n\n${page.text}`, page }
@@ -36,11 +43,14 @@ export function fullPage(page: RequestPage, imageOf: ImageOf, missing: string, u
   return { kind: 'text', text: words === '' ? missing : `${missing}\n\n${words}` }
 }
 
+/** The same page where it is drawn small, among others: its small copy will do. */
+export const smallPage = (page: RequestPage, imageOf: ImageOf, missing: string, unnamed = ''): Preview =>
+  page.thumb === undefined ? fullPage(page, imageOf, missing, unnamed) : { kind: 'image', src: page.thumb, page }
+
 /** The whole request in one small space. */
 export function previewOf(request: RequestRecord, imageOf: ImageOf, missing: string, unnamed = ''): Preview {
   const first = request.pages[0]
-  if (first?.thumb !== undefined) return { kind: 'image', src: first.thumb }
-  if (first !== undefined) return fullPage(first, imageOf, missing, unnamed)
+  if (first !== undefined) return smallPage(first, imageOf, missing, unnamed)
   // Pasted before pasted words were kept as a page: show what was read.
   const lines = request.lineItems.map((line) => line.description).filter((line) => line !== '')
   const text = [request.buyerReference, ...lines].filter(Boolean).join('\n')

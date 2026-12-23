@@ -61,8 +61,10 @@ describe.skipIf(!ENABLED)('dropping in an enquiry', () => {
     await page.getByLabel('Add a PDF or file').setInputFiles(file)
     await landed(page)
   }
+  /** On its page, and read: it is on its page long before that. */
   async function landed(page: Page): Promise<void> {
     await page.getByRole('heading', { name: /^REQ-/ }).waitFor({ timeout: 60_000 })
+    await page.getByRole('progressbar').first().waitFor({ state: 'detached', timeout: 60_000 })
   }
   async function finds(page: Page, words: readonly string[]): Promise<void> {
     await page.goto(`${site.origin}/requests`)
@@ -82,7 +84,7 @@ describe.skipIf(!ENABLED)('dropping in an enquiry', () => {
   async function readAgain(page: Page): Promise<void> {
     await page.getByRole('button', { name: 'Try reading it again' }).click()
     await page.getByText(/could not be read/).waitFor({ state: 'detached' })
-    await page.getByText(/^Reading/).waitFor({ state: 'detached' })
+    await page.getByRole('progressbar').first().waitFor({ state: 'detached' })
   }
 
   /** What Chromium prints is a real PDF, with its letters in it. */
@@ -103,12 +105,15 @@ describe.skipIf(!ENABLED)('dropping in an enquiry', () => {
     await page.context().close()
   })
 
-  const real = existsSync(PRIVATE) ? readdirSync(PRIVATE).filter((name) => /\.(png|jpe?g|webp)$/i.test(name)) : []
-  it.skipIf(real.length === 0)('finds them on the customer’s own screenshot', async () => {
+  /** The words that must be found on each, beside it: `name.words`, one to a line. */
+  const wordsOn = (name: string): readonly string[] =>
+    readFileSync(join(PRIVATE, `${name}.words`), 'utf8').split('\n').filter((word) => word !== '')
+  const real = existsSync(PRIVATE) ? readdirSync(PRIVATE).filter((name) => existsSync(join(PRIVATE, `${name}.words`))) : []
+  it.skipIf(real.length === 0)('finds them on the customer’s own files', async () => {
     for (const name of real) {
       const { page } = await open()
       await add(page, join(PRIVATE, name))
-      await finds(page, WORDS)
+      await finds(page, wordsOn(name))
       await page.context().close()
     }
   }, 180_000)

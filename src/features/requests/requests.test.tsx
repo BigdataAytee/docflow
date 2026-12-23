@@ -87,6 +87,12 @@ vi.mock('../capture/ports', () => ({
 const queueShared = (dataUrl: string): void =>
   queueFiles([new File([blobOf(dataUrl)], 'shared.png', { type: 'image/png' })])
 
+/** What a picture is known by: the file's own bytes, before anything is done to it. */
+const printOf = async (file: Blob): Promise<string> =>
+  (await fingerprintOf(new Uint8Array(await file.arrayBuffer()))) ?? ''
+/** The file `dropIn` picks. */
+const DROPPED = new Blob(['x'])
+
 /** Every mutation carries an idempotency key — the repositories require one. */
 const ctx = (what: string): MutationContext => ({ idempotencyKey: `test.${what}` })
 
@@ -374,10 +380,10 @@ describe('Guard — the same screenshot cannot be added twice', () => {
     const user = userEvent.setup()
     shrink.mockResolvedValue(PIXEL)
     readImage.mockResolvedValue({ text: RFQ, partial: false })
-    const fingerprint = await fingerprintOf(PIXEL)
+    const fingerprint = await printOf(DROPPED)
     const { repositories } = renderAt(
       '/requests',
-      withRequest(stored({ pages: [page(fingerprint ?? '')] })),
+      withRequest(stored({ pages: [page(fingerprint)] })),
     )
 
     await dropIn(user)
@@ -405,22 +411,21 @@ describe('Guard — the same screenshot cannot be added twice', () => {
 })
 
 describe('Guard — a repeated buyer reference asks instead of duplicating', () => {
-  it('offers both answers, and writes nothing until one is tapped', async () => {
+  it('offers both answers, and keeps the picture safe while it waits for one', async () => {
     const user = userEvent.setup()
-    shrink.mockResolvedValue(OTHER_PIXEL)
     readImage.mockResolvedValue({ text: RFQ, partial: false })
     const { repositories } = renderAt('/requests', withRequest(stored()))
 
     await dropIn(user)
 
     expect(await screen.findByText(/REQ-0001 already has reference T-4471/)).toBeInTheDocument()
-    expect(await repositories.requests.list(DEV_COMPANY_ID)).toHaveLength(1)
+    // Its own record from the start: an app closed on the question loses nothing.
+    expect(await repositories.requests.list(DEV_COMPANY_ID)).toHaveLength(2)
 
     await user.click(screen.getByRole('button', { name: 'Keep as separate' }))
-    await waitFor(async () => {
-      const rows = await repositories.requests.list(DEV_COMPANY_ID)
-      expect(rows.map((row) => row.number)).toEqual(['REQ-0001', 'REQ-0002'])
-    })
+    await waitFor(() => expect(screen.queryByText(/already has reference/)).toBeNull())
+    const rows = await repositories.requests.list(DEV_COMPANY_ID)
+    expect(rows.map((row) => row.number).sort()).toEqual(['REQ-0001', 'REQ-0002'])
   })
 
   it('folds the pages into the named request when that is the answer', async () => {
@@ -438,7 +443,11 @@ describe('Guard — a repeated buyer reference asks instead of duplicating', () 
       expect(rows).toHaveLength(1)
       expect(rows[0]?.pages).toHaveLength(2)
       expect(rows[0]?.lineItems.length).toBeGreaterThan(1)
+      // The picture went with it: deleting the empty one must not take it.
+      const kept = (await repositories.assets.list(DEV_COMPANY_ID)).map((asset) => asset.id)
+      for (const page of rows[0]?.pages ?? []) expect(kept).toContain(page.assetId)
     })
+    expect(await screen.findByRole('heading', { name: 'REQ-0001' })).toBeInTheDocument()
   })
 })
 
@@ -858,9 +867,11 @@ describe('Guard — a screenshot shared in from another app', () => {
     queueShared(PIXEL)
 
     expect(await screen.findByRole('heading', { name: 'REQ-0001' })).toBeInTheDocument()
-    const saved = (await repositories.requests.list(DEV_COMPANY_ID))[0]
-    expect(saved?.buyerReference).toBe('T-4471')
-    expect(saved?.pages).toHaveLength(1)
+    await waitFor(async () => {
+      const saved = (await repositories.requests.list(DEV_COMPANY_ID))[0]
+      expect(saved?.buyerReference).toBe('T-4471')
+      expect(saved?.pages).toHaveLength(1)
+    })
   })
 
   it('takes one shared while the inbox is already open', async () => {
@@ -1061,7 +1072,7 @@ describe('Guard — every door is checked the same way', () => {
     const user = userEvent.setup()
     shrink.mockResolvedValue(PIXEL)
     readImage.mockResolvedValue({ text: RFQ, partial: false })
-    const print = (await fingerprintOf(PIXEL)) ?? ''
+    const print = await printOf(DROPPED)
     const { repositories } = renderAt(
       '/requests/req_seed',
       withRequest(stored({ pages: [page(print)] })),
@@ -1073,7 +1084,7 @@ describe('Guard — every door is checked the same way', () => {
 
   it('refuses one shared twice in the same breath, and one that starts the app', async () => {
     readImage.mockResolvedValue({ text: 'Benin Fabrication Works', partial: false })
-    const print = (await fingerprintOf(PIXEL)) ?? ''
+    const print = await printOf(blobOf(PIXEL))
     // Queued BEFORE the app exists: a cold start, where the list is not
     // loaded yet when the picture lands.
     queueShared(PIXEL)
@@ -1133,7 +1144,7 @@ describe('Guard — the search covers ALL of a page', () => {
 describe('Guard — a share that starts the app waits for the records', () => {
   it('is checked against what is saved, not against a list still empty', async () => {
     readImage.mockResolvedValue({ text: 'Benin Fabrication Works', partial: false })
-    const print = (await fingerprintOf(PIXEL)) ?? ''
+    const print = await printOf(blobOf(PIXEL))
     const { repositories } = seeded(withRequest(stored({ pages: [page(print)] })))
     // A phone's first read takes a moment; the memory store's never does.
     const slow = {
@@ -1278,16 +1289,16 @@ describe('Guard — a tap on the picture opens the picture', () => {
     renderAt('/requests', threePages)
     await user.click(await screen.findByRole('button', { name: /^Pages of REQ-0001/ }))
 
-    expect(shownPage()).toContain('b25l')
+    await waitFor(() => expect(shownPage()).toContain('b25l'))
     swipe(120, 0)
     expect(shownPage(), 'ran off the front').toContain('b25l')
     swipe(-120, 0)
-    expect(shownPage()).toContain('dHdv')
+    await waitFor(() => expect(shownPage()).toContain('dHdv'))
     swipe(-20, 0)
     expect(shownPage(), 'a wobble turned the page').toContain('dHdv')
     swipe(-120, 0)
     swipe(-120, 0)
-    expect(shownPage()).toContain('dGhyZWU=')
+    await waitFor(() => expect(shownPage()).toContain('dGhyZWU='))
     expect(screen.getByText('3 of 3')).toBeInTheDocument()
 
     swipe(0, 160)
@@ -1310,7 +1321,7 @@ describe('Guard — a tap on the picture opens the picture', () => {
 
     swipe(-200, 0)
     swipe(0, 300)
-    expect(shownPage()).toContain('b25l')
+    await waitFor(() => expect(shownPage()).toContain('b25l'))
     expect(moved()).toContain('scale(2)')
   })
 
@@ -1319,9 +1330,9 @@ describe('Guard — a tap on the picture opens the picture', () => {
     renderAt('/requests', threePages)
     await user.click(await screen.findByRole('button', { name: /^Pages of REQ-0001/ }))
     await user.click(screen.getByRole('button', { name: 'Next page' }))
-    expect(shownPage()).toContain('dHdv')
+    await waitFor(() => expect(shownPage()).toContain('dHdv'))
     await user.keyboard('{ArrowRight}')
-    expect(shownPage()).toContain('dGhyZWU=')
+    await waitFor(() => expect(shownPage()).toContain('dGhyZWU='))
   })
 })
 

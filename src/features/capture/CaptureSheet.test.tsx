@@ -240,6 +240,8 @@ describe('A picture that cannot be read can still be chosen (§N)', () => {
       drawImage: () => undefined,
     } as unknown as CanvasRenderingContext2D)
     vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation(toDataURL)
+    // A page is packed without holding the screen still; the rest are not.
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) => done(new Blob(['PICTURE'], { type: 'image/jpeg' })))
     return toDataURL
   }
 

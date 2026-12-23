@@ -662,8 +662,9 @@ export interface UiStrings {
     readonly foundOn: string
     readonly addFromFile: string
     readonly dropHere: string
-    /** While a file of several pages is being read. */
-    readonly readingPage: string
+    /** Under a page while it is read, and before its turn. */
+    readonly readingPart: string
+    readonly readingNext: string
     /** Whether a page was read: the few words on a row, then the sentence. */
     readonly notRead: string
     readonly notReadBody: string
@@ -675,6 +676,7 @@ export interface UiStrings {
     readonly fileUnreadable: string
     readonly readAgain: string
     readonly searchMissed: string
+    readonly searchReading: string
     readonly fileUnnamed: string
     readonly fileSave: string
     readonly fileFailed: string
@@ -1907,7 +1909,7 @@ const EN: UiStrings = {
     addFromPhoto: 'Add a screenshot',
     addFromCamera: 'Take a photo',
     addPasted: 'Paste',
-    reading: 'Reading the page…',
+    reading: 'Reading…',
     /* The duplicate checks. */
     sameImage: 'That is already on {number}.',
     sameReference: '{number} already has reference {reference}.',
@@ -1937,7 +1939,8 @@ const EN: UiStrings = {
     foundOn: 'Found on page {n}',
     addFromFile: 'Add a PDF or file',
     dropHere: 'Let go to add it',
-    readingPage: 'Reading page {n} of {total}…',
+    readingPart: 'Reading… {percent}%',
+    readingNext: 'Next in line to be read',
     notRead: 'Words not read',
     notReadBody: 'The words on this could not be read, so a search will not find them.',
     noWords: 'No words found',
@@ -1948,6 +1951,7 @@ const EN: UiStrings = {
     fileUnreadable: 'This file is kept, but this kind cannot be read here, so a search will not find what is in it.',
     readAgain: 'Try reading it again',
     searchMissed: 'Not searched, because their words were never read: {count}. They are marked in the list.',
+    searchReading: 'Still being read, so not searched yet: {count}.',
     fileUnnamed: 'File',
     fileSave: 'Save {name}',
     fileFailed: 'That could not be added. {reason}',

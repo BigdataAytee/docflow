@@ -624,6 +624,21 @@ export function createSqliteRepositories(
       )
       return rows.map(toAsset)
     },
+    async listDrawn(companyId) {
+      const rows = await driver.all(
+        "select * from assets where company_id = ? and kind <> 'request_page' order by rowid asc",
+        [companyId],
+      )
+      return rows.map(toAsset)
+    },
+    async bytes(companyId) {
+      // Base64 is four letters for three bytes, after the comma.
+      const row = await driver.get(
+        "select sum((length(data_url) - instr(data_url, ',')) * 3 / 4) as bytes from assets where company_id = ?",
+        [companyId],
+      )
+      return Number(row?.['bytes'] ?? 0)
+    },
     async get(id) {
       const row = await driver.get('select * from assets where id = ?', [id])
       return row === null ? null : toAsset(row)

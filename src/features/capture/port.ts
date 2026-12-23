@@ -91,8 +91,8 @@ export interface Captured {
    * partial result is returned rather than thrown away.
    */
   readonly partial: boolean
-  /** A second look at a doubtful picture, when everything was asked for. */
-  readonly also?: string
+  /** Some of it is probably wrong: `readImage` again with `again`. */
+  readonly unsure?: boolean
   /** Where each word sits on the picture, from a reader that says. */
   readonly words?: readonly SeenWord[]
 }
@@ -144,6 +144,8 @@ export interface SpeechPort {
 /** Reading a picture the app already holds. */
 export interface TextRecognitionPort {
   availability(): Promise<Availability>
+  /** Something is about to be read: get ready. Safe to call at any time. */
+  warm?(): void
   /**
    * Choosing the picture is the screen's job, not this port's: a browser only
    * opens a camera from somebody's own tap, and both callers keep the picture
@@ -155,6 +157,10 @@ export interface TextRecognitionPort {
     readonly from?: Blob
     /** Every word it thinks it saw, however unsure: for searching, not for filling in. */
     readonly everything?: boolean
+    /** A second look, at another size, for the words the first one stumbled on. */
+    readonly again?: boolean
+    /** How far along it is, from 0 to 1. Never goes back. */
+    readonly onProgress?: (fraction: number) => void
   }): Promise<Captured>
 }
 

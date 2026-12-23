@@ -21,6 +21,7 @@
  *    revokes a link they sent by mistake.
  */
 
+import { dataUrlBytes } from '../repositories/bytes'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import {
@@ -207,11 +208,16 @@ export function createCreditNoteRepository(db: SupabaseClient): CreditNoteReposi
 }
 
 export function createAssetRepository(db: SupabaseClient): AssetRepository {
+  const list = (companyId: string) =>
+    listOf(db, 'assets', companyId, toAsset, (request) => request.order('created_at', { ascending: false }))
   return {
-    list: (companyId) =>
+    listDrawn: (companyId) =>
       listOf(db, 'assets', companyId, toAsset, (request) =>
-        request.order('created_at', { ascending: false }),
+        request.neq('kind', 'request_page').order('created_at', { ascending: false }),
       ),
+    bytes: async (companyId) =>
+      (await list(companyId)).reduce((total, { dataUrl }) => total + dataUrlBytes(dataUrl), 0),
+    list,
 
     async get(id) {
       // By id alone, and no company filter: RLS scopes it (§P), and an asset

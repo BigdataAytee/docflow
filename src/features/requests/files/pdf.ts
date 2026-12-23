@@ -1,9 +1,10 @@
 /**
- * A PDF, page by page: the words it carries, and a picture of each page.
+ * A PDF: the words every page carries, then a picture of each.
  *
- * Most enquiries sent as a PDF were typed, so their words are in the file and
- * are taken from it exactly. A scan has none, or only the name of the app that
- * scanned it, and that page is read as a picture like any other.
+ * WORDS FIRST, all of them. Most enquiries sent as a PDF were typed, so their
+ * words are in the file and come out of it exactly and at once: it can be
+ * searched long before its pages have been drawn. A scan has none, or only
+ * the name of the app that scanned it, and that page is read as a picture.
  */
 
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
@@ -13,16 +14,14 @@ import type { SeenWord } from '../../capture/port'
 import { inTime } from './inTime'
 
 export interface PdfPage {
-  /** A4 at something a phone can show and a person can zoom into. */
-  readonly picture: Blob
   readonly text: string
   readonly words: readonly SeenWord[]
   /** Its own words are missing or unusable: read the picture. */
   readonly scanned: boolean
 }
 
-/** Four million pixels: what the picture reader works best on, and sharp on a phone. */
-const PIXELS = 4_000_000
+/** Three million pixels: what is kept of a page, and more than the reader needs. */
+const PIXELS = 3_000_000
 /** Fewer letters than this is a scanner's stamp, not somebody's enquiry. */
 const TYPED = 40
 
@@ -87,14 +86,18 @@ async function pictureOf(page: PDFPageProxy): Promise<Blob> {
   return picture
 }
 
+export interface OpenPdf {
+  readonly pages: readonly PdfPage[]
+  /** A4 at something a phone can show and a person can zoom into. */
+  picture(index: number): Promise<Blob>
+  close(): void
+}
+
 /**
- * Each page in turn, handed over before the next is opened. Rejects with
- * pdf.js's own error, whose `name` says a password is wanted.
+ * Opens it and takes the words. Rejects with pdf.js's own error, whose `name`
+ * says a password is wanted. Whoever opens it closes it.
  */
-export async function readPdf(
-  bytes: Uint8Array,
-  onPage: (page: PdfPage, index: number, count: number) => Promise<void>,
-): Promise<void> {
+export async function openPdf(bytes: Uint8Array): Promise<OpenPdf> {
   const { getDocument, PDFWorker } = await import('pdfjs-dist/legacy/build/pdf.mjs')
   const { worker: start, options } = pdfEngine()
   const port = start()
@@ -107,23 +110,33 @@ export async function readPdf(
   const worker = new PDFWorker({ port } as unknown as ConstructorParameters<typeof PDFWorker>[0])
   // A copy: pdf.js takes the bytes it is given with it.
   const task = getDocument({ ...options, data: bytes.slice(), worker })
-  try {
-    const file: PDFDocumentProxy = await inTime(Promise.race([task.promise, broken]))
-    for (let number = 1; number <= file.numPages; number += 1) {
-      const { page, text, words, picture } = await inTime(
-        (async () => {
-          const page = await file.getPage(number)
-          return { page, ...(await wordsOf(page)), picture: await pictureOf(page) }
-        })(),
-      )
-      const scanned = usable(text) < TYPED || nonsense(text) > usable(text) * 0.2
-      await onPage({ picture, text, words, scanned }, number - 1, file.numPages)
-      page.cleanup()
-    }
-  } finally {
+  const close = (): void => {
     // Not waited for: it asks the worker, and one that died never answers.
     void task.destroy().catch(() => undefined)
     worker.destroy()
     port.terminate()
+  }
+  try {
+    const file: PDFDocumentProxy = await inTime(Promise.race([task.promise, broken]))
+    const pages: PdfPage[] = []
+    for (let number = 1; number <= file.numPages; number += 1) {
+      const { text, words } = await inTime(file.getPage(number).then(wordsOf))
+      pages.push({ text, words, scanned: usable(text) < TYPED || nonsense(text) > usable(text) * 0.2 })
+    }
+    return {
+      pages,
+      picture: (index) =>
+        inTime(
+          file.getPage(index + 1).then(async (page) => {
+            const picture = await pictureOf(page)
+            page.cleanup()
+            return picture
+          }),
+        ),
+      close,
+    }
+  } catch (cause) {
+    close()
+    throw cause
   }
 }

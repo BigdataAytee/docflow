@@ -23,7 +23,9 @@ import type { Preview } from './preview'
 import { Marked, MarkedText } from './Why'
 
 export interface PageViewerProps {
-  readonly pages: readonly Preview[]
+  readonly count: number
+  /** One at a time: a page nobody has turned to is a picture nobody fetched. */
+  readonly pageAt: (index: number) => Preview | undefined
   readonly start?: number
   /** What was searched for, lit up wherever it is on a page. */
   readonly find?: string
@@ -56,7 +58,7 @@ interface Began {
 const BUTTON =
   'raised tap-scale flex min-h-tap min-w-[2.75rem] items-center justify-center rounded-full bg-surface px-4 text-sm font-semibold'
 
-export function PageViewer({ pages, start = 0, find = '', title, onClose, onDetails }: PageViewerProps) {
+export function PageViewer({ count, pageAt, start = 0, find = '', title, onClose, onDetails }: PageViewerProps) {
   const { strings } = useCompany()
   const closer = useFocusOnOpen<HTMLButtonElement>()
   const [index, setIndex] = useState(start)
@@ -75,7 +77,7 @@ export function PageViewer({ pages, start = 0, find = '', title, onClose, onDeta
     words.current?.querySelector('mark')?.scrollIntoView?.({ block: 'center' })
   }, [index])
 
-  const page = pages[index]
+  const page = pageAt(index)
   if (page === undefined) return null
 
   const lit = page.page === undefined || find === '' ? [] : highlights(page.page, find)
@@ -83,7 +85,7 @@ export function PageViewer({ pages, start = 0, find = '', title, onClose, onDeta
   const first = lit[0]
 
   const turn = (to: number): void => {
-    if (to < 0 || to >= pages.length) return
+    if (to < 0 || to >= count) return
     setIndex(to)
     setNatural(null)
     setAt(AT_REST)
@@ -151,7 +153,7 @@ export function PageViewer({ pages, start = 0, find = '', title, onClose, onDeta
       // Where it STARTED: pinching back out to full size is not a swipe.
       scale: from.at.scale,
       index,
-      count: pages.length,
+      count,
       rtl: getComputedStyle(event.currentTarget).direction === 'rtl',
     })
     if (meant === 'close') onClose()
@@ -296,7 +298,7 @@ export function PageViewer({ pages, start = 0, find = '', title, onClose, onDeta
       )}
 
       <div className="z-10 flex min-h-[3.5rem] items-center justify-center gap-3 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
-        {pages.length > 1 && (
+        {count > 1 && (
           <>
             <button
               type="button"
@@ -312,13 +314,13 @@ export function PageViewer({ pages, start = 0, find = '', title, onClose, onDeta
             <p role="status" className="text-sm font-semibold tabular-nums text-white">
               {format(strings.requests.pageOf, {
                 n: String(index + 1),
-                total: String(pages.length),
+                total: String(count),
               })}
             </p>
             <button
               type="button"
               onClick={() => turn(index + 1)}
-              disabled={index === pages.length - 1}
+              disabled={index === count - 1}
               aria-label={strings.requests.pageNext}
               className={`${BUTTON} disabled:invisible`}
             >

@@ -26,6 +26,8 @@ const SURE = 88
 let reader: Promise<Reader> | null = null
 let idle: ReturnType<typeof setTimeout> | undefined
 let tail: Promise<unknown> = Promise.resolve()
+/** Who to tell how far the engine has got: whoever's picture is in it. */
+let tell: ((status: string, fraction: number) => void) | undefined
 
 function start(): Promise<Reader> {
   if (reader === null) {
@@ -44,6 +46,7 @@ function start(): Promise<Reader> {
             workerBlobURL: false,
             // The service worker keeps these files; a second copy is only weight.
             cacheMethod: 'none',
+            logger: ({ status, progress }: { status: string; progress: number }) => tell?.(status, progress),
             errorHandler: (cause: unknown) => failed(new Error(String(cause))),
           }
           createWorker('eng', OEM.LSTM_ONLY, options).then(ready, failed)
@@ -66,9 +69,13 @@ function release(): void {
 /**
  * SMALL LETTERS ARE READ BY MAKING THEM BIGGER. A parts table in a screenshot
  * of an email came back as nonsense at its own size, or as nothing at all, and
- * whole at two or three times it. Past four million pixels it only gets slower.
+ * whole at two or three times it.
+ *
+ * AND LARGE PICTURES BY MAKING THEM SMALLER. Measured on real enquiries from
+ * 1.2 to 4 million pixels: at 1.2 a tall one lost a part's name, from 1.8 up
+ * every word was there, and each million more only took longer.
  */
-const PIXELS = 4_000_000
+const PIXELS = 2_400_000
 const LARGEST = 3.5
 /** Past this a phone's canvas gives up. */
 const EDGE = 12_000
@@ -96,12 +103,35 @@ async function drawn(picture: Blob, times = 1): Promise<HTMLCanvasElement> {
   return canvas
 }
 
-async function read(picture: Blob, everything: boolean): Promise<Captured> {
-  const canvas = await drawn(picture)
+/** The second look: small enough to stumble over different words. */
+const SMALLER = 0.6
+/** Getting the engine ready is the first tenth of the bar. */
+const READY = 0.1
+
+interface Look {
+  readonly everything: boolean
+  readonly again: boolean
+  readonly onProgress: ((fraction: number) => void) | undefined
+}
+
+async function read(picture: Blob, { everything, again, onProgress }: Look): Promise<Captured> {
+  let most = 0
+  const reached = (fraction: number): void => {
+    if (fraction <= most) return
+    most = fraction
+    onProgress?.(fraction)
+  }
+  tell = (status, fraction) =>
+    reached(status === 'recognizing text' ? READY + (1 - READY) * fraction : READY * 0.9 * fraction)
+  const [canvas, worker] = await Promise.all([drawn(picture, again ? SMALLER : 1), start()])
+  reached(READY)
   const { width: w, height: h } = canvas
-  const worker = await start()
-  const { data } = await worker.recognize(canvas, {}, { text: true, blocks: true })
+  const { data } = await worker.recognize(canvas, {}, { text: true, blocks: !again })
+  // Given back now: a phone holds only so many of these at once.
+  canvas.width = 0
+  canvas.height = 0
   const text = data.text.trim()
+  if (again) return { text, partial: false }
   // Kept whole when it is only to be searched: a doubtful word found is worth
   // more than a page that says nothing.
   if (text === '' || (!everything && data.confidence < READABLE)) throw new CaptureError('nothing_captured')
@@ -119,11 +149,15 @@ async function read(picture: Blob, everything: boolean): Promise<Captured> {
     }))
   /*
    * READ TWICE WHEN UNSURE. Two sizes stumble over different words, so on small
-   * lettering the pair find what neither finds alone.
+   * lettering the pair find what neither finds alone. The caller asks for the
+   * second: these words need not wait for it, and nor need the next picture.
    */
-  if (!everything || data.confidence >= SURE) return { text, partial: false, words }
-  const again = await worker.recognize(await drawn(picture, 0.6), {}, { text: true })
-  return { text, partial: false, words, also: again.data.text.trim() }
+  return { text, partial: false, words, ...(everything && data.confidence < SURE ? { unsure: true } : {}) }
+}
+
+const rest = (): void => {
+  clearTimeout(idle)
+  idle = setTimeout(release, IDLE_MS)
 }
 
 export const browserReader: TextRecognitionPort = {
@@ -133,13 +167,17 @@ export const browserReader: TextRecognitionPort = {
         ? unavailable('no_engine')
         : available(),
     ),
-  readImage: ({ dataUrl, from, everything = false }) => {
+  warm: () => {
+    void start().catch(() => undefined)
+    rest()
+  },
+  readImage: ({ dataUrl, from, everything = false, again = false, onProgress }) => {
     clearTimeout(idle)
     // In turn: two pages at once is twice the memory and no sooner.
-    const result = tail.then(() => read(from ?? blobOf(dataUrl), everything))
+    const result = tail.then(() => read(from ?? blobOf(dataUrl), { everything, again, onProgress }))
     tail = result.catch(() => undefined).then(() => {
-      clearTimeout(idle)
-      idle = setTimeout(release, IDLE_MS)
+      tell = undefined
+      rest()
     })
     return result.catch((cause: unknown) => {
       throw cause instanceof CaptureError

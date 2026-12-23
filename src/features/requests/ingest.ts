@@ -1,53 +1,29 @@
 /**
- * WHAT HAPPENS THE MOMENT A PICTURE LANDS (the owner's decision, 22 Dec 2026).
+ * WHAT IS WORKED OUT FROM THE WORDS ON A PAGE (the owner's decision, 22 Dec 2026).
  *
- * The whole interaction is: add picture → done. There is no form, no wizard
- * and no confirmation step, so everything a form would have asked is decided
- * here instead: the words are read off the image, the fields are extracted,
- * the duplicates are checked, the customer is matched, and what cannot be
- * worked out is left BLANK rather than demanded. Rule #1 at full strength.
+ * The whole interaction is: add picture → done. There is no form and no
+ * confirmation step. The record exists before a word of it has been read
+ * (`app/intake`); when the words come, the details are taken from them, the
+ * customer is matched, and what cannot be worked out is left BLANK rather
+ * than demanded. Rule #1 at full strength.
  *
- * This file is pure. It takes what is already known — the picture, the words
- * the phone read off it, the requests and customers that exist — and returns
- * what should happen. The screen does it; the store writes it; neither
- * decides it. That is what makes "no form" testable rather than a promise:
- * every branch that could have become a question is visible in one place.
+ * This file is pure: what is known goes in, what should be written comes out.
  *
- * ONE QUESTION IS ALLOWED, and only one: when nothing in the image names who
- * sent it. A request with no customer cannot be quoted to anybody, so that is
- * the single case where the app genuinely cannot proceed — and even then it
- * is one tap from a short list, never a field.
+ * TWO QUESTIONS ARE ALLOWED, each one tap: which enquiry a repeated reference
+ * belongs to, and who sent it, when nothing in the image says.
  */
 
 import type { Customer } from '../../data/repositories'
 import type { PageReading, PageWord, RequestLine, RequestPage, RequestPatch, RequestRecord } from '../../domain/requests/types'
-import { duplicateVerdict } from '../../domain/requests/duplicates'
 import type { SeenWord } from '../capture/port'
-import type { LocaleProfile } from '../../domain/locale/profile'
-import { readRfq, type RfqReading } from './rfq'
+import type { RfqReading } from './rfq'
 
-/** One page of what arrived: its picture if it has one, and what was read. */
-export interface LandedPage {
-  readonly dataUrl?: string | undefined
+/** What reading a page gave. Words, or why there are none. */
+export interface ReadPage {
   readonly text: string
-  readonly also?: string
+  readonly unsure?: boolean
   readonly words?: readonly PageWord[]
   readonly reading?: PageReading
-}
-
-/** What arrived, read. `text` is every page's, for the fields taken from it. */
-export interface Landed extends LandedPage {
-  /** Absent for a single picture or pasted words, which are their own page. */
-  readonly pages?: readonly LandedPage[]
-  readonly file?: { readonly name: string; readonly type: string; readonly dataUrl: string }
-}
-
-export interface IngestInput {
-  readonly landed: Landed
-  readonly requests: readonly RequestRecord[]
-  readonly customers: readonly Customer[]
-  readonly profile?: LocaleProfile
-  readonly fingerprint?: string | undefined
 }
 
 /**
@@ -75,24 +51,6 @@ export interface NameOption {
   /** An existing contact, or a line lifted off the image. */
   readonly customerId?: string
 }
-
-export type IngestPlan =
-  /** Refused: this exact picture is already a page of that request. */
-  | { readonly kind: 'same_image'; readonly request: RequestRecord }
-  /** Asked: the same buyer reference is already on that request. */
-  | {
-      readonly kind: 'same_reference'
-      readonly request: RequestRecord
-      readonly reading: RfqReading
-    }
-  /** Nothing in the way: make the record. */
-  | {
-      readonly kind: 'create'
-      readonly reading: RfqReading
-      readonly customerId?: string
-      /** Empty unless nobody could be named — then the one question's answers. */
-      readonly askWho: readonly NameOption[]
-    }
 
 /*
  * Lines that could be a company, from the words on the picture.
@@ -181,38 +139,6 @@ export function matchCustomer(
   )
 }
 
-/** Everything the app decides for itself, in one pass, before anything is written. */
-export function planIngest(input: IngestInput): IngestPlan {
-  const reading = readRfq(input.landed.text, input.profile)
-
-  const verdict = duplicateVerdict(
-    {
-      ...(input.fingerprint === undefined ? {} : { fingerprint: input.fingerprint }),
-      ...(reading.buyerReference === undefined
-        ? {}
-        : { buyerReference: reading.buyerReference }),
-    },
-    input.requests,
-  )
-  if (verdict.kind === 'same_image') return { kind: 'same_image', request: verdict.request }
-  if (verdict.kind === 'same_reference') {
-    return { kind: 'same_reference', request: verdict.request, reading }
-  }
-
-  const matched = matchCustomer(reading.buyerName, input.customers)
-  if (matched !== undefined) {
-    return { kind: 'create', reading, customerId: matched.id, askWho: [] }
-  }
-
-  // A name was read but matches nothing stored: that is NOT a question. The
-  // name goes on the record as the buyer, and the quotation offers it as a
-  // new contact later, when it is about to be printed on something.
-  if (reading.buyerName !== undefined) return { kind: 'create', reading, askWho: [] }
-
-  // Nothing named anybody. The one question.
-  return { kind: 'create', reading, askWho: likelyNames(input.landed.text, input.customers) }
-}
-
 /** The same row of the same table, seen on two overlapping screenshots. */
 const sameLine = (a: RequestLine, b: RequestLine): boolean => {
   const named = (line: RequestLine): string =>
@@ -223,9 +149,9 @@ const sameLine = (a: RequestLine, b: RequestLine): boolean => {
 /**
  * ANOTHER PAGE OF AN ENQUIRY ALREADY HERE — the same reading, folded in.
  *
- * One function because two doors lead to it: "add another page" on the
- * request, and "add to REQ-0012" when a reference comes round again. They had
- * drifted — one filled in a missing deadline and the other threw it away.
+ * One function because every door leads to it: a page read for the first time,
+ * one read again, and "add to REQ-0012" when a reference comes round again.
+ * Two had drifted — one filled in a missing deadline, the other threw it away.
  *
  * Only BLANKS are filled. What is already on the record was either read first
  * or corrected by hand, and a second page never outranks a person.
@@ -235,27 +161,16 @@ const sameLine = (a: RequestLine, b: RequestLine): boolean => {
  */
 export function withPage(
   request: RequestRecord,
-  added: RequestPage | readonly RequestPage[],
+  added: readonly RequestPage[],
   reading: RfqReading,
   customers: readonly Customer[],
-  /** The pages these take the place of, when they have been read again. */
-  instead: readonly string[] = [],
 ): RequestPatch {
-  const pages: readonly RequestPage[] = 'id' in added ? [added] : added
-  const at = request.pages.findIndex((held) => instead.includes(held.id))
   const blank = (value: string | undefined): boolean => value === undefined || value === ''
   const named = request.customerId === undefined && blank(request.buyerName)
   const matched = named ? matchCustomer(reading.buyerName, customers) : undefined
   return {
-    pages:
-      at === -1
-        ? [...request.pages, ...pages]
-        : [
-            ...request.pages.slice(0, at),
-            ...pages,
-            ...request.pages.slice(at).filter((held) => !instead.includes(held.id)),
-          ],
-    changedAt: instead.length > 0 ? new Date().toISOString() : (pages[0]?.addedAt ?? request.changedAt),
+    pages: [...request.pages, ...added],
+    changedAt: added[0]?.addedAt ?? new Date().toISOString(),
     lineItems: [
       ...request.lineItems,
       ...reading.lineItems.filter((line) => !request.lineItems.some((held) => sameLine(held, line))),

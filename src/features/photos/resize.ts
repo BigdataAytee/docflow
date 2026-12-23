@@ -113,8 +113,20 @@ export const PAGE_QUALITY = 0.88
 
 /** The page of an enquiry, kept legible enough to read it again later. */
 export async function shrinkPage(file: Blob): Promise<string> {
-  return shrinkAs(file, pageSize, 'image/jpeg', PAGE_QUALITY)
+  const canvas = await shrunk(file, pageSize)
+  // Not `toDataURL`, which packs the picture while the page stands still.
+  const packed = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', PAGE_QUALITY))
+  if (packed === null) throw new PhotoError('no_canvas')
+  return dataUrlOf(packed)
 }
+
+export const dataUrlOf = (blob: Blob): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error ?? new Error('unreadable'))
+    reader.readAsDataURL(blob)
+  })
 
 export function blobOf(dataUrl: string): Blob {
   const [head = '', payload = ''] = dataUrl.split(',', 2)
@@ -171,10 +183,15 @@ export async function thumbOf(dataUrl: string): Promise<string> {
  */
 async function shrinkAs(
   file: Blob,
-  maxEdge: number | ((source: Size) => Size),
+  maxEdge: number,
   mime: 'image/jpeg' | 'image/png',
   quality?: number,
 ): Promise<string> {
+  const canvas = await shrunk(file, (source) => targetSize(source, maxEdge))
+  return quality === undefined ? canvas.toDataURL(mime) : canvas.toDataURL(mime, quality)
+}
+
+async function shrunk(file: Blob, sizeFor: (source: Size) => Size): Promise<HTMLCanvasElement> {
   if (!isImage(file.type)) throw new PhotoError('not_an_image')
 
   let bitmap: ImageBitmap
@@ -184,8 +201,7 @@ async function shrinkAs(
     throw new PhotoError('unreadable')
   }
 
-  const source = { width: bitmap.width, height: bitmap.height }
-  const size = typeof maxEdge === 'function' ? maxEdge(source) : targetSize(source, maxEdge)
+  const size = sizeFor({ width: bitmap.width, height: bitmap.height })
   const canvas = document.createElement('canvas')
   canvas.width = size.width
   canvas.height = size.height
@@ -197,7 +213,7 @@ async function shrinkAs(
   context.drawImage(bitmap, 0, 0, size.width, size.height)
   bitmap.close()
 
-  return quality === undefined ? canvas.toDataURL(mime) : canvas.toDataURL(mime, quality)
+  return canvas
 }
 
 /* ------------------------------------------------------- line-item photos */

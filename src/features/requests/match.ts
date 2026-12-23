@@ -46,6 +46,15 @@ export function fold(text: string): Folded {
         flat.push(' ')
         at.push(index)
       }
+    } else if (char < '\u0080') {
+      // Plain letters, which is nearly all of them, without the long way round.
+      const unit = char.toLowerCase()
+      if (KEEP.test(unit)) {
+        flat.push(unit)
+        at.push(index)
+        tight.push(unit)
+        tightAt.push(index)
+      }
     } else {
       // Accents too: `Benue` and `Bénue` are one place typed two ways.
       for (const part of char.normalize('NFKD').toLowerCase()) {
@@ -83,6 +92,25 @@ function foldedAlso(page: RequestPage): Folded {
   const made = fold(page.also ?? '')
   keptAlso.set(page, made)
   return made
+}
+
+/** A record is replaced when it changes, so what was folded from it stands until then. */
+const keptDetails = new WeakMap<RequestRecord, { name: string | undefined; details: { text: string; folded: Folded }[] }>()
+function foldedDetails(request: RequestRecord, name: string | undefined): { text: string; folded: Folded }[] {
+  const held = keptDetails.get(request)
+  if (held !== undefined && held.name === name) return held.details
+  const details = detailsOf(request, name).map((text) => ({ text, folded: fold(text) }))
+  keptDetails.set(request, { name, details })
+  return details
+}
+
+/** Everything a search looks through, made ready before the first letter is typed. */
+export function readyToSearch(request: RequestRecord, customerName: string | undefined): void {
+  for (const page of request.pages) {
+    foldedPage(page)
+    foldedAlso(page)
+  }
+  foldedDetails(request, customerName)
 }
 
 export interface Query {
@@ -233,7 +261,7 @@ export function matchRequest(
     const range = phraseRanges(foldedAlso(page), query)[0]
     if (range !== undefined) return { page: index, excerpt: excerptOf(page.also, range) }
   }
-  const details = detailsOf(request, customerName).map((text) => ({ text, folded: fold(text) }))
+  const details = foldedDetails(request, customerName)
   for (const { text, folded } of details) {
     const range = phraseRanges(folded, query)[0]
     if (range !== undefined) return { excerpt: excerptOf(text, range) }

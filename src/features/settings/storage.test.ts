@@ -4,7 +4,8 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { dataUrlBytes, formatBytes } from './storage'
+import { dataUrlBytes } from '../../data/repositories/bytes'
+import { formatBytes } from './storage'
 
 describe('An asset is measured from its own bytes', () => {
   it('counts a base64 payload at three bytes per four characters', () => {

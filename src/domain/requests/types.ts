@@ -59,12 +59,14 @@ export interface RequestLine {
 /**
  * Why a page has no words, when it has none.
  *
+ * - `waiting`: just added, and its turn to be read has not come or is not
+ *   over. On the RECORD, so an app closed half-way takes it up again.
  * - `failed`: the reader did not run, or stopped. Trying again may work.
  * - `blank`: it ran, and there was nothing written there.
  * - `unreadable`: a kind of file nothing here can take words from.
  * - `locked`: it wants a password.
  */
-export type PageReading = 'failed' | 'blank' | 'unreadable' | 'locked'
+export type PageReading = 'waiting' | 'failed' | 'blank' | 'unreadable' | 'locked'
 
 /** The file a page came from, when that was not simply a picture. */
 export interface PageFile {
@@ -90,6 +92,8 @@ export interface RequestPage {
   readonly text: string
   /** A second reading of a page the first was unsure of. Searched, never shown whole. */
   readonly also?: string
+  /** The first look was doubtful and the second has not been taken yet. */
+  readonly unsure?: boolean
   /** Absent on a page that was read. Ask `readingOf`, which knows older pages. */
   readonly reading?: PageReading
   readonly file?: PageFile
