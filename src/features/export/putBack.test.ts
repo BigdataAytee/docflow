@@ -90,8 +90,22 @@ const everything = (companyId: string): AllRecords => ({
   ],
   items: [{ id: 'itm_1', companyId, name: 'Panels', lastPrice: naira(250_00), timesUsed: 3 }],
   expenses: [{ id: 'exp_1', companyId, description: 'Diesel', amount: naira(20_00), spentOn: '2026-09-02' }],
-  shares: [],
-  credits: [],
+  shares: [
+    { id: 'shr_1', companyId, action: 'shared', entity: 'document', recordId: 'doc_inv', at: '2026-09-01T11:00:00Z', channel: 'sheet' },
+  ],
+  credits: [
+    {
+      id: 'crn_1',
+      companyId,
+      invoiceId: 'doc_inv',
+      amount: naira(75_00),
+      reference: 'CRN-0001',
+      reason: 'One panel cracked',
+      issuedAt: '2026-09-12',
+      invoiceReference: 'INV-0042',
+      invoiceTotal: naira(1_075_00),
+    },
+  ],
   assets: [{ id: 'ast_1', companyId, kind: 'signature', dataUrl: PICTURE, createdAt: '2026-03-01T00:00:00.000Z' }],
   requests: ['REQ-0002', 'REQ-0001'].map((number) => ({
     id: `req_${number}`,
