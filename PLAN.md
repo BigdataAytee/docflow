@@ -4667,7 +4667,7 @@ presses three deep, because what More opens was out of its reach.
 ## Speed: nobody waits (23 Dec 2026)
 
 Measured on the built site with 300 enquiries, 400 pictures, 600 documents and
-150 customers in it (`npm run test:speed`), before and after. The second pair
+150 customers in it (`SPEED=report npm run test:speed`), before and after. The second pair
 is the same machine slowed to a quarter.
 
 | What | Before | After | Before, 4x slower | After, 4x slower |

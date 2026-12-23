@@ -104,6 +104,8 @@ jobs:
       # What only a browser can prove: records outlive the tab, and the engines
       # run under the policy the host really sends.
       - run: npm run test:browser
+      # On its own: a stopwatch means nothing while other suites want the machine.
+      - run: npm run test:speed
       # Every control on every screen, pressed: no dead buttons.
       - run: npm run test:buttons
 
