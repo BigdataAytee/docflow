@@ -10,9 +10,9 @@
  *
  * WHAT IS NOT CLAIMED, and this is a rule rather than a style: no
  * certification, no "GDPR compliant", no "bank-level security", no
- * "military-grade". The app encrypts its local database and forces row-level
- * security, and those are the two things it says, in the words of what they
- * do. A badge is a claim somebody has to defend.
+ * "military-grade". The app forces row-level security, and says so in the
+ * words of what it does; and it says that records in a browser are not
+ * encrypted, because they are not. A badge is a claim somebody has to defend.
  *
  * ENGLISH ONLY, on purpose. §S's rule is that absent beats a bad translation,
  * and it bites hardest here: a machine-translated limitation-of-liability
@@ -148,9 +148,10 @@ contractual clauses in our agreement with them.
 
 ## Security
 
-Records on your device are held in an encrypted database, with the key kept in
-the operating system's own secure storage rather than in the app. In your
-account, every table enforces row-level security, so one business's rows
+Records on your device are kept in your browser's own storage for DocFlow,
+which other websites cannot read. They are not separately encrypted: anyone who
+can unlock your device and open your browser can open them, so use a screen
+lock. In your account, every table enforces row-level security, so one business's rows
 cannot be read by another's sign-in.
 
 No system is perfectly secure, and we do not claim otherwise.
@@ -295,7 +296,9 @@ ${bullets(rows)}
 
 ## Clearing it
 
-Clearing your browser's site data, or uninstalling the app, removes all of it.
+Clearing your browser's data for DocFlow removes all of it. A browser may also
+clear a site you have not opened for a long time, unless DocFlow is on your
+home screen.
 On a device with no account that also removes your records, so export first —
 Settings → Data & sync → Export all my data.`
 }

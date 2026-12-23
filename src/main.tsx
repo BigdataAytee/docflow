@@ -23,6 +23,7 @@ import { createRoot } from 'react-dom/client'
 
 import { App } from './app/App'
 import { createBackend, type Backend } from './data/backend'
+import { keepOffline } from './web/offline'
 import './index.css'
 
 const root = document.getElementById('root')
@@ -65,3 +66,6 @@ createRoot(root).render(
     <App loadBackend={loadBackend} />
   </StrictMode>,
 )
+
+// Not in development, where a kept copy is a stale one, nor in the demo.
+if (import.meta.env.PROD && env.VITE_SHOWCASE !== '1') void keepOffline()

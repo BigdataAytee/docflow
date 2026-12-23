@@ -4352,6 +4352,17 @@ boot are removed. Device walks written for the Android app below are history.
   browser.
 * **One tab holds the records at a time**, and hands them over when asked.
   The first version raced itself on the second handover; walked and guarded.
+* **Scan is Tesseract, on the device.** Camera or gallery, read at page size,
+  the picture kept beside the words. Served from our own site at a versioned
+  path (`src/web/engine-paths.ts`), never the CDN it would use by itself.
+  English only. The real engine is tested on clean printed pages; a crumpled
+  photograph or handwriting is NOT measured.
+* **Offline is a service worker** (`tools/offline`): the whole app at install,
+  the reader ten seconds after opening unless data saving is on. Tested with
+  the server stopped. A new version waits for old tabs to close.
+* **Share sheet**: installed on Android, DocFlow is offered for pictures. An
+  iPhone does not support this; choose the picture inside the app.
+* **Hosting**: `docs/deploy/cloudflare-pages.md`. Not deployed.
 * **A private window** has nowhere to keep a file, so it falls back to memory
   and the banner says so.
 * **Not encrypted at rest.** See CLAUDE.md.

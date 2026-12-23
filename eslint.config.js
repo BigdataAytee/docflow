@@ -120,19 +120,6 @@ export default tseslint.config(
     rules: { 'no-restricted-imports': 'off' },
   },
 
-  // The native shell, for the same reason and under the same restraint.
-  // Somebody has to open the encrypted database, hand its key to SQLCipher and
-  // run the on-device gate against the driver — and that somebody cannot go
-  // through `src/data/repositories`, because repositories are what it BUILDS.
-  //
-  // Listed as three files rather than `src/native/**`, so a screen dropped into
-  // this directory does not quietly inherit the exemption. What leaves these
-  // files is a `Repositories` — no driver, no passphrase.
-  {
-    files: ['src/native/boot.ts', 'src/native/gate.ts', 'src/native/secure-storage.ts'],
-    rules: { 'no-restricted-imports': 'off' },
-  },
-
   // The penetration checks are the attacker. They hold a raw client on
   // purpose: the whole point is to hit the API with a real token and no
   // repository in the way, because a check routed through the repositories
@@ -146,5 +133,12 @@ export default tseslint.config(
   {
     files: ['tools/**/*.js', 'tools/**/*.mjs', '*.config.js', '*.config.ts'],
     languageOptions: { globals: globals.node },
+  },
+  {
+    // The offline worker, and the names the build writes into it.
+    files: ['tools/offline/sw.js'],
+    languageOptions: {
+      globals: { ...globals.serviceworker, __FILES__: 'readonly', __ENGINE_PATHS__: 'readonly' },
+    },
   },
 )

@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import { fileURLToPath, URL } from 'node:url'
 
 import { engines } from './tools/engines'
+import { offline } from './tools/offline'
 import { securityMetaTags } from './src/web/csp'
 import { headersFile } from './src/web/headers'
 
@@ -12,7 +13,7 @@ import { headersFile } from './src/web/headers'
  * Build only because Vite's dev server serves an inline module preamble and
  * an HMR client, and `script-src 'self'` would refuse both — a policy that
  * breaks `npm run dev` is a policy somebody deletes. The built document is
- * what ships to a host and into the Capacitor APK, and `src/web/csp.test.ts`
+ * what ships, and `src/web/csp.test.ts`
  * asserts the tags are in it rather than trusting this to have run.
  */
 const securityHeaders = (): Plugin => ({
@@ -40,10 +41,10 @@ const securityHeaders = (): Plugin => ({
   },
 })
 
-// The web client is online-only (§B) but `npm run dev` boots against the
+// `npm run dev` boots against the
 // in-memory repositories so the UI can be built before Supabase exists.
 export default defineConfig({
-  plugins: [react(), securityHeaders(), engines()],
+  plugins: [react(), securityHeaders(), engines(), offline()],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },

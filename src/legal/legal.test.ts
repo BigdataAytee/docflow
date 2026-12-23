@@ -10,6 +10,9 @@
  * claims a certification, and nothing invents a business fact.
  */
 
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
 import { DATA_CATEGORIES, PROCESSORS, STORAGE_KEYS } from './inventory'
@@ -59,6 +62,33 @@ describe('The storage note matches the keys the app really sets', () => {
 
   it('lists every key', () => {
     for (const key of STORAGE_KEYS) expect(storage, key.key).toContain(key.key)
+  })
+
+  /**
+   * Read from the source, both ways: a key the policy leaves out is a thing
+   * kept without saying so, and one it invents is a promise about nothing.
+   */
+  it('names exactly what the code keeps', () => {
+    const files = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+        entry.isDirectory()
+          ? files(join(dir, entry.name))
+          : /\.tsx?$/.test(entry.name) && !/\.test\.|^harness/.test(entry.name)
+            ? [join(dir, entry.name)]
+            : [],
+      )
+    const source = [...files('src').filter((file) => !/src.(legal|marketing)./.test(file)), 'tools/offline/sw.js']
+      .map((file) => readFileSync(file, 'utf8'))
+      .join('\n')
+    const kept = new Set(
+      [...source.matchAll(/['"`](docflow(?:\.[\w.]+|-(?:records|shared|app|engines)))/g)].map((match) => match[1]),
+    )
+    expect([...kept].sort()).toEqual(STORAGE_KEYS.map(({ key }) => key).sort())
+  })
+
+  it('does not claim the records are encrypted, because a browser cannot', () => {
+    expect(documentById('privacy').body).toContain('not separately encrypted')
+    expect(documentById('privacy').body).not.toContain('encrypted database')
   })
 
   /**

@@ -12,17 +12,24 @@ import { dirname, join } from 'node:path'
 
 import type { Plugin } from 'vite'
 
+import { READ_PATH, READ_VERSION } from '../src/web/engine-paths'
+
 const require = createRequire(import.meta.url)
 const packageDir = (name: string): string => dirname(require.resolve(`${name}/package.json`))
 
 /** Served path → file. One core per kind of processor; a phone loads one. */
 export function engineFiles(): Readonly<Record<string, string>> {
+  const installed = (require('tesseract.js/package.json') as { version: string }).version
+  if (installed !== READ_VERSION) {
+    throw new Error(`src/web/engine-paths.ts says ${READ_VERSION}; tesseract.js is ${installed}`)
+  }
+  const at = READ_PATH.slice(1)
   const core = packageDir('tesseract.js-core')
   const cores = ['relaxedsimd-lstm', 'simd-lstm', 'lstm'].map((kind) => `tesseract-core-${kind}.wasm.js`)
   return {
-    'read/worker.min.js': join(packageDir('tesseract.js'), 'dist/worker.min.js'),
-    'read/eng.traineddata.gz': join(packageDir('@tesseract.js-data/eng'), '4.0.0_best_int/eng.traineddata.gz'),
-    ...Object.fromEntries(cores.map((name) => [`read/${name}`, join(core, name)])),
+    [`${at}worker.min.js`]: join(packageDir('tesseract.js'), 'dist/worker.min.js'),
+    [`${at}eng.traineddata.gz`]: join(packageDir('@tesseract.js-data/eng'), '4.0.0_best_int/eng.traineddata.gz'),
+    ...Object.fromEntries(cores.map((name) => [`${at}${name}`, join(core, name)])),
   }
 }
 

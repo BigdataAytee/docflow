@@ -2,15 +2,13 @@
  * The content security policy the built app carries (§P).
  *
  * WHY IT IS HERE AND NOT ON A HOST. Response headers belong to whatever
- * serves the bundle, and this bundle is served two ways: by a web host, and
- * by Capacitor from the app's own assets over `https://localhost`. A host
- * header covers the first and can never cover the second, so the policy that
- * has to hold in BOTH places travels inside the document.
+ * serves the bundle, and a host can be changed or misconfigured. A policy
+ * inside the document holds wherever the document is opened from.
  *
  * A `<meta http-equiv>` policy is weaker than a real header in exactly one
  * way — it cannot carry `frame-ancestors`, which only a header can enforce —
  * so the host should still send its own. That is the external action noted in
- * PLAN. Everything else here applies identically in both shells.
+ * PLAN. 
  *
  * WHAT EACH DIRECTIVE IS FOR, because a policy nobody can explain is a policy
  * somebody widens the first time a screen breaks:

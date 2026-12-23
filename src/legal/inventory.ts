@@ -9,8 +9,8 @@
  * added, the thing to update is here, and both follow.
  *
  * IT DESCRIBES THIS BUILD, NOT AN AMBITION. Every row below was read out of
- * the code: `src/data/repositories/types.ts` for the records, the Capacitor
- * plugin list for the device permissions, `package.json` for the processors.
+ * the code: `src/data/repositories/types.ts` for the records, `port.ts` and
+ * the file inputs for the device permissions, `package.json` for the processors.
  * Nothing is listed because it seemed likely.
  *
  * The two absences are as load-bearing as the entries, because they are what
@@ -167,16 +167,10 @@ export const STORAGE_KEYS: readonly StorageKey[] = [
     lifetime: 'Until you sign out',
   },
   {
-    key: 'docflow.db.key',
-    purpose: 'The key that encrypts the records held on this device',
-    essential: true,
-    lifetime: 'Until the app is uninstalled',
-  },
-  {
     key: 'docflow.deviceId',
     purpose: 'Tells your devices apart when they sync, so an edit made on one is not applied twice',
     essential: true,
-    lifetime: 'Until the app is uninstalled',
+    lifetime: 'Until you clear your browser data for DocFlow',
   },
   {
     key: 'docflow.theme',
@@ -188,25 +182,61 @@ export const STORAGE_KEYS: readonly StorageKey[] = [
     key: 'docflow.onboarded',
     purpose: 'Remembers that you have seen the welcome, so it is not shown again',
     essential: true,
-    lifetime: 'Until the app is uninstalled',
+    lifetime: 'Until you clear your browser data for DocFlow',
   },
   {
     key: 'docflow.checklistHidden',
     purpose: 'Remembers that you dismissed the setup checklist on the home screen',
     essential: true,
-    lifetime: 'Until the app is uninstalled',
+    lifetime: 'Until you clear your browser data for DocFlow',
   },
   {
     key: 'docflow.ratings',
     purpose: 'Remembers that you were asked to rate the app, so you are not asked again',
     essential: true,
-    lifetime: 'Until the app is uninstalled',
+    lifetime: 'Until you clear your browser data for DocFlow',
   },
   {
-    key: 'docflow.app',
-    purpose: 'Holds the records themselves while you use DocFlow in a web browser',
+    key: 'docflow-records',
+    purpose: 'The records themselves: your business, customers, documents, payments and pictures',
     essential: true,
-    lifetime: 'Until you sign out or clear your browser data',
+    lifetime: 'Until you clear your browser data for DocFlow',
+  },
+  {
+    key: 'docflow-shared',
+    purpose: 'Holds a picture you shared to DocFlow from another app until it becomes a request, then it is removed',
+    essential: true,
+    lifetime: 'Until you clear your browser data for DocFlow',
+  },
+  {
+    key: 'docflow-app',
+    purpose: 'A copy of DocFlow, so it opens without a connection',
+    essential: true,
+    lifetime: 'Until you clear your browser data for DocFlow',
+  },
+  {
+    key: 'docflow-engines',
+    purpose: 'The parts that read pictures, so they work without a connection',
+    essential: true,
+    lifetime: 'Until you clear your browser data for DocFlow',
+  },
+  {
+    key: 'docflow.builder.step',
+    purpose: 'Remembers how far you had got with a document you are still making',
+    essential: true,
+    lifetime: 'Until you clear your browser data for DocFlow',
+  },
+  {
+    key: 'docflow.seen.',
+    purpose: 'Remembers which explanations you have already read, so they are not shown again',
+    essential: true,
+    lifetime: 'Until you clear your browser data for DocFlow',
+  },
+  {
+    key: 'docflow.requestsView',
+    purpose: 'Remembers whether you chose the large or the small view of requests',
+    essential: true,
+    lifetime: 'Until you clear your browser data for DocFlow',
   },
 ]
 
@@ -216,22 +246,12 @@ export interface DevicePermission {
   readonly ifRefused: string
 }
 
-/** From `android/app/src/main/AndroidManifest.xml`. Asked at the point of use. */
+/** What the browser asks for, at the point of use. */
 export const DEVICE_PERMISSIONS: readonly DevicePermission[] = [
   {
     name: 'Camera',
-    askedWhen: 'Only when you tap to photograph a delivery or a receipt',
+    askedWhen: 'Only when you tap to take a photo',
     ifRefused: 'Everything else works. You can attach a picture from your files instead',
-  },
-  {
-    name: 'Contacts',
-    askedWhen: 'Only when you choose to import customers from your phone',
-    ifRefused: 'Everything else works. You can add customers by typing them',
-  },
-  {
-    name: 'Biometrics',
-    askedWhen: 'Only if you switch on the optional app lock',
-    ifRefused: 'The app opens normally, without a lock',
   },
 ]
 

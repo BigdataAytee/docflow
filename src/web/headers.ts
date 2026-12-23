@@ -2,9 +2,7 @@
  * The two things a `<meta>` policy cannot say (§P).
  *
  * `src/web/csp.ts` carries the whole content security policy inside the built
- * document, because the same bundle is served two ways — by a web host, and
- * by Capacitor from the app's own assets — and a host header can never cover
- * the second. That covers everything except two directives that only a real
+ * document, so it holds whatever serves it. That covers everything except two directives that only a real
  * response header can carry:
  *
  *  · **`frame-ancestors`** — browsers IGNORE it in a meta policy, by spec. So
@@ -74,9 +72,9 @@ export const headersFile = (): string =>
   [
     '# Generated from src/web/headers.ts — do not edit.',
     '#',
-    '# The rest of the content security policy travels inside index.html, so',
-    '# it applies under Capacitor too. These are the parts a meta tag cannot',
-    '# express; a browser enforces the header and the document policy together.',
+    '# The rest of the content security policy travels inside index.html.',
+    '# These are the parts a meta tag cannot express; a browser enforces the',
+    '# header and the document policy together.',
     HEADERS_PATH,
     ...HOST_HEADERS.map((header) => `  ${header.name}: ${header.value}`),
     '',
@@ -138,10 +136,8 @@ export const headersDoc = (): string =>
     '     Run `npm run headers` to rewrite it. Do not edit by hand. -->',
     '',
     'DocFlow carries its whole content security policy inside the built',
-    '`index.html`, because the same bundle is served both by a web host and by',
-    'Capacitor from the app’s own assets — and a host header can never cover',
-    'the second. Two things a `<meta>` policy cannot say have to come from the',
-    'host instead:',
+    '`index.html`, so it holds whatever serves it. Two things a `<meta>` policy',
+    'cannot say have to come from the host instead:',
     '',
     ...HOST_HEADERS.map((header) => `- **\`${header.name}: ${header.value}\`** — ${header.because}`),
     '',

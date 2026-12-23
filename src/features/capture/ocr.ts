@@ -13,6 +13,7 @@
 
 import type { Worker as Reader } from 'tesseract.js'
 
+import { READ_PATH } from '../../web/engine-paths'
 import { CaptureError, type Captured, type SeenWord, type TextRecognitionPort, available, unavailable } from './port'
 
 const IDLE_MS = 60_000
@@ -23,7 +24,7 @@ let reader: Promise<Reader> | null = null
 let idle: ReturnType<typeof setTimeout> | undefined
 let tail: Promise<unknown> = Promise.resolve()
 
-const at = (path: string): string => new URL(`/read/${path}`, globalThis.location.origin).href
+const at = (path: string): string => new URL(`${READ_PATH}${path}`, globalThis.location.origin).href
 
 function start(): Promise<Reader> {
   if (reader === null) {
