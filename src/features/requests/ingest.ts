@@ -20,19 +20,26 @@
  */
 
 import type { Customer } from '../../data/repositories'
-import type { PageWord, RequestLine, RequestPage, RequestPatch, RequestRecord } from '../../domain/requests/types'
+import type { PageReading, PageWord, RequestLine, RequestPage, RequestPatch, RequestRecord } from '../../domain/requests/types'
 import { duplicateVerdict } from '../../domain/requests/duplicates'
 import type { SeenWord } from '../capture/port'
 import type { LocaleProfile } from '../../domain/locale/profile'
 import { readRfq, type RfqReading } from './rfq'
 
-/** The picture and the words the phone read off it. */
-export interface Landed {
+/** One page of what arrived: its picture if it has one, and what was read. */
+export interface LandedPage {
   readonly dataUrl?: string | undefined
   readonly text: string
+  readonly also?: string
   readonly words?: readonly PageWord[]
-  /** Whether the reader gave up part-way (§N carries this rather than hiding it). */
-  readonly partial?: boolean
+  readonly reading?: PageReading
+}
+
+/** What arrived, read. `text` is every page's, for the fields taken from it. */
+export interface Landed extends LandedPage {
+  /** Absent for a single picture or pasted words, which are their own page. */
+  readonly pages?: readonly LandedPage[]
+  readonly file?: { readonly name: string; readonly type: string; readonly dataUrl: string }
 }
 
 export interface IngestInput {
@@ -105,8 +112,9 @@ export function likelyNames(text: string, customers: readonly Customer[]): NameO
   const options: NameOption[] = []
 
   for (const raw of text.split('\n')) {
-    const line = raw.trim().replace(/^[-•*\d.)\s]+/, '')
-    if (line === '' || LABELLED.test(line) || SHOUTY_LABEL.test(line)) continue
+    // `Ada Obi <ada@…>` is Ada Obi. A line with bars or brackets left is a table's.
+    const line = raw.replace(/<[^>]*>/g, '').trim().replace(/^[-•*\d.)\s]+/, '')
+    if (line === '' || /[[\]|{}<>\\]/.test(line) || LABELLED.test(line) || SHOUTY_LABEL.test(line)) continue
     const words = line.split(/\s+/)
     if (words.length < 2 || words.length > 6) continue
     // Mostly letters: a parts row is mostly digits and slashes.
@@ -214,16 +222,27 @@ const sameLine = (a: RequestLine, b: RequestLine): boolean => {
  */
 export function withPage(
   request: RequestRecord,
-  page: RequestPage,
+  added: RequestPage | readonly RequestPage[],
   reading: RfqReading,
   customers: readonly Customer[],
+  /** The pages these take the place of, when they have been read again. */
+  instead: readonly string[] = [],
 ): RequestPatch {
+  const pages: readonly RequestPage[] = 'id' in added ? [added] : added
+  const at = request.pages.findIndex((held) => instead.includes(held.id))
   const blank = (value: string | undefined): boolean => value === undefined || value === ''
   const named = request.customerId === undefined && blank(request.buyerName)
   const matched = named ? matchCustomer(reading.buyerName, customers) : undefined
   return {
-    pages: [...request.pages, page],
-    changedAt: page.addedAt,
+    pages:
+      at === -1
+        ? [...request.pages, ...pages]
+        : [
+            ...request.pages.slice(0, at),
+            ...pages,
+            ...request.pages.slice(at).filter((held) => !instead.includes(held.id)),
+          ],
+    changedAt: instead.length > 0 ? new Date().toISOString() : (pages[0]?.addedAt ?? request.changedAt),
     lineItems: [
       ...request.lineItems,
       ...reading.lineItems.filter((line) => !request.lineItems.some((held) => sameLine(held, line))),

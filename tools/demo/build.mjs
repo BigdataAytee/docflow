@@ -13,6 +13,8 @@ import { resolve } from 'node:path'
 const dir = resolve(process.cwd(), 'dist-demo')
 const css = readFileSync(resolve(dir, 'app.css'), 'utf8')
 const js = readFileSync(resolve(dir, 'app.js'), 'utf8').replace(/<\/script/gi, String.raw`<\/script`)
+  // Inside a script this one opens a comment nothing ever closes.
+  .replace(/<!--/g, String.raw`\x3c!--`)
 
 const page = `<!doctype html>
 <html lang="en">

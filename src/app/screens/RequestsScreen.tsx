@@ -33,7 +33,6 @@ import {
   customerNamed,
   likelyNames,
   matchCustomer,
-  placeWords,
   planIngest,
   withPage,
   type Landed,
@@ -41,85 +40,37 @@ import {
 } from '../../features/requests/ingest'
 import { readRfq } from '../../features/requests/rfq'
 import { quotationFromRequest } from '../../domain/requests/convert'
-import { fingerprintOf } from '../../domain/requests/fingerprint'
-import { capturePorts } from '../../features/capture/ports'
+import { blobOf } from '../../features/photos/resize'
+import { land } from '../../features/requests/files/land'
+import { useDropped } from '../../features/requests/useDropped'
+import { saveFile } from '../../share/save'
 import { duplicateVerdict } from '../../domain/requests/duplicates'
-import { shrinkPageUrl, thumbOf } from '../../features/photos/resize'
-import { onShared, sharedCount, takeOneShared } from '../../web/share-target'
+import { onShared, queueFiles, sharedCount, takeOneShared } from '../../web/share-target'
 import type { RequestPage, RequestRecord } from '../../domain/requests/types'
 import type { DocumentRecord } from '../../data/repositories'
+import { pagesOf, printOf, readAgain } from '../requestIntake'
 import { todayIso } from '../../domain/dates/calendar'
 
 /** The quotations a request can be answered by — the only documents it reads. */
 const quotationsOf = (documents: readonly DocumentRecord[]): readonly DocumentRecord[] =>
   documents.filter((document) => document.type === 'quotation')
 
-/**
- * The words on the picture, read ON THE PHONE (§N).
- *
- * A browser has no engine this app is willing to use, so it gets no words —
- * and that is not a failure to report: the record is still made, the picture
- * is still a page, and every field simply stays blank. §N's refusal is a
- * thing the app says, never a thing it works around.
- */
-async function wordsOn(dataUrl: string): Promise<Landed> {
-  const port = capturePorts().text
-  try {
-    const captured = await port.readImage({ dataUrl })
-    return {
-      dataUrl,
-      text: captured.text,
-      partial: captured.partial,
-      ...(captured.words === undefined
-        ? {}
-        : { words: placeWords(captured.text, captured.words) }),
-    }
-  } catch {
-    // Nothing readable on it — a blurred photo, a picture of a lorry. The
-    // page is kept; a person can read it with their own eyes and type what
-    // matters. Never an error that throws the picture away.
-    return { dataUrl, text: '' }
-  }
-}
-
-/** A page, ready to store: the image goes to the asset store, the row keeps its text. */
-async function pageOf(
-  landed: Landed,
-  store: (dataUrl: string) => Promise<{ id: string }>,
-  at: string,
-  fingerprint: string | undefined,
-): Promise<RequestPage> {
-  const kept = {
-    // ALL of it, exactly as read. The fields are a convenience taken from
-    // this; the search runs over this.
-    text: landed.text,
-    ...(landed.words === undefined ? {} : { words: landed.words }),
-    addedAt: at,
-    ...(fingerprint === undefined ? {} : { fingerprint }),
-  }
-  // Pasted words are a page too. Without one the text was read for its fields
-  // and then dropped, so nothing else in it could ever be searched for.
-  if (landed.dataUrl === undefined) return { id: `pg_${at}`, ...kept }
-  const asset = await store(landed.dataUrl)
-  // Made here, once, so the gallery never has to. A page that cannot be drawn
-  // small is still a page: the list falls back to the full one.
-  const thumb = await thumbOf(landed.dataUrl).catch(() => undefined)
-  return {
-    id: `pg_${asset.id}`,
-    assetId: asset.id,
-    ...(thumb === undefined ? {} : { thumb }),
-    ...kept,
-  }
-}
-
-/** The hash the duplicate check compares: the picture's bytes, or the pasted words. */
-const printOf = async (landed: Landed): Promise<string | undefined> =>
-  (await fingerprintOf(landed.dataUrl ?? encodeURIComponent(landed.text))) ?? undefined
-
 /** What the inbox is holding mid-gesture, when it has to ask something. */
 type Pending =
   | { readonly kind: 'none' }
   | { readonly kind: 'duplicate'; readonly request: RequestRecord; readonly landed: Landed; readonly fingerprint?: string | undefined; readonly reference: string; readonly customerId?: string | undefined }
+
+/** Over everything while a file is held above the page. */
+function DropHere() {
+  const { strings } = useCompany()
+  return (
+    <div className="scrim pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-8">
+      <p className="rounded-2xl border-2 border-dashed border-brand bg-surface px-8 py-10 text-lg font-semibold">
+        {strings.requests.dropHere}
+      </p>
+    </div>
+  )
+}
 
 export function RequestsScreen({ today = todayIso() }: { today?: string }) {
   const { strings, profile } = useCompany()
@@ -131,6 +82,11 @@ export function RequestsScreen({ today = todayIso() }: { today?: string }) {
   const [busy, setBusy] = useState(false)
   const [pending, setPending] = useState<Pending>({ kind: 'none' })
   const [note, setNote] = useState<string | null>(null)
+
+  const [progress, setProgress] = useState<string>()
+  const onPage = (n: number, total: number): void =>
+    setProgress(format(strings.requests.readingPage, { n: String(n), total: String(total) }))
+  const over = useDropped(queueFiles)
 
   const quotations = useMemo(() => quotationsOf(documents), [documents])
   const nameOf = useCallback(
@@ -147,7 +103,7 @@ export function RequestsScreen({ today = todayIso() }: { today?: string }) {
   ): Promise<void> => {
     const reading = readRfq(landed.text, profile)
     const now = new Date().toISOString()
-    const page = await pageOf(
+    const pages = await pagesOf(
       landed,
       (dataUrl) => actions.storeAsset('request_page', dataUrl),
       now,
@@ -157,7 +113,7 @@ export function RequestsScreen({ today = todayIso() }: { today?: string }) {
       receivedAt: today,
       changedAt: now,
       lineItems: reading.lineItems,
-      pages: [page],
+      pages,
       ...(customerId === undefined ? {} : { customerId }),
       ...(reading.buyerName === undefined ? {} : { buyerName: reading.buyerName }),
       ...(reading.buyerReference === undefined ? {} : { buyerReference: reading.buyerReference }),
@@ -208,6 +164,7 @@ export function RequestsScreen({ today = todayIso() }: { today?: string }) {
       await create(landed, fingerprint, plan.customerId)
     } finally {
       setBusy(false)
+      setProgress(undefined)
     }
   }
 
@@ -235,11 +192,15 @@ export function RequestsScreen({ today = todayIso() }: { today?: string }) {
     if (next === undefined) return
     taking.current = true
     setBusy(true)
-    void shrinkPageUrl(next)
-      // A picture that will not decode is still the picture. Keep it as it came.
-      .catch(() => next)
-      .then(wordsOn)
+    void land(next, onPage)
       .then((landed) => ingestRef.current(landed))
+      .catch((cause: unknown) =>
+        setNote(
+          format(strings.requests.fileFailed, {
+            reason: cause instanceof Error ? cause.message : String(cause),
+          }),
+        ),
+      )
       .finally(() => {
         taking.current = false
         // Asked again rather than left: `ingest` has already put `busy` down,
@@ -247,12 +208,12 @@ export function RequestsScreen({ today = todayIso() }: { today?: string }) {
         setBusy(false)
         setArrivals((count) => count + 1)
       })
-  }, [busy, pending, arrivals])
+  }, [busy, pending, arrivals, strings])
 
   /** The owner's other answer to "you may already have this". */
   const appendTo = async (request: RequestRecord, landed: Landed, fingerprint?: string) => {
     const now = new Date().toISOString()
-    const page = await pageOf(
+    const pages = await pagesOf(
       landed,
       (dataUrl) => actions.storeAsset('request_page', dataUrl),
       now,
@@ -260,7 +221,7 @@ export function RequestsScreen({ today = todayIso() }: { today?: string }) {
     )
     await actions.updateRequest(
       request.id,
-      withPage(request, page, readRfq(landed.text, profile), customers),
+      withPage(request, pages, readRfq(landed.text, profile), customers),
     )
     setPending({ kind: 'none' })
     setChoosing(false)
@@ -275,6 +236,12 @@ export function RequestsScreen({ today = todayIso() }: { today?: string }) {
           {note}
         </p>
       )}
+      {busy && !choosing && (
+        <p role="status" className="px-4 pt-4 text-sm font-medium">
+          {progress ?? strings.requests.reading}
+        </p>
+      )}
+      {over && <DropHere />}
 
       <RequestList
         requests={loading ? null : requests}
@@ -306,9 +273,15 @@ export function RequestsScreen({ today = todayIso() }: { today?: string }) {
         choosing && (
           <SourceChooser
             busy={busy}
-            onImage={(dataUrl) => {
+            progress={progress}
+            onFile={(file) => {
               setBusy(true)
-              return wordsOn(dataUrl).then(ingest)
+              return land(file, onPage)
+                .then(ingest)
+                .finally(() => {
+                  setBusy(false)
+                  setProgress(undefined)
+                })
             }}
             onText={(text) => ingest({ text })}
             onCancel={() => setChoosing(false)}
@@ -329,6 +302,23 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
   const [adding, setAdding] = useState(false)
   const [busy, setBusy] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
+  const [rereading, setRereading] = useState<string>()
+  const [progress, setProgress] = useState<string>()
+  const onPage = (n: number, total: number): void =>
+    setProgress(format(strings.requests.readingPage, { n: String(n), total: String(total) }))
+  // Dropped while looking at an enquiry: more of that enquiry, one at a time.
+  const addFileRef = useRef<(file: File) => Promise<void>>(async () => undefined)
+  const over = useDropped((files) => {
+    void files
+      .reduce((before, file) => before.then(() => addFileRef.current(file)), Promise.resolve())
+      .catch((cause: unknown) =>
+        setRefused(
+          format(strings.requests.fileFailed, {
+            reason: cause instanceof Error ? cause.message : String(cause),
+          }),
+        ),
+      )
+  })
 
   const request = requests.find((row) => row.id === id)
   const quotations = useMemo(() => quotationsOf(documents), [documents])
@@ -431,7 +421,7 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
         setRefused(format(strings.requests.sameImage, { number: verdict.request.number }))
         return
       }
-      const page = await pageOf(
+      const pages = await pagesOf(
         landed,
         (dataUrl) => actions.storeAsset('request_page', dataUrl),
         new Date().toISOString(),
@@ -439,7 +429,7 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
       )
       await actions.updateRequest(
         request.id,
-        withPage(request, page, readRfq(landed.text, profile), customers),
+        withPage(request, pages, readRfq(landed.text, profile), customers),
       )
       setAdding(false)
     } finally {
@@ -447,8 +437,46 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
     }
   }
 
+  const addFile = async (file: File): Promise<void> => {
+    setBusy(true)
+    try {
+      await addPage(await land(file, onPage))
+    } finally {
+      setBusy(false)
+      setProgress(undefined)
+    }
+  }
+  addFileRef.current = addFile
+
+  const again = async (page: RequestPage): Promise<void> => {
+    setRereading(page.id)
+    try {
+      const read = await readAgain(
+        page,
+        request.pages,
+        (assetId) => assets.find((asset) => asset.id === assetId)?.dataUrl,
+        (dataUrl) => actions.storeAsset('request_page', dataUrl),
+        onPage,
+      )
+      if (read === null) return
+      await actions.updateRequest(
+        request.id,
+        withPage(request, read.pages, readRfq(read.landed.text, profile), customers, read.instead),
+      )
+    } finally {
+      setRereading(undefined)
+      setProgress(undefined)
+    }
+  }
+
   return (
     <>
+      {over && <DropHere />}
+      {!adding && (busy || refused !== null) && (
+        <p role={busy ? 'status' : 'alert'} className="px-4 pt-4 text-sm font-medium">
+          {busy ? (progress ?? strings.requests.reading) : refused}
+        </p>
+      )}
       <RequestDetail
         request={request}
         find={find}
@@ -476,6 +504,17 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
           setRefused(null)
           setAdding(true)
         }}
+        onReadAgain={(page) => void again(page)}
+        rereading={rereading}
+        onOpenFile={(file) => {
+          const dataUrl = assets.find((asset) => asset.id === file.assetId)?.dataUrl
+          if (dataUrl === undefined) return
+          void blobOf(dataUrl)
+            .arrayBuffer()
+            .then((bytes) =>
+              saveFile({ name: file.name === '' ? request.number : file.name, mimeType: file.type, bytes: new Uint8Array(bytes) }),
+            )
+        }}
         onDelete={() => {
           void actions.removeRequest(request.id).then(() => navigate(REQUESTS))
         }}
@@ -500,11 +539,9 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
         <SourceChooser
           adding
           busy={busy}
+          progress={progress}
           refused={refused}
-          onImage={(dataUrl) => {
-            setBusy(true)
-            return wordsOn(dataUrl).then(addPage)
-          }}
+          onFile={addFile}
           onText={(text) => addPage({ text })}
           onCancel={() => setAdding(false)}
         />

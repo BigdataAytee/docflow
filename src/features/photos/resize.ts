@@ -116,20 +116,10 @@ export async function shrinkPage(file: Blob): Promise<string> {
   return shrinkAs(file, pageSize, 'image/jpeg', PAGE_QUALITY)
 }
 
-function blobOf(dataUrl: string): Blob {
+export function blobOf(dataUrl: string): Blob {
   const [head = '', payload = ''] = dataUrl.split(',', 2)
   const bytes = Uint8Array.from(atob(payload), (char) => char.charCodeAt(0))
   return new Blob([bytes], { type: /^data:([^;,]+)/.exec(head)?.[1] ?? '' })
-}
-
-/**
- * A picture that arrived as a data URL — the share sheet's — through the same
- * door as one picked from the gallery. The duplicate check compares stored
- * bytes, so the same screenshot has to come out identical whichever way it
- * came in. Decoded by hand: `fetch` on a data URL is still `fetch`.
- */
-export async function shrinkPageUrl(dataUrl: string): Promise<string> {
-  return shrinkAs(blobOf(dataUrl), pageSize, 'image/jpeg', PAGE_QUALITY)
 }
 
 /** Three to a row on a phone at 3x, with a little over for the gallery's. */

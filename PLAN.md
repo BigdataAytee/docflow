@@ -4661,3 +4661,41 @@ a long page.
 Guards: `actions.test.ts` tries every combination of facts, and
 `npm run test:buttons` counts the buttons on each document page and now
 presses three deep, because what More opens was out of its reach.
+
+---
+
+## Requests: every word found, any file taken (23 Dec 2026)
+
+**What went wrong.** The one-file demo was built with the picture reader
+switched off, and the screen turned a reading that failed into a page with no
+words and said nothing. So a search missed it and nothing looked amiss. The
+site's own tests passed throughout: they never opened the demo.
+
+* **Words are read at a size the reader can manage** (`capture/ocr.ts`). A
+  screenshot at half size lost every word it was searched for. Small pictures
+  are enlarged first, and one the reader is unsure of is read twice, at two
+  sizes; the second reading is searched too, never shown.
+* **A page says whether it was read** (`Reading.tsx`): not read (try again), no
+  words on it, wants a password, a kind that cannot be read here. The list
+  marks them and a search says how many it could not look in.
+* **PDFs, Word, Excel, PowerPoint, text, and anything else**, by the picker,
+  paste, drop or the share sheet (`requests/files`). A PDF's own words are used
+  where it has them; a scan is read as pictures. The original is always kept
+  and can be saved back out.
+* **The demo carries the readers**, about 11 MB in one file. Listening is not
+  in it.
+
+Limits: `.doc` and `.xls` (the old formats) are kept but not read. English
+only. A picture of very small lettering can still lose words.
+
+Guards, each shown to go red: `tools/browser/enquiry.test.ts` (real files on
+the finished site), `tools/browser/demo.test.ts` (the demo, from the disk and in
+a locked-down frame). The screenshot in `fixtures/` is a recreation; put a
+customer's real one in `fixtures/private/`, which git ignores, and it is held
+to the same words.
+
+## Backup (23 Dec 2026)
+
+Settings and the first screen can put a backup back, into an empty app only,
+all or nothing. Known limit: if the newest request was deleted before the
+backup was made, its number may be used again afterwards.

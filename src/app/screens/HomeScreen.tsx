@@ -84,7 +84,14 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
    * because somebody else had finished reading it.
    */
   const [checklistHidden, setChecklistHidden] = useState(
-    () => globalThis.localStorage?.getItem('docflow.checklistHidden') === '1',
+    () => {
+      // Where storage is refused this throws, and took the whole app with it.
+      try {
+        return globalThis.localStorage?.getItem('docflow.checklistHidden') === '1'
+      } catch {
+        return false
+      }
+    },
   )
   /** §N's line, shown only once a capture control has actually been pressed. */
   /*

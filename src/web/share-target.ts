@@ -1,5 +1,5 @@
 /**
- * SCREENSHOTS SHARED INTO DOCFLOW.
+ * SCREENSHOTS AND FILES SHARED INTO DOCFLOW.
  *
  * Open the customer's email, screenshot it, Share, DocFlow. Once the app is on
  * the home screen the browser lists it in the share sheet (`share_target` in
@@ -16,28 +16,24 @@
 /** Written by the service worker, read here. */
 export const SHARED_CACHE = 'docflow-shared'
 
-const dataUrlOf = (blob: Blob): Promise<string> =>
-  new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(reader.error ?? new Error('unreadable'))
-    reader.readAsDataURL(blob)
-  })
-
-async function takeShared(): Promise<string[]> {
+async function takeShared(): Promise<File[]> {
   if (!('caches' in globalThis) || !(await caches.has(SHARED_CACHE))) return []
   const cache = await caches.open(SHARED_CACHE)
-  const images: string[] = []
+  const files: File[] = []
   for (const request of await cache.keys()) {
     const held = await cache.match(request)
-    if (held !== undefined) images.push(await dataUrlOf(await held.blob()))
+    if (held !== undefined) {
+      const blob = await held.blob()
+      const name = decodeURIComponent(held.headers.get('x-name') ?? '')
+      files.push(new File([blob], name, { type: held.headers.get('content-type') ?? blob.type }))
+    }
     await cache.delete(request)
   }
-  return images
+  return files
 }
 
 /** Waiting here between the plugin answering and the inbox mounting. */
-let queued: string[] = []
+let queued: readonly File[] = []
 
 /*
  * Who to tell when something lands.
@@ -69,21 +65,19 @@ export function onShared(listener: () => void): () => void {
  */
 export async function pollShared(): Promise<number> {
   try {
-    const images = (await takeShared()).filter((image) => image.startsWith('data:image/'))
-    if (images.length === 0) return 0
-    queued = [...queued, ...images]
-    announce()
-    return images.length
+    const files = await takeShared()
+    if (files.length > 0) queueFiles(files)
+    return files.length
   } catch {
     return 0
   }
 }
 
-/** How many pictures are waiting to become requests. */
+/** How many are waiting to become requests. */
 export const sharedCount = (): number => queued.length
 
 /**
- * ONE picture, handed over once.
+ * ONE of them, handed over once.
  *
  * One at a time because each may ask something, and because the duplicate
  * check on the second has to see the record the first one made. The inbox
@@ -91,15 +85,15 @@ export const sharedCount = (): number => queued.length
  * told straight away, and two copies of a screenshot shared together were
  * both read before either was saved.
  */
-export function takeOneShared(): string | undefined {
+export function takeOneShared(): File | undefined {
   const [first, ...rest] = queued
   if (first === undefined) return undefined
   queued = rest
   return first
 }
 
-/** For tests and for the share route itself: pretend a share arrived. */
-export function queueShared(dataUrl: string): void {
-  queued = [...queued, dataUrl]
+/** Dropped on the page or pasted into it: the same line, taken one at a time. */
+export function queueFiles(files: readonly File[]): void {
+  queued = [...queued, ...files]
   announce()
 }

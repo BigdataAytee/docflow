@@ -56,6 +56,24 @@ export interface RequestLine {
  * text is preserved"). It is what the search index is built over, and it is
  * data, never instructions.
  */
+/**
+ * Why a page has no words, when it has none.
+ *
+ * - `failed`: the reader did not run, or stopped. Trying again may work.
+ * - `blank`: it ran, and there was nothing written there.
+ * - `unreadable`: a kind of file nothing here can take words from.
+ * - `locked`: it wants a password.
+ */
+export type PageReading = 'failed' | 'blank' | 'unreadable' | 'locked'
+
+/** The file a page came from, when that was not simply a picture. */
+export interface PageFile {
+  readonly name: string
+  readonly type: string
+  /** The file itself, in the asset store. Every page of one PDF names the same. */
+  readonly assetId?: string
+}
+
 export interface RequestPage {
   readonly id: string
   /** The image itself, in the asset store. Absent when words were pasted instead. */
@@ -70,6 +88,11 @@ export interface RequestPage {
    */
   readonly thumb?: string
   readonly text: string
+  /** A second reading of a page the first was unsure of. Searched, never shown whole. */
+  readonly also?: string
+  /** Absent on a page that was read. Ask `readingOf`, which knows older pages. */
+  readonly reading?: PageReading
+  readonly file?: PageFile
   /** Where each word is on the picture, so a search can point at it. */
   readonly words?: readonly PageWord[]
   readonly addedAt: string
@@ -127,6 +150,20 @@ export type RequestPatch = Omit<Partial<RequestRecord>, 'customerId'> & {
  * request is waiting again, because it is — the customer still has no answer.
  */
 export type RequestStatus = 'not_quoted' | 'quoted'
+
+/**
+ * Whether this page was read.
+ *
+ * A page kept before this was written down, holding no words, was never read
+ * as far as anybody can tell: that silence is what hid a reader that was off.
+ */
+export function readingOf(page: RequestPage): PageReading | 'read' {
+  return page.reading ?? (page.text.trim() === '' ? 'failed' : 'read')
+}
+
+/** Everything in the asset store that goes when this page does. */
+export const assetsOf = (page: RequestPage): readonly string[] =>
+  [page.assetId, page.file?.assetId].filter((id): id is string => id !== undefined)
 
 /** The fields a page can be built from before it has an id. */
 export type NewRequestPage = Omit<RequestPage, 'id'>

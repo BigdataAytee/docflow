@@ -8,6 +8,17 @@
 export const READ_VERSION = '7.0.0'
 export const READ_PATH = `/read/${READ_VERSION}/`
 
+/** What opens a PDF. */
+export const PDF_VERSION = '6.5.438'
+export const PDF_PATH = `/pdf/${PDF_VERSION}/`
+/** Needed for any PDF, so kept ahead. Fonts and alphabets come when one asks. */
+export const PDF_FILES: readonly string[] = [
+  'pdf.worker.min.mjs',
+  'wasm/jbig2.wasm',
+  'wasm/openjpeg.wasm',
+  'wasm/qcms_bg.wasm',
+]
+
 
 /**
  * The listening engine: Whisper, the smallest English one, and what runs it.
@@ -39,4 +50,4 @@ export const HEAR_BYTES = Object.values(HEAR_FILES).reduce((sum, size) => sum + 
 /** Where `tools/offline/sw.js` keeps engines, and the page may keep them too. */
 export const ENGINE_CACHE = 'docflow-engines'
 
-export const ENGINE_PATHS: readonly string[] = [READ_PATH, HEAR_PATH]
+export const ENGINE_PATHS: readonly string[] = [READ_PATH, PDF_PATH, HEAR_PATH]

@@ -23,7 +23,8 @@ import { createMemoryRepositories, type MemoryState } from '../../data/repositor
 import type { MutationContext } from '../../data/repositories'
 import type { RequestRecord } from '../../domain/requests/types'
 import { fingerprintOf } from '../../domain/requests/fingerprint'
-import { queueShared } from '../../web/share-target'
+import { queueFiles } from '../../web/share-target'
+import { blobOf } from '../photos/resize'
 
 /*
  * THE PHONE'S TWO HALVES, STOOD IN FOR.
@@ -55,9 +56,15 @@ const readImage = vi.hoisted(() => vi.fn(async () => ({ text: '', partial: false
 
 vi.mock('../photos/resize', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../photos/resize')>()),
-  shrinkPage: shrink,
-  // The share sheet's door: jsdom has no canvas, so the bytes pass through.
-  shrinkPageUrl: async (dataUrl: string) => dataUrl,
+  // jsdom has no canvas, so what was shared passes through as it came.
+  shrinkPage: (file: File) =>
+    file.name === 'shared.png'
+      ? new Promise((done) => {
+          const reader = new FileReader()
+          reader.onload = () => done(reader.result)
+          reader.readAsDataURL(file)
+        })
+      : shrink(),
   thumbOf: thumb,
 }))
 
@@ -75,6 +82,10 @@ vi.mock('../capture/ports', () => ({
     },
   }),
 }))
+
+/** What the phone's share sheet does. */
+const queueShared = (dataUrl: string): void =>
+  queueFiles([new File([blobOf(dataUrl)], 'shared.png', { type: 'image/png' })])
 
 /** Every mutation carries an idempotency key — the repositories require one. */
 const ctx = (what: string): MutationContext => ({ idempotencyKey: `test.${what}` })
@@ -545,7 +556,7 @@ describe('Guard — the picker is a sheet under the thumb, not a panel in the ai
     const sheet = await screen.findByRole('dialog', { name: 'New request' })
 
     // A tap that lands on the sheet is a choice, not a dismissal.
-    await user.click(within(sheet).getByText('Pick the screenshot. Everything else is read off it.'))
+    await user.click(within(sheet).getByText('Pick a screenshot, a PDF or any file. Everything else is read off it.'))
     expect(screen.queryByRole('dialog', { name: 'New request' })).not.toBeNull()
 
     await user.keyboard('{Escape}')

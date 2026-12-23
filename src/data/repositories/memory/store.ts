@@ -51,6 +51,7 @@ import {
 import { assertTransition, isDraft, isEvidenceSealed } from '../../../domain/documents/lifecycle'
 import { reversalOf } from '../../../domain/payments/ledger'
 import { mintRequestNumber } from '../../../domain/requests/numbering'
+import { assetsOf } from '../../../domain/requests/types'
 
 let counter = 0
 const nextId = (prefix: string): string => `${prefix}_${(++counter).toString(36)}`
@@ -644,7 +645,7 @@ export function createMemoryRepositories(state: MemoryState = emptyState()): Rep
         const existing = index === -1 ? undefined : state.requests[index]
         if (existing === undefined) return null
         // The images go with it. Both or neither — see `RequestRepository`.
-        const ids = new Set(existing.pages.map((page) => page.assetId))
+        const ids = new Set<string | undefined>(existing.pages.flatMap(assetsOf))
         state.assets = state.assets.filter((asset) => !ids.has(asset.id))
         state.requests.splice(index, 1)
         return null

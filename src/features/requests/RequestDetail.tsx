@@ -26,9 +26,10 @@ import { format } from '../../domain/locale/data/strings'
 import { StatusBadge } from '../../ui'
 import { liveQuotationFor, quotedAt, statusOf, urgencyOf } from '../../domain/requests/status'
 import type { LinkedQuotation } from '../../domain/requests/status'
-import type { RequestLine, RequestPatch, RequestRecord } from '../../domain/requests/types'
+import type { PageFile, RequestLine, RequestPage, RequestPatch, RequestRecord } from '../../domain/requests/types'
 import { Field } from './Field'
 import { matchRequest } from './match'
+import { ReadingNote } from './Reading'
 import { PageViewer } from './PageViewer'
 import { fullPage, type ImageOf } from './preview'
 import { Thumb } from './Thumb'
@@ -51,6 +52,12 @@ export interface RequestDetailProps {
   readonly onCreateQuotation: () => void
   readonly onOpenQuotation: (quotationId: string) => void
   readonly onAddPage: () => void
+  /** Another try at a page nobody managed to read. */
+  readonly onReadAgain: (page: RequestPage) => void
+  /** The page being read this moment. */
+  readonly rereading?: string | undefined
+  /** Hands over the file a page came from. */
+  readonly onOpenFile: (file: PageFile) => void
   readonly onDelete: () => void
 }
 
@@ -67,6 +74,9 @@ export function RequestDetail({
   onCreateQuotation,
   onOpenQuotation,
   onAddPage,
+  onReadAgain,
+  rereading,
+  onOpenFile,
   onDelete,
 }: RequestDetailProps) {
   const { showDate, strings, profile } = useCompany()
@@ -75,7 +85,14 @@ export function RequestDetail({
 
   /* A page whose picture is gone still says so: a row that quietly vanished is
      how a lost screenshot goes unnoticed for a month. */
-  const pages = request.pages.map((page) => fullPage(page, imageOf, strings.requests.pageMissing))
+  const pages = request.pages.map((page) => 
+    fullPage(page, imageOf, strings.requests.pageMissing, strings.requests.fileUnnamed),
+  )
+
+  /** Each original once, however many pages came out of it. */
+  const files = [
+    ...new Map(request.pages.flatMap(({ file }) => (file?.assetId === undefined ? [] : [[file.assetId, file]]))).values(),
+  ]
 
   const hit = find === '' ? null : matchRequest(request, find, customerName)
 
@@ -169,9 +186,26 @@ export function RequestDetail({
             >
               <Thumb preview={page} className={pages.length === 1 ? 'h-72 w-full' : 'h-60 w-full'} />
             </button>
+            {page.page !== undefined && (
+              <ReadingNote
+                page={page.page}
+                busy={rereading === page.page.id}
+                onRetry={() => page.page !== undefined && onReadAgain(page.page)}
+              />
+            )}
           </li>
         ))}
       </ul>
+      {files.map((file) => (
+        <button
+          key={file.assetId}
+          type="button"
+          onClick={() => onOpenFile(file)}
+          className="raised tap-scale me-2 mt-2 min-h-tap max-w-full rounded-full bg-surface px-4 text-sm font-semibold [overflow-wrap:anywhere]"
+        >
+          {format(strings.requests.fileSave, { name: file.name === '' ? strings.requests.fileUnnamed : file.name })}
+        </button>
+      ))}
       <button
         type="button"
         onClick={onAddPage}

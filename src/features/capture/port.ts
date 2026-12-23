@@ -91,6 +91,8 @@ export interface Captured {
    * partial result is returned rather than thrown away.
    */
   readonly partial: boolean
+  /** A second look at a doubtful picture, when everything was asked for. */
+  readonly also?: string
   /** Where each word sits on the picture, from a reader that says. */
   readonly words?: readonly SeenWord[]
 }
@@ -147,7 +149,13 @@ export interface TextRecognitionPort {
    * opens a camera from somebody's own tap, and both callers keep the picture
    * anyway, to be checked against what was read.
    */
-  readImage(options: { readonly dataUrl: string }): Promise<Captured>
+  readImage(options: {
+    readonly dataUrl: string
+    /** The same picture as it arrived, when that is larger than what is kept. */
+    readonly from?: Blob
+    /** Every word it thinks it saw, however unsure: for searching, not for filling in. */
+    readonly everything?: boolean
+  }): Promise<Captured>
 }
 
 export interface CapturePorts {

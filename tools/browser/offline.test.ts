@@ -38,8 +38,9 @@ describe.skipIf(!ENABLED)('with no connection', () => {
     await page.evaluate('navigator.serviceWorker.ready.then(() => true)')
     const kept = () =>
       page.evaluate("caches.open('docflow-engines').then((c) => c.keys()).then((k) => k.length)")
-    for (let second = 0; second < 40 && (await kept()) !== 3; second += 1) await page.waitForTimeout(1000)
-    expect(await kept(), 'the reader was never fetched ahead').toBe(3)
+    for (let second = 0; second < 40 && (await kept()) !== 7; second += 1) await page.waitForTimeout(1000)
+    // Three to read a picture, four to open a PDF.
+    expect(await kept(), 'the readers were never fetched ahead').toBe(7)
     expect(complaints).toEqual([])
     await context.close()
     await site.stop()

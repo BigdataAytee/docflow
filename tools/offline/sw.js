@@ -52,7 +52,7 @@ self.addEventListener('activate', (event) => {
   )
 })
 
-/** Pictures from the phone's share sheet, left where the app looks for them. */
+/** Pictures and files from the phone's share sheet, left where the app looks for them. */
 const takeShare = async (request) => {
   const form = await request.formData()
   const cache = await caches.open(SHARED)
@@ -60,7 +60,9 @@ const takeShare = async (request) => {
   for (const file of form.getAll('pictures')) {
     if (typeof file === 'string') continue
     const name = `/shared/${Date.now()}-${count++}`
-    await cache.put(name, new Response(file, { headers: { 'content-type': file.type } }))
+    await cache.put(name, new Response(file, {
+      headers: { 'content-type': file.type, 'x-name': encodeURIComponent(file.name) },
+    }))
   }
   return Response.redirect('/requests', 303)
 }

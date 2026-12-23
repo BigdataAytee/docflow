@@ -270,7 +270,18 @@ export function PageViewer({ pages, start = 0, find = '', title, onClose, onDeta
               aria-label={format(strings.requests.pageAlt, { n: String(index + 1) })}
               className="mx-3 h-full overflow-y-auto whitespace-pre-wrap rounded-2xl bg-surface p-4 text-sm [overflow-wrap:anywhere]"
             >
-              <MarkedText text={page.text} ranges={page.page?.text === page.text ? lit : []} />
+              {/* A file's own name goes above its words, which moves them down. */}
+              <MarkedText
+                text={page.text}
+                ranges={
+                  page.page === undefined || !page.text.endsWith(page.page.text)
+                    ? []
+                    : lit.map(({ start, end }) => {
+                        const down = page.text.length - (page.page?.text.length ?? 0)
+                        return { start: start + down, end: end + down }
+                      })
+                }
+              />
             </div>
           )}
         </div>

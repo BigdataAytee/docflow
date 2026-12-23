@@ -2,13 +2,13 @@
  * Keeping the app on this device (Rule 2): `tools/offline/sw.js` does it, this
  * starts it.
  *
- * THE READER IS FETCHED AHEAD, once, a while after the app has opened. Scanning
+ * THE READERS ARE FETCHED AHEAD, once, a while after the app has opened. Scanning
  * for the first time at a gate with no signal is exactly when it is needed. Not
  * on a connection somebody has asked to be careful with: then it comes the
  * first time they scan.
  */
 
-import { READ_PATH } from './engine-paths'
+import { PDF_FILES, PDF_PATH, READ_PATH } from './engine-paths'
 
 const QUIET_MS = 10_000
 
@@ -23,6 +23,7 @@ async function keepReader(): Promise<void> {
   const { connection } = navigator as { connection?: { saveData?: boolean } }
   if (connection?.saveData === true) return
   for (const file of await readerFiles()) await fetch(`${READ_PATH}${file}`)
+  for (const file of PDF_FILES) await fetch(`${PDF_PATH}${file}`)
 }
 
 export async function keepOffline(): Promise<void> {

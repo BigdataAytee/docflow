@@ -23,6 +23,7 @@
 
 import { RepositoryError } from '../repositories/types'
 import type { MutationContext, RequestRecord, RequestRepository } from '../repositories/types'
+import { assetsOf } from '../../domain/requests/types'
 import { mintRequestNumber } from '../../domain/requests/numbering'
 import type { SqlDriver, SqlTransaction } from './driver'
 import { type MutationDeps, mutate, readBackBy } from './mutation'
@@ -149,12 +150,8 @@ export function createRequestRepository(
             // Already gone is already done. A delete is the one operation
             // whose goal can be satisfied before it runs.
             if (row === null) return { id }
-            for (const page of toRequest(row).pages) {
-              if (page.assetId === undefined) continue
-              await tx.run('delete from assets where id = ? and kind = ?', [
-                page.assetId,
-                'request_page',
-              ])
+            for (const asset of new Set(toRequest(row).pages.flatMap(assetsOf))) {
+              await tx.run('delete from assets where id = ? and kind = ?', [asset, 'request_page'])
             }
             await tx.run('delete from requests where id = ?', [id])
             return { id }

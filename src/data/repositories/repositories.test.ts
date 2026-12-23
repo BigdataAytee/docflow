@@ -828,6 +828,23 @@ describe('Requests are numbered, scoped and deleted whole', () => {
     expect(await repos.assets.get(image.id)).toBeNull()
   })
 
+  it('takes the file it came from with it, and nobody else’s', async () => {
+    const store = (key: string, kind: 'request_page' | 'signature') =>
+      repos.assets.store({ companyId: ACME, kind, dataUrl: 'data:application/pdf;base64,JVBERg==', createdAt: 'x' }, ctx(key))
+    const file = await store('file', 'request_page')
+    const mine = await store('mine', 'signature')
+    const page = (id: string) => ({
+      id,
+      text: 'words',
+      addedAt: '2026-12-20',
+      file: { name: 'rfq.pdf', type: 'application/pdf', assetId: file.id },
+    })
+    const made = await repos.requests.create({ ...enquiry(), pages: [page('a'), page('b')] }, ctx('req-1'))
+    expect((await repos.requests.get(ACME, made.id))?.pages[1]?.file?.name).toBe('rfq.pdf')
+    await repos.requests.remove(made.id, ctx('gone'))
+    expect((await repos.assets.list(ACME)).map((asset) => asset.id)).toEqual([mine.id])
+  })
+
   it('treats deleting a request that is already gone as done', async () => {
     const created = await repos.requests.create(enquiry(), ctx('req-1'))
     await repos.requests.remove(created.id, ctx('gone-1'))

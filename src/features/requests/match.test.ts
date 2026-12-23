@@ -123,3 +123,38 @@ it('answers a keystroke at once over 300 requests of 5 full pages', () => {
   console.info(`search over 1,500 pages: ${took.toFixed(1)} ms`)
   expect(took).toBeLessThan(400)
 })
+
+describe('Short codes, and a page read twice', () => {
+  const page = (text: string, also?: string): RequestRecord['pages'][number] => ({
+    id: 'pg',
+    text,
+    addedAt: '2026-12-20',
+    ...(also === undefined ? {} : { also }),
+  })
+  const request = (...pages: RequestRecord['pages']): RequestRecord => ({
+    id: 'r',
+    companyId: 'c',
+    number: 'REQ-0001',
+    receivedAt: '2026-12-20',
+    changedAt: '2026-12-20',
+    lineItems: [],
+    pages,
+  })
+
+  it('finds 48V where the page has 48 V, and does not find words across a gap', () => {
+    const charger = request(page('POWER SUPPLY 48 V, 350 A'))
+    expect(matchRequest(charger, '48V')?.page).toBe(0)
+    expect(matchRequest(charger, 'v35')).not.toBeNull()
+    expect(matchRequest(request(page('car tyre')), 'rty')).toBeNull()
+  })
+
+  it('finds a file by its name when nothing in it could be read', () => {
+    const drawing = request({ ...page(''), file: { name: 'pump-drawing.dwg', type: '' }, reading: 'unreadable' })
+    expect(matchRequest(drawing, 'pump drawing')).not.toBeNull()
+  })
+
+  it('finds on its page what only the second reading saw', () => {
+    const hit = matchRequest(request(page('first'), page('BATTAERY', 'CHARGER,BATTERY')), 'battery')
+    expect(hit).toMatchObject({ page: 1, excerpt: { match: 'BATTERY' } })
+  })
+})

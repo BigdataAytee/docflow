@@ -6,13 +6,13 @@
  * are copied from the pinned packages instead, so the app can keep them for
  * offline use and the policy can go on allowing scripts from nowhere else.
  */
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 
 import type { Plugin } from 'vite'
 
-import { HEAR_PATH, READ_PATH, READ_VERSION } from '../src/web/engine-paths'
+import { HEAR_PATH, PDF_FILES, PDF_PATH, PDF_VERSION, READ_PATH, READ_VERSION } from '../src/web/engine-paths'
 import { hearingFiles } from './hearing'
 
 const require = createRequire(import.meta.url)
@@ -34,10 +34,29 @@ export function engineFiles(): Readonly<Record<string, string>> {
   }
 }
 
+/** What opens a PDF: its worker, and the alphabets and fonts some files ask for. */
+export function pdfFiles(): Readonly<Record<string, string>> {
+  const from = packageDir('pdfjs-dist')
+  const installed = (require('pdfjs-dist/package.json') as { version: string }).version
+  if (installed !== PDF_VERSION) {
+    throw new Error(`src/web/engine-paths.ts says ${PDF_VERSION}; pdfjs-dist is ${installed}`)
+  }
+  const at = PDF_PATH.slice(1)
+  const all = ['cmaps', 'standard_fonts'].flatMap((dir) =>
+    readdirSync(join(from, dir)).map((name) => `${dir}/${name}`),
+  )
+  return Object.fromEntries(
+    [...PDF_FILES, ...all].map((name) => [
+      `${at}${name}`,
+      join(from, name.startsWith('pdf.') ? `legacy/build/${name}` : name),
+    ]),
+  )
+}
+
 export const engines = (): Plugin => ({
   name: 'docflow-engines',
   configureServer(server) {
-    const files = engineFiles()
+    const files = { ...engineFiles(), ...pdfFiles() }
     let hearing: ReturnType<typeof hearingFiles> | undefined
     server.middlewares.use((request, response, next) => {
       const path = (request.url ?? '').split('?')[0] ?? ''
@@ -52,12 +71,12 @@ export const engines = (): Plugin => ({
       }
       const file = files[path.replace(/^\//, '')]
       if (file === undefined) return next()
-      if (file.endsWith('.js')) response.setHeader('content-type', 'text/javascript')
+      if (/\.m?js$/.test(file)) response.setHeader('content-type', 'text/javascript')
       response.end(readFileSync(file))
     })
   },
   generateBundle() {
-    for (const [fileName, file] of Object.entries(engineFiles())) {
+    for (const [fileName, file] of Object.entries({ ...engineFiles(), ...pdfFiles() })) {
       this.emitFile({ type: 'asset', fileName, source: readFileSync(file) })
     }
     for (const [fileName, source] of Object.entries(hearingFiles())) {

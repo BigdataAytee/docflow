@@ -17,6 +17,12 @@
     "action": "/share",
     "method": "POST",
     "enctype": "multipart/form-data",
-    "params": { "files": [{ "name": "pictures", "accept": ["image/*"] }] }
+    "params": { "files": [{ "name": "pictures", "accept": [
+      "image/*", "application/pdf", ".pdf", "text/*", ".txt", ".csv", ".eml",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".docx",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ".xlsx",
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation", ".pptx",
+      "application/msword", ".doc", "application/vnd.ms-excel", ".xls"
+    ] }] }
   }
 }

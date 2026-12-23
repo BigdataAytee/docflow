@@ -27,18 +27,32 @@ import { type Plugin, defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { resolve } from 'node:path'
 
-/** One file has no engines beside it, so what needs them is not shown. */
-const noEngines: Plugin = {
-  name: 'docflow-demo-no-engines',
+/**
+ * The readers are packed inside, because one file has nothing beside it.
+ *
+ * They used to be switched off here, in silence: a screenshot added to the
+ * demo was kept, never read, and never found. `tools/browser/demo.test.ts`
+ * now adds one and searches for it. Listening is forty megabytes more, so
+ * that alone is left out, and its button with it.
+ */
+const packed: Plugin = {
+  name: 'docflow-demo-engines',
   enforce: 'pre',
+  resolveId(source, importer) {
+    return source.endsWith('/web/engines') && importer !== undefined
+      ? resolve(process.cwd(), 'src/web/engines.demo.ts')
+      : undefined
+  },
   transform: (_code, id) =>
     id.endsWith('/features/capture/ports.ts')
-      ? `import { unavailablePorts } from './port'\nexport const capturePorts = () => unavailablePorts('no_engine')`
+      ? `import { unavailablePorts } from './port'
+import { browserReader } from './ocr'
+export const capturePorts = () => ({ speech: unavailablePorts('no_engine').speech, text: browserReader })`
       : undefined,
 }
 
 export default defineConfig({
-  plugins: [react(), noEngines],
+  plugins: [react(), packed],
   build: {
     outDir: 'dist-demo',
     emptyOutDir: true,

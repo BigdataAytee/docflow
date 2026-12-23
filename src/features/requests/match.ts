@@ -76,6 +76,15 @@ export function foldedPage(page: RequestPage): Folded {
   return made
 }
 
+const keptAlso = new WeakMap<RequestPage, Folded>()
+function foldedAlso(page: RequestPage): Folded {
+  const held = keptAlso.get(page)
+  if (held !== undefined) return held
+  const made = fold(page.also ?? '')
+  keptAlso.set(page, made)
+  return made
+}
+
 export interface Query {
   readonly phrase: string
   /** What to look for with every space gone, likeliest first. */
@@ -104,7 +113,9 @@ export function queryOf(typed: string): Query | null {
      * themselves. For one ordinary word it would find `arty` in `car tyre`.
      */
     tight:
-      tight.length >= 4 && (/\d/.test(tight) || phrase.includes(' '))
+      (tight.length >= 4 && (/\d/.test(tight) || phrase.includes(' '))) ||
+      // `48V` where the page has `48 V`: a size or a rating, short as it is.
+      (tight.length === 3 && /\d/.test(tight) && /\p{L}/u.test(tight))
         ? [tight, ...numberForms(typed, tight)]
         : [],
     words: phrase.split(' '),
@@ -189,6 +200,8 @@ export function detailsOf(request: RequestRecord, customerName: string | undefin
     request.deliveryLocation,
     request.deadlineAt,
     request.receivedAt,
+    // A file is asked for by its name, all the more when nothing in it could be read.
+    ...new Set(request.pages.map((page) => page.file?.name)),
     ...request.lineItems.flatMap((line) => [line.itemNumber, line.description, line.unit]),
   ].filter((value): value is string => value !== undefined && value !== '')
 }
@@ -214,6 +227,12 @@ export function matchRequest(
     const range = phraseRanges(foldedPage(page), query)[0]
     if (range !== undefined) return { page: index, excerpt: excerptOf(page.text, range) }
   }
+  // The second look at a doubtful page: found there is found on that page.
+  for (const [index, page] of request.pages.entries()) {
+    if (page.also === undefined) continue
+    const range = phraseRanges(foldedAlso(page), query)[0]
+    if (range !== undefined) return { page: index, excerpt: excerptOf(page.also, range) }
+  }
   const details = detailsOf(request, customerName).map((text) => ({ text, folded: fold(text) }))
   for (const { text, folded } of details) {
     const range = phraseRanges(folded, query)[0]
@@ -222,7 +241,7 @@ export function matchRequest(
 
   if (query.words.length < 2) return null
   const holds = (text: Folded, word: string): boolean => text.flat.includes(word)
-  const everywhere = [...request.pages.map(foldedPage), ...details.map((detail) => detail.folded)]
+  const everywhere = [...request.pages.map(foldedPage), ...request.pages.map(foldedAlso), ...details.map((detail) => detail.folded)]
   if (!query.words.every((word) => everywhere.some((text) => holds(text, word)))) return null
 
   let best = -1

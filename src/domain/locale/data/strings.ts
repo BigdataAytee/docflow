@@ -660,6 +660,24 @@ export interface UiStrings {
     readonly viewTiles: string
     readonly onPage: string
     readonly foundOn: string
+    readonly addFromFile: string
+    readonly dropHere: string
+    /** While a file of several pages is being read. */
+    readonly readingPage: string
+    /** Whether a page was read: the few words on a row, then the sentence. */
+    readonly notRead: string
+    readonly notReadBody: string
+    readonly noWords: string
+    readonly noWordsBody: string
+    readonly fileLockedShort: string
+    readonly fileLocked: string
+    readonly fileUnreadableShort: string
+    readonly fileUnreadable: string
+    readonly readAgain: string
+    readonly searchMissed: string
+    readonly fileUnnamed: string
+    readonly fileSave: string
+    readonly fileFailed: string
   }
   readonly home: {
     readonly outstanding: string
@@ -1878,10 +1896,10 @@ const EN: UiStrings = {
     pageAlt: 'Page {n} of this enquiry',
     pageMissing: 'This page is missing its picture.',
     pageClose: 'Close this page',
-    readOff: 'Read off the screenshot. Change anything that is wrong.',
+    readOff: 'Read off the pages. Change anything that is wrong.',
     /* Adding one. */
     addTitle: 'New request',
-    addHint: 'Pick the screenshot. Everything else is read off it.',
+    addHint: 'Pick a screenshot, a PDF or any file. Everything else is read off it.',
     clipboardEmpty: 'Nothing on the clipboard to add.',
     duplicateTitle: 'You may already have this',
     whoTitle: 'Who is this from?',
@@ -1891,7 +1909,7 @@ const EN: UiStrings = {
     addPasted: 'Paste',
     reading: 'Reading the page…',
     /* The duplicate checks. */
-    sameImage: 'That screenshot is already on {number}.',
+    sameImage: 'That is already on {number}.',
     sameReference: '{number} already has reference {reference}.',
     addToThat: 'Add to {number}',
     keepSeparate: 'Keep as separate',
@@ -1917,6 +1935,22 @@ const EN: UiStrings = {
     /* Why a search found it. */
     onPage: 'Page {n}:',
     foundOn: 'Found on page {n}',
+    addFromFile: 'Add a PDF or file',
+    dropHere: 'Let go to add it',
+    readingPage: 'Reading page {n} of {total}…',
+    notRead: 'Words not read',
+    notReadBody: 'The words on this could not be read, so a search will not find them.',
+    noWords: 'No words found',
+    noWordsBody: 'No words were found on this page.',
+    fileLockedShort: 'Needs a password',
+    fileLocked: 'This file is kept, but it wants a password, so a search will not find what is in it.',
+    fileUnreadableShort: 'File kept, not read',
+    fileUnreadable: 'This file is kept, but this kind cannot be read here, so a search will not find what is in it.',
+    readAgain: 'Try reading it again',
+    searchMissed: 'Not searched, because their words were never read: {count}. They are marked in the list.',
+    fileUnnamed: 'File',
+    fileSave: 'Save {name}',
+    fileFailed: 'That could not be added. {reason}',
   },
   home: {
     outstanding: 'Outstanding',

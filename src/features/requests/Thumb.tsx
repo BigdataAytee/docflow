@@ -27,7 +27,7 @@ export function Thumb({
           alt=""
           loading="lazy"
           decoding="async"
-          className="h-full w-full object-cover object-top"
+          className="h-full w-full object-cover object-left-top"
         />
       ) : (
         <span className="block h-full whitespace-pre-wrap p-2 text-[11px] leading-snug [overflow-wrap:anywhere]">

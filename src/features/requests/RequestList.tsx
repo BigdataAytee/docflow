@@ -34,6 +34,7 @@ import { matchRequest, type Hit } from './match'
 import { PageViewer } from './PageViewer'
 import { fullPage, previewOf, type ImageOf } from './preview'
 import { Thumb } from './Thumb'
+import { UnreadBadge, unreadOf } from './Reading'
 import { Why } from './Why'
 import { keepRequestView, readRequestView, type RequestView } from './viewMode'
 
@@ -93,6 +94,8 @@ export function RequestList({
       )
   }, [requests, quotations, filter, query, nameOf])
 
+  const missed = (requests ?? []).filter((request) => (unreadOf(request) ?? 'blank') !== 'blank').length
+
   const filters: readonly { id: RequestFilter; label: string }[] = [
     { id: 'all', label: strings.requests.filterAll },
     { id: 'not_quoted', label: strings.requests.filterNotQuoted },
@@ -115,7 +118,7 @@ export function RequestList({
       className="tap-scale block shrink-0 rounded-lg"
     >
       <Thumb
-        preview={previewOf(request, imageOf, strings.requests.pageMissing)}
+        preview={previewOf(request, imageOf, strings.requests.pageMissing, strings.requests.fileUnnamed)}
         count={request.pages.length}
         className={frame}
       />
@@ -213,6 +216,13 @@ export function RequestList({
         </div>
       </div>
 
+      {/* A search cannot find what nobody read, so it does not pretend to have looked. */}
+      {query.trim() !== '' && missed > 0 && (
+        <p role="status" className="mt-3 text-xs text-status-warn">
+          {format(strings.requests.searchMissed, { count: String(missed) })}
+        </p>
+      )}
+
       <div className="mt-4">
         {visible === null && <SkeletonList rows={3} label={strings.common.loading} />}
 
@@ -235,6 +245,7 @@ export function RequestList({
                   'aspect-[3/4] w-full',
                 )}
                 {hit !== null && <Why hit={hit} />}
+                <UnreadBadge request={request} />
               </li>
             ))}
           </ul>
@@ -280,6 +291,7 @@ export function RequestList({
                         tone={quoted ? 'good' : 'info'}
                         label={quoted ? strings.requests.quoted : strings.requests.notQuoted}
                       />
+                      <UnreadBadge request={request} />
                       {urgency !== 'none' && (
                         <StatusBadge
                           status={urgency === 'passed' ? 'overdue' : 'due_soon'}
@@ -303,7 +315,7 @@ export function RequestList({
       {viewing !== null && (
         <PageViewer
           pages={viewing.request.pages.map((page) =>
-            fullPage(page, imageOf, strings.requests.pageMissing),
+            fullPage(page, imageOf, strings.requests.pageMissing, strings.requests.fileUnnamed),
           )}
           title={viewing.request.number}
           start={viewing.hit?.page ?? 0}

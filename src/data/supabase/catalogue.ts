@@ -51,6 +51,7 @@ import {
   fromRequest,
 } from './rows'
 import { insertOnce, orThrow } from './mutate'
+import { assetsOf, type RequestPage } from '../../domain/requests/types'
 import { mintRequestNumber } from '../../domain/requests/numbering'
 
 /** One company's rows from one table, mapped, or a named failure. */
@@ -413,9 +414,7 @@ export function createRequestRepository(db: SupabaseClient): RequestRepository {
       if (found.data === null) return
       const pages = (found.data as Row)['pages']
       const assetIds = Array.isArray(pages)
-        ? (pages as { assetId?: string }[]).flatMap((page) =>
-            page.assetId === undefined ? [] : [page.assetId],
-          )
+        ? [...new Set((pages as RequestPage[]).flatMap(assetsOf))]
         : []
       if (assetIds.length > 0) {
         // Only this kind, spelled out in the statement rather than trusted to
