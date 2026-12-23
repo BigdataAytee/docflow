@@ -10,9 +10,9 @@ button: Actions
 StaticText: ···
 heading: Pages
 button: Page 1 of this enquiry
-StaticText: The photo is saved. The writing could not be read reliably: handwriting usually cannot be. Type the lines that matter and a search will find them.
+StaticText: Photo saved
+StaticText: The app can’t read handwriting or blurred print, so type the lines that matter and a search will find them.
 button: Type the details in myself
-button: Try reading it again
 button: Add another page
 StaticText: Who asked
 button: Who asked Nobody named yet

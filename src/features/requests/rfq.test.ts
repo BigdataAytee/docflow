@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { likelyNames } from './ingest'
-import { dateFrom, deadlineFrom, linesFrom, readRfq, referenceFrom } from './rfq'
+import { dateFrom, deadlineFrom, linesFrom, readRfq, readTyped, referenceFrom } from './rfq'
 import { searchTerms } from '../../domain/locale/profile'
 import { regionProfile } from '../settings/region'
 
@@ -169,5 +169,21 @@ Lagos State, Nigeria`
 
   it('offers the business first, then the person, and no sentences', () => {
     expect(likelyNames(MAIL, []).map((option) => option.name)).toEqual(['Flour Mills of Nigeria PLC', 'Ada B. Obi'])
+  })
+})
+
+/** A trader's own note, photographed and typed in: numbers, prices and all. */
+describe('What somebody typed off a handwritten note', () => {
+  it('takes the reference as people write it, and no price for a quantity', () => {
+    expect(readTyped('RFQ 80600\n1) 250k\n2) 370k\n24mm')).toMatchObject({ buyerReference: '80600', lineItems: [] })
+    expect(readTyped('RFQ for 20 bags of cement').buyerReference).toBeUndefined()
+  })
+
+  it.each([
+    ['20 bags of cement', 'cement', 20_000],
+    ['cement 20 bags', 'cement', 20_000],
+    ['iron rods x 40', 'iron rods', 40_000],
+  ])('reads %s', (typed, description, quantityMilli) => {
+    expect(readTyped(typed).lineItems).toMatchObject([{ description, quantityMilli }])
   })
 })

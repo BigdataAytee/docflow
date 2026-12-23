@@ -292,12 +292,19 @@ describe('Guard — a note written by hand', () => {
   const POOR = { text: '2O bogs af cernent\nFrom: Olcoro\n40 pcs ruds', poor: true }
 
   it.each([
-    ['mostly wrong', POOR, /handwriting usually cannot be/],
+    ['mostly wrong', POOR, /can’t read handwriting/],
     ['nothing at all', { text: '' }, /If it is written by hand, type the lines that matter/],
   ])('is saved and says so when the reader makes of it %s', async (_, seen, said) => {
     const { saved } = await note(seen)
     expect((await screen.findByText(said)).className).not.toMatch(/warn|bad/)
     expect(screen.queryByRole('alert')).toBeNull()
+    // Said as what happened, not as what went wrong.
+    if ('poor' in seen) {
+      expect(screen.getByText('Photo saved')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Try reading it again' })).toBeNull()
+      // All of it is on show, for copying down.
+      expect(screen.getByRole('button', { name: 'Page 1 of this enquiry' }).querySelector('img')).toHaveClass('object-contain')
+    }
     // Nothing is made up from it, and no question comes up in front of the one thing to do.
     await settle()
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -324,7 +331,7 @@ describe('Guard — a note written by hand', () => {
       }),
     )
     expect(screen.getByText('Typed in by you')).toBeInTheDocument()
-    expect(screen.queryByText(/usually cannot be/)).toBeNull()
+    expect(screen.queryByText(/can’t read handwriting/)).toBeNull()
 
     // Corrected: the item it made is corrected with it, not added to.
     await user.click(screen.getByRole('button', { name: 'Change what I typed' }))

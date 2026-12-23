@@ -11,10 +11,13 @@ export function Thumb({
   preview,
   count = 1,
   className,
+  whole = false,
 }: {
   readonly preview: Preview
   readonly count?: number
   readonly className: string
+  /** All of it, for somebody copying down what it says. */
+  readonly whole?: boolean
 }) {
   return (
     <span
@@ -27,7 +30,7 @@ export function Thumb({
           alt=""
           loading="lazy"
           decoding="async"
-          className="h-full w-full object-cover object-left-top"
+          className={whole ? 'mx-auto max-h-[60vh] max-w-full object-contain' : 'h-full w-full object-cover object-left-top'}
         />
       ) : (
         <span className="block h-full whitespace-pre-wrap p-2 text-[11px] leading-snug [overflow-wrap:anywhere]">

@@ -89,8 +89,11 @@ export function RequestDetail({
   /* A page whose picture is gone still says so: a row that quietly vanished is
      how a lost screenshot goes unnoticed for a month. */
   const alone = request.pages.length === 1
+  /** Somebody is to copy down what this says, so all of it is shown, and large. */
+  const byHand = (page: RequestPage): boolean =>
+    page.assetId !== undefined && (typing === page.id || page.reading === 'poor')
   const previewOf = (page: RequestPage) =>
-    (alone ? fullPage : smallPage)(page, imageOf, strings.requests.pageMissing, strings.requests.fileUnnamed)
+    (alone || byHand(page) ? fullPage : smallPage)(page, imageOf, strings.requests.pageMissing, strings.requests.fileUnnamed)
 
   /** Each original once, however many pages came out of it. */
   const files = [
@@ -180,14 +183,14 @@ export function RequestDetail({
       <h2 className="sr-only">{strings.requests.pages}</h2>
       <ul className="mt-4 grid grid-cols-2 gap-2">
         {request.pages.map((page, index) => (
-          <li key={page.id} className={alone ? 'col-span-2' : ''}>
+          <li key={page.id} className={alone || byHand(page) ? 'col-span-2' : ''}>
             <button
               type="button"
               onClick={() => setZoomed(index)}
               aria-label={format(strings.requests.pageAlt, { n: String(index + 1) })}
               className="tap-scale block w-full rounded-lg"
             >
-              <Thumb preview={previewOf(page)} className={alone ? 'h-72 w-full' : 'h-60 w-full'} />
+              <Thumb preview={previewOf(page)} whole={byHand(page)} className={byHand(page) ? 'w-full' : alone ? 'h-72 w-full' : 'h-60 w-full'} />
             </button>
             <ReadingNote
               page={page}

@@ -1955,10 +1955,10 @@ const EN: UiStrings = {
     notReadBody: 'The words on this could not be read, so a search will not find them.',
     noWords: 'No words found',
     noWordsBody:
-      'The page is saved. No words could be read on it. If it is written by hand, type the lines that matter and a search will find them.',
+      'Saved. There are no printed words on it. If it is written by hand, type the lines that matter and a search will find them.',
     poor: 'Photo saved',
     poorBody:
-      'The photo is saved. The writing could not be read reliably: handwriting usually cannot be. Type the lines that matter and a search will find them.',
+      'The app can’t read handwriting or blurred print, so type the lines that matter and a search will find them.',
     typeIn: 'Type the details in myself',
     typeInLabel: 'What it says',
     typeInHint: '20 bags of cement',

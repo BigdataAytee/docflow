@@ -149,7 +149,7 @@ describe.skipIf(!ENABLED)('dropping in an enquiry', () => {
   it('keeps a note written by hand, says it could not be read, and takes it typed in', async () => {
     const { page } = await open()
     await add(page, { name: 'note.png', mimeType: 'image/png', buffer: Buffer.from(await writtenByHand(page), 'base64') })
-    await page.getByText(/handwriting usually cannot be/).waitFor()
+    await page.getByText(/can’t read handwriting/).waitFor()
     if (process.env['KEEP_NOTE'] !== undefined) await page.screenshot({ path: process.env['KEEP_NOTE'] })
     await page.getByRole('button', { name: 'Type the details in myself' }).click()
     await page.keyboard.type('20 bags of cement\n5 kg of roofing nails')

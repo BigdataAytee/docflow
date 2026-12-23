@@ -330,5 +330,12 @@ export function readTyped(text: string, profile?: LocaleProfile): RfqReading {
     }
     return []
   })
-  return { ...readRfq(text, profile), lineItems }
+  const reading = readRfq(text, profile)
+  // `RFQ 80600`, with none of the punctuation a printed page is asked for.
+  const jotted = /^\s*(?:rfq|ref|reference|enquiry|inquiry|tender)\s+([a-z\d/_-]*\d[a-z\d/_-]*)/im.exec(text)?.[1]
+  return {
+    ...reading,
+    ...(reading.buyerReference === undefined && jotted !== undefined ? { buyerReference: jotted } : {}),
+    lineItems,
+  }
 }

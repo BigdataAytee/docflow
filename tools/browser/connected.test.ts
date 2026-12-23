@@ -253,7 +253,7 @@ describe.skipIf(!ENABLED)('records and everywhere they show', () => {
     await page.getByRole('heading', { name: 'REQ-0001' }).waitFor()
     const request = new URL(page.url()).pathname
     // Nothing on it could be read, which it says; nobody is asked anything over that.
-    await page.getByText(/No words could be read on it/).waitFor({ timeout: 30_000 })
+    await page.getByText(/There are no printed words on it/).waitFor({ timeout: 30_000 })
     await button('Create quotation').click()
     await page.waitForURL(/edit/)
     const quotation = new URL(page.url()).pathname.replace('/edit/', '/doc/')

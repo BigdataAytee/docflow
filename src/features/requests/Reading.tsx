@@ -181,9 +181,11 @@ export function ReadingNote({ page, onRetry, onType, typing, onTyping }: Reading
     locked: s.fileLocked,
     unreadable: s.fileUnreadable,
   }[state]
-  const again = (state === 'failed' || calm(state)) && (page.assetId ?? page.file?.assetId) !== undefined
+  // A poor one has been looked at twice already: a third would say the same.
+  const again = (state === 'failed' || state === 'blank') && (page.assetId ?? page.file?.assetId) !== undefined
   return (
     <div className="mt-1 text-xs [overflow-wrap:anywhere]">
+      {state === 'poor' && <p className="text-sm font-semibold">{s.poor}</p>}
       <p className={calm(state) ? '' : 'font-medium text-status-warn'}>{said}</p>
       <button type="button" onClick={() => onTyping(true)} className={MAIN}>
         {s.typeIn}
