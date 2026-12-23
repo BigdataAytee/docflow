@@ -1,5 +1,41 @@
 # What works and what doesn't: DocFlow, 23 December 2026
 
+## After the sweep
+
+The rest of this page is the state BEFORE the fixes, kept as it was reported.
+Since then:
+
+* **Items 1-8 are fixed**, and so is every gap marked in "Is everything
+  connected?". Each has a guard that was seen to fail with the fault put back.
+* **Buttons that did nothing** now work or are hidden. `npm run test:buttons`
+  presses every control on every screen.
+* **Lines, customers, saved items, expenses and drafts** can be changed and
+  deleted. A payment recorded by mistake can be taken back.
+* **PDFs are real files**, made on the device, with words that can be copied.
+* **Voice works**, on the device and offline, after one 58 MB download.
+* **Setting up** carries on after a reload.
+* **The "Your question" box** on Business is hidden: nothing could answer it.
+
+### What the microphone gets right
+
+30 orders read out by five computer voices (not Nigerian ones), heard by the
+model that ships. Every number was right in 25. Names were often misspelled,
+so saved customers that sound alike are offered. Wrong numbers looked like
+"putty bags" for "twenty bags"; a price left without a line is shown as a
+warning. A model twice the size got 26 or 27, for twice the wait and 36 MB
+more. Not yet tried: real voices, a real phone, a noisy shop.
+
+### Still open
+
+* Real phone: camera, microphone, Safari and speed have not been tried.
+* Waiting on a decision: what Pro costs and how it is bought, the online
+  account and sync, public links (they need the account), app lock, CSV import,
+  restoring a backup, the logo maker, typing any question on Business.
+* The privacy page and terms still have blanks only you can fill in.
+* French, Spanish and Arabic wait for a native speaker.
+
+---
+
 The state of the app right after the move to the web, before any sweep fixes.
 Checked by opening the finished site in a real browser, using it the way a
 trader would, closing the browser and opening it again; by pressing 282

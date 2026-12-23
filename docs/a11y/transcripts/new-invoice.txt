@@ -15,10 +15,10 @@ button: Review
 main
 heading: NUMBER & DATES
 StaticText: Number
-StaticText: INV-0004-4A
+StaticText: INV-0004-P1
 button: Edit reference
 StaticText: Date
-button: Date: 21 Sept 2026
+button: Date: 23 Dec 2026
 StaticText: Due
 button: Due: Choose a date
 heading: BILL TO

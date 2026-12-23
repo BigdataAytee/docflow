@@ -8,6 +8,16 @@ claims nothing the gates have not proven (§X).
 
 ---
 
+## The web conversion and the full sweep (2026-12-23)
+
+DocFlow is a web app: records in SQLite in the browser, scan (Tesseract) and
+voice (Whisper) on the device, installable, offline. The sweep that followed is
+in `docs/audit/2026-12-23-inventory.md`: what was found, what was fixed and what
+is still open. Voice's model is fetched by the build from huggingface.co, pinned
+by revision and hash (`tools/hearing.ts`), and kept in `.cache`.
+
+Not done: the site is not deployed, and nothing has been tried on a real phone.
+
 ## Where it stands (2026-12-22, `52e62e8`)
 
 **Nothing had been written here since `20d9159` (2026-09-21) — eleven commits

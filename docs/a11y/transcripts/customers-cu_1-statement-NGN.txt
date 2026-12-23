@@ -15,34 +15,34 @@ button: Last 12 months
 button: Everything
 StaticText: From
 Date: From
-spinbutton: Day Day
+spinbutton: Month Month
 StaticText: 01
 StaticText: /
-spinbutton: Month Month
-StaticText: 10
-StaticText: /
-spinbutton: Year Year
-StaticText: 2025
-button: Show date picker
-StaticText: To
-Date: To
 spinbutton: Day Day
 StaticText: 01
-StaticText: /
-spinbutton: Month Month
-StaticText: 10
 StaticText: /
 spinbutton: Year Year
 StaticText: 2026
-button: Show date picker
+button: Show date picker Show date picker
+StaticText: To
+Date: To
+spinbutton: Month Month
+StaticText: 01
+StaticText: /
+spinbutton: Day Day
+StaticText: 01
+StaticText: /
+spinbutton: Year Year
+StaticText: 2027
+button: Show date picker Show date picker
 article: Statement
 heading: Statement
 StaticText: Dynamic Renaissance Ltd
 StaticText: Okoro & Sons
 StaticText: From
-StaticText: 2025-10-01
+StaticText: 1 Jan 2026
 StaticText: To
-StaticText: 2026-10-01
+StaticText: 1 Jan 2027
 StaticText: Balance brought forward
 StaticText: ₦0.00
 region: Statement rows
@@ -51,7 +51,7 @@ columnheader: Reference
 columnheader: Charged
 columnheader: Paid
 columnheader: Balance
-cell: 2026-03-12
+cell: 12 Mar 2026
 cell: INV-001
 cell: ₦185,000.00
 cell: ₦185,000.00
@@ -62,3 +62,4 @@ StaticText: ₦0.00
 StaticText: Balance carried forward
 StaticText: ₦185,000.00
 StaticText: All amounts in NGN.
+button: Share the statement

@@ -14,7 +14,7 @@ const region = new URLSearchParams(window.location.search).get('region') ?? 'NG'
 const loadBackend = async () => ({
   kind: 'demo' as const,
   companyId: SHOT_COMPANY_ID,
-  repositories: createMemoryRepositories(shotState(region, SHOT_COMPANY_ID)),
+  repositories: { ...createMemoryRepositories(shotState(region, SHOT_COMPANY_ID)), publicPages: false },
   durable: false,
 })
 

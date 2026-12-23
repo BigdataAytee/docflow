@@ -270,7 +270,7 @@ export function RequestList({
                     </span>
                     {request.deadlineAt ? (
                       <span className="text-xs opacity-70 tabular-nums">
-                        {strings.requests.deadline} {request.deadlineAt}
+                        {strings.requests.deadline} {showDate(request.deadlineAt)}
                       </span>
                     ) : null}
                     {hit !== null && <Why hit={hit} />}

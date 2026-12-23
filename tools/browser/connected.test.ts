@@ -308,6 +308,89 @@ describe.skipIf(!ENABLED)('records and everywhere they show', () => {
     for (const word of ['Okoro Trading', 'INV-0001', 'Sola Ventures', '₦50,000.00']) expect(words).toContain(word)
   })
 
+  /** A mark or a picture is one record shown in five places. */
+  it('carries a signature and a photo to the page, and takes them off again', async () => {
+    const draw = async (across: number) => {
+      const pad = (await page.getByLabel('Signing area').boundingBox()) as { x: number; y: number }
+      await page.mouse.move(pad.x + 20, pad.y + 40)
+      await page.mouse.down()
+      await page.mouse.move(pad.x + across, pad.y + 70, { steps: 6 })
+      await page.mouse.up()
+      await button('Use this').click()
+    }
+    const saved = page.getByRole('img', { name: 'Default signature' })
+    await page.goto(`${origin}/settings/signature`)
+    await button('Tap to sign').click()
+    await draw(120)
+    const first = await saved.getAttribute('src')
+    await page.waitForTimeout(500)
+    await page.reload()
+    expect(await saved.getAttribute('src'), 'the signature did not outlive a reload').toBe(first)
+    await button('Start again').click()
+    await draw(200)
+    await page.waitForFunction((was) => ![...document.images].some((image) => image.src === was), first)
+    const mark = (await saved.getAttribute('src')) as string
+    await page.waitForTimeout(500)
+
+    await page.goto(`${origin}/new/quotation`)
+    await page.waitForURL(/edit/)
+    const draft = page.url()
+    await button(/Choose who/).click()
+    await page.getByText('Okoro Trading').first().click()
+    await button('Items').first().click()
+    await page.getByLabel('Description').fill('Roofing sheet')
+    await page.getByLabel('Qty').fill('3')
+    await page.getByLabel('Unit price').fill('4000')
+    await button('Add').first().click()
+    const picture = (colour: string) =>
+      page.evaluate((fill) => {
+        const canvas = Object.assign(document.createElement('canvas'), { width: 40, height: 40 })
+        const pen = canvas.getContext('2d') as CanvasRenderingContext2D
+        pen.fillStyle = fill
+        pen.fillRect(0, 0, 40, 40)
+        return canvas.toDataURL('image/png').split(',')[1] as string
+      }, colour)
+    const choose = async (colour: string) => {
+      const chooser = page.waitForEvent('filechooser')
+      await button('Choose a picture').click()
+      await (await chooser).setFiles({ name: 'goods.png', mimeType: 'image/png', buffer: Buffer.from(await picture(colour), 'base64') })
+    }
+    const goods = page.getByRole('img', { name: 'Photo of Roofing sheet' })
+    await button('Add a photo to Roofing sheet').click()
+    await choose('red')
+    const red = await goods.first().getAttribute('src')
+    await button('Change the photo of Roofing sheet').click()
+    await choose('blue')
+    await page.waitForFunction((was) => ![...document.images].some((image) => image.src === was), red)
+    const blue = (await goods.first().getAttribute('src')) as string
+    await page.waitForTimeout(1500)
+
+    /** Which of the two the document's own page is drawing. */
+    const drawn = async () => {
+      await page.goto(draft.replace('/edit/', '/doc/'))
+      await page.locator('main').first().waitFor()
+      await page.waitForTimeout(800)
+      const sources = await page.locator('img').evaluateAll((all) => all.map((image) => (image as HTMLImageElement).src))
+      return { signature: sources.includes(mark), photo: sources.includes(blue), old: sources.includes(red as string) }
+    }
+    expect(await drawn()).toEqual({ signature: true, photo: true, old: false })
+
+    await page.goto(draft)
+    await button('Items').first().click()
+    await button('Remove the photo of Roofing sheet').click()
+    await page.waitForTimeout(1500)
+    expect(await drawn()).toEqual({ signature: true, photo: false, old: false })
+
+    // Taking the default away is for the next document, not for this one.
+    await page.goto(`${origin}/settings/signature`)
+    await button('Remove').click()
+    await page.getByText('Nothing drawn yet.').waitFor()
+    await page.waitForTimeout(500)
+    await page.reload()
+    await page.getByText('Nothing drawn yet.').waitFor()
+    expect((await drawn()).signature).toBe(true)
+  })
+
   it('complained about nothing', () => {
     expect(complaints).toEqual([])
   })

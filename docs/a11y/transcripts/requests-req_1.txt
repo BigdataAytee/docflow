@@ -18,7 +18,7 @@ button: Who asked Okoro & Sons
 StaticText: Their reference
 button: Their reference T-4471
 StaticText: They need it by
-button: They need it by 2026-12-24
+button: They need it by 24 Dec 2026
 StaticText: Deliver to
 button: Deliver to Ifo, Ogun State
 heading: What they asked for
@@ -36,9 +36,9 @@ button: Their part number P012717
 StaticText: Qty
 button: Qty 6
 term: Came in
-StaticText: 2026-12-20
+StaticText: 20 Dec 2026
 term: Last changed
-StaticText: 2026-12-20
+StaticText: 20 Dec 2026
 term: Quoted
 StaticText: —
 button: Create quotation

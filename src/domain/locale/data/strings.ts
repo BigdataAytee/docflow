@@ -33,7 +33,6 @@ export interface UiStrings {
      */
     readonly voice: string
     readonly scan: string
-    readonly offlineToolsNeeded: string
   }
   /**
    * Signing in, and the first business (§R, §S).
@@ -1074,7 +1073,6 @@ export interface UiStrings {
     readonly deleteDraft: string
     readonly deleteDraftAsk: string
     readonly deleteDraftWhy: string
-    readonly needsDevice: string
     /**
      * §G's four actions per type, as pill labels.
      *
@@ -1222,15 +1220,12 @@ export interface UiStrings {
     readonly nothingYet: string
     readonly nothingYetBody: string
     readonly askAnything: string
-    readonly askPlaceholder: string
     /**
      * The FIELD's name. `askAnything` labels the card, and `askPlaceholder` is
      * an example question — announcing either as the field's name tells a
      * reader the card's title twice or reads an example as an instruction.
      */
-    readonly askField: string
     readonly askOffline: string
-    readonly askUnavailable: string
     /** One per `AskChip`. */
     readonly askChips: Readonly<Record<string, string>>
   }
@@ -1357,7 +1352,6 @@ const EN: UiStrings = {
     voice: 'Say it out loud',
     scan: 'Photograph a document',
     /** §N: a missing model says so plainly — never "needs internet". */
-    offlineToolsNeeded: 'These work on this phone once the offline tools are installed. Download them when you are connected.',
   },
   help: {
     title: 'Help & support',
@@ -1369,7 +1363,7 @@ const EN: UiStrings = {
       {
         question: 'How do I work without internet?',
         answer:
-          'Everything saves on this phone first. Creating, viewing, sharing and recording a payment all work with the radios off; uploading happens by itself when you are back online.',
+          'Everything saves on this device first. Creating, viewing, sharing and recording a payment all work with the radios off; uploading happens by itself when you are back online.',
       },
       {
         question: 'When does an invoice become overdue?',
@@ -1392,7 +1386,7 @@ const EN: UiStrings = {
     title: 'Your account',
     signedIn: 'Signed in on this device.',
     noSession: 'No account on this device',
-    noSessionBody: 'Everything here is kept on the phone. There is nothing to sign out of.',
+    noSessionBody: 'Everything here is kept on this device. There is nothing to sign out of.',
     changePassword: 'Change password',
     changePasswordHint: 'We send a reset link to your email.',
     resetSentToYou: 'A reset link is on its way to your email. It expires after an hour.',
@@ -1415,7 +1409,7 @@ const EN: UiStrings = {
     signOut: 'Sign out',
     signOutTitle: 'Sign out of DocFlow?',
     signOutBody:
-      'You’ll need your email and password to get back in. Your documents stay on this phone either way.',
+      'You’ll need your email and password to get back in. Your documents stay on this device either way.',
     signOutConfirm: 'Sign out',
     signOutCancel: 'Stay signed in',
     businessTitle: 'Name your business',
@@ -1509,7 +1503,7 @@ const EN: UiStrings = {
     openList: 'All {label}',
   },
   sync: {
-    savedLocal: 'Saved on this phone',
+    savedLocal: 'Saved on this device',
     waiting: 'Waiting to upload',
     uploaded: 'Uploaded',
     needsReview: 'Needs review',
@@ -1771,7 +1765,7 @@ const EN: UiStrings = {
     step3Body: 'A short checklist stays on Home while you get started.',
     getStarted: 'Get started',
     explore: 'Look around first',
-    offlineNote: 'Everything works without a signal. Your records stay on this phone.',
+    offlineNote: 'Everything works without a signal. Your records stay on this device.',
     progressLabel: 'Setup progress',
     stepBusiness: '1. Your business',
     stepTask: '2. Your first task',
@@ -2335,7 +2329,7 @@ const EN: UiStrings = {
     theirRole: 'Their role',
     rolePlaceholder: 'Storekeeper, driver, owner…',
     sendLinkInstead: 'They are not here — send a link instead',
-    nameFirst: 'Add who received it, then hand over the phone to sign.',
+    nameFirst: 'Add who received it, then hand this over to be signed.',
     sendOnItsWay: 'Send it on its way',
     onItsWay: 'On its way. Sign for it when it arrives.',
     markOnTheWay: 'Mark it on the way',
@@ -2451,7 +2445,6 @@ const EN: UiStrings = {
     deleteDraft: 'Delete this draft',
     deleteDraftAsk: 'Delete this draft?',
     deleteDraftWhy: 'It was never sent, so nothing else changes. This cannot be undone.',
-    needsDevice: 'Needs the installed app — coming with the phone build.',
   },
   design: {
     logoOn: 'Logo on',
@@ -2509,11 +2502,8 @@ const EN: UiStrings = {
     noSales: 'Nothing has sold yet.',
     nothingYet: 'Nothing to show yet',
     nothingYetBody: 'Record a payment or an expense and this page fills itself in.',
-    askAnything: 'Ask anything about your business',
-    askPlaceholder: 'Who owes me the most?',
-    askField: 'Your question',
-    askOffline: 'Answered on this phone, offline.',
-    askUnavailable: 'Free-form questions need the offline tools installed. The chips above work on any phone.',
+    askAnything: 'Quick answers about your business',
+    askOffline: 'Answered on this device, offline.',
     askChips: {
       who_owes_most: 'Who owes me the most?',
       best_seller: 'What sells best?',
@@ -2609,7 +2599,7 @@ const EN: UiStrings = {
     exportUnavailable: 'This device has no way to save or share a file.',
     exportFailed: 'Nothing was exported.',
     conflictDemo: 'See what happens when two phones edit at once',
-    conflictDemoHint: 'A worked example. Nothing on this phone changes.',
+    conflictDemoHint: 'A worked example. Nothing on this device changes.',
     showExample: 'Show me',
     hideExample: 'Close',
     demoNotice: 'This is an example, not your data.',

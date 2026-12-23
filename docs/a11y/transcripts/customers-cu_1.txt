@@ -7,6 +7,7 @@ button: All customers
 StaticText: ‹
 heading: Okoro & Sons
 StaticText: Ifo, Ogun State
+button: Edit
 region: Labels
 heading: Labels
 textbox: New label
@@ -25,13 +26,13 @@ StaticText: ₦185,000.00
 progressbar: Paid NGN
 region: History
 heading: History
-button: WAY-001 2026-03-12
+button: WAY-001 12 Mar 2026
 StaticText: Sent out
-button: REC-001 2026-03-12 ₦185,000.00
+button: REC-001 12 Mar 2026 ₦185,000.00
 StaticText: Issued
-button: QUO-001 2026-03-12 ₦185,000.00
+button: QUO-001 12 Mar 2026 ₦185,000.00
 StaticText: Sent
-button: INV-001 2026-03-12 ₦185,000.00
+button: INV-001 12 Mar 2026 ₦185,000.00
 StaticText: Not paid
 heading: Notes
 StaticText: Only you see this. It never prints on a document.

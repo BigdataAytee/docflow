@@ -1,24 +1,9 @@
 /**
- * "Ask anything about your business" (§G).
+ * Quick answers about the business (§G).
  *
- * "Text box + example chips; answers in plain language above an in-app chart.
- * All computed from the phone's copy, offline. Chips run predefined local
- * queries on any phone; free-form questions follow the capability ladder (§N)."
- *
- * So there are two paths and they are not the same promise:
- *
- *  · A CHIP is a named query with code behind it. It works on the cheapest
- *    phone, in airplane mode, forever. Every figure it quotes comes from the
- *    same functions the cards above use, so the answer and the chart can never
- *    disagree.
- *  · A FREE-FORM question needs §N's understanding, which arrives in Phase 6
- *    and is per-device. Until then this returns `unavailable` and says so.
- *    §N is explicit: an unavailable capability is stated plainly, never
- *    dressed up, and never quietly answered online (CLAUDE.md — no silent
- *    online fallbacks).
- *
- * Nothing here composes a sentence. Each answer is a token plus its figures;
- * the words come from the caller's language catalogue.
+ * Each is a named question over this device's own records, worked out here.
+ * §G also asks for typing any question at all; the box for it comes back when
+ * something on this device can answer one (CLAUDE.md: no dead buttons).
  */
 
 import type { CurrencyCode, Money } from '../../domain/money/money'
@@ -48,7 +33,6 @@ export type AskAnswer =
   | { readonly kind: 'how_late'; readonly worst: string | null; readonly amount: Money | null }
   | { readonly kind: 'nothing_recorded' }
   /** §N: free-form understanding is a per-device capability, not a promise. */
-  | { readonly kind: 'unavailable' }
 
 /** Every chip answer is computed here, from the phone's own copy. */
 export function answerChip(chip: AskChip, facts: AskFacts): AskAnswer {
@@ -62,14 +46,6 @@ export function answerChip(chip: AskChip, facts: AskFacts): AskAnswer {
     case 'how_late':
       return howLate(facts)
   }
-}
-
-/**
- * A typed question. Until §N ships (Phase 6) this is honest about not
- * understanding, rather than guessing at a keyword or reaching for a network.
- */
-export function answerFreeForm(_question: string, _facts: AskFacts): AskAnswer {
-  return { kind: 'unavailable' }
 }
 
 function whoOwesMost(facts: AskFacts): AskAnswer {

@@ -5,7 +5,7 @@ StaticText: This is a demo with sample records on this device only. Nothing is s
 main
 button: Tap to add your logo
 StaticText: Dynamic Renaissance Ltd
-StaticText: Saved on this phone
+StaticText: Saved on this device
 heading: Good morning
 StaticText: Here is where your money stands today.
 region: Outstanding

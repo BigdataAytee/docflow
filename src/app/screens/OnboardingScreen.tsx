@@ -17,7 +17,7 @@
  * refusal is an empty business name, in the same sentence Settings uses.
  */
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { useCompany } from '../context'
@@ -41,7 +41,7 @@ import {
   stepNumber,
   toReady,
 } from '../../features/onboarding/flow'
-import { dismissOnboarding } from '../../features/onboarding/dismissed'
+import { dismissOnboarding, keepOnboarding, onboardingPartWay } from '../../features/onboarding/dismissed'
 
 /** Fixed to the step, like every other icon pairing in the app (§F). */
 const STEP_ICONS: readonly IconName[] = ['settings', 'file-invoice', 'file-check']
@@ -51,7 +51,13 @@ export function OnboardingScreen() {
   const { company, actions } = useAppData()
   const navigate = useNavigate()
 
-  const [state, setState] = useState<FlowState>(() => startFlow(company?.localeRegion ?? 'NG'))
+  const [state, setState] = useState<FlowState>(
+    () => onboardingPartWay() ?? startFlow(company?.localeRegion ?? 'NG'),
+  )
+  const resumed = useRef(onboardingPartWay() !== null)
+  useEffect(() => {
+    if (state.page !== 'welcome') keepOnboarding(state)
+  }, [state])
   const [problem, setProblem] = useState<string | null>(null)
   // Built once: 240-odd names through a collator is not work to repeat on
   // every keystroke in the business-name field above it.
@@ -61,7 +67,8 @@ export function OnboardingScreen() {
   // asynchronously — so it is seeded again once it arrives rather than
   // defaulting forever to the fallback.
   useEffect(() => {
-    if (company?.localeRegion !== undefined) {
+    // Unless they have come back part-way, with a country already chosen.
+    if (company?.localeRegion !== undefined && !resumed.current) {
       setState((current) => ({ ...current, region: company.localeRegion }))
     }
   }, [company?.localeRegion])

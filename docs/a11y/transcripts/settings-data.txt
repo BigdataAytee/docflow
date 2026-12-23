@@ -6,15 +6,15 @@ main
 button: Back
 region: Data & sync
 StaticText: Upload state
-StaticText: Saved on this phone
+StaticText: Saved on this device
 StaticText: There is no account on this device, so nothing is uploaded anywhere.
-StaticText: Storage on this phone
+StaticText: Storage on this device
 term: Documents
 StaticText: 12
 term: Photos, logos, signatures
-StaticText: 0 KB
+StaticText: 3 KB
 button: Export all my data
 StaticText: Your documents and export are never locked, on any plan.
 StaticText: See what happens when two phones edit at once
-StaticText: A worked example. Nothing on this phone changes.
+StaticText: A worked example. Nothing on this device changes.
 button: Show me

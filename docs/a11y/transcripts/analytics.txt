@@ -19,14 +19,12 @@ heading: Expenses
 button: Add an expense
 StaticText: +
 StaticText: Add what you spend and "Kept" starts telling you the truth.
-region: Ask anything about your business
-heading: Ask anything about your business
+region: Quick answers about your business
+heading: Quick answers about your business
 button: Who owes me the most?
 button: What sells best?
 button: What did I keep this month?
 button: How late is my money?
-textbox: Your question
-button: Next
 navigation: Sections
 link: Home
 link: Customers

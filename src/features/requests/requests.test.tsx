@@ -610,9 +610,9 @@ describe('Guard — all four dates are recorded', () => {
     const dateOf = (question: string): string | undefined =>
       screen.getByText(question).parentElement?.querySelector('dd')?.textContent ?? undefined
     expect(dateOf('Came in')).toBe('20 Dec 2026')
-    expect(dateOf('Last changed')).toBe('2026-12-20')
+    expect(dateOf('Last changed')).toBe('20 Dec 2026')
     expect(dateOf('Quoted')).toBe('—')
-    expect(says('They need it by')).toBe('2026-12-24')
+    expect(says('They need it by')).toBe('24 Dec 2026')
   })
 
   it('moves "last changed" when a detail is corrected', async () => {

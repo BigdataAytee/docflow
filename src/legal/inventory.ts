@@ -179,6 +179,12 @@ export const STORAGE_KEYS: readonly StorageKey[] = [
     lifetime: 'Until you change it',
   },
   {
+    key: 'docflow.onboarding',
+    purpose: 'Keeps your place while you set up, so a reload does not start again',
+    essential: true,
+    lifetime: 'Until you finish, or close the tab',
+  },
+  {
     key: 'docflow.onboarded',
     purpose: 'Remembers that you have seen the welcome, so it is not shown again',
     essential: true,

@@ -15,7 +15,7 @@ button: Review
 main
 heading: NUMBER & DATES
 StaticText: Number
-StaticText: WAY-0004-4A
+StaticText: WAY-0004-P1
 button: Edit reference
 StaticText: Dispatch
 button: Dispatch: Choose a date

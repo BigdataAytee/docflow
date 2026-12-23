@@ -17,12 +17,15 @@ export function Field({
   value,
   placeholder,
   type = 'text',
+  shown = value,
   onSave,
 }: {
   label: string
   value: string
   placeholder: string
   type?: 'text' | 'date'
+  /** How it reads when nobody is changing it, where that differs. */
+  shown?: string
   onSave: (next: string) => void
 }) {
   const [draft, setDraft] = useState(value)
@@ -112,7 +115,7 @@ export function Field({
             id={said}
             className={`border-b border-edge/20 pb-0.5 ${value === '' ? 'opacity-70' : ''}`}
           >
-            {value === '' ? placeholder : value}
+            {value === '' ? placeholder : shown}
           </span>
         </button>
       )}

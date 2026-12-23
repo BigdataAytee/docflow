@@ -78,7 +78,7 @@ describe('The connectivity pill is truthful (§G, §M)', () => {
 
   it('says saved on this phone when offline', () => {
     home({ online: false, pendingCount: 3 })
-    expect(screen.getByText('Saved on this phone')).toBeInTheDocument()
+    expect(screen.getByText('Saved on this device')).toBeInTheDocument()
   })
 })
 

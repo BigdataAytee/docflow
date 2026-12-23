@@ -190,7 +190,7 @@ describe('Storage on this device is measured, and upload state is true (§G, §R
   it('never claims records are uploaded when there is no account', () => {
     renderPanel({}, { isDemo: true })
     expect(screen.queryByText('Uploaded')).not.toBeInTheDocument()
-    expect(screen.getByText('Saved on this phone')).toBeInTheDocument()
+    expect(screen.getByText('Saved on this device')).toBeInTheDocument()
     expect(screen.getByText(/no account on this device/i)).toBeInTheDocument()
   })
 

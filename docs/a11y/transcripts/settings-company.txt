@@ -8,8 +8,6 @@ heading: Company & logo
 StaticText: No logo yet
 button: Choose File
 button: Upload
-button: Create with AI
-StaticText: Coming soon — upload an image for now.
 StaticText: Business name
 textbox: Business name
 StaticText: Dynamic Renaissance Ltd

@@ -116,6 +116,6 @@ describe('The sign-out confirmation', () => {
    */
   it('says the documents stay on the phone', async () => {
     open()
-    expect(await screen.findByText(/documents stay on this phone/i)).toBeInTheDocument()
+    expect(await screen.findByText(/documents stay on this device/i)).toBeInTheDocument()
   })
 })

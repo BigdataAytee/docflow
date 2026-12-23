@@ -133,7 +133,7 @@ describe('Help answers questions about this app (§G)', () => {
 
     await userEvent.click(question)
     expect(question).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByText(/saves on this phone first/i)).toBeInTheDocument()
+    expect(screen.getByText(/saves on this device first/i)).toBeInTheDocument()
 
     await userEvent.click(question)
     expect(question).toHaveAttribute('aria-expanded', 'false')
@@ -145,7 +145,7 @@ describe('Help answers questions about this app (§G)', () => {
     await userEvent.click(screen.getByRole('button', { name: /work without internet/i }))
     await userEvent.click(screen.getByRole('button', { name: /become overdue/i }))
 
-    expect(screen.queryByText(/saves on this phone first/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/saves on this device first/i)).not.toBeInTheDocument()
     expect(screen.getByText(/day after the due date/i)).toBeInTheDocument()
   })
 

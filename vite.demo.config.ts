@@ -23,12 +23,22 @@
  * the bytes it had, and the output file is gitignored.
  */
 
-import { defineConfig } from 'vite'
+import { type Plugin, defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { resolve } from 'node:path'
 
+/** One file has no engines beside it, so what needs them is not shown. */
+const noEngines: Plugin = {
+  name: 'docflow-demo-no-engines',
+  enforce: 'pre',
+  transform: (_code, id) =>
+    id.endsWith('/features/capture/ports.ts')
+      ? `import { unavailablePorts } from './port'\nexport const capturePorts = () => unavailablePorts('no_engine')`
+      : undefined,
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), noEngines],
   build: {
     outDir: 'dist-demo',
     emptyOutDir: true,

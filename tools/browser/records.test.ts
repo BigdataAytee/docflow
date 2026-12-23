@@ -54,6 +54,23 @@ describe.skipIf(!ENABLED)('records kept in the browser', () => {
     profile.forget()
   })
 
+  it('and so is how far somebody got in setting up', async () => {
+    const profile = browserProfile()
+    const context = await profile.start()
+    const { page } = await openPage(context, site.origin)
+    await page.getByRole('button', { name: 'Get started' }).click()
+    await page.getByLabel('Business name').fill('Sola Ventures')
+    await page.reload()
+    expect(await page.getByLabel('Business name').inputValue()).toBe('Sola Ventures')
+    await page.getByRole('button', { name: 'Save and continue' }).click()
+    await page.reload()
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await page.getByRole('button', { name: 'Go to Home first' }).click()
+    await page.getByText('Sola Ventures').first().waitFor()
+    await context.close()
+    profile.forget()
+  })
+
   it('are held by one tab at a time, and move when asked', async () => {
     const profile = browserProfile()
     const context = await profile.start()

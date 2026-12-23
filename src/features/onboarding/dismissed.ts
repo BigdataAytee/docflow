@@ -15,7 +15,11 @@
  * failure mode of an unguarded read is that the app does not start.
  */
 
+import type { FlowState } from './flow'
+
 const KEY = 'docflow.onboarded'
+/** This tab only: how far somebody has got, so a reload is not a restart. */
+const PART_WAY = 'docflow.onboarding'
 
 export function onboardingDismissed(): boolean {
   try {
@@ -29,8 +33,26 @@ export function onboardingDismissed(): boolean {
 
 export function dismissOnboarding(): void {
   try {
+    globalThis.sessionStorage?.removeItem(PART_WAY)
     globalThis.localStorage?.setItem(KEY, '1')
   } catch {
     // Nothing to do: the welcome simply appears once more next launch.
+  }
+}
+
+export function onboardingPartWay(): FlowState | null {
+  try {
+    const kept = JSON.parse(globalThis.sessionStorage?.getItem(PART_WAY) ?? 'null') as FlowState | null
+    return kept !== null && typeof kept.page === 'string' && typeof kept.businessName === 'string' ? kept : null
+  } catch {
+    return null
+  }
+}
+
+export function keepOnboarding(state: FlowState): void {
+  try {
+    globalThis.sessionStorage?.setItem(PART_WAY, JSON.stringify(state))
+  } catch {
+    // A reload starts again, as it always did.
   }
 }

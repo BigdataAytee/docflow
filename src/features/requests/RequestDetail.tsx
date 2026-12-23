@@ -196,6 +196,7 @@ export function RequestDetail({
         <Field
           label={strings.requests.deadline}
           value={request.deadlineAt ?? ''}
+          shown={request.deadlineAt ? showDate(request.deadlineAt) : ''}
           placeholder={strings.requests.noDeadline}
           type="date"
           onSave={(next) => patch({ deadlineAt: next })}
@@ -261,11 +262,11 @@ export function RequestDetail({
         </div>
         <div>
           <dt className="opacity-70">{strings.requests.changed}</dt>
-          <dd className="tabular-nums">{request.changedAt.slice(0, 10)}</dd>
+          <dd className="tabular-nums">{showDate(request.changedAt.slice(0, 10))}</dd>
         </div>
         <div>
           <dt className="opacity-70">{strings.requests.quotedOn}</dt>
-          <dd className="tabular-nums">{answered?.slice(0, 10) ?? '—'}</dd>
+          <dd className="tabular-nums">{answered === undefined ? '—' : showDate(answered.slice(0, 10))}</dd>
         </div>
       </dl>
 

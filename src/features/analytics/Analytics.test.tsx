@@ -201,7 +201,7 @@ describe('The rest of the page (§G)', () => {
     expect(names?.[0]).toContain('Generator')
   })
 
-  it('answers a chip from the phone copy, and says free-form needs the offline tools', async () => {
+  it('answers a chip from this device, and offers no box it could not answer', async () => {
     const user = userEvent.setup()
     renderPage({
       documents: [invoice({ id: 'doc_1', total: NGN(90_000_00) })],
@@ -211,11 +211,8 @@ describe('The rest of the page (§G)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Who owes me the most?' }))
     expect(screen.getByRole('status')).toHaveTextContent('Ade Stores — ₦90,000.00')
-    expect(screen.getByText('Answered on this phone, offline.')).toBeInTheDocument()
-
-    await user.type(screen.getByRole('textbox', { name: 'Your question' }), 'why?')
-    await user.click(screen.getByRole('button', { name: 'Next' }))
-    expect(screen.getByRole('status')).toHaveTextContent(/need the offline tools installed/)
+    expect(screen.getByText('Answered on this device, offline.')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).toBeNull()
   })
 
   it('shows an empty state rather than a blank page', () => {
