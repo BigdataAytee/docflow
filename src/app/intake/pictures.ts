@@ -10,7 +10,7 @@ import { useCallback, useRef, useState } from 'react'
 
 import type { ImageOf } from '../../features/requests/preview'
 import { useCompany } from '../context'
-import { fileShown } from './live'
+import { dropFile, fileShown } from './live'
 
 export function usePictures(): ImageOf {
   const { repositories } = useCompany()
@@ -19,20 +19,23 @@ export function usePictures(): ImageOf {
 
   return useCallback<ImageOf>(
     (page) => {
+      // The stored copy as soon as there is one: it is what will be here tomorrow.
       const dropped = fileShown(page.id)
-      if (dropped !== undefined) return dropped
       const { assetId } = page
-      if (assetId === undefined) return undefined
-      if (held.has(assetId)) return held.get(assetId)
+      if (assetId === undefined) return dropped
+      if (held.has(assetId)) return held.get(assetId) ?? dropped
       // Asked for once, whoever draws it and however often.
       if (!asked.current.has(assetId)) {
         asked.current.add(assetId)
         void repositories.assets
           .get(assetId)
           .catch(() => null)
-          .then((asset) => setHeld((now) => new Map(now).set(assetId, asset?.dataUrl)))
+          .then((asset) => {
+            setHeld((now) => new Map(now).set(assetId, asset?.dataUrl))
+            if (asset !== null) dropFile(page.id)
+          })
       }
-      return null
+      return dropped ?? null
     },
     [held, repositories],
   )

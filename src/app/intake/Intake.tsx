@@ -162,6 +162,12 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
 
   const takeOne = async (file: Blob, into: string | undefined): Promise<RequestRecord | null> => {
     const bytes = new Uint8Array(await file.arrayBuffer())
+    /*
+     * OUR OWN COPY from here on. What was picked is only a way to a file that
+     * belongs to somebody else, and a phone clears its camera and share folders
+     * when it likes: drawn from that, a picture broke once the original went.
+     */
+    const held = new File([bytes], nameOf(file), { type: file.type })
     const kind = kindOf(bytes, file.type)
     const page: RequestPage = {
       ...(await newPage(bytes)),
@@ -171,9 +177,9 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
         : { file: { name: nameOf(file), type: kind === 'pdf' ? 'application/pdf' : file.type } }),
     }
     // Drawn from the file itself until there is a copy of it to draw.
-    if (kind === 'picture') showFile(page.id, file)
+    if (kind === 'picture') showFile(page.id, held)
     const placed = await place(page, into, '')
-    if (placed !== null) work.keep(placed.id, page.id, file, bytes)
+    if (placed !== null) work.keep(placed.id, page.id, held, bytes)
     return placed
   }
 

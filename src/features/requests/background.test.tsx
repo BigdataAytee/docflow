@@ -93,6 +93,33 @@ describe('Guard — the request is there before a word has been read', () => {
     )
   })
 
+  /*
+   * The file that was picked is somebody else's: a phone clears its camera and
+   * share folders when it likes. Drawn from that, the picture broke later.
+   */
+  it('draws its own copy, never the file that was picked', async () => {
+    // This imitation browser has neither; the real one is tools/browser/pictures.
+    const made = vi.fn((_drawn: Blob) => 'blob:held')
+    Object.assign(URL, { createObjectURL: made, revokeObjectURL: vi.fn() })
+    const { saved } = open('/requests')
+    await screen.findByRole('searchbox')
+    const file = picture('one')
+    drop(file)
+    await heading('REQ-0001')
+    await waitFor(() => expect(made).toHaveBeenCalled())
+    expect(made.mock.calls.some(([drawn]) => drawn === file), 'drawn from the picked file').toBe(false)
+
+    // And once a copy is stored, from that: it is the one still here tomorrow.
+    await waitFor(async () => expect((await saved())[0]?.pages[0]?.assetId).toBeDefined())
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Page 1 of this enquiry' }).querySelector('img')?.src,
+      ).toMatch(/^data:/),
+    )
+    Reflect.deleteProperty(URL, 'createObjectURL')
+    Reflect.deleteProperty(URL, 'revokeObjectURL')
+  })
+
   it('shows how far it has got, moving, and then the words', async () => {
     const { saved } = open('/requests')
     await screen.findByRole('searchbox')
