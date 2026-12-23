@@ -39,7 +39,7 @@ const packed: Plugin = {
   name: 'docflow-demo-engines',
   enforce: 'pre',
   resolveId(source, importer) {
-    return source.endsWith('/web/engines') && importer !== undefined
+    return /\/engines$/.test(source) && importer !== undefined
       ? resolve(process.cwd(), 'src/web/engines.demo.ts')
       : undefined
   },

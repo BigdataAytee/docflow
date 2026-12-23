@@ -111,6 +111,16 @@ describe.skipIf(!ENABLED)('a photo that gets stuck', () => {
     await page.context().close()
   }, 90_000)
 
+  it('is read just the same where the drawing thread will not start', async () => {
+    const page = await open()
+    const photo = Buffer.from(await cameraPhoto(page), 'base64')
+    await page.context().route(/draw\.worker/, (route) => route.abort())
+    await snap(page, photo)
+    await page.getByRole('progressbar').first().waitFor({ state: 'detached' })
+    await line(page).waitFor()
+    await page.context().close()
+  }, 60_000)
+
   it('makes a camera photo small once, and never opens it full size again', async () => {
     const page = await open()
     const photo = Buffer.from(await cameraPhoto(page), 'base64')

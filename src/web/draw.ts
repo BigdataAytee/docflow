@@ -26,6 +26,10 @@ export interface Opened {
 
 let worker: Worker | null = null
 let next = 0
+/** It has answered once, so it runs here. */
+let runs = false
+/** It never started: a page that may not have one. Pictures are made on the page. */
+let barred = false
 const waiting = new Map<number, { done: (answer: Answer) => void; failed: (cause: Error) => void }>()
 
 /** Let go of, with whatever is in it: the next picture gets a new one. */
@@ -40,6 +44,7 @@ function start(): Worker {
   if (worker !== null) return worker
   worker = drawEngine()
   worker.onmessage = ({ data }: MessageEvent<Answer>) => {
+    runs = true
     waiting.get(data.id)?.done(data)
     waiting.delete(data.id)
   }
@@ -62,7 +67,7 @@ async function ask(message: Ask, transfer: Transferable[] = []): Promise<Answer>
   }
 }
 
-const threaded = (): boolean => typeof OffscreenCanvas !== 'undefined' && typeof Worker !== 'undefined'
+const threaded = (): boolean => !barred && typeof OffscreenCanvas !== 'undefined' && typeof Worker !== 'undefined'
 
 /** Rejects when it is not a picture this browser can open. The caller closes it. */
 export async function openPicture(source: Blob | ImageBitmap): Promise<Opened> {
@@ -87,7 +92,17 @@ export async function openPicture(source: Blob | ImageBitmap): Promise<Opened> {
   }
   next += 1
   const id = next
-  const said = await ask(blob ? { id, open: source } : { id, hold: source }, blob ? [] : [source])
+  let said: Answer
+  try {
+    said = await ask(blob ? { id, open: source } : { id, hold: source }, blob ? [] : [source])
+  } catch (cause) {
+    if (runs || cause instanceof TookTooLong) throw cause
+    barred = true
+    console.warn('Pictures are made on the page here:', cause)
+    // One handed over went with it, and only the caller can make another.
+    if (!blob && source.width === 0) throw cause
+    return openPicture(source)
+  }
   return {
     size: 'size' in said ? said.size : { width: 0, height: 0 },
     make: async (...make) => {
@@ -101,7 +116,11 @@ export async function openPicture(source: Blob | ImageBitmap): Promise<Opened> {
 /** What is on a canvas, as a file. */
 export async function packed(canvas: HTMLCanvasElement, quality: number): Promise<Made> {
   const size = { width: canvas.width, height: canvas.height }
-  const picture = await openPicture(await createImageBitmap(canvas))
+  const held = async (): Promise<Opened> => openPicture(await createImageBitmap(canvas))
+  const picture = await held().catch((cause: unknown) => {
+    if (threaded()) throw cause
+    return held()
+  })
   try {
     const [made] = await picture.make({ from: size, to: size, type: 'image/jpeg', quality })
     if (made === undefined) throw new Error('This browser cannot draw the page.')
