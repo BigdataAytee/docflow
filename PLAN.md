@@ -4754,17 +4754,23 @@ to the same words.
   filled in from it, and "Type the details in myself" is one tap. What is typed
   is on the page (`typed`), searched first, and becomes the items.
 
-Seen when all sixteen designs were compared, and not changed:
+## The sixteen designs (23 Dec 2026)
 
-* All: neither date says which it is, and the signature's name does not line up
-  with its caption.
-* Compact leaves out the due date and the customer's address, cuts a long name,
-  and has an empty cell on a delivery.
-* Minimal prints the dates twice; Sidebar prints the phone and email twice.
-* Aurora's total is faint where the band is pale. Aurora's and Prism's bands stop
-  just short of the paper's edge.
-* Botanic's total sits in from the edge; Bloom's and Aria's label is not centred
-  over its amount; Executive's long name nearly meets the total.
+* **Every date has its word beside it**, and each type prints its own: date and
+  due, date and valid until, dispatch and expected. The last three were asked
+  for, saved and never printed; nor was the address typed for a delivery.
+* The signature is at the right margin on all of them.
+* Compact has the due date, the customer's address, whole names, what a revision
+  replaces, and only as many cells as there are facts.
+* Minimal's dates and Sidebar's phone and email print once.
+* Aurora's and Prism's bands reach the paper's edge, and Aurora's deepens rather
+  than fading out under a white total.
+* Botanic's total is on the margin, Bloom's and Aria's is centred under its
+  word, and Executive's circle keeps clear of a long name.
+
+`printed.test.tsx` goes from the saved record to the drawn page on all sixteen;
+`tools/browser/designs.test.ts` measures them on paper. Still not printed: the
+driver and vehicle typed for a delivery.
 
 ## Backup (23 Dec 2026)
 

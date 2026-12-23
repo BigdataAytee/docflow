@@ -74,5 +74,5 @@
     // anything into this one.
     "src/pdf/typeScale.ts"
   ],
-  "exclude": ["legacy"]
+  "exclude": ["legacy", "tools/browser/designs.sample.tsx"]
 }

@@ -141,13 +141,13 @@ const Headline = ({
   model: PageModel
   ink: string
   formatAmount: (minor: number, currency: string) => string
-  align?: 'start' | 'end'
+  align?: 'center' | 'end'
   /** White on a dark band, where the label cannot afford to be faint. */
   reversed?: boolean
 }) =>
   model.headline === null ? null : (
     <div
-      className={`shrink-0 ${align === 'end' ? 'text-end' : ''}`}
+      className={`shrink-0 ${align === 'end' ? 'text-end' : 'text-center'}`}
       data-headline
     >
       <p
@@ -563,11 +563,14 @@ export function DocumentHeader({ model, template, ink, logo, formatAmount }: Doc
               reaching for, and the reason it is called Executive: the amount
               is the thing in the corner, not a decoration next to it.
 
+              The margin before it is the part of the disc that shows past the
+              figure, so a long business name wraps before it gets there.
+
               It is sized in absolute px like everything else in this file
               (see the note on the page being a scale model), so it holds the
               figure at A4 and at 343px alike.
             */}
-            <div className="relative shrink-0">
+            <div className="relative ms-[30px] shrink-0">
               {/*
                 NEUTRAL GREY, which is the reference's own `#f1f2f6`.
 
@@ -749,12 +752,8 @@ export function DocumentHeader({ model, template, ink, logo, formatAmount }: Doc
             </div>
             <Ref model={model} className="text-center" />
           </header>
-          {/*
-            UNDER the inset hairline, and inset with it — the rule stops short
-            of the edges on this design, so a figure running to the margin
-            would break the frame the flourish sets up.
-          */}
-          <div className="mx-[8%] mt-[8px] flex justify-end">
+          {/* On the margin, over the column of amounts it sums up. */}
+          <div className="mt-[8px] flex justify-end">
             <Headline model={model} ink={ink} formatAmount={formatAmount} />
           </div>
         </>
@@ -888,7 +887,7 @@ export function DocumentHeader({ model, template, ink, logo, formatAmount }: Doc
             a centred amount reads as a heading.
           */}
           <div className="mt-[8px] flex justify-center">
-            <Headline model={model} ink={ink} formatAmount={formatAmount} align="start" />
+            <Headline model={model} ink={ink} formatAmount={formatAmount} align="center" />
           </div>
         </>
       )
@@ -1030,7 +1029,7 @@ export function DocumentHeader({ model, template, ink, logo, formatAmount }: Doc
           </header>
           <div className="mt-[9px] w-full" style={{ borderBottom: '1px solid #EFE3D2' }} />
           <div className="mt-[8px] flex justify-center">
-            <Headline model={model} ink={ink} formatAmount={formatAmount} align="start" />
+            <Headline model={model} ink={ink} formatAmount={formatAmount} align="center" />
           </div>
         </>
       )

@@ -33,6 +33,7 @@
   // `src` reaches it.
   "include": [
     "src",
+    "tools/browser/designs.sample.tsx",
     "supabase/functions/_shared/ratelimit.ts",
     "supabase/functions/public-link/rules.ts",
     "supabase/functions/payment-webhook/rules.ts",

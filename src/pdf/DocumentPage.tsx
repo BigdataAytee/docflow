@@ -810,9 +810,10 @@ export function DocumentPage({
               {/*
                 At the right margin whatever is beside it. With nothing beside
                 it the row put it on the left, still set flush right, so its
-                name hung under the end of its caption.
+                name hung under the end of its caption. Half the width at most:
+                a long business name wraps, where it used to run off the paper.
               */}
-              <div data-signature className="ms-auto shrink-0 text-end">
+              <div data-signature className="ms-auto shrink-0 text-end" style={{ maxWidth: '50%' }}>
                 {/*
                   §I: the actual captured signature, then a short ~76px rule,
                   then the localised caption and the signer's name. The mark
