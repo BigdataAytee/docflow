@@ -13,6 +13,7 @@ import { CaptureError } from '../../capture/port'
 import { placeWords, type ReadPage } from '../ingest'
 import { inTime } from './inTime'
 import { officeText, wordsIn } from './office'
+import { isOldOffice, xlsText } from './xls'
 
 export const nameOf = (file: Blob): string => ('name' in file && typeof file.name === 'string' ? file.name : '')
 
@@ -59,6 +60,7 @@ export const lookAgain = (dataUrl: string, from: Blob | undefined): Promise<stri
 /** The words of a file that is words, or null when it is not. */
 async function textOf(bytes: Uint8Array): Promise<string | null> {
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) return officeText(bytes)
+  if (isOldOffice(bytes)) return xlsText(bytes)
   const wide = (bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[0] === 0xfe && bytes[1] === 0xff)
   try {
     const text = new TextDecoder(wide ? (bytes[0] === 0xff ? 'utf-16le' : 'utf-16be') : 'utf-8', { fatal: true }).decode(bytes)

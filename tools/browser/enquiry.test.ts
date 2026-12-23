@@ -186,6 +186,9 @@ describe.skipIf(!ENABLED)('dropping in an enquiry', () => {
     await page.getByRole('searchbox').fill('')
     await add(page, at('enquiry.xlsx'))
     await finds(page, ['impeller', '880215'])
+    await page.getByRole('searchbox').fill('')
+    await add(page, at('enquiry.xls'))
+    await finds(page, ['KX-70419', 'shelf 419'])
     await page.context().close()
   })
 

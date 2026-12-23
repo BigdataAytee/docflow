@@ -4698,7 +4698,7 @@ What was slow, and what was done:
 
 Changed on the way: a repeated reference is asked about on the new request,
 which already exists, instead of before it is made. Several files added at once
-land on the list. A picture is recognised by
+land on the list. Old Excel files (`.xls`) are read. A picture is recognised by
 its own bytes, so one added before today can be added once more.
 
 Not measured: a real phone, Safari, and an account's records, which still come
