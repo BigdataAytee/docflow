@@ -152,7 +152,10 @@ export function referenceFrom(text: string, profile?: LocaleProfile): string | u
   if (value === undefined) return undefined
   // The first token that looks like a reference: letters and digits, with the
   // separators references use. A following comment is not part of it.
-  return /^[A-Za-z0-9][A-Za-z0-9/_-]*/.exec(value)?.[0]
+  // One with no digit in it, or cut off at a dash by the edge of a table cell,
+  // is a piece of something else: `REFERENCE NO: LI-` was a charger's model.
+  const found = /^[A-Za-z0-9][A-Za-z0-9/_-]*/.exec(value)?.[0]
+  return found !== undefined && /\d/.test(found) && !/[-/_]$/.test(found) ? found : undefined
 }
 
 export function deadlineFrom(
@@ -213,7 +216,8 @@ const UNIT = String.raw`(?:\s*(pcs|pieces|nos|no|units?|sets?|bags?|cartons?|box
 
 const ROW_PATTERNS: readonly RegExp[] = [
   // Part number, description, quantity — the shape of a pasted table.
-  new RegExp(String.raw`^\s*(?:\d+[.)]\s*)?${PART}\s*[-–—|\t ]{1,}\s*(.+?)\s*[-–—|\t ]{1,}\s*${QTY}${UNIT}\s*$`, 'i'),
+  // The line's own number in front may have lost its dot: `1 P144347 | Charger 3.00`.
+  new RegExp(String.raw`^\s*(?:\d+[.)]\s*|\d{1,3}\s+)?${PART}\s*[-–—|\t ]{1,}\s*(.+?)\s*[-–—|\t ]{1,}\s*${QTY}${UNIT}\s*$`, 'i'),
   // Description, quantity — a table with no part numbers.
   new RegExp(String.raw`^\s*(?:\d+[.)]\s*)?(.+?)\s*[.\t |]{2,}\s*${QTY}${UNIT}\s*$`, 'i'),
   // "20 pcs of hex bolt" — the sentence form, which the speech extractor also
@@ -221,7 +225,12 @@ const ROW_PATTERNS: readonly RegExp[] = [
   new RegExp(String.raw`^\s*${QTY}${UNIT}\s+(?:of\s+)?(.+?)\s*$`, 'i'),
 ]
 
+/** `350 A`, `48 V`: a rating from the middle of a description, not a count of anything. */
+const RATING = /^(?:k?va?|k?wh?|m?ah?|hz|hp|bar|psi|[mc]m)\b/i
+
 const asQuantity = (value: string): number | null => {
+  // Nobody asks for 0312456 of something. A number that starts with nought is a part number.
+  if (/^0\d/.test(value)) return null
   const amount = Number(value.replace(',', '.'))
   return Number.isFinite(amount) && amount > 0 ? quantity(amount) : null
 }
@@ -267,7 +276,7 @@ export function linesFrom(text: string): readonly RequestLine[] {
     if (sentence !== null && sentence !== undefined) {
       const amount = asQuantity(sentence[1] ?? '')
       const description = (sentence[3] ?? '').trim()
-      if (amount !== null && description !== '') {
+      if (amount !== null && description !== '' && !(sentence[2] === undefined && RATING.test(description))) {
         lines.push({
           description,
           quantityMilli: amount,

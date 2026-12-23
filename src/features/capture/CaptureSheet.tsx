@@ -195,11 +195,16 @@ export function CaptureSheet({ kind, ports, currency, customers = [], onClose, o
   }
 
   const download = (): void => {
+    const started = Date.now()
     setPhase({ at: 'download', fraction: 0 })
     void ports.speech.download
       ?.fetch((fraction) => setPhase({ at: 'download', fraction }))
       .then(hear)
-      .catch(refuse)
+      .catch((thrown: unknown) => {
+        // With no signal it fails at once, and the same words come straight
+        // back: "Try again" looked like a button that did nothing.
+        setTimeout(() => refuse(thrown), Math.max(0, 500 - (Date.now() - started)))
+      })
   }
 
   /** However it is left, the microphone does not stay on behind it. */

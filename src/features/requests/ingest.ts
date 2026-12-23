@@ -107,13 +107,24 @@ const LABELLED = /:/
 const SHOUTY_LABEL =
   /^(from|to|subject|date|re|ref|reference|rfq|tender|quotation|quote|attn|attention|dear|regards|thanks|sent)\b/i
 
+/** What a business calls itself. These lines go first. */
+const BUSINESS =
+  /\b(?:plc|ltd|limited|inc|llc|llp|gmbh|company|co|enterprises?|ventures|holdings|industries|group|& sons|mills|hardware|stores)\b/i
+/** Said to somebody, not somebody's name; and what a person does, not who they are. */
+const NOT_A_NAME =
+  /^(?:kindly|please|dear|thanks|thank|regards|best|for|to|we|this)\b|\b(?:manager|officer|department|director|assistant|urgently|address)\b|[!?;:]/i
+
 export function likelyNames(text: string, customers: readonly Customer[]): NameOption[] {
   const seen = new Set<string>()
   const options: NameOption[] = []
+  const businesses: NameOption[] = []
+  const people: NameOption[] = []
 
   for (const raw of text.split('\n')) {
     // `Ada Obi <ada@…>` is Ada Obi. A line with bars or brackets left is a table's.
     const line = raw.replace(/<[^>]*>/g, '').trim().replace(/^[-•*\d.)\s]+/, '')
+    // `350 A OUTPUT` is a measure, whatever is left once the number has gone.
+    if (/^\s*\d+\s/.test(raw)) continue
     if (line === '' || /[[\]|{}<>\\]/.test(line) || LABELLED.test(line) || SHOUTY_LABEL.test(line)) continue
     const words = line.split(/\s+/)
     if (words.length < 2 || words.length > 6) continue
@@ -121,11 +132,13 @@ export function likelyNames(text: string, customers: readonly Customer[]): NameO
     const letters = (line.match(/\p{L}/gu) ?? []).length
     if (letters < line.length * 0.6) continue
     const key = line.toLocaleLowerCase()
+    const business = BUSINESS.test(line)
+    if (NOT_A_NAME.test(line) || (!business && line.includes(','))) continue
     if (seen.has(key)) continue
     seen.add(key)
-    options.push({ name: line })
-    if (options.length === 3) break
+    ;(business ? businesses : people).push({ name: line })
   }
+  options.push(...[...businesses, ...people].slice(0, 3))
 
   for (const customer of customers) {
     const key = customer.name.toLocaleLowerCase()

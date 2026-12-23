@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { likelyNames } from './ingest'
 import { dateFrom, deadlineFrom, linesFrom, readRfq, referenceFrom } from './rfq'
 import { searchTerms } from '../../domain/locale/profile'
 import { regionProfile } from '../settings/region'
@@ -131,5 +132,42 @@ describe('The enquiry labels are the locale’s own words (Rule #4)', () => {
     const profile = regionProfile('NG')
     const term = searchTerms(profile, 'quotation', null)[0] ?? 'quotation'
     expect(deadlineFrom(`${term} by: 24 December 2026`, profile).day).toBe('2026-12-24')
+  })
+})
+
+/**
+ * A phone screenshot of a mail with a table in it, as the reader gives it back:
+ * the tall cell comes out line by line, and only its last line is beside the
+ * quantity. Every wrong answer refused here was given for a real one.
+ */
+describe('A table cell broken over many lines', () => {
+  const MAIL = `Kindly treat urgently!!!
+address; FMN AGBARA
+CHARGER,BATTERY;
+TYPE LI-ION, POWER
+SUPPLY 48 V, 350 A
+350 A OUTPUT
+0312456 Systems
+Sunlight S.A,
+REFERENCE NO: LI-
+1 P144347 |ONFORCE 3P-48V-350A 3.00
+Ada B. Obi
+Asst Procurement Manager
+Flour Mills of Nigeria PLC
+Lagos State, Nigeria`
+
+  it('takes the one row that has a quantity, and no part number as a quantity', () => {
+    expect(readRfq(MAIL).lineItems).toEqual([
+      { description: 'ONFORCE 3P-48V-350A', quantityMilli: 3_000, itemNumber: 'P144347' },
+    ])
+  })
+
+  it('leaves the reference blank rather than half a model number', () => {
+    expect(readRfq(MAIL).buyerReference).toBeUndefined()
+    expect(readRfq('RFQ No: 080743 (urgent)').buyerReference).toBe('080743')
+  })
+
+  it('offers the business first, then the person, and no sentences', () => {
+    expect(likelyNames(MAIL, []).map((option) => option.name)).toEqual(['Flour Mills of Nigeria PLC', 'Ada B. Obi'])
   })
 })

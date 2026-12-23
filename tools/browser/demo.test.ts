@@ -33,13 +33,14 @@ describe.skipIf(!ENABLED)('the one-file demo', () => {
   }, 120_000)
   afterAll(() => browser.close())
 
-  async function addsAndFinds(app: Page | FrameLocator, file: string | { name: string; mimeType: string; buffer: Buffer }, words: readonly string[]): Promise<void> {
+  async function addsAndFinds(owner: Page, app: Page | FrameLocator, file: string | { name: string; mimeType: string; buffer: Buffer }, words: readonly string[]): Promise<void> {
+    // "Who is this from?" may open at any moment after the words are read.
+    const who = app.getByRole('button', { name: 'Leave it blank for now' })
+    await owner.addLocatorHandler(who, () => who.dispatchEvent('click'))
     await app.getByText('Requests', { exact: true }).first().click()
     await app.getByRole('button', { name: /New request/ }).click()
     await app.getByLabel('Add a PDF or file').setInputFiles(file)
     await app.getByRole('heading', { name: 'REQ-0003' }).waitFor({ timeout: 60_000 })
-    const who = app.getByRole('button', { name: 'Leave it blank for now' })
-    if (await who.isVisible()) await who.click()
     await app.getByRole('button', { name: 'Done' }).click()
     const box = app.getByRole('searchbox')
     for (const word of words) {
@@ -53,7 +54,7 @@ describe.skipIf(!ENABLED)('the one-file demo', () => {
   it('finds the words on a screenshot, opened from the disk', async () => {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
     await page.goto(`file://${FILE}`)
-    await addsAndFinds(page, SCREENSHOT, ['battery', 'P144347', 'Agbara', '48V'])
+    await addsAndFinds(page, page, SCREENSHOT, ['battery', 'P144347', 'Agbara', '48V'])
     await page.close()
   })
 
@@ -78,7 +79,7 @@ describe.skipIf(!ENABLED)('the one-file demo', () => {
       [{ name: 'rfq.pdf', mimeType: 'application/pdf', buffer }, ['conveyor', 'QX7781']],
     ] as const) {
       await page.goto(`http://127.0.0.1:${typeof address === 'object' && address !== null ? address.port : 0}/`)
-      await addsAndFinds(page.frameLocator('iframe'), file, words)
+      await addsAndFinds(page, page.frameLocator('iframe'), file, words)
     }
     expect(page.isClosed()).toBe(false)
     server.closeAllConnections()
