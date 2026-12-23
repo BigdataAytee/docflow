@@ -131,7 +131,7 @@ how it is used, or ask us to send it somewhere else. Two of those do not need
 to involve us at all:
 
 - **Export** is in the app, on every plan, free, forever — Settings → Data &
-  sync → Export all my data. A lapsed subscription never locks it.
+  sync → Back up all my records. A lapsed subscription never locks it.
 - **Deletion** is in the app — Settings → Delete this business.
 
 For anything else, write to [[SUPPORT_EMAIL]]. We will answer within one
@@ -300,7 +300,7 @@ Clearing your browser's data for DocFlow removes all of it. A browser may also
 clear a site you have not opened for a long time, unless DocFlow is on your
 home screen.
 On a device with no account that also removes your records, so export first —
-Settings → Data & sync → Export all my data.`
+Settings → Data & sync → Back up all my records.`
 }
 
 export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [

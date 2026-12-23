@@ -17,7 +17,7 @@ import { Navigate, NavLink, useLocation, useNavigate, useParams } from 'react-ro
 import { countryName } from '../../domain/locale/data/countries'
 import { useCompany } from '../context'
 import { useAppData } from '../store'
-import { ONBOARDING, SETTINGS, SETTINGS_PANELS, type SettingsPanel, settingsPath } from '../paths'
+import { HOME, ONBOARDING, SETTINGS, SETTINGS_PANELS, type SettingsPanel, settingsPath } from '../paths'
 import { settingsDestinations, settingsGroups } from '../destinations'
 import { DeleteAccount } from '../../features/account/DeleteAccount'
 import { ProSettings } from '../../features/billing/ProSettings'
@@ -42,6 +42,8 @@ import { useSessionActions } from '../session-context'
 import { ThemeSettings } from '../../features/theme/ThemeSettings'
 import { useThemeChoice } from '../../features/theme/ThemeContext'
 import { runExport } from '../../features/export/action'
+import { holdsNothing } from '../../features/export/archive'
+import { PutBack } from '../../features/export/PutBack'
 import { saveFile } from '../../share/save'
 import { applyRegion, regionProfile } from '../../features/settings/region'
 import { ACCOUNT_COUNTRY_KEY } from '../../domain/locale/bank-fields'
@@ -542,8 +544,21 @@ function AppearancePanel() {
  * promise owns the thing that keeps it.
  */
 function DataAndSyncPanel() {
-  const { companyId, repositories } = useCompany()
-  const { documents, assets } = useAppData()
+  const { companyId, repositories, strings } = useCompany()
+  const { documents, assets, actions } = useAppData()
+  const navigate = useNavigate()
+  const { putBack } = repositories
+
+  // Asked of the store, by the reader that makes the backup: nothing it would
+  // have written means nothing here that putting one back could disturb.
+  const [empty, setEmpty] = useState(false)
+  useEffect(() => {
+    let here = true
+    void holdsNothing(repositories, companyId).then((answer) => here && setEmpty(answer))
+    return () => {
+      here = false
+    }
+  }, [repositories, companyId, documents.length])
 
   // §G's "storage used", counted from what the company actually holds. Every
   // asset is a data URL, so the bytes are in hand rather than estimated.
@@ -556,6 +571,19 @@ function DataAndSyncPanel() {
       documentCount={documents.length}
       assetBytes={assetBytes}
       onExport={() => runExport(repositories, companyId, saveFile)}
+      {...(putBack === undefined
+        ? {}
+        : {
+            putBack: empty ? (
+              <PutBack
+                className="glass-pill min-h-tap w-full rounded-full px-4 text-sm font-semibold text-brand-ink"
+                putBack={(records) => putBack(companyId, records)}
+                onDone={() => void actions.reload().then(() => navigate(HOME))}
+              />
+            ) : (
+              <p className="text-xs opacity-70">{strings.dataSync.putBackWhere}</p>
+            ),
+          })}
     />
   )
 }

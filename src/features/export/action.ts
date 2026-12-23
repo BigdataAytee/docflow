@@ -1,5 +1,5 @@
 /**
- * What happens when somebody taps "Export all my data".
+ * What happens when somebody taps "Back up all my records".
  *
  * IT SAVES A FILE, and says "Exported" only when one was made. This went
  * through the share sheet, and where that could not carry a file (every
@@ -10,6 +10,7 @@
 
 import type { SaveFile } from '../../share/save'
 import type { Repositories } from '../../data/repositories/types'
+import { noteBackup } from './lastBackup'
 import { type ExportResult, archiveFilename, archiveJson, exportArchive } from './archive'
 
 export type ExportOutcome =
@@ -39,6 +40,7 @@ export async function runExport(
       mimeType: 'application/json',
       bytes: encoder.encode(archiveJson(result.archive)),
     })
+    if (saved) noteBackup()
     return saved ? { kind: 'saved', result, filename } : { kind: 'unavailable', result }
   } catch (cause) {
     return { kind: 'failed', result, reason: cause instanceof Error ? cause.message : String(cause) }

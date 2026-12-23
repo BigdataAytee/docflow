@@ -12,7 +12,7 @@
 
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { MemoryRouter } from 'react-router-dom'
@@ -22,7 +22,8 @@ import { CompanyProvider } from './context'
 import { AppDataProvider } from './store'
 import { devState, DEV_COMPANY_ID } from './seed'
 import { regionProfile } from '../features/settings/region'
-import { createMemoryRepositories, type MemoryState } from '../data/repositories'
+import { createMemoryRepositories, emptyState, type MemoryState } from '../data/repositories'
+import { archiveJson, exportArchive } from '../features/export/archive'
 import { money } from '../domain/money/money'
 import { effectivePayments, invoiceOutstanding } from '../domain/payments/ledger'
 import { quantity } from '../domain/documents/types'
@@ -1989,6 +1990,44 @@ describe('A first run is sent to the welcome (§R)', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Look around first' }))
     expect(await screen.findByLabelText('Outstanding')).toBeInTheDocument()
+  })
+
+  /**
+   * A LOST PHONE ENDS HERE, on a new one. The file is the only copy there is,
+   * so: what it holds is shown first, and the app then opens on those records.
+   */
+  it('puts a backup back from the first screen', async () => {
+    const old = createMemoryRepositories({
+      ...emptyState(),
+      companies: [{ ...devState().companies[0]!, name: 'Sola Ventures' }],
+      customers: [{ ...customer(), name: 'Okoro & Sons' }],
+    })
+    const { archive } = await exportArchive(old, DEV_COMPANY_ID)
+    renderAt('/', freshInstall)
+    const user = userEvent.setup()
+    await screen.findByRole('button', { name: 'Put a backup back' })
+    const box = document.querySelector<HTMLInputElement>('input[type="file"]')!
+
+    await user.upload(box, new File(['{"half":'], 'b.json', { type: 'application/json' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('nothing was changed')
+
+    await user.upload(box, new File([archiveJson(archive)], 'b.json', { type: 'application/json' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Put this backup back?' })
+    expect(sheet).toHaveTextContent('Sola Ventures')
+    expect(sheet).toHaveTextContent('Customers: 1. Documents: 0.')
+    await user.click(within(sheet).getByRole('button', { name: 'Put it back' }))
+    expect(await screen.findByLabelText('Outstanding')).toBeInTheDocument()
+    expect(screen.getAllByText(/Sola Ventures/).length).toBeGreaterThan(0)
+  })
+
+  it('offers it in Settings only while there is nothing here to disturb', async () => {
+    renderAt('/settings/data')
+    expect(await screen.findByRole('button', { name: 'Put a backup back' })).toBeInTheDocument()
+    cleanup()
+    renderAt('/settings/data', (state) => state.customers.push(customer()))
+    await screen.findByRole('button', { name: 'Back up all my records' })
+    expect(await screen.findByText(/goes back into an empty DocFlow/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Put a backup back' })).not.toBeInTheDocument()
   })
 
   /** Somebody already working is never interrupted to be introduced. */

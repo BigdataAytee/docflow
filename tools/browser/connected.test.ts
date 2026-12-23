@@ -225,15 +225,15 @@ describe.skipIf(!ENABLED)('records and everywhere they show', () => {
   /** The payment and its reversal are both kept: the ledger is never edited. */
   it('saves the whole backup as a file', async () => {
     await page.goto(`${origin}/settings/data`)
-    const [download] = await Promise.all([page.waitForEvent('download'), button(/Export all/).click()])
-    expect(download.suggestedFilename()).toMatch(/^docflow-export-.*\.json$/)
+    const [download] = await Promise.all([page.waitForEvent('download'), button(/Back up all/).click()])
+    expect(download.suggestedFilename()).toMatch(/^docflow-backup-.*\.json$/)
     const kept = JSON.parse(readFileSync(await download.path(), 'utf8')) as {
       meta: { counts: Record<string, number> }
       documents: unknown[]
     }
     expect(kept.meta.counts).toMatchObject({ customers: 1, documents: 3, payments: 2, requests: 0 })
     expect(kept.documents).toHaveLength(3)
-    await page.getByText(`Exported everything as ${download.suggestedFilename()}`).waitFor()
+    await page.getByText(`Backed up everything as ${download.suggestedFilename()}`).waitFor()
   })
 
   /**
@@ -398,6 +398,66 @@ describe.skipIf(!ENABLED)('records and everywhere they show', () => {
     await page.getByText('Nothing drawn yet.').waitFor()
     expect((await drawn()).signature).toBe(true)
   })
+
+  /**
+   * THE LOST PHONE. A backup nobody has put back is not a backup, so this one
+   * goes into a second browser that has never seen the app, and is read there.
+   */
+  it('puts the backup back in a browser that has nothing', async () => {
+    await page.goto(`${origin}/settings/data`)
+    const [download] = await Promise.all([page.waitForEvent('download'), button(/Back up all/).click()])
+    await page.getByText(/^Last backup: /).waitFor()
+    expect(await page.getByRole('button', { name: 'Put a backup back' }).count()).toBe(0)
+    const paths = ['/', '/customers', '/list/invoice', '/list/quotation', '/analytics']
+    const before: string[] = []
+    for (const path of paths) before.push(await text(path))
+
+    const other = browserProfile()
+    const old = { context, page }
+    context = await other.start()
+    try {
+      const fresh = await openPage(context, origin)
+      page = fresh.page
+      const chooser = page.waitForEvent('filechooser')
+      await button('Put a backup back').click()
+      await (await chooser).setFiles(await download.path())
+      await page.getByRole('dialog').getByText('Sola Ventures').waitFor()
+      await button('Put it back').click()
+      await page.getByRole('searchbox').waitFor()
+
+      // Closed and opened, because records that live only until then are not back.
+      await context.close()
+      context = await other.start()
+      page = (await openPage(context, origin)).page
+      // A draft's number is a guess that carries this browser's own letters;
+      // the ones already given out are compared as they stand.
+      const lines = (seen: string) => seen.replace(/(Draft[^\n]*\n+|)([A-Z]{3}-\d{4})-\w{2}\b/g, '$1$2').split('\n')
+      for (const [index, path] of paths.entries()) {
+        expect(lines(await text(path)), path).toEqual(expect.arrayContaining(lines(before[index] ?? '')))
+      }
+
+      // It carries on from the last number a customer was given.
+      await page.goto(`${origin}/new/invoice`)
+      await page.waitForURL(/edit/)
+      await button(/Choose who/).click()
+      await page.getByText('Okoro Trading').first().click()
+      await button('Items').first().click()
+      await page.getByLabel('Description').fill('Sand')
+      await page.getByLabel('Unit price').fill('700')
+      await button('Add').first().click()
+      await button('Review').first().click()
+      await button(/^Save /).click()
+      await page.waitForURL(/doc\//)
+      const made = (await text(new URL(page.url()).pathname)).match(/INV-\d{4}/)?.[0]
+      // Two were given out; the third was a draft's guess.
+      expect(made).toBe('INV-0003')
+      expect(fresh.complaints).toEqual([])
+    } finally {
+      await context.close()
+      ;({ context, page } = old)
+      other.forget()
+    }
+  }, 90_000)
 
   it('complained about nothing', () => {
     expect(complaints).toEqual([])

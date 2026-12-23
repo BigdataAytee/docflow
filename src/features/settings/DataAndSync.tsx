@@ -16,12 +16,15 @@
  * export is free forever, on any plan.
  */
 
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 
 import { useCompany } from '../../app/context'
 import type { UiStrings } from '../../domain/locale/data/strings'
 import { formatBytes } from './storage'
+import { localDay } from '../../domain/dates/calendar'
+import { format } from '../../domain/locale/data/strings'
 import type { ExportOutcome } from '../export/action'
+import { lastBackup } from '../export/lastBackup'
 import { ConflictChooser } from '../../sync/ConflictChooser'
 import type { ConflictChoice, Resolution } from '../../sync/conflicts'
 
@@ -56,6 +59,8 @@ export interface DataAndSyncProps {
    * the sentence promising Rule #6 and did nothing at all.
    */
   readonly onExport?: () => Promise<ExportOutcome> | void
+  /** Puts a backup back, or says where that is done. */
+  readonly putBack?: ReactNode
   readonly demoPersonName?: string
 }
 
@@ -81,9 +86,11 @@ export function DataAndSync({
   documentCount,
   assetBytes,
   onExport,
+  putBack,
   demoPersonName = 'Sola',
 }: DataAndSyncProps) {
-  const { strings, isDemo } = useCompany()
+  const { strings, isDemo, showDate } = useCompany()
+  const [saved, setSaved] = useState(lastBackup)
   const [demoOpen, setDemoOpen] = useState(false)
   const [demoChoice, setDemoChoice] = useState<ConflictChoice | null>(null)
   const [exporting, setExporting] = useState(false)
@@ -97,6 +104,7 @@ export function DataAndSync({
       const outcome = await onExport()
       // A caller that returns nothing said nothing; inventing "Exported" here
       // would be a claim about a file this component never saw.
+      if (outcome?.kind === 'saved') setSaved(lastBackup())
       if (outcome !== undefined) setExportNote(exportMessage(outcome, strings))
     } finally {
       setExporting(false)
@@ -172,12 +180,19 @@ export function DataAndSync({
         >
           {exporting ? strings.common.loading : strings.dataSync.exportAll}
         </button>
-        <p className="mt-2 text-xs opacity-70">{strings.dataSync.exportAlwaysFree}</p>
+        <p className="mt-2 text-xs font-medium">
+          {saved === null
+            ? strings.dataSync.noBackupYet
+            : format(strings.dataSync.lastBackup, { date: showDate(localDay(saved)) })}
+        </p>
+        {isDemo && <p className="mt-1 text-xs opacity-70">{strings.dataSync.onlyCopy}</p>}
+        <p className="mt-1 text-xs opacity-70">{strings.dataSync.exportAlwaysFree}</p>
         {exportNote !== null && (
           <p className="mt-2 text-xs font-medium" role="status">
             {exportNote}
           </p>
         )}
+        {putBack !== undefined && <div className="mt-4 border-t border-edge/10 pt-3">{putBack}</div>}
       </div>
 
       <div className="glass rounded-2xl p-4">

@@ -686,6 +686,32 @@ export function createMemoryRepositories(state: MemoryState = emptyState()): Rep
 
   return {
     publicPages: true,
+    async putBack(companyId, records) {
+      const ours = <T extends { companyId: string }>(rows: readonly T[]): T[] =>
+        rows.map((row) => ({ ...row, companyId }))
+      const { customers, documents, payments, items, expenses, credits, requests, recurrences } = state
+      const held = [customers, documents, payments, items, expenses, credits, requests, recurrences]
+      if (held.some((rows) => rows.length > 0)) {
+        throw new RepositoryError('There are records here already. Nothing has been changed.')
+      }
+      if (records.company !== null) {
+        state.companies = [
+          ...state.companies.filter((row) => row.id !== companyId),
+          { ...records.company, id: companyId },
+        ]
+      }
+      state.customers = ours(records.customers)
+      state.documents = ours(records.documents)
+      state.payments = [...records.payments]
+      state.items = ours(records.items)
+      state.expenses = ours(records.expenses)
+      state.shares = ours(records.shares)
+      state.credits = ours(records.credits)
+      state.assets = [...state.assets, ...ours(records.assets)]
+      state.requests = ours(records.requests)
+      state.recurrences = ours(records.recurrences)
+      reserveSeededIds(state)
+    },
     account,
     companies,
     customers,

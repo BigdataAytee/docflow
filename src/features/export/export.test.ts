@@ -178,7 +178,7 @@ describe('The export is everything, or it says it is not', () => {
   it('names the file by its date, so two exports do not collide by accident', async () => {
     const { archive } = await exportArchive(repos(), COMPANY, at)
 
-    expect(archiveFilename(archive)).toBe('docflow-export-2026-09-13.json')
+    expect(archiveFilename(archive)).toBe('docflow-backup-2026-09-13.json')
   })
 })
 
@@ -213,13 +213,26 @@ describe('A backup nobody has restored is not a backup', () => {
     expect(readArchive('{}').readable).toBe(false)
   })
 
-  it('reads an older archive and says which version it was', async () => {
+  /** Files saved before repeats, and before enquiries, were in them. */
+  it('still takes a version 1 file whole', async () => {
     const { archive } = await exportArchive(repos(), COMPANY, at)
-    const older = { ...archive, meta: { ...archive.meta, archiveVersion: ARCHIVE_VERSION - 1 } }
-    const report = readArchive(JSON.stringify(older))
+    const { recurrences: _r, requests: _q, ...rest } = archive
+    const { recurrences: _rc, requests: _qc, ...counts } = archive.meta.counts
+    const old = { ...rest, meta: { ...archive.meta, archiveVersion: 1, counts } }
+    const report = readArchive(JSON.stringify(old))
+    expect(report.problems).toEqual([])
+    expect(report.archive?.recurrences).toEqual([])
+    expect(report.archive?.requests).toEqual([])
+    expect(report.archive?.documents).toHaveLength(2)
+  })
 
-    // Not fatal: a reader should say what it can about an old file rather
-    // than refusing the only copy somebody has.
+  it('counts what a newer one holds, says so, and will not hand it over', async () => {
+    const { archive } = await exportArchive(repos(), COMPANY, at)
+    const later = { ...archive, meta: { ...archive.meta, archiveVersion: ARCHIVE_VERSION + 1 } }
+    const report = readArchive(JSON.stringify(later))
+    expect(report.newer).toBe(true)
+    expect(report.archive).toBeUndefined()
+
     expect(report.problems.some((problem) => problem.part === 'meta')).toBe(true)
     expect(report.counts['documents']).toBe(2)
   })

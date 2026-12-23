@@ -41,6 +41,7 @@ import { reversalOf } from '../../domain/payments/ledger'
 import type { SqlDriver, SqlTransaction } from './driver'
 import { createDocumentRepository } from './documents'
 import { type MutationDeps, mutate, readBackBy, removedBack } from './mutation'
+import { putBack } from './putBack'
 import { createRequestRepository } from './requests'
 import {
   assetColumns,
@@ -759,6 +760,7 @@ export function createSqliteRepositories(
 
   return {
     publicPages: false,
+    putBack: (companyId, records) => putBack(deps, companyId, records),
     account,
     companies,
     customers,

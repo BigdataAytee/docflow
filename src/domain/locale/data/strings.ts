@@ -1303,6 +1303,18 @@ export interface UiStrings {
     readonly exportIncomplete: string
     readonly exportUnavailable: string
     readonly exportFailed: string
+    /** Why it matters, where there is no account keeping a second copy. */
+    readonly onlyCopy: string
+    readonly lastBackup: string
+    readonly noBackupYet: string
+    readonly putBack: string
+    readonly putBackWhere: string
+    readonly putBackAsk: string
+    readonly putBackHolds: string
+    readonly putBackDo: string
+    readonly putBackUnreadable: string
+    readonly putBackNewer: string
+    readonly putBackFailed: string
     readonly conflictDemo: string
     readonly conflictDemoHint: string
     readonly showExample: string
@@ -1434,9 +1446,9 @@ const EN: UiStrings = {
     body:
       'Everything goes: documents, customers, payments, photos and signatures. ' +
       'Nobody at DocFlow keeps a copy you cannot reach.',
-    exportFirst: 'Take your records with you first. Export is free, always.',
-    exportAction: 'Export everything',
-    exportDone: 'Exported',
+    exportFirst: 'Take your records with you first. A backup is free, always.',
+    exportAction: 'Back up everything',
+    exportDone: 'Backed up',
     typeName: 'Type the business name to confirm',
     confirm: 'Delete in {days} days',
     ownerOnly: 'Only the owner can delete the business.',
@@ -2546,14 +2558,29 @@ const EN: UiStrings = {
     storageTitle: 'Storage on this device',
     storageDocuments: 'Documents',
     storageImages: 'Photos, logos, signatures',
-    exportAll: 'Export all my data',
-    exportAlwaysFree: 'Your documents and export are never locked, on any plan.',
-    exportDone: 'Exported everything as',
+    exportAll: 'Back up all my records',
+    exportAlwaysFree: 'Your documents and backups are never locked, on any plan.',
+    exportDone: 'Backed up everything as',
     exportIncomplete:
-      'Not exported — some of your records could not be read, so the file would have been ' +
+      'Not backed up — some of your records could not be read, so the file would have been ' +
       'incomplete. Nothing was saved. What failed:',
     exportUnavailable: 'This device has no way to save or share a file.',
-    exportFailed: 'Nothing was exported.',
+    exportFailed: 'Nothing was backed up.',
+    onlyCopy:
+      'Your records are only in this browser. If it is cleared or the phone is lost, a backup is the ' +
+      'only way to get them back. Keep the file somewhere else, like your email.',
+    lastBackup: 'Last backup: {date}',
+    noBackupYet: 'No backup saved from here yet.',
+    putBack: 'Put a backup back',
+    putBackWhere:
+      'A backup goes back into an empty DocFlow: open it on the new phone or browser and choose ' +
+      '“Put a backup back” on the first screen.',
+    putBackAsk: 'Put this backup back?',
+    putBackHolds: 'Saved {date}. Customers: {customers}. Documents: {documents}. Payments: {payments}.',
+    putBackDo: 'Put it back',
+    putBackUnreadable: 'That is not a whole DocFlow backup, so nothing was changed.',
+    putBackNewer: 'That backup came from a newer DocFlow. Update this one first. Nothing was changed.',
+    putBackFailed: 'Nothing was changed. {reason}',
     conflictDemo: 'See what happens when two phones edit at once',
     conflictDemoHint: 'A worked example. Nothing on this device changes.',
     showExample: 'Show me',

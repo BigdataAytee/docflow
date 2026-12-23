@@ -42,6 +42,7 @@
     "src/data/sqlite/mutation.ts",
     "src/data/sqlite/documents.ts",
     "src/data/sqlite/requests.ts",
+    "src/data/sqlite/putBack.ts",
     "src/data/sqlite/repositories.ts",
     "src/data/sqlite/harness.ts",
     "src/data/sqlite/engine.ts",

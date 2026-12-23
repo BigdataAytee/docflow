@@ -716,7 +716,28 @@ export interface RequestRepository {
   remove(id: string, ctx: MutationContext): Promise<void>
 }
 
+/** Everything a business has, as a backup holds it (`features/export`). */
+export interface AllRecords {
+  readonly company: Company | null
+  readonly customers: readonly Customer[]
+  readonly documents: readonly DocumentRecord[]
+  readonly payments: readonly Payment[]
+  readonly items: readonly SavedItem[]
+  readonly expenses: readonly Expense[]
+  readonly shares: readonly ShareEvent[]
+  readonly credits: readonly CreditNoteRecord[]
+  readonly assets: readonly AssetRecord[]
+  readonly requests: readonly RequestRecord[]
+  readonly recurrences: readonly RecurrenceRecord[]
+}
+
 export interface Repositories {
+  /**
+   * Writes a backup into a store holding no records yet, all or nothing; it
+   * refuses one that holds any. Absent where the records are an account's:
+   * those come back by signing in.
+   */
+  readonly putBack?: (companyId: string, records: AllRecords) => Promise<void>
   /**
    * Whether a customer can open a link to a document: only with a server
    * behind the app. Without one, nothing that makes a link is offered.

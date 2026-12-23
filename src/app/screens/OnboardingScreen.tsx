@@ -41,14 +41,16 @@ import {
   stepNumber,
   toReady,
 } from '../../features/onboarding/flow'
+import { PutBack } from '../../features/export/PutBack'
 import { dismissOnboarding, keepOnboarding, onboardingPartWay } from '../../features/onboarding/dismissed'
 
 /** Fixed to the step, like every other icon pairing in the app (§F). */
 const STEP_ICONS: readonly IconName[] = ['settings', 'file-invoice', 'file-check']
 
 export function OnboardingScreen() {
-  const { profile, strings } = useCompany()
+  const { profile, strings, companyId, repositories } = useCompany()
   const { company, actions } = useAppData()
+  const { putBack } = repositories
   const navigate = useNavigate()
 
   const [state, setState] = useState<FlowState>(
@@ -142,6 +144,14 @@ export function OnboardingScreen() {
           <button type="button" onClick={() => leave(HOME)} className={`${SECONDARY} mt-2.5`}>
             {w.explore}
           </button>
+          {/* A lost phone ends here, on a new one, before anything is set up. */}
+          {putBack !== undefined && (
+            <PutBack
+              className="mt-2.5 min-h-tap w-full text-xs font-semibold text-brand-ink"
+              putBack={(records) => putBack(companyId, records)}
+              onDone={() => void actions.reload().then(() => leave(HOME))}
+            />
+          )}
 
           {/* Rule #2, said before anything is asked for. */}
           <p className="mt-4 text-center text-[10.5px] leading-relaxed opacity-70">

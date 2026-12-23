@@ -5,13 +5,11 @@
  * **A backup nobody has restored is not a backup.** It is a file with a
  * reassuring name, and the moment it is needed is the worst possible moment to
  * find out it cannot be read. So the export ships with the reader, and a test
- * round-trips real records through both — not because the app imports
- * archives, but because an export that cannot be read back is not an export.
+ * round-trips real records through both.
  *
- * This reader is deliberately paranoid and deliberately non-destructive: it
- * parses, counts and reports, and it writes nothing anywhere. Restoring INTO
- * an account is a different feature with different dangers (merging, duplicate
- * numbering, resurrecting voided documents) and §Q does not ask for it.
+ * This reader is deliberately paranoid and writes nothing: it parses, counts
+ * and reports. `PutBack.tsx` shows somebody what it found, and only then does
+ * `Repositories.putBack` write it, into a store that holds nothing.
  */
 
 import { ARCHIVE_VERSION, type Archive } from './archive'
@@ -27,6 +25,8 @@ export interface RestoreReport {
   /** Counts as actually found, against the counts the archive claims. */
   readonly counts: Readonly<Record<string, number>>
   readonly readable: boolean
+  /** Made by a later version of the app than this one. */
+  readonly newer: boolean
 }
 
 const ARRAY_PARTS = [
@@ -39,6 +39,7 @@ const ARRAY_PARTS = [
   'credits',
   'assets',
   'requests',
+  'recurrences',
 ] as const
 
 /**
@@ -67,25 +68,33 @@ export function readArchive(text: string): RestoreReport {
       ],
       counts,
       readable: false,
+      newer: false,
     }
   }
 
   if (typeof parsed !== 'object' || parsed === null) {
-    return { problems: [{ part: 'file', detail: 'not an object' }], counts, readable: false }
+    return { problems: [{ part: 'file', detail: 'not an object' }], counts, readable: false, newer: false }
   }
 
-  const archive = parsed as Partial<Archive>
+  let archive = parsed as Partial<Archive>
   const meta = archive.meta
+  const newer = (meta?.archiveVersion ?? 0) > ARCHIVE_VERSION
+  // Version 1 never carried repeats, nor enquiries at first, and did not say so.
+  if (meta?.archiveVersion === 1) archive = { requests: [], recurrences: [], ...archive }
 
   if (meta === undefined) {
     problems.push({ part: 'meta', detail: 'no meta block, so nothing can be checked against it' })
-  } else if (meta.archiveVersion !== ARCHIVE_VERSION) {
-    // Not fatal: a newer reader should still say what it can about an older
-    // file rather than refusing it outright.
+  } else if (!Number.isInteger(meta.archiveVersion) || meta.archiveVersion < 1 || newer) {
+    // Still counted below: it should say what it can about the only copy
+    // somebody has. But never put back, because what it does not know it drops.
     problems.push({
       part: 'meta',
       detail: `written by archive version ${String(meta.archiveVersion)}, read by ${ARCHIVE_VERSION}`,
     })
+  }
+
+  if (meta !== undefined && Number.isNaN(Date.parse(meta.exportedAt))) {
+    problems.push({ part: 'meta', detail: 'does not say when it was made' })
   }
 
   for (const part of ARRAY_PARTS) {
@@ -95,6 +104,9 @@ export function readArchive(text: string): RestoreReport {
       continue
     }
     counts[part] = value.length
+    if (value.some((row) => typeof row !== 'object' || row === null)) {
+      problems.push({ part, detail: 'holds something that is not a record' })
+    }
     const claimed = meta?.counts?.[part]
     if (claimed !== undefined && claimed !== value.length) {
       problems.push({
@@ -113,6 +125,7 @@ export function readArchive(text: string): RestoreReport {
     problems,
     counts,
     readable: problems.length === 0,
+    newer,
   }
 }
 

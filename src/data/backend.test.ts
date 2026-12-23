@@ -119,7 +119,7 @@ describe('What each backend hands over', () => {
       ),
     ]) {
       expect(Object.keys(backend.repositories)
-          .filter((key) => key !== 'publicPages')
+          .filter((key) => key !== 'publicPages' && key !== 'putBack')
           .sort()).toEqual([
         'account',
         'assets',
@@ -136,5 +136,13 @@ describe('What each backend hands over', () => {
         'shares',
       ])
     }
+  })
+
+  /** An account's records come back by signing in; a file would make a second set. */
+  it('puts a backup back only where the records are this browser’s', async () => {
+    const url = 'https://project.supabase.co'
+    expect((await createBackend({}, demo)).repositories.putBack).toBeDefined()
+    const account = await createBackend({ VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: ANON }, demo)
+    expect(account.repositories.putBack).toBeUndefined()
   })
 })

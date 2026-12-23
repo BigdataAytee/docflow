@@ -58,10 +58,10 @@ describe('Export is never hostage (Rule #6)', () => {
   it('offers export and says it is never locked', async () => {
     const user = userEvent.setup()
     const props = renderPanel({ onExport: vi.fn() })
-    await user.click(screen.getByRole('button', { name: 'Export all my data' }))
+    await user.click(screen.getByRole('button', { name: 'Back up all my records' }))
     expect(props.onExport).toHaveBeenCalledOnce()
     expect(
-      screen.getByText('Your documents and export are never locked, on any plan.'),
+      screen.getByText('Your documents and backups are never locked, on any plan.'),
     ).toBeInTheDocument()
   })
 })
@@ -120,14 +120,14 @@ describe('The export button does something (Rule #6)', () => {
   it('says what happened, naming the file', async () => {
     const outcome: ExportOutcome = {
       kind: 'saved',
-      filename: 'docflow-export-2026-09-13.json',
+      filename: 'docflow-backup-2026-09-13.json',
       result: { archive: {} as never, failed: [], complete: true },
     }
     renderPanel({ onExport: () => Promise.resolve(outcome) })
 
-    await userEvent.click(screen.getByRole('button', { name: /export/i }))
+    await userEvent.click(screen.getByRole('button', { name: /back up/i }))
 
-    expect(await screen.findByRole('status')).toHaveTextContent('docflow-export-2026-09-13.json')
+    expect(await screen.findByRole('status')).toHaveTextContent('docflow-backup-2026-09-13.json')
   })
 
   it('says nothing was exported when the archive was incomplete', async () => {
@@ -141,7 +141,7 @@ describe('The export button does something (Rule #6)', () => {
     }
     renderPanel({ onExport: () => Promise.resolve(outcome) })
 
-    await userEvent.click(screen.getByRole('button', { name: /export/i }))
+    await userEvent.click(screen.getByRole('button', { name: /back up/i }))
 
     const note = await screen.findByRole('status')
     expect(note).toHaveTextContent(/Nothing was saved/i)
@@ -155,7 +155,7 @@ describe('The export button does something (Rule #6)', () => {
     })
     renderPanel({ onExport: () => pending })
 
-    const button = screen.getByRole('button', { name: /export/i })
+    const button = screen.getByRole('button', { name: /back up/i })
     await userEvent.click(button)
 
     expect(button).toBeDisabled()

@@ -203,6 +203,12 @@ export const STORAGE_KEYS: readonly StorageKey[] = [
     lifetime: 'Until you clear your browser data for DocFlow',
   },
   {
+    key: 'docflow.lastBackup',
+    purpose: 'The day you last saved a backup, so Settings can tell you',
+    essential: true,
+    lifetime: 'Until you clear your browser data for DocFlow',
+  },
+  {
     key: 'docflow-records',
     purpose: 'The records themselves: your business, customers, documents, payments and pictures',
     essential: true,

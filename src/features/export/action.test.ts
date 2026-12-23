@@ -88,11 +88,11 @@ describe('What actually happened is what gets reported', () => {
 describe('What goes out', () => {
   it('is one named file holding every kind of record', async () => {
     const { save, files } = disk()
-    expect(await run(save)).toMatchObject({ kind: 'saved', filename: 'docflow-export-2026-09-13.json' })
-    expect(files.map((file) => file.name)).toEqual(['docflow-export-2026-09-13.json'])
+    expect(await run(save)).toMatchObject({ kind: 'saved', filename: 'docflow-backup-2026-09-13.json' })
+    expect(files.map((file) => file.name)).toEqual(['docflow-backup-2026-09-13.json'])
     const archive = JSON.parse(new TextDecoder().decode(files[0]!.bytes)) as Record<string, unknown>
     expect(Object.keys(archive).sort()).toEqual(
-      ['assets', 'company', 'credits', 'customers', 'documents', 'expenses', 'items', 'meta', 'payments', 'requests', 'shares'],
+      ['assets', 'company', 'credits', 'customers', 'documents', 'expenses', 'items', 'meta', 'payments', 'recurrences', 'requests', 'shares'],
     )
   })
 
@@ -102,7 +102,7 @@ describe('What goes out', () => {
    * here with the reason it is not.
    */
   it('leaves out no kind of record without saying so', () => {
-    const NOT_RECORDS = ['account', 'publicLinks', 'documents', 'payments', 'recurrences', 'credits']
+    const NOT_RECORDS = ['account', 'publicLinks', 'documents', 'payments', 'credits']
     const listed = Object.entries(createMemoryRepositories(state()))
       .filter(([, repository]) => typeof repository === 'object' && 'list' in (repository as object))
       .map(([name]) => name)

@@ -48,7 +48,7 @@ describe('The privacy policy is generated from the real inventory', () => {
 
   /** Both routes are in the app already; the policy must point at them. */
   it('points at the export and deletion the app already has', () => {
-    expect(privacy).toContain('Export all my data')
+    expect(privacy).toContain('Back up all my records')
     expect(privacy).toContain('Delete this business')
   })
 

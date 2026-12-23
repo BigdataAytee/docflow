@@ -22,24 +22,15 @@
  * years should not need this app, or any app, to understand what they have.
  */
 
-import type {
-  AssetRecord,
-  Company,
-  CreditNoteRecord,
-  Customer,
-  DocumentRecord,
-  Expense,
-  Payment,
-  Repositories,
-  RequestRecord,
-  SavedItem,
-  ShareEvent,
-} from '../../data/repositories/types'
+import type { AllRecords, DocumentRecord, Repositories } from '../../data/repositories/types'
 import { DOCUMENT_TYPES } from '../../domain/documents/types'
 import { localDay } from '../../domain/dates/calendar'
 
-/** Bumped when the SHAPE changes, so a reader knows what it is holding. */
-export const ARCHIVE_VERSION = 1
+/**
+ * Bumped when the SHAPE changes, so a reader knows what it is holding. 2 added
+ * `recurrences`, which 1 left out while calling itself complete.
+ */
+export const ARCHIVE_VERSION = 2
 
 export interface ArchiveMeta {
   readonly archiveVersion: number
@@ -50,18 +41,8 @@ export interface ArchiveMeta {
   readonly counts: Readonly<Record<string, number>>
 }
 
-export interface Archive {
+export interface Archive extends AllRecords {
   readonly meta: ArchiveMeta
-  readonly company: Company | null
-  readonly customers: readonly Customer[]
-  readonly documents: readonly DocumentRecord[]
-  readonly payments: readonly Payment[]
-  readonly items: readonly SavedItem[]
-  readonly expenses: readonly Expense[]
-  readonly shares: readonly ShareEvent[]
-  readonly credits: readonly CreditNoteRecord[]
-  readonly assets: readonly AssetRecord[]
-  readonly requests: readonly RequestRecord[]
 }
 
 export interface ExportResult {
@@ -90,6 +71,7 @@ const NOTES = [
   'An issued document carries the labels and language it was issued under (frozenLabels); those never change, even if the business later switches region.',
   'Images (signatures, delivery photos, expense photos) are inline data: URLs, so this file needs nothing else to be complete.',
   'Public-link tokens are not included: only their hashes are ever stored, so they would open nothing.',
+  'It can be put back into an empty DocFlow, from its first screen.',
   'This export is free, on every plan, forever.',
 ]
 
@@ -154,6 +136,8 @@ export async function exportArchive(
   const assets = await attempt('assets', () => repositories.assets.list(companyId), [], failed)
   const requests = await attempt('requests', () => repositories.requests.list(companyId), [], failed)
 
+  const recurrences = await attempt('recurrences', () => repositories.recurrences.list(companyId), [], failed)
+
   const archive: Archive = {
     meta: {
       archiveVersion: ARCHIVE_VERSION,
@@ -170,6 +154,7 @@ export async function exportArchive(
         credits: credits.length,
         assets: assets.length,
         requests: requests.length,
+        recurrences: recurrences.length,
       },
     },
     company,
@@ -182,6 +167,7 @@ export async function exportArchive(
     credits,
     assets,
     requests,
+    recurrences,
   }
 
   return { archive, failed, complete: failed.length === 0 }
@@ -191,4 +177,10 @@ export async function exportArchive(
 export const archiveJson = (archive: Archive): string => JSON.stringify(archive, null, 2)
 
 export const archiveFilename = (archive: Archive): string =>
-  `docflow-export-${localDay(archive.meta.exportedAt)}.json`
+  `docflow-backup-${localDay(archive.meta.exportedAt)}.json`
+
+/** True when a backup of this would hold no records (pictures aside). */
+export async function holdsNothing(repositories: Repositories, companyId: string): Promise<boolean> {
+  const { archive, complete } = await exportArchive(repositories, companyId)
+  return complete && Object.entries(archive.meta.counts).every(([part, count]) => part === 'assets' || count === 0)
+}
