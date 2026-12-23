@@ -13,7 +13,7 @@
  */
 
 import { regionProfile } from '../features/settings/region'
-import { useMemo, type ReactNode } from 'react'
+import { useEffect, useMemo, type ReactNode } from 'react'
 import {
   Navigate,
   Route,
@@ -47,15 +47,8 @@ import type { LocaleProfile } from '../domain/locale/profile'
 import { hasStringsFor } from '../domain/locale/data/strings'
 import { HomeScreen } from './screens/HomeScreen'
 import { ListScreen } from './screens/ListScreen'
-import { BuilderScreen, NewDocumentScreen } from './screens/BuilderScreen'
-import { DocumentScreen } from './screens/DocumentScreen'
-import { ContactScreen, CustomersScreen, StatementScreen } from './screens/CustomersScreen'
 import { SharedWatcher } from './SharedWatcher'
 import { IntakeProvider } from './intake/Intake'
-import { RequestScreen, RequestsScreen } from './screens/RequestsScreen'
-import { AnalyticsScreen } from './screens/AnalyticsScreen'
-import { SettingsIndexScreen, SettingsPanelScreen } from './screens/SettingsScreen'
-import { WelcomeScreen } from './screens/WelcomeScreen'
 import { OnboardingScreen } from './screens/OnboardingScreen'
 import { shouldOnboard } from '../features/onboarding/flow'
 import { onboardingDismissed } from '../features/onboarding/dismissed'
@@ -65,6 +58,25 @@ import { BackendBoundary } from './BackendBoundary'
 import { DemoBanner } from './DemoBanner'
 import type { Backend } from '../data/backend'
 import { connectReader } from '../features/capture/online'
+import { fetchTheRest, later } from './later'
+
+// Home, the lists and the first questions come with the app; these follow it.
+const builder = later(() => import('./screens/BuilderScreen'))
+const BuilderScreen = builder('BuilderScreen')
+const NewDocumentScreen = builder('NewDocumentScreen')
+const DocumentScreen = later(() => import('./screens/DocumentScreen'))('DocumentScreen')
+const customers = later(() => import('./screens/CustomersScreen'))
+const CustomersScreen = customers('CustomersScreen')
+const ContactScreen = customers('ContactScreen')
+const StatementScreen = customers('StatementScreen')
+const requests = later(() => import('./screens/RequestsScreen'))
+const RequestsScreen = requests('RequestsScreen')
+const RequestScreen = requests('RequestScreen')
+const AnalyticsScreen = later(() => import('./screens/AnalyticsScreen'))('AnalyticsScreen')
+const settings = later(() => import('./screens/SettingsScreen'))
+const SettingsIndexScreen = settings('SettingsIndexScreen')
+const SettingsPanelScreen = settings('SettingsPanelScreen')
+const WelcomeScreen = later(() => import('./screens/WelcomeScreen'))('WelcomeScreen')
 
 export interface AppProps {
   /**
@@ -324,6 +336,7 @@ function FirstRunGate({ children }: { children: ReactNode }) {
 }
 
 export function AppRoutes() {
+  useEffect(() => void fetchTheRest(), [])
   return (
     <IntakeProvider>
       {/*

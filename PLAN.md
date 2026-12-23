@@ -4777,3 +4777,21 @@ driver and vehicle typed for a delivery.
 Settings and the first screen can put a backup back, into an empty app only,
 all or nothing. Known limit: if the newest request was deleted before the
 backup was made, its number may be used again afterwards.
+
+## Pictures that never hang, Google first, and the first visit (23 Dec 2026)
+
+* **The hang.** `canvas.toBlob` waits for the page to be idle; behind a moving
+  background on a slow phone it never is, so each photo sat for up to fourteen
+  seconds at nought. Pictures are now opened and packed on a thread of their own
+  (`src/web/draw`), and on the page where a thread is refused. HEIC is converted
+  on arrival. Every wait ends, says so, keeps the picture and offers Try again
+  and typing it in.
+* **Google first** for pictures of enquiries (the amendment in `CLAUDE.md`).
+  `read-picture`, migration `0035`, `docs/deploy/google-vision.md`. Not tried
+  against Google: that needs a key and a deployed project.
+* **The first visit** downloaded the whole offline copy beside itself, every
+  screen before any, and four scripts one after another. On one shared line:
+  4G 2,480 ms to 1,450; a poor 1.6 Mbps 10,925 to 4,700, of which most is the
+  database (about 460 kB). Something is on the screen at 0.2 and 0.5 s.
+* **A photo on a slow phone** (6x): words 4.7 s to 1.2, longest freeze 430 ms
+  to 70. It was being turned to text and back on the page.

@@ -107,6 +107,13 @@ describe('The first chunk carries only what everyone needs (Rule #1)', () => {
     expect([...graph.packages].filter((p) => p.startsWith('@supabase'))).toEqual([])
   })
 
+  it('leaves the screens nobody has opened yet to follow Home', () => {
+    const first = [...graph.files].map((file) => file.split('/').pop())
+    for (const screen of ['BuilderScreen', 'DocumentScreen', 'CustomersScreen', 'RequestsScreen', 'AnalyticsScreen', 'SettingsScreen']) {
+      expect(first, `${screen} comes before Home can show`).not.toContain(`${screen}.tsx`)
+    }
+  })
+
   it('does not reach any Supabase module of our own either', () => {
     // `src/data/supabase/*` is what imports the client, so reaching one of
     // those statically drags the package in behind it — which is exactly how

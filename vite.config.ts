@@ -2,6 +2,7 @@ import { defineConfig, type Plugin } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath, URL } from 'node:url'
 
+import { ahead } from './tools/ahead'
 import { engines } from './tools/engines'
 import { offline } from './tools/offline'
 import { securityMetaTags } from './src/web/csp'
@@ -44,7 +45,7 @@ const securityHeaders = (): Plugin => ({
 // `npm run dev` boots against the
 // in-memory repositories so the UI can be built before Supabase exists.
 export default defineConfig({
-  plugins: [react(), securityHeaders(), engines(), offline()],
+  plugins: [react(), securityHeaders(), ahead(), engines(), offline()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

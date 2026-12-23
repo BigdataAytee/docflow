@@ -22,9 +22,9 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { App } from './app/App'
+import { settled } from './app/later'
 import { createBackend, type Backend } from './data/backend'
 import { keepOffline } from './web/offline'
-import './index.css'
 
 const root = document.getElementById('root')
 if (root === null) throw new Error('Missing #root')
@@ -68,4 +68,9 @@ createRoot(root).render(
 )
 
 // Not in development, where a kept copy is a stale one, nor in the demo.
-if (import.meta.env.PROD && env.VITE_SHOWCASE !== '1') void keepOffline()
+if (import.meta.env.PROD && env.VITE_SHOWCASE !== '1') {
+  // Behind the first screen, not beside it: this fetches the whole app again
+  // to keep, over the same thin line. A sign-in or a customer's link has no
+  // screens to follow, so it does not wait for ever.
+  void Promise.race([settled, new Promise((done) => setTimeout(done, 8_000))]).then(keepOffline)
+}

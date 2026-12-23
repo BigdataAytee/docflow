@@ -105,6 +105,11 @@ nothing else; pictures of enquiries are fetched when one is looked at. The
 budgets are in `tools/browser/speed.test.ts`: 200 ms to open or save, 100 ms
 to search. A new screen goes in its list.
 
+**Home comes first.** Screens are fetched behind it (`src/app/later.tsx`), and
+the copy kept for offline use behind those: a new screen is added with `later`,
+never a plain import. A first visit is under 2 seconds on 4G
+(`tools/browser/waits.test.ts`), measured over one line the workers share.
+
 **And nothing is waited for for ever.** Whatever may never answer (a worker, a
 picture, a server) goes through `src/web/inTime`, and when it is given up on the
 person is told, the picture is kept, and they can try again or type it in.

@@ -143,6 +143,9 @@ export const dataUrlOf = (blob: Blob): Promise<string> =>
 
 export function blobOf(dataUrl: string): Blob {
   const [head = '', payload = ''] = dataUrl.split(',', 2)
-  const bytes = Uint8Array.from(atob(payload), (char) => char.charCodeAt(0))
+  // A plain loop: a function called for each byte takes a slow phone a third of a second.
+  const text = atob(payload)
+  const bytes = new Uint8Array(text.length)
+  for (let at = 0; at < text.length; at += 1) bytes[at] = text.charCodeAt(at)
   return new Blob([bytes], { type: /^data:([^;,]+)/.exec(head)?.[1] ?? '' })
 }

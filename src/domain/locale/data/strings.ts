@@ -153,6 +153,9 @@ export interface UiStrings {
     readonly notFound: string
     readonly notFoundBody: string
     readonly goHome: string
+    /** A part of the app that the connection lost on the way. */
+    readonly screenNotArrived: string
+    readonly screenNotArrivedBody: string
     readonly somethingWrong: string
   }
   /**
@@ -1479,6 +1482,8 @@ const EN: UiStrings = {
     notFound: 'That page is not here',
     notFoundBody: 'The link may be old, or the record may have been removed.',
     goHome: 'Go to Home',
+    screenNotArrived: 'This screen has not arrived yet',
+    screenNotArrivedBody: 'The connection dropped while the app was still being fetched. Your work is safe.',
     somethingWrong: 'Something went wrong loading your work',
   },
   deleteAccount: {

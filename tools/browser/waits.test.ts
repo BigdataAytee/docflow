@@ -14,6 +14,8 @@ import { serveSite } from './site'
 import { ENABLED, browserProfile, openPage, setUp } from './walk'
 
 const REPORT = process.env.SPEED === 'report'
+/** As `speed.test.ts` slows it; slower still when looking for what is slow. */
+const SLOW = REPORT ? 6 : 4
 
 /** Bits a second, and there and back. What a phone has in town, and out of it. */
 const CONNECTIONS = {
@@ -90,22 +92,20 @@ describe.skipIf(!ENABLED)('the long waits', () => {
     for (const [name, { mbps, latency, cpu }] of Object.entries(CONNECTIONS)) {
       if (name !== '4G' && !REPORT) continue
       // Somebody who has never been here: nothing kept, nothing installed.
+      // The line is the server's, because the browser's own slowing-down leaves
+      // out what the workers fetch, and the database is most of a first visit.
+      const slow = await serveSite({ pack: true, line: { mbps, latency } })
       const mine = browserProfile()
       const fresh = await mine.start()
       const first = await fresh.newPage()
       const session = await fresh.newCDPSession(first)
-      await session.send('Network.enable')
-      await session.send('Network.emulateNetworkConditions', {
-        offline: false,
-        latency,
-        downloadThroughput: (mbps * 1_000_000) / 8,
-        uploadThroughput: (mbps * 1_000_000) / 16,
-      })
       await session.send('Emulation.setCPUThrottlingRate', { rate: cpu })
       const from = Date.now()
-      await first.goto(site.origin, { waitUntil: 'commit' })
+      await first.goto(slow.origin, { waitUntil: 'commit' })
       await first.getByRole('button', { name: 'Get started' }).waitFor({ timeout: 60_000 })
       const took = note(`first visit, ${name}`, Date.now() - from)
+      const blank = await first.evaluate(() => performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? Infinity)
+      note(`  nothing on the screen until, ${name}`, blank)
       const calls = await first.evaluate(() =>
         (performance.getEntriesByType('resource') as PerformanceResourceTiming[]).map((one) => ({
           name: new URL(one.name).pathname,
@@ -119,7 +119,11 @@ describe.skipIf(!ENABLED)('the long waits', () => {
       if (REPORT) for (const one of calls) found.push(`  ${`${one.name} (${one.size} kB)`.padEnd(56)} ${one.from} ms +${one.took} ms`)
       await fresh.close()
       mine.forget()
-      if (!REPORT) expect(took, `first visit, ${name}`).toBeLessThan(2_000)
+      await slow.stop()
+      if (!REPORT) {
+        expect(took, `first visit, ${name}`).toBeLessThan(2_000)
+        expect(blank, 'a blank page').toBeLessThan(1_000)
+      }
     }
   }, 120_000)
 
@@ -133,8 +137,8 @@ describe.skipIf(!ENABLED)('the long waits', () => {
     // The engine is started once; what it costs is counted here, once.
     for (const [what, buffer, rate] of [
       ['12 MP photo, first of the day', phone, 1],
-      ['12 MP photo, slow phone', phone, 6],
-      ['50 MP photo, slow phone', large, 6],
+      ['12 MP photo, slow phone', phone, SLOW],
+      ['50 MP photo, slow phone', large, SLOW],
     ] as const) {
       if (buffer === undefined) continue
       await at(rate)
@@ -148,6 +152,8 @@ describe.skipIf(!ENABLED)('the long waits', () => {
       if (REPORT) continue
       expect(seen.sign, `${what}: a sign of it`).toBeLessThan(200)
       expect(seen.steps, `${what}: the bar never moved`).toBeGreaterThan(3)
+      // Turning the picture to text and back on the page took a third of a second.
+      expect(seen.stuck, `${what}: the page froze`).toBeLessThan(200)
     }
     await at(1)
   }, 180_000)

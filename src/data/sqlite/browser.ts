@@ -16,6 +16,7 @@ import type { SqlDriver, SqlRow } from './driver'
 import { driverOver } from './engine'
 import { migrate } from './migrate'
 import type { Opened, Request } from './store.worker'
+import { takeWorker } from './worker'
 
 const CHANNEL = 'docflow-records'
 /** Long enough for a reload to let go of the last page's lock. */
@@ -31,7 +32,7 @@ export interface BrowserStore {
 /** `null` when this browser has nowhere durable to put a file. */
 export async function openBrowserStore({ takeOver = false } = {}): Promise<BrowserStore | null> {
   if (typeof Worker === 'undefined') return null
-  const worker = new Worker(new URL('./store.worker.ts', import.meta.url), { type: 'module' })
+  const worker = takeWorker()
   let next = 0
   const waiting = new Map<number, { resolve: (value: unknown) => void; reject: (cause: Error) => void }>()
   const fail = (cause: Error): void => {

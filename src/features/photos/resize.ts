@@ -115,6 +115,8 @@ export const PAGE_QUALITY = 0.88
 
 export interface PageCopy {
   readonly dataUrl: string
+  /** The same, as the file it was made as: turning the text back into one stalls a slow phone. */
+  readonly made?: Blob
   /** The gallery's picture of it. */
   readonly thumb: string
   /** Smaller than what came, or it came as something the reader cannot open: work from this. */
@@ -136,6 +138,7 @@ export async function pageCopy(file: Blob | ImageBitmap): Promise<PageCopy> {
     if (page === undefined || thumb === undefined) throw new PhotoError('no_canvas')
     return {
       dataUrl: await asDataUrl(page),
+      ...(typeof page === 'string' ? {} : { made: page }),
       thumb: await asDataUrl(thumb),
       smaller: converted || to.width < picture.size.width,
     }

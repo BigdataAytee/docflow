@@ -10,7 +10,25 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <!-- Up before the app has arrived, the shape of what follows: React takes
+         its place. A first visit over a poor connection is seconds long. -->
+    <div id="root">
+      <div class="mx-auto w-full max-w-md space-y-3 px-5 py-10" role="status" aria-label="DocFlow" aria-busy="true">
+        <p class="text-lg font-bold">DocFlow</p>
+        <div class="glass flex items-center gap-3 rounded-2xl p-4">
+          <span class="block h-10 w-10 rounded-full bg-ink/10 motion-safe:animate-pulse"></span>
+          <span class="block h-3.5 flex-1 rounded-lg bg-ink/10 motion-safe:animate-pulse"></span>
+        </div>
+        <div class="glass flex items-center gap-3 rounded-2xl p-4">
+          <span class="block h-10 w-10 rounded-full bg-ink/10 motion-safe:animate-pulse"></span>
+          <span class="block h-3.5 flex-1 rounded-lg bg-ink/10 motion-safe:animate-pulse"></span>
+        </div>
+        <div class="glass flex items-center gap-3 rounded-2xl p-4">
+          <span class="block h-10 w-10 rounded-full bg-ink/10 motion-safe:animate-pulse"></span>
+          <span class="block h-3.5 flex-1 rounded-lg bg-ink/10 motion-safe:animate-pulse"></span>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/boot.ts"></script>
   </body>
 </html>

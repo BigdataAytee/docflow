@@ -4,7 +4,7 @@
  * engine the policy would refuse in production is refused here first.
  */
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
-import { createServer } from 'node:http'
+import { createServer, type ServerResponse } from 'node:http'
 import { extname, join } from 'node:path'
 import { brotliCompressSync, constants } from 'node:zlib'
 
@@ -43,8 +43,34 @@ const headers = (): Record<string, string> => {
   return found
 }
 
-export async function serveSite({ pack = false } = {}): Promise<{ origin: string; stop: () => Promise<void> }> {
+/** A phone's line: what the whole visit shares, workers and all. */
+export interface Line {
+  readonly mbps: number
+  /** There and back, in milliseconds. */
+  readonly latency: number
+}
+
+/** The body in packets, each waiting its turn behind every other file's. */
+function over(line: Line): (response: ServerResponse, body: Buffer) => Promise<void> {
+  const PACKET = 4_096
+  let free = 0
+  return async (response, body) => {
+    await new Promise((done) => setTimeout(done, line.latency))
+    for (let at = 0; at < body.length && !response.destroyed; at += PACKET) {
+      const part = body.subarray(at, at + PACKET)
+      free = Math.max(free, performance.now()) + (part.length * 8) / (line.mbps * 1_000)
+      const wait = free - performance.now()
+      // A timer is a millisecond at best: only waits worth one are waited.
+      if (wait > 4) await new Promise((done) => setTimeout(done, wait))
+      response.write(part)
+    }
+    response.end()
+  }
+}
+
+export async function serveSite({ pack = false, line }: { pack?: boolean; line?: Line } = {}): Promise<{ origin: string; stop: () => Promise<void> }> {
   const sent = headers()
+  const send = line === undefined ? undefined : over(line)
   const server = createServer((request, response) => {
     const path = decodeURIComponent(new URL(request.url ?? '/', 'http://x').pathname)
     const asset = join(DIST, path)
@@ -55,9 +81,10 @@ export async function serveSite({ pack = false } = {}): Promise<{ origin: string
     const type = { ...sent, 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }
     if (pack && /\.(html|js|mjs|css|wasm|json|svg|webmanifest)$/.test(file)) {
       response.writeHead(200, { ...type, 'content-encoding': 'br' })
-      return void response.end(small(file))
+      return void (send?.(response, small(file)) ?? response.end(small(file)))
     }
     response.writeHead(200, type)
+    if (send !== undefined) return void send(response, readFileSync(file))
     createReadStream(file).pipe(response)
   })
   await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready))

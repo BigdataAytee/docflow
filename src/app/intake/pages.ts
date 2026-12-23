@@ -195,9 +195,9 @@ export function pageWork(deps: PageWorkDeps): PageWork {
           if (held[index]?.assetId !== undefined) continue
           const id = idOf(index)
           const picture = await open.picture(index)
-          const { dataUrl, thumb } = await pageCopy(picture)
+          const { dataUrl, thumb, made } = await pageCopy(picture)
           ready.set(id, { assetId: await store(dataUrl), thumb })
-          if (page.scanned) scans.push(() => look(requestId, id, dataUrl, undefined, page.text))
+          if (page.scanned) scans.push(() => look(requestId, id, dataUrl, made, page.text))
           if (index > 0 && !page.scanned && ready.size < TOGETHER) continue
           if (!(await write())) return
           for (const scan of scans.splice(0)) scan()
@@ -252,7 +252,7 @@ export function pageWork(deps: PageWorkDeps): PageWork {
       return cause instanceof TookTooLong ? 'stuck' : 'not a picture'
     }
     // A small one is read from what came: packing it again blurs small letters.
-    look(requestId, pageId, copy.dataUrl, copy.smaller ? undefined : file)
+    look(requestId, pageId, copy.dataUrl, copy.smaller ? copy.made : file)
     await inTime(keepPicture(requestId, pageId, copy), KEEP_MS)
     return 'done'
   }
