@@ -12,7 +12,8 @@ work on a phone.** "On the device" means no picture or sound is sent away, not
 that a phone was tried.
 
 * **Items 1-8 are fixed**, and so is every gap marked in "Is everything
-  connected?". Each has a guard that was seen to fail with the fault put back.
+  connected?". Tests cover them. The main guards were seen to fail with the
+  fault put back; the commit messages name which. Not every one was.
 * **Buttons that did nothing** now work or are hidden. `npm run test:buttons`
   presses every control on every screen.
 * **Lines, customers, saved items, expenses and drafts** can be changed and
