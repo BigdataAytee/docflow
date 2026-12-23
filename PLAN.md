@@ -16,7 +16,8 @@ in `docs/audit/2026-12-23-inventory.md`: what was found, what was fixed and what
 is still open. Voice's model is fetched by the build from huggingface.co, pinned
 by revision and hash (`tools/hearing.ts`), and kept in `.cache`.
 
-Not done: the site is not deployed, and nothing has been tried on a real phone.
+Seen working in desktop Chromium, here and in CI. Not done: the site is not
+deployed, and nothing has been tried on a real phone.
 
 ## Where it stands (2026-12-22, `52e62e8`)
 

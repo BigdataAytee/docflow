@@ -5,6 +5,12 @@
 The rest of this page is the state BEFORE the fixes, kept as it was reported.
 Since then:
 
+**What "works" means here:** seen working in desktop Chromium, on this build
+machine and in CI, at a phone's screen size. Pictures were drawn by the test and
+speech was a recording fed in as the microphone. **Nobody has seen any of it
+work on a phone.** "On the device" means no picture or sound is sent away, not
+that a phone was tried.
+
 * **Items 1-8 are fixed**, and so is every gap marked in "Is everything
   connected?". Each has a guard that was seen to fail with the fault put back.
 * **Buttons that did nothing** now work or are hidden. `npm run test:buttons`
@@ -12,7 +18,8 @@ Since then:
 * **Lines, customers, saved items, expenses and drafts** can be changed and
   deleted. A payment recorded by mistake can be taken back.
 * **PDFs are real files**, made on the device, with words that can be copied.
-* **Voice works**, on the device and offline, after one 58 MB download.
+* **Voice works in that browser**, offline too, after one 58 MB download, and
+  nothing said is sent anywhere. Not tried on a phone.
 * **Setting up** carries on after a reload.
 * **The "Your question" box** on Business is hidden: nothing could answer it.
 
