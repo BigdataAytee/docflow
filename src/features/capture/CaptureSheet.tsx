@@ -33,6 +33,8 @@
  * shows that half rather than an error over an empty screen.
  */
 
+import { asTyped } from '../ai/spoken'
+import { soundsLike } from '../customers/soundsLike'
 import { minorAsTyped, typedMinor } from '../../domain/money/typed'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -40,6 +42,7 @@ import { createPortal } from 'react-dom'
 import { useCompany } from '../../app/context'
 import type { DocumentType } from '../../domain/documents/types'
 import { format } from '../../domain/locale/data/strings'
+import { tableFor } from '../../domain/locale/profile'
 import { type ExtractedItem, extract } from '../ai/extract'
 import { type ReviewState, confirm, reviewOf } from '../ai/review'
 import { ACCEPTED, PhotoError, shrinkItemPhoto, shrinkPage } from '../photos/resize'
@@ -52,6 +55,8 @@ export interface CaptureSheetProps {
   readonly kind: CaptureKind
   readonly ports: CapturePorts
   readonly currency: string
+  /** Who is already saved, so a name heard nearly right can be put right. */
+  readonly customers?: readonly { readonly id: string; readonly name: string }[]
   readonly onClose: () => void
   /**
    * Called ONLY with a confirmed result. The type is the extraction's if it
@@ -94,7 +99,8 @@ const PICTURE_STILL_OFFERED: readonly CaptureRefusal[] = [
 ]
 
 type Phase =
-  | { readonly at: 'working' }
+  | { readonly at: 'working'; readonly on: 'starting' | 'listening' | 'hearing' | 'reading' }
+  | { readonly at: 'download'; readonly fraction?: number }
   | {
       readonly at: 'review'
       readonly state: ReviewState
@@ -116,10 +122,19 @@ type Phase =
   | { readonly at: 'pick'; readonly why?: CaptureRefusal }
   | { readonly at: 'refused'; readonly why: CaptureRefusal }
 
-export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: CaptureSheetProps) {
+/** Worth another go; a browser without the parts for it is not. */
+const AGAIN: readonly CaptureRefusal[] = [
+  'no_permission',
+  'no_microphone',
+  'no_connection',
+  'nothing_captured',
+  'engine_failed',
+]
+
+export function CaptureSheet({ kind, ports, currency, customers = [], onClose, onConfirmed }: CaptureSheetProps) {
   const { profile, strings } = useCompany()
   const s = strings.capture
-  const [phase, setPhase] = useState<Phase>({ at: 'working' })
+  const [phase, setPhase] = useState<Phase>({ at: 'working', on: kind === 'speak' ? 'starting' : 'reading' })
   const [items, setItems] = useState<ExtractedItem[]>([])
   const [customerName, setCustomerName] = useState('')
   /*
@@ -145,6 +160,61 @@ export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: Ca
   const [problem, setProblem] = useState<string | null>(null)
   const [storing, setStoring] = useState(false)
 
+  const refuse = (thrown: unknown): void => {
+    const why = thrown instanceof CaptureError ? thrown.refusal : 'engine_failed'
+    /* Backing out is not a failure and is never reported as one. */
+    if (why === 'cancelled') return onClose()
+    /*
+     * A picture that cannot be READ can still be CHOSEN (§N).
+     *
+     * The limitation is stated on that screen rather than swallowed, and
+     * typing stays the way on — "where unavailable, manual entry remains
+     * and the limitation is stated". Speaking has no equivalent: there is
+     * no file somebody already has that stands in for a recording.
+     */
+    if (kind === 'scan' && PICTURE_STILL_OFFERED.includes(why)) return setPhase({ at: 'pick', why })
+    setPhase({ at: 'refused', why })
+  }
+
+  const hear = async (): Promise<void> => {
+    setPhase({ at: 'working', on: 'starting' })
+    try {
+      const captured = await ports.speech.listen({
+        locale: profile.locale,
+        words: Object.values(tableFor(profile).types).map((type) => type.label),
+        onListening: () => setPhase({ at: 'working', on: 'listening' }),
+        onHeard: () => setPhase({ at: 'working', on: 'hearing' }),
+      })
+      const extraction = { ...extract(asTyped(captured.text), { profile, currency }), originalText: captured.text }
+      setItems([...extraction.items])
+      setCustomerName(extraction.customerName ?? '')
+      setPhase({ at: 'review', state: reviewOf(extraction), partial: captured.partial })
+    } catch (thrown) {
+      refuse(thrown)
+    }
+  }
+
+  const download = (): void => {
+    setPhase({ at: 'download', fraction: 0 })
+    void ports.speech.download
+      ?.fetch((fraction) => setPhase({ at: 'download', fraction }))
+      .then(hear)
+      .catch(refuse)
+  }
+
+  /** However it is left, the microphone does not stay on behind it. */
+  const open = useRef(false)
+  useEffect(() => {
+    open.current = true
+    return () => {
+      open.current = false
+      // A moment later, because StrictMode unmounts and comes straight back.
+      setTimeout(() => {
+        if (!open.current) ports.speech.cancel?.()
+      }, 0)
+    }
+  }, [ports])
+
   useEffect(() => {
     if (started.current) return
     started.current = true
@@ -163,48 +233,17 @@ export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: Ca
      * Asking it first is also the only way a browser reaches the picture
      * chooser WITHOUT first starting a read it cannot finish.
      */
-    const run = (kind === 'speak' ? ports.speech : ports.text)
+    void (kind === 'speak' ? ports.speech : ports.text)
       .availability()
-      .then((availability) => {
+      .then(async (availability) => {
         if (!availability.ok) throw new CaptureError(availability.why)
-        return kind === 'speak'
-          ? ports.speech.listen({ locale: profile.locale })
-          : null
-      })
-
-    void run
-      .then((captured) => {
         // A camera opens from somebody's own tap or not at all.
-        if (captured === null) {
-          setPhase({ at: 'pick' })
-          return
-        }
-        const extraction = extract(captured.text, { profile, currency })
-        setItems([...extraction.items])
-        setCustomerName(extraction.customerName ?? '')
-        setPhase({ at: 'review', state: reviewOf(extraction), partial: captured.partial })
+        if (kind === 'scan') return setPhase({ at: 'pick' })
+        if ((await ports.speech.download?.held()) === false) return setPhase({ at: 'download' })
+        return hear()
       })
-      .catch((thrown: unknown) => {
-        const why = thrown instanceof CaptureError ? thrown.refusal : 'engine_failed'
-        /* Backing out is not a failure and is never reported as one. */
-        if (why === 'cancelled') {
-          onClose()
-          return
-        }
-        /*
-         * A picture that cannot be READ can still be CHOSEN (§N).
-         *
-         * The limitation is stated on that screen rather than swallowed, and
-         * typing stays the way on — "where unavailable, manual entry remains
-         * and the limitation is stated". Speaking has no equivalent: there is
-         * no file somebody already has that stands in for a recording.
-         */
-        if (kind === 'scan' && PICTURE_STILL_OFFERED.includes(why)) {
-          setPhase({ at: 'pick', why })
-          return
-        }
-        setPhase({ at: 'refused', why })
-      })
+      .catch(refuse)
+    // `hear` and `refuse` read nothing that changes while this is open.
   }, [kind, ports, profile, currency, onClose])
 
   /* Escape leaves it; `useFocusOnOpen` above puts focus in it (§G). */
@@ -296,7 +335,7 @@ export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: Ca
    */
   const readIt = async (picked: File): Promise<boolean> => {
     const dataUrl = await shrinkPage(picked)
-    setPhase({ at: 'working' })
+    setPhase({ at: 'working', on: 'reading' })
     try {
       const captured = await ports.text.readImage({ dataUrl })
       const extraction = extract(captured.text, { profile, currency })
@@ -336,6 +375,8 @@ export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: Ca
           picture: dataUrl,
         })
       })
+
+  const near = soundsLike(customerName, customers)
 
   const title = kind === 'speak' ? s.speakTitle : s.scanTitle
 
@@ -390,18 +431,48 @@ export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: Ca
         {phase.at === 'working' && (
           <div className="space-y-3 py-6 text-center" role="status">
             <p className="text-[14px] font-medium">
-              {kind === 'speak' ? s.listening : s.reading}
+              {
+                { starting: s.getting, listening: s.listening, hearing: s.working, reading: s.reading }[
+                  phase.on
+                ]
+              }
             </p>
-            {kind === 'speak' && (
+            {phase.on === 'listening' && (
               <>
                 <p className="text-[12.5px] opacity-70">{s.speakHint}</p>
                 <button
                   type="button"
                   onClick={() => void ports.speech.stop()}
-                  className="glass-pill min-h-tap rounded-full px-5 text-[13px] font-semibold text-brand-ink"
+                  className="raised tap-scale min-h-tap w-full rounded-full bg-gradient-to-b from-brand-light to-brand px-5 text-[13px] font-semibold text-white"
                 >
                   {s.stop}
                 </button>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Asked for, with its size: it is somebody's data allowance (§N). */}
+        {phase.at === 'download' && (
+          <div className="space-y-3 py-4">
+            <h3 className="text-[14px] font-semibold">{s.getTitle}</h3>
+            <p className="text-[13.5px] leading-relaxed">
+              {format(s.getWhy, { size: Math.ceil((ports.speech.download?.bytes ?? 0) / 1_000_000) })}
+            </p>
+            {phase.fraction === undefined ? (
+              <button
+                type="button"
+                onClick={download}
+                className="raised tap-scale min-h-tap w-full rounded-full bg-gradient-to-b from-brand-light to-brand px-5 text-[13px] font-semibold text-white"
+              >
+                {s.getIt}
+              </button>
+            ) : (
+              <>
+                <progress className="h-2 w-full" max={1} value={phase.fraction} aria-label={s.getTitle} />
+                <p className="text-[12.5px] tabular-nums opacity-70">
+                  {format(s.gettingIt, { percent: Math.floor(phase.fraction * 100) })}
+                </p>
               </>
             )}
           </div>
@@ -502,6 +573,15 @@ export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: Ca
               a way forward. Typing was always the way this app worked; the
               microphone was only ever a shortcut past it.
             */}
+            {kind === 'speak' && AGAIN.includes(phase.why) && (
+              <button
+                type="button"
+                onClick={phase.why === 'no_connection' ? download : () => void hear()}
+                className="glass-pill min-h-tap w-full rounded-full text-[13.5px] font-semibold text-brand-ink"
+              >
+                {s.tryAgain}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onConfirmed({ items: [] })}
@@ -568,6 +648,34 @@ export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: Ca
                 className="sunken mt-1 min-h-tap w-full rounded-xl px-3 text-[13.5px]"
               />
             </label>
+            {kind === 'speak' && near.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2" data-capture-near>
+                <span className="text-[12.5px] opacity-70">{s.didYouMean}</span>
+                {near.map((row) => (
+                  <button
+                    key={row.id}
+                    type="button"
+                    onClick={() => setCustomerName(row.name)}
+                    className="glass-pill min-h-tap rounded-full px-4 text-[13px] font-semibold text-brand-ink"
+                  >
+                    {row.name}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {phase.state.flags
+              .filter((flag) => flag.flag === 'unreadable')
+              .map((flag) => (
+                <p
+                  key={flag.source}
+                  role="alert"
+                  data-capture-missed
+                  className="rounded-xl bg-status-warn-tint px-3 py-2 text-[12.5px] leading-relaxed text-status-warn"
+                >
+                  {format(s.missed, { text: flag.source ?? '' })}
+                </p>
+              ))}
 
             {items.length === 0 ? (
               <p className="py-3 text-[13px]" data-capture-empty>
@@ -687,6 +795,15 @@ export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: Ca
             >
               {s.confirm}
             </button>
+            {kind === 'speak' && (
+              <button
+                type="button"
+                onClick={() => void hear()}
+                className="glass-pill min-h-tap w-full rounded-full text-[13.5px] font-semibold text-brand-ink"
+              >
+                {s.sayAgain}
+              </button>
+            )}
           </div>
         )}
       </div>

@@ -36,6 +36,10 @@ export type CaptureRefusal =
   | 'not_native'
   /** The person said no to the microphone or the camera. */
   | 'no_permission'
+  /** There is no microphone, or something else is using it. */
+  | 'no_microphone'
+  /** The one-time download did not finish. */
+  | 'no_connection'
   /**
    * The phone can only do this by sending audio or an image away.
    *
@@ -110,10 +114,29 @@ export interface SpeechPort {
    * "never a dead button".
    */
   availability(): Promise<Availability>
+  /**
+   * What has to be fetched before the first time, once. Absent when nothing
+   * does. Never fetched without being asked: it is somebody's data allowance.
+   */
+  readonly download?: {
+    readonly bytes: number
+    held(): Promise<boolean>
+    fetch(onProgress: (fraction: number) => void): Promise<void>
+  }
   /** Listens once. Rejects with `CaptureError`; never resolves to an error. */
-  listen(options: { readonly locale: string }): Promise<Captured>
-  /** Stops an in-flight listen. Safe to call when nothing is listening. */
+  listen(options: {
+    readonly locale: string
+    /** What this business calls its documents, so they are heard as that. */
+    readonly words?: readonly string[]
+    /** The microphone is on: speaking before this is speaking to nobody. */
+    readonly onListening?: () => void
+    /** It is off again, and the words are being worked out. */
+    readonly onHeard?: () => void
+  }): Promise<Captured>
+  /** "I have finished." Safe to call when nothing is listening. */
   stop(): Promise<void>
+  /** "Never mind." The microphone goes off and nothing comes back. */
+  cancel?(): void
 }
 
 /** Reading a picture the app already holds. */

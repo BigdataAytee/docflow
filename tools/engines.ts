@@ -12,7 +12,8 @@ import { dirname, join } from 'node:path'
 
 import type { Plugin } from 'vite'
 
-import { READ_PATH, READ_VERSION } from '../src/web/engine-paths'
+import { HEAR_PATH, READ_PATH, READ_VERSION } from '../src/web/engine-paths'
+import { hearingFiles } from './hearing'
 
 const require = createRequire(import.meta.url)
 const packageDir = (name: string): string => dirname(require.resolve(`${name}/package.json`))
@@ -37,8 +38,19 @@ export const engines = (): Plugin => ({
   name: 'docflow-engines',
   configureServer(server) {
     const files = engineFiles()
+    let hearing: ReturnType<typeof hearingFiles> | undefined
     server.middlewares.use((request, response, next) => {
-      const file = files[(request.url ?? '').split('?')[0]?.replace(/^\//, '') ?? '']
+      const path = (request.url ?? '').split('?')[0] ?? ''
+      if (path.startsWith(HEAR_PATH)) {
+        // Fetched the first time somebody speaks, not every time dev starts.
+        hearing ??= hearingFiles()
+        const body = hearing[path.slice(1)]
+        if (body === undefined) return next()
+        if (path.endsWith('.mjs')) response.setHeader('content-type', 'text/javascript')
+        if (path.endsWith('.wasm')) response.setHeader('content-type', 'application/wasm')
+        return response.end(body)
+      }
+      const file = files[path.replace(/^\//, '')]
       if (file === undefined) return next()
       if (file.endsWith('.js')) response.setHeader('content-type', 'text/javascript')
       response.end(readFileSync(file))
@@ -47,6 +59,9 @@ export const engines = (): Plugin => ({
   generateBundle() {
     for (const [fileName, file] of Object.entries(engineFiles())) {
       this.emitFile({ type: 'asset', fileName, source: readFileSync(file) })
+    }
+    for (const [fileName, source] of Object.entries(hearingFiles())) {
+      this.emitFile({ type: 'asset', fileName, source })
     }
   },
 })

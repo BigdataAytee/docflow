@@ -409,18 +409,20 @@ export function Home({
             light over a light page and a lifted navy over a dark one.
           */}
           <div className="my-3 flex justify-between px-0.5">
-            <button
-              type="button"
-              onClick={onVoice}
-              aria-label={strings.common.voice}
-              className="raised-soft tap-scale grid h-11 w-11 place-items-center rounded-full text-brand-ink"
-              style={{
-                backgroundImage: 'var(--pill-image)',
-                border: '1px solid var(--pill-border)',
-              }}
-            >
-              <Icon name="microphone" size={1.25} />
-            </button>
+            {onVoice !== undefined && (
+              <button
+                type="button"
+                onClick={onVoice}
+                aria-label={strings.common.voice}
+                className="raised-soft tap-scale grid h-11 w-11 place-items-center rounded-full text-brand-ink"
+                style={{
+                  backgroundImage: 'var(--pill-image)',
+                  border: '1px solid var(--pill-border)',
+                }}
+              >
+                <Icon name="microphone" size={1.25} />
+              </button>
+            )}
             <button
               type="button"
               onClick={onScan}

@@ -265,6 +265,17 @@ export function extract(text: string, options: ExtractOptions): Extraction {
     if (read === null && !uncertain.includes(match[0])) uncertain.push(match[0])
   }
 
+  // A price that belongs to no line above: "putty bags of cement at 5000",
+  // where "putty" was "twenty". The line cannot be made without a quantity,
+  // and one that vanishes quietly is money nobody bills for. So it is shown.
+  for (const match of text.matchAll(new RegExp(String.raw`(?:\bat\b|@)\s+(${AMOUNT})`, 'gi'))) {
+    const to = match.index + match[0].length
+    if (overlaps(match.index, to)) continue
+    const before = text.slice(Math.max(0, ...claimed.map((span) => span.to).filter((end) => end <= match.index)), to)
+    const phrase = before.slice(before.search(/[^,;.\n]*$/)).trim()
+    if (phrase !== '' && !uncertain.includes(phrase)) uncertain.push(phrase)
+  }
+
   const type = typeFromText(text, profile)
   const customerName = customerFromText(text)
 

@@ -46,7 +46,15 @@ const securityHeaders = (): Plugin => ({
 export default defineConfig({
   plugins: [react(), securityHeaders(), engines(), offline()],
   resolve: {
-    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+    alias: {
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+      // Its processor-only half, without the engine packed inside it: the
+      // library asks for one with a graphics driver in, over the host's file
+      // limit. The engine itself is served from `HEAR_PATH`.
+      'onnxruntime-web/webgpu': fileURLToPath(
+        new URL('./node_modules/onnxruntime-web/dist/ort.wasm.min.mjs', import.meta.url),
+      ),
+    },
   },
   // The records' worker imports the SQLite engine, so it has to be a module.
   worker: { format: 'es' },

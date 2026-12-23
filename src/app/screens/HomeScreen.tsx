@@ -12,7 +12,7 @@
  * must not re-resolve a label.
  */
 
-import { useDeferredValue, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 
 import { useSessionActions } from '../session-context'
 import { SignOutSheet } from '../../features/auth/SignOutSheet'
@@ -96,6 +96,11 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
    */
   const [capturing, setCapturing] = useState<CaptureKind | null>(null)
   const [ports] = useState(capturePorts)
+  /** No microphone button in a browser that could not use one. */
+  const [canHear, setCanHear] = useState(false)
+  useEffect(() => {
+    void ports.speech.availability().then((answer) => setCanHear(answer.ok))
+  }, [ports])
   const [signingOut, setSigningOut] = useState(false)
   const session = useSessionActions()
   // Typing stays responsive on a large account: the field updates now, the
@@ -262,7 +267,7 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
         spread is how the prop stays absent rather than being a no-op.
       */
       {...(session === null ? {} : { onLogOut: () => setSigningOut(true) })}
-      onVoice={() => setCapturing('speak')}
+      {...(canHear ? { onVoice: () => setCapturing('speak') } : {})}
       onScan={() => setCapturing('scan')}
       {...(caughtUpSkipped.length === 0 ? {} : { repeatsSkipped: caughtUpSkipped })}
       {...(shouldShowChecklist(setupState)
@@ -331,6 +336,7 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
           kind={capturing}
           ports={ports}
           currency={company?.currency ?? 'NGN'}
+          customers={customers}
           onClose={() => setCapturing(null)}
           onConfirmed={(result) => {
             setCapturing(null)

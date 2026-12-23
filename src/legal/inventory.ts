@@ -253,6 +253,11 @@ export const DEVICE_PERMISSIONS: readonly DevicePermission[] = [
     askedWhen: 'Only when you tap to take a photo',
     ifRefused: 'Everything else works. You can attach a picture from your files instead',
   },
+  {
+    name: 'Microphone',
+    askedWhen: 'Only when you tap to say what you are making',
+    ifRefused: 'Everything else works. You can type it instead',
+  },
 ]
 
 /** Nothing this app does not do, stated so a reviewer does not have to guess. */

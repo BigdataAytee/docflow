@@ -70,3 +70,6 @@ tc.txt
 l.txt
 out*.txt
 verify.txt
+
+# The listening model, fetched by the build and checked against its hash.
+.cache/

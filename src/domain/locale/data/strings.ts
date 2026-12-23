@@ -919,6 +919,15 @@ export interface UiStrings {
     readonly speakTitle: string
     readonly speakHint: string
     readonly listening: string
+    readonly working: string
+    readonly getting: string
+    readonly getTitle: string
+    readonly getWhy: string
+    readonly getIt: string
+    readonly gettingIt: string
+    readonly didYouMean: string
+    readonly sayAgain: string
+    readonly missed: string
     readonly stop: string
     readonly readText: string
     readonly scanHint: string
@@ -2243,10 +2252,19 @@ const EN: UiStrings = {
     speakTitle: 'Say what you are making',
     speakHint: 'For example: "Invoice for Okoro, 20 bags of cement at 5,000 each."',
     listening: 'Listening…',
-    stop: 'Stop',
+    working: 'Working out what you said…',
+    getting: 'Getting ready…',
+    getTitle: 'One download first',
+    getWhy: 'To turn speech into words on this device, DocFlow needs a {size} MB file once. After that it works with no signal, and what you say never leaves this device. It understands English.',
+    getIt: 'Download it',
+    gettingIt: 'Downloading: {percent}%',
+    didYouMean: 'Did you mean',
+    sayAgain: 'Say it again',
+    missed: 'A price was found here, but not a full line. Add it in the next step: “{text}”',
+    stop: 'I have finished',
     scanTitle: 'Photograph it',
     reading: 'Reading the picture…',
-    heard: 'What the phone heard',
+    heard: 'What was heard',
     readText: 'What the picture says',
     scanHint: 'Take a picture of an order, a list or an old document. It is read here and never leaves this device.',
     reviewTitle: 'Check this before it is saved',
@@ -2265,7 +2283,9 @@ const EN: UiStrings = {
     pictureAlt: 'The picture you chose',
     why: {
       not_native: 'This browser cannot do this. Type it instead.',
-      no_permission: 'Permission was declined. You can turn it on in your phone settings, or type it instead.',
+      no_permission: 'Permission was declined. You can turn it on in this browser’s settings for this page, or type it instead.',
+      no_microphone: 'No microphone could be used. Type it instead.',
+      no_connection: 'The download did not finish. Connect and try again: it carries on from where it stopped.',
       not_on_device:
         'This device can only do this by sending the recording away, so DocFlow will not use it. Type it instead.',
       no_engine: 'This browser cannot do this. Type it instead.',

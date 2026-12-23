@@ -1,0 +1,7 @@
+{
+  "name": "absent",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Stands in for the server-only halves of @huggingface/transformers, which a browser never runs: 300 MB of installs nobody needs.",
+  "main": "index.js"
+}
