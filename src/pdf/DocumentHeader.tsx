@@ -28,7 +28,7 @@
 import { Fragment, type ReactNode } from 'react'
 
 import type { PageModel } from './compose'
-import { SPINE, type HeaderStyle, type TemplateDefinition } from './templates'
+import { SPINE, auroraBand, type HeaderStyle, type TemplateDefinition } from './templates'
 
 export interface DocumentHeaderProps {
   readonly model: PageModel
@@ -136,18 +136,24 @@ const Headline = ({
   ink,
   formatAmount,
   align = 'end',
+  reversed = false,
 }: {
   model: PageModel
   ink: string
   formatAmount: (minor: number, currency: string) => string
   align?: 'start' | 'end'
+  /** White on a dark band, where the label cannot afford to be faint. */
+  reversed?: boolean
 }) =>
   model.headline === null ? null : (
     <div
       className={`shrink-0 ${align === 'end' ? 'text-end' : ''}`}
       data-headline
     >
-      <p className="text-[11.5px] font-bold uppercase tracking-[0.16em] opacity-55">
+      <p
+        className={`text-[11.5px] font-bold uppercase tracking-[0.16em] ${reversed ? 'opacity-90' : 'opacity-55'}`}
+        style={reversed ? { color: ink } : {}}
+      >
         {model.headline.label}
       </p>
       {/*
@@ -216,6 +222,19 @@ export const Dates = ({ model, className = '' }: { model: PageModel; className?:
     ))}
   </dl>
 )
+
+/**
+ * Out to the paper's edge on three sides, and its words back on the margin.
+ *
+ * The page's margin is 6% of the PAPER; a percentage in here is of what is
+ * left between the margins, 88% of it. Written as 6%, the band stopped short.
+ */
+const EDGE = '6.82%'
+const BLEED = {
+  margin: `-${EDGE} -${EDGE} 16px`,
+  paddingTop: EDGE,
+  paddingInline: EDGE,
+}
 
 const cellTint = (ink: string) => ({ backgroundColor: `${ink}14` })
 
@@ -628,8 +647,9 @@ export function DocumentHeader({ model, template, ink, logo, formatAmount }: Doc
     case 'gradient':
       return (
         <header
-          className="-mx-[6%] -mt-[6%] mb-[16px] flex items-start gap-[16px] px-[6%] pb-[20px] pt-[6%]"
-          style={{ backgroundImage: `linear-gradient(120deg, ${ink}, ${ink}55)` }}
+          data-band
+          className="flex items-start gap-[16px] pb-[20px]"
+          style={{ ...BLEED, ...auroraBand(ink) }}
         >
           {logo}
           <div className="min-w-0 flex-1" style={{ color: template.paper }}>
@@ -642,7 +662,7 @@ export function DocumentHeader({ model, template, ink, logo, formatAmount }: Doc
             below it would leave the band carrying only the name — and the
             band IS this design.
           */}
-          <Headline model={model} ink={template.paper} formatAmount={formatAmount} />
+          <Headline model={model} ink={template.paper} formatAmount={formatAmount} reversed />
         </header>
       )
 
@@ -745,8 +765,10 @@ export function DocumentHeader({ model, template, ink, logo, formatAmount }: Doc
       return (
         <>
         <header
-          className="-mx-[6%] -mt-[6%] mb-[16px] flex items-start gap-[16px] px-[6%] pb-[44px] pt-[6%]"
+          data-band
+          className="flex items-start gap-[16px] pb-[44px]"
           style={{
+            ...BLEED,
             backgroundColor: ink,
             /*
              * DEEP ON THE LEFT, exactly as the reference cuts it:

@@ -17,7 +17,7 @@
  * that matches it without anyone drawing one.
  */
 
-import { SPINE, type TemplateDefinition } from '../../pdf/templates'
+import { SPINE, auroraBand, type TemplateDefinition } from '../../pdf/templates'
 
 export interface TemplateThumbProps {
   readonly template: TemplateDefinition
@@ -170,7 +170,7 @@ function header(
       return (
         <span
           className={common}
-          style={{ left: 0, right: 0, top: 0, height: '26%', backgroundImage: `linear-gradient(120deg, ${mark}, ${mark}55)` }}
+          style={{ left: 0, right: 0, top: 0, height: '26%', ...auroraBand(mark) }}
         />
       )
     // Ledger — faint accounting rules, a double rule under the header.

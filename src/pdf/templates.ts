@@ -57,6 +57,15 @@ const define = (
 /** Sikky's spine: warm paper, not ink. One value, for the page and its picture in the picker. */
 export const SPINE = '#fdf0dc'
 
+/**
+ * Aurora's band. It deepens across the page rather than fading out: the amount
+ * is in white at the far end, and has to be read there.
+ */
+export const auroraBand = (ink: string): { backgroundColor: string; backgroundImage: string } => ({
+  backgroundColor: ink,
+  backgroundImage: 'linear-gradient(120deg, rgb(0 0 0 / 0), rgb(0 0 0 / 0.4))',
+})
+
 /** §H — the original ten. */
 const ORIGINAL_TEN: readonly TemplateDefinition[] = [
   define('classic', 'Classic', 'rule', { fontFamily: 'georgia' }),
