@@ -44,7 +44,6 @@ import {
   stepKeysFor,
   committed,
   edit,
-  firstProblemStep,
   goToStep,
   validateForIssue,
 } from '../../features/documents/builder'
@@ -88,7 +87,7 @@ import type { ComposableDocument } from '../../pdf/compose'
 import type { Customer } from '../../data/repositories'
 import { SkeletonList } from '../../ui'
 import { StepBody } from './builderSteps'
-import { billedInvoices, documentsOf, totalOf } from '../derive'
+import { billedInvoices, documentsOf, issueContextOf, totalOf } from '../derive'
 import { nextSequence } from '../../features/documents/reference'
 import { offeredReference } from '../../features/documents/draftReference'
 import { CURRENCY_CODES } from '../../domain/locale/data/currencies'
@@ -1395,56 +1394,15 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
     }
   }, [state])
 
-  /*
-   * The payment half of the issue context, computed ONCE (§J).
-   *
-   * The band on Review and the attempt to issue both read it, and two copies
-   * of this arithmetic would eventually disagree — which would mean a Review
-   * screen saying everything is fine over a button that refuses.
-   */
-  const paymentContext = useMemo(() => {
-    const enabled = company?.enabledPaymentMethods ?? []
-    /*
-     * THIS DOCUMENT'S LINKS, not the business's, when it has its own (§J).
-     *
-     * A trader who added a method on the invoice has given this customer a
-     * way to pay, and the gate has to be asking about THIS document — the
-     * one about to be issued — rather than about the defaults it may have
-     * deliberately departed from.
-     */
-    /*
-     * ONLY WHAT IS SWITCHED ON, the same list the page prints. A gate
-     * counting a link the invoice does not carry would let through exactly
-     * the bill §J's gate exists to stop.
-     */
-    const links = (company?.paymentLinks ?? []).filter((link) =>
-      enabled.includes(link.provider),
-    )
-    const count = usableMethodCount({
-      currency: company?.currency ?? state?.draft.currency ?? '',
-      enabled,
-      bankValues: company?.bankFields ?? {},
-      links,
-    })
-    return {
-      // The chip counts what a customer could use, links included: a card
-      // reading "no payment method" over a printed Paystack line is the
-      // screen disagreeing with the page it is previewing.
-      enabledPaymentMethodCount: enabled.length + links.length,
-      usablePaymentMethodCount: count,
-    }
-  }, [company, state])
-
-  const problems = useMemo(() => {
-    if (state === null) return []
-    return validateForIssue(state.draft, {
-      ...paymentContext,
-      paymentIsRecorded:
-        state.draft.paymentId !== undefined &&
-        payments.some((payment) => payment.id === state.draft.paymentId),
-      signatureRequired: company?.signatureRequired === true,
-    })
-  }, [state, paymentContext, payments, company])
+  // One answer for the band on Review, for Save, and for the draft's own page.
+  const context = useMemo(
+    () => issueContextOf(company, state?.draft, payments),
+    [company, state, payments],
+  )
+  const problems = useMemo(
+    () => (state === null ? [] : validateForIssue(state.draft, context)),
+    [state, context],
+  )
 
   const customer = customers.find((row) => row.id === state?.draft.customerId)
 
@@ -1851,13 +1809,24 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
   }
 
   const save = () => {
-    // §G: "draft saving is always allowed", and final issue validates. The
-    // amber band already lists what is missing, so pressing Save takes the
-    // owner TO the first missing thing rather than throwing at them.
+    /*
+     * SAVE ALWAYS SAVES, and always ends on the document (§G: "draft saving is
+     * always allowed").
+     *
+     * With something missing this refused, and moved somebody back to the
+     * first step under a note about a band that was not on it. A document made
+     * from a request always has something missing, so its Save never once
+     * looked like saving. What is missing is said on the document instead,
+     * each with the way to it.
+     */
     if (problems.length > 0) {
-      const target = firstProblemStep(problems)
-      setIssueProblem(strings.builder.notReadyYet)
-      if (target !== null) setState(goToStep(state, target))
+      // Saved by name, so it is kept even with nothing on it yet.
+      errand.current = true
+      void commit(state)
+        .then(() => navigate(documentPath(id), { replace: true, state: { keptAsDraft: true } }))
+        .catch((cause: unknown) =>
+          setIssueProblem(format(strings.builder.couldNotIssue, { reason: String(cause) })),
+        )
       return
     }
 
@@ -1866,13 +1835,7 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
       issued = issueDocument({
         draft: state.draft,
         currentStatus: record.status,
-        context: {
-          ...paymentContext,
-          paymentIsRecorded:
-            state.draft.paymentId !== undefined &&
-            payments.some((payment) => payment.id === state.draft.paymentId),
-          signatureRequired: company?.signatureRequired === true,
-        },
+        context,
         profile,
         prefix:
           company?.numberingPrefixes?.[state.draft.type] ??
@@ -2048,7 +2011,7 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
           setSigning(true)
         }}
         {...(signatureUrl === undefined ? {} : { signatureUrl })}
-        paymentMethodCount={paymentContext.enabledPaymentMethodCount}
+        paymentMethodCount={context.enabledPaymentMethodCount}
         currencies={CURRENCY_CODES}
                 onOpenCatalogue={() => {
                   // Remember where we are: this leaves the builder screen.

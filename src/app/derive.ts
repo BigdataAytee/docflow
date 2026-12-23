@@ -10,7 +10,7 @@
  * derive about money for a document that was never issued or has been undone.
  */
 
-import type { DocumentRecord, Customer, Payment } from '../data/repositories'
+import type { Company, DocumentRecord, Customer, Payment } from '../data/repositories'
 import { type DocumentType, QUANTITY_SCALE, carriesMoney } from '../domain/documents/types'
 import { deriveInvoiceState, deriveQuotationState } from '../domain/documents/lifecycle'
 import { type CurrencyCode, type Money, money } from '../domain/money/money'
@@ -25,6 +25,8 @@ import type { BilledInvoice } from '../features/customers/balance'
 import type { ListRow } from '../features/documents/DocumentList'
 import { revisionNumberOf, supersededBy } from '../features/documents/revision'
 import { type RowActionKind, rowActionFor } from '../features/documents/rowAction'
+import type { DocumentDraft, IssueContext } from '../features/documents/builder'
+import { usableMethodCount } from '../features/payments/readiness'
 
 export const totalOf = (document: DocumentRecord): Money =>
   money(document.currency, document.totalMinor)
@@ -430,3 +432,32 @@ export const documentsOf = (
   documents: readonly DocumentRecord[],
   type: DocumentType,
 ): DocumentRecord[] => documents.filter((document) => document.type === type)
+
+/**
+ * What decides whether a draft may be issued (§G step 5, §J).
+ *
+ * One answer for the builder, its Save, and the draft's own page: a second copy
+ * would one day say everything is fine over a button that refuses.
+ */
+export function issueContextOf(
+  company: Company | null,
+  draft: Pick<DocumentDraft, 'currency' | 'paymentId'> | undefined,
+  payments: readonly Payment[],
+): IssueContext {
+  const enabled = company?.enabledPaymentMethods ?? []
+  // Only what is switched on, the same list the page prints: a link the bill
+  // does not carry is not a way to pay it.
+  const links = (company?.paymentLinks ?? []).filter((link) => enabled.includes(link.provider))
+  return {
+    enabledPaymentMethodCount: enabled.length + links.length,
+    usablePaymentMethodCount: usableMethodCount({
+      currency: company?.currency ?? draft?.currency ?? '',
+      enabled,
+      bankValues: company?.bankFields ?? {},
+      links,
+    }),
+    paymentIsRecorded:
+      draft?.paymentId !== undefined && payments.some((payment) => payment.id === draft.paymentId),
+    signatureRequired: company?.signatureRequired === true,
+  }
+}

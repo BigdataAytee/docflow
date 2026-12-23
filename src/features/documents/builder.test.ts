@@ -21,7 +21,6 @@ import {
   clampStep,
   committed,
   edit,
-  firstProblemStep,
   isLastStep,
   next,
   primaryAction,
@@ -178,23 +177,11 @@ describe('The review screen links each problem to its step (§G step 5)', () => 
     }
   })
 
-  it('points "fix this" at the earliest step with a problem', () => {
-    const problems = validateForIssue(
-      { type: 'invoice', currency: 'NGN', lineItems: [] },
-      ctx({ enabledPaymentMethodCount: 0 }),
-    )
-    expect(firstProblemStep(problems)).toBe(0)
-    expect(firstProblemStep([])).toBeNull()
-  })
-
   /*
    * A PROBLEM FIXED IN SETTINGS IS NOT A STEP TO VISIT.
    *
-   * Walking the builder: a complete first invoice with no payment method set
-   * up, Save pressed, and the owner landed on TOTALS — nothing wrong on that
-   * step, and the amber band naming the real problem left behind on Review,
-   * along with the button that fixes it. `fixIn` exists to stop exactly this
-   * and this function ignored it.
+   * A complete first invoice with no payment method set up has nothing wrong
+   * on any step; the button beside the problem has to open Settings.
    */
   it('never sends somebody to a step that cannot fix the problem', () => {
     const ready = {
@@ -211,18 +198,6 @@ describe('The review screen links each problem to its step (§G step 5)', () => 
     /* The only thing missing is payment setup, and it is fixed in Settings. */
     expect(problems).toHaveLength(1)
     expect(problems[0]?.fixIn).toBe('payment_settings')
-
-    /* So there is nowhere to send them: they stay where the band is. */
-    expect(firstProblemStep(problems)).toBeNull()
-  })
-
-  it('still moves to a step when one of the problems belongs to a step', () => {
-    const problems = validateForIssue(
-      { type: 'invoice', currency: 'NGN', customerId: 'cu_1', issueDate: '2026-12-21', lineItems: [] },
-      ctx({ enabledPaymentMethodCount: 0 }),
-    )
-    /* Items (step 1) is fixable there; payment setup is not fixable anywhere. */
-    expect(firstProblemStep(problems)).toBe(1)
   })
 })
 

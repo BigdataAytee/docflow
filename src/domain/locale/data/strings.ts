@@ -297,7 +297,6 @@ export interface UiStrings {
     readonly newDocument: string
     readonly missingTitle: string
     readonly fixThis: string
-    readonly notReadyYet: string
     readonly couldNotIssue: string
   }
   readonly details: {
@@ -1085,6 +1084,8 @@ export interface UiStrings {
     readonly creditNote: string
     readonly openStatement: string
     readonly notIssuedYet: string
+    /** Said once, on arriving from a Save that could not issue it. */
+    readonly keptAsDraft: string
     readonly continueEditing: string
     readonly deleteDraft: string
     readonly deleteDraftAsk: string
@@ -1579,7 +1580,6 @@ const EN: UiStrings = {
     designAndSize: '{design} · A4 portrait',
     newDocument: 'New {label}',
     missingTitle: 'Before you can issue this',
-    notReadyYet: 'Not quite ready — the amber band above says what is missing.',
     couldNotIssue: 'That could not be issued: {reason}',
     fixThis: 'Fix this',
   },
@@ -2419,6 +2419,7 @@ const EN: UiStrings = {
     creditNote: 'Credit some of this back',
     openStatement: 'Statement',
     notIssuedYet: 'This is still a draft.',
+    keptAsDraft: 'Saved as a draft.',
     action: {
       sharePdf: 'Share PDF',
       convert: 'Convert to…',

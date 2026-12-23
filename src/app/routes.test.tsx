@@ -1728,7 +1728,7 @@ describe('Sharing a document (§B, §G, §M)', () => {
 })
 
 describe('Pressing Save when a document is not ready (§G, §M)', () => {
-  it('takes the owner to the first missing thing instead of throwing', async () => {
+  it('keeps it as a draft and lands on it, saying what is missing', async () => {
     const user = userEvent.setup()
     const state = renderAt('/edit/doc_bare', (seed) => {
       seed.documents.push({
@@ -1749,8 +1749,12 @@ describe('Pressing Save when a document is not ready (§G, §M)', () => {
     }
     await user.click(screen.getByRole('button', { name: /^Save/ }))
 
-    // Said so, rather than throwing; and still a draft, so nothing was lost.
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Not quite ready/)
+    // On the document, not back among the steps; and still a draft.
+    const band = await screen.findByRole('alert')
+    expect(band).toHaveTextContent(/Saved as a draft\./)
+    expect(band).toHaveTextContent(/Choose who this is for/)
+    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Carry on editing' })).toBeInTheDocument()
     expect(state.documents[0]?.status).toBe('draft')
     expect(state.documents[0]?.issuedReference).toBeNull()
   })

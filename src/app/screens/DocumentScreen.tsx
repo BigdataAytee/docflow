@@ -115,7 +115,11 @@ import type { DocumentRecord } from '../../data/repositories'
 import type { DocumentType } from '../../domain/documents/types'
 import { requestBehind } from '../../domain/requests/convert'
 import { offeredReference } from '../../features/documents/draftReference'
-import { displayStatus, totalOf } from '../derive'
+import { displayStatus, issueContextOf, totalOf } from '../derive'
+import { settingsPath } from '../paths'
+import { validateForIssue } from '../../features/documents/builder'
+import { rememberStep } from '../../features/documents/builderStep'
+import { ReviewBand } from '../../features/documents/ReviewBand'
 import { localDay } from '../../domain/dates/calendar'
 
 export function DocumentScreen({ today = todayIso() }: { today?: string }) {
@@ -134,6 +138,8 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
     fromQuotation?: { quotationId: string; invoiceId: string }
     /** The list row that sent us here, and what it offered (§G). */
     rowAction?: 'record_payment' | 'sign'
+    /** Saved, and not issued: something was still missing. */
+    keptAsDraft?: boolean
   } | null
   const billedAlso = arrivedWith?.billed
   /**
@@ -846,11 +852,19 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
     />
   )
 
+  /** What a draft still wants before it can be issued (§G step 5). */
+  const missing =
+    record.status === 'draft'
+      ? validateForIssue(draftOf(record), issueContextOf(company, record, payments))
+      : []
+
   /** Each opens the one place that does the job; none does it here twice. */
   const act = (action: ActionId): void => {
     switch (action) {
+      // In place of this page: Save brings it back, and Back from it should
+      // go where this was opened from, not to this page again.
       case 'continue_editing':
-        return navigate(editDocumentPath(record.id))
+        return navigate(editDocumentPath(record.id), { replace: true })
       case 'delete_draft':
         return setDiscarding(true)
       case 'share_pdf':
@@ -1017,6 +1031,24 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
               {strings.savedDocument.action.openInvoice}
             </button>
           </section>
+        </div>
+      )}
+
+      {missing.length > 0 && (
+        <div className="px-4 pt-4">
+          <ReviewBand
+            problems={missing}
+            {...(arrivedWith?.keptAsDraft === true ? { lead: strings.savedDocument.keptAsDraft } : {})}
+            onGoToStep={(step) => {
+              rememberStep(record.id, step)
+              navigate(editDocumentPath(record.id), { replace: true })
+            }}
+            onSetUpPayment={() =>
+              navigate(settingsPath('payment'), {
+                state: { returnTo: documentPath(record.id), errand: 'payment' },
+              })
+            }
+          />
         </div>
       )}
 

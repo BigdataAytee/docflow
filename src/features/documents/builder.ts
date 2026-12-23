@@ -333,7 +333,7 @@ export function validateForIssue(
         problems.push(problem(0, 'delivery_address'))
       }
       if (draft.dispatchDate === undefined || draft.dispatchDate === '') {
-        problems.push(problem(2, 'dispatch_date'))
+        problems.push(problem(0, 'dispatch_date'))
       }
       break
 
@@ -362,32 +362,6 @@ export const canSaveDraft = (): true => true
 /** The problems belonging to one step, for that step's inline messages (§K). */
 export const problemsForStep = (problems: readonly IssueProblem[], step: StepIndex) =>
   problems.filter((p) => p.step === step)
-
-/**
- * The first step that still has a problem — where "Fix this" should land.
- *
- * A PROBLEM WITH A `fixIn` IS NOT AT A STEP, so it is not an answer to this
- * question. Payment setup lives in Settings (§J); its problem carries step 2
- * only so the Totals step can print its inline line. Sending somebody there
- * to fix it is the mis-navigation `fixIn` was added to end — and it survived
- * here, because this function reads `step` and nothing else.
- *
- * What it did, found by walking the builder: a complete first invoice, with
- * no payment method set up yet, pressed Save and landed on TOTALS — a step
- * with nothing wrong on it, under "the amber band above says what is
- * missing", with no amber band above it. The band, and the working "Set up
- * payment" button in it, were on the screen they had just been moved off.
- *
- * Null when every problem is a `fixIn` one: the caller then moves nobody, and
- * the band stays on screen, where it names the problem and links to its fix.
- */
-export function firstProblemStep(problems: readonly IssueProblem[]): StepIndex | null {
-  const steps = problems
-    .filter((p) => p.fixIn === undefined)
-    .map((p) => p.step)
-    .sort((a, b) => a - b)
-  return steps[0] ?? null
-}
 
 export interface BuilderState {
   readonly step: StepIndex

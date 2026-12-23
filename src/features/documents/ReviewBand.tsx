@@ -23,10 +23,14 @@ export interface ReviewBandProps {
    * still be rendered without a router; the button falls back to the step.
    */
   readonly onSetUpPayment?: () => void
+  /** What has just happened, said before what is left to do. */
+  readonly lead?: string
 }
 
-export function ReviewBand({ problems, onGoToStep, onSetUpPayment }: ReviewBandProps) {
+export function ReviewBand({ problems: found, onGoToStep, onSetUpPayment, lead }: ReviewBandProps) {
   const { strings } = useCompany()
+  // Seven lines with no price are one thing to do, said once.
+  const problems = [...new Map(found.map((one) => [`${one.step}:${one.field}`, one])).values()]
   if (problems.length === 0) return null
 
   return (
@@ -35,6 +39,7 @@ export function ReviewBand({ problems, onGoToStep, onSetUpPayment }: ReviewBandP
       role="alert"
       aria-label={strings.builder.missingTitle}
     >
+      {lead !== undefined && <p className="mb-1 text-sm font-bold">{lead}</p>}
       <h2 className="text-sm font-bold">{strings.builder.missingTitle}</h2>
       <ul className="mt-2 space-y-1.5">
         {problems.map((problem) => (
