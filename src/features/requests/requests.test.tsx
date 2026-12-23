@@ -503,7 +503,7 @@ describe('Guard — search finds a part number that only a page says', () => {
     renderAt('/', withRequest(stored()))
 
     await user.type(await screen.findByRole('searchbox'), '32A66-10101')
-    await user.click(await screen.findByRole('button', { name: 'REQ-0001' }))
+    await user.click(await screen.findByRole('button', { name: /^REQ-0001/ }))
     expect(await screen.findByRole('heading', { name: 'REQ-0001' })).toBeInTheDocument()
   })
 })
@@ -1327,5 +1327,101 @@ describe('Guard — the request leads with its pages', () => {
     expect(after('Came in')).toBe(true)
     await user.click(second)
     expect(shownPage()).toContain('dHdv')
+  })
+})
+
+describe('Guard — search says which page, and points at it', () => {
+  const words = ['one', 'two', 'three', 'Deliver to Agbara 32A66-10101', 'five']
+  const five = (picture: boolean) => (state: MemoryState) => {
+    state.requests.push(
+      stored({
+        lineItems: [],
+        pages: words.map((text, at) => ({
+          id: `pg_${at}`,
+          ...(picture ? { assetId: `as_${at}`, thumb: THUMB } : {}),
+          text,
+          ...(at === 3 ? { words: [[11, 17, 0.4, 0.5, 0.2, 0.04]] as const } : {}),
+          addedAt: '2026-12-20T09:00:00.000Z',
+        })),
+      }),
+    )
+    if (picture) {
+      for (const at of words.keys()) {
+        state.assets.push({
+          id: `as_${at}`,
+          companyId: DEV_COMPANY_ID,
+          kind: 'request_page',
+          dataUrl: PIXEL,
+          createdAt: '2026-12-20T09:00:00.000Z',
+        })
+      }
+    }
+  }
+
+  it('names page 4 of 5, opens there, and boxes the word', async () => {
+    const user = userEvent.setup()
+    renderAt('/requests', five(true))
+    await user.type(await screen.findByRole('searchbox'), 'agbara')
+    expect(await screen.findByText('Page 4:')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Pages of REQ-0001/ }))
+    const viewer = await screen.findByRole('dialog', { name: /REQ-0001/ })
+    expect(within(viewer).getByRole('status')).toHaveTextContent('4 of 5')
+    expect(within(viewer).getByText('Agbara', { selector: 'mark' })).toBeInTheDocument()
+    fireEvent.load(within(viewer).getByRole('img'))
+    expect(within(viewer).getAllByTestId('lit')).toHaveLength(1)
+
+    // And from the details, which is the other way in.
+    await user.click(within(viewer).getByRole('button', { name: 'Details' }))
+    await user.click(await screen.findByRole('button', { name: /Found on page 4/ }))
+    expect(await screen.findByText('4 of 5')).toBeInTheDocument()
+  })
+
+  it('lights the words on a page that was pasted', async () => {
+    const user = userEvent.setup()
+    renderAt('/requests', five(false))
+    await user.type(await screen.findByRole('searchbox'), '6610101')
+    await user.click(await screen.findByRole('button', { name: /Pages of REQ-0001/ }))
+    const viewer = await screen.findByRole('dialog', { name: /REQ-0001/ })
+    expect(within(viewer).getByText('66-10101', { selector: 'mark' })).toBeInTheDocument()
+  })
+
+  it('says the page from Home as well, and carries the search along', async () => {
+    const user = userEvent.setup()
+    renderAt('/', five(true))
+    await user.type(await screen.findByRole('searchbox'), '32a66 101')
+    await user.click(await screen.findByRole('button', { name: /REQ-0001.*Page 4:/ }))
+    expect(await screen.findByRole('button', { name: /Found on page 4/ })).toBeInTheDocument()
+  })
+
+  it('stores every word of every page as read, with its place, and finds it with no network', async () => {
+    const fetched = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'))
+    const whole = `${RFQ}\nRegards, Ngozi Bello\nTerms: net 45, no deposit`
+    readImage.mockResolvedValueOnce({
+      text: whole,
+      partial: false,
+      words: [{ t: 'Ngozi', x: 0.1, y: 0.9, w: 0.1, h: 0.02 }],
+    } as never)
+    const user = userEvent.setup()
+    const { state } = renderAt('/requests')
+    await dropIn(user)
+    await waitFor(() => expect(state.requests[0]?.pages[0]?.text).toBe(whole))
+    const at = whole.indexOf('Ngozi')
+    expect(state.requests[0]?.pages[0]?.words?.[0]?.slice(0, 2)).toEqual([at, at + 5])
+    cleanup()
+
+    // Reopened from the store: the words are what was kept, not what was in memory.
+    render(
+      <App
+        repositories={createMemoryRepositories(state)}
+        companyId={DEV_COMPANY_ID}
+        router="memory"
+        initialPath="/requests"
+      />,
+    )
+    await user.type(await screen.findByRole('searchbox'), 'net 45')
+    expect(await screen.findByText('Page 1:')).toBeInTheDocument()
+    expect(fetched).not.toHaveBeenCalled()
+    fetched.mockRestore()
   })
 })

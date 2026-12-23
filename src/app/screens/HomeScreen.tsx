@@ -34,6 +34,7 @@ import { Home } from '../../features/home/Home'
 import { needsAttention, outstandingByCurrency, receivedThisMonth } from '../../features/home/stats'
 import { SearchResults } from '../../features/search/SearchResults'
 import { search, type IndexEntry } from '../../features/search'
+import { matchRequest } from '../../features/requests/match'
 import { format } from '../../domain/locale/data/strings'
 import { useSearchIndex } from '../useSearchIndex'
 import { formatMoney } from '../../features/customers/formatMoney'
@@ -123,6 +124,19 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
 
   /** The second line on a result row: who it is for, and where it stands. */
   const detailOf = (entry: IndexEntry): string | undefined => {
+    if (entry.kind === 'request') {
+      const request = requests.find((row) => row.id === entry.id)
+      if (request === undefined) return undefined
+      const name = request.customerId === undefined ? undefined : names.get(request.customerId)
+      const hit = matchRequest(request, deferredQuery, name)
+      if (hit === null) return undefined
+      const { before, match, after } = hit.excerpt
+      const where =
+        hit.page === undefined
+          ? ''
+          : `${format(strings.requests.onPage, { n: String(hit.page + 1) })} `
+      return `${where}${before}${match}${after}`
+    }
     if (entry.kind !== 'document') return undefined
     const document = documents.find((row) => row.id === entry.id)
     if (document === undefined) return undefined
@@ -292,7 +306,7 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
                 onOpenDocument={(id) => navigate(documentPath(id))}
                 onOpenCustomer={(id) => navigate(customerPath(id))}
                 onOpenItem={() => navigate(settingsPath('items'))}
-                onOpenRequest={(id) => navigate(requestPath(id))}
+                onOpenRequest={(id) => navigate(requestPath(id), { state: { find: query.trim() } })}
                 onSuggest={setQuery}
                 onClear={() => setQuery('')}
               />

@@ -20,8 +20,9 @@
  */
 
 import type { Customer } from '../../data/repositories'
-import type { RequestLine, RequestPage, RequestPatch, RequestRecord } from '../../domain/requests/types'
+import type { PageWord, RequestLine, RequestPage, RequestPatch, RequestRecord } from '../../domain/requests/types'
 import { duplicateVerdict } from '../../domain/requests/duplicates'
+import type { SeenWord } from '../capture/port'
 import type { LocaleProfile } from '../../domain/locale/profile'
 import { readRfq, type RfqReading } from './rfq'
 
@@ -29,6 +30,7 @@ import { readRfq, type RfqReading } from './rfq'
 export interface Landed {
   readonly dataUrl?: string | undefined
   readonly text: string
+  readonly words?: readonly PageWord[]
   /** Whether the reader gave up part-way (§N carries this rather than hiding it). */
   readonly partial?: boolean
 }
@@ -39,6 +41,25 @@ export interface IngestInput {
   readonly customers: readonly Customer[]
   readonly profile?: LocaleProfile
   readonly fingerprint?: string | undefined
+}
+
+/**
+ * The reader's words, paired with where each one is in the text.
+ *
+ * Both come in reading order, so each word is looked for from where the last
+ * one ended: the third `6` on a page is the third box, not the first.
+ */
+export function placeWords(text: string, seen: readonly SeenWord[]): PageWord[] {
+  const round = (value: number): number => Math.round(value * 10_000) / 10_000
+  const placed: PageWord[] = []
+  let from = 0
+  for (const word of seen) {
+    const start = word.t === '' ? -1 : text.indexOf(word.t, from)
+    if (start === -1) continue
+    from = start + word.t.length
+    placed.push([start, from, round(word.x), round(word.y), round(word.w), round(word.h)])
+  }
+  return placed
 }
 
 /** A name the app could offer, with where it came from. */

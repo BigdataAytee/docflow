@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
 
-import { MAX_EDGE, isImage, targetSize } from './resize'
+import { MAX_EDGE, isImage, targetSize, pageSize } from './resize'
 
 describe('A photo is stored legible, not archival (§M)', () => {
   it('brings a phone photograph down to the long edge', () => {
@@ -97,5 +97,15 @@ describe('Only a photograph is accepted', () => {
     for (const type of ['application/pdf', 'text/html', 'video/mp4', '']) {
       expect(isImage(type)).toBe(false)
     }
+  })
+})
+
+describe('a scrolling screenshot stays readable', () => {
+  it('keeps its width, not its length', () => {
+    expect(pageSize({ width: 1080, height: 9000 })).toEqual({ width: 1080, height: 9000 })
+    expect(pageSize({ width: 1080, height: 2400 })).toEqual({ width: 1080, height: 2400 })
+    expect(pageSize({ width: 3000, height: 4000 })).toEqual({ width: 1500, height: 2000 })
+    expect(pageSize({ width: 1440, height: 30000 }).height).toBe(12000)
+    expect(pageSize({ width: 0, height: 0 })).toEqual({ width: 0, height: 0 })
   })
 })

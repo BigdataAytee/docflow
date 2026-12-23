@@ -85,12 +85,35 @@ export async function shrinkImage(file: Blob, maxEdge: number = MAX_EDGE): Promi
  * artefacts exactly on the edges of letters.
  */
 export const PAGE_EDGE = 2000
+/**
+ * And never narrower than this, however long the page is.
+ *
+ * A scrolling screenshot of an email is 1080 wide and nine screens tall. Held
+ * to 2000 on the LONG edge it came out 240 wide, which is a ribbon nobody and
+ * no recogniser can read — and every word on it is what the search is for.
+ */
+export const PAGE_WIDTH = 1080
+/** Past this a phone's canvas gives up and returns nothing at all. */
+export const PAGE_LONGEST = 12_000
+
+export function pageSize(source: Size): Size {
+  const longest = Math.max(source.width, source.height)
+  const shortest = Math.min(source.width, source.height)
+  if (longest <= 0) return { width: 0, height: 0 }
+  const scale = Math.min(
+    1,
+    PAGE_LONGEST / longest,
+    Math.max(PAGE_EDGE / longest, PAGE_WIDTH / shortest),
+  )
+  return targetSize(source, Math.round(longest * scale))
+}
+
 /** Letters, not foliage: the ringing shows on type long before it shows on a photograph. */
 export const PAGE_QUALITY = 0.88
 
 /** The page of an enquiry, kept legible enough to read it again later. */
 export async function shrinkPage(file: Blob): Promise<string> {
-  return shrinkAs(file, PAGE_EDGE, 'image/jpeg', PAGE_QUALITY)
+  return shrinkAs(file, pageSize, 'image/jpeg', PAGE_QUALITY)
 }
 
 function blobOf(dataUrl: string): Blob {
@@ -106,7 +129,7 @@ function blobOf(dataUrl: string): Blob {
  * came in. Decoded by hand: `fetch` on a data URL is still `fetch`.
  */
 export async function shrinkPageUrl(dataUrl: string): Promise<string> {
-  return shrinkAs(blobOf(dataUrl), PAGE_EDGE, 'image/jpeg', PAGE_QUALITY)
+  return shrinkAs(blobOf(dataUrl), pageSize, 'image/jpeg', PAGE_QUALITY)
 }
 
 /** Three to a row on a phone at 3x, with a little over for the gallery's. */
@@ -158,7 +181,7 @@ export async function thumbOf(dataUrl: string): Promise<string> {
  */
 async function shrinkAs(
   file: Blob,
-  maxEdge: number,
+  maxEdge: number | ((source: Size) => Size),
   mime: 'image/jpeg' | 'image/png',
   quality?: number,
 ): Promise<string> {
@@ -171,7 +194,8 @@ async function shrinkAs(
     throw new PhotoError('unreadable')
   }
 
-  const size = targetSize({ width: bitmap.width, height: bitmap.height }, maxEdge)
+  const source = { width: bitmap.width, height: bitmap.height }
+  const size = typeof maxEdge === 'function' ? maxEdge(source) : targetSize(source, maxEdge)
   const canvas = document.createElement('canvas')
   canvas.width = size.width
   canvas.height = size.height

@@ -644,6 +644,8 @@ export interface UiStrings {
     readonly view: string
     readonly viewGallery: string
     readonly viewTiles: string
+    readonly onPage: string
+    readonly foundOn: string
   }
   readonly home: {
     readonly outstanding: string
@@ -1817,7 +1819,7 @@ const EN: UiStrings = {
     filterAll: 'All',
     filterNotQuoted: 'Not quoted',
     filterQuoted: 'Quoted',
-    searchIn: 'Search enquiries, part numbers, anything on a page…',
+    searchIn: 'Any word or part number…',
     /* The record. */
     buyer: 'Who asked',
     buyerUnknown: 'Nobody named yet',
@@ -1867,6 +1869,9 @@ const EN: UiStrings = {
     view: 'View as',
     viewGallery: 'Gallery',
     viewTiles: 'Tiles',
+    /* Why a search found it. */
+    onPage: 'Page {n}:',
+    foundOn: 'Found on page {n}',
   },
   home: {
     outstanding: 'Outstanding',

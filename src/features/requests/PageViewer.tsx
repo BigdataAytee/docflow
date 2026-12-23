@@ -11,18 +11,22 @@
  * and the demo banner lands on top of the only way out.
  */
 
-import { useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 
 import { useCompany } from '../../app/context'
 import { Icon, useFocusOnOpen } from '../../ui'
 import { format } from '../../domain/locale/data/strings'
-import { clampPan, clampZoom, meantBy } from './gesture'
+import { MAX_ZOOM, clampPan, clampZoom, focusOn, meantBy, widthZoom } from './gesture'
+import { excerptOf, highlights, wordsUnder } from './match'
 import type { Preview } from './preview'
+import { Marked, MarkedText } from './Why'
 
 export interface PageViewerProps {
   readonly pages: readonly Preview[]
   readonly start?: number
+  /** What was searched for, lit up wherever it is on a page. */
+  readonly find?: string
   /** `REQ-0001`: which enquiry this is, since the screen behind is covered. */
   readonly title: string
   readonly onClose: () => void
@@ -52,25 +56,40 @@ interface Began {
 const BUTTON =
   'raised tap-scale flex min-h-tap min-w-[2.75rem] items-center justify-center rounded-full bg-surface px-4 text-sm font-semibold'
 
-export function PageViewer({ pages, start = 0, title, onClose, onDetails }: PageViewerProps) {
+export function PageViewer({ pages, start = 0, find = '', title, onClose, onDetails }: PageViewerProps) {
   const { strings } = useCompany()
   const closer = useFocusOnOpen<HTMLButtonElement>()
   const [index, setIndex] = useState(start)
   const [at, setAt] = useState<Placement>(AT_REST)
   const [held, setHeld] = useState(false)
+  /** The picture's own size, which is what the boxes on it are fractions of. */
+  const [natural, setNatural] = useState<{ w: number; h: number } | null>(null)
+  /** A page as long as an email zooms further, or it could never be read. */
+  const [most, setMost] = useState(MAX_ZOOM)
+  const words = useRef<HTMLDivElement>(null)
   const fingers = useRef(new Map<number, Point>())
   const began = useRef<Began | null>(null)
+
+  // Pasted words scroll to the match; a picture has its own way (`onLoad`).
+  useEffect(() => {
+    words.current?.querySelector('mark')?.scrollIntoView?.({ block: 'center' })
+  }, [index])
 
   const page = pages[index]
   if (page === undefined) return null
 
+  const lit = page.page === undefined || find === '' ? [] : highlights(page.page, find)
+  const boxes = wordsUnder(page.page?.words, lit)
+  const first = lit[0]
+
   const turn = (to: number): void => {
     if (to < 0 || to >= pages.length) return
     setIndex(to)
+    setNatural(null)
     setAt(AT_REST)
   }
   const zoom = (scale: number): void =>
-    setAt((now) => (scale <= 1 ? AT_REST : { ...now, scale: clampZoom(scale) }))
+    setAt((now) => (scale <= 1 ? AT_REST : { ...now, scale: clampZoom(scale, most) }))
 
   /** Re-anchored whenever a finger lands or lifts, so the page never jumps. */
   const begin = (from: Placement): void => {
@@ -105,7 +124,7 @@ export function PageViewer({ pages, start = 0, title, onClose, onDetails }: Page
     const scale =
       b === undefined || from.spread === 0
         ? from.at.scale
-        : clampZoom(from.at.scale * (Math.hypot(a.x - b.x, a.y - b.y) / from.spread))
+        : clampZoom(from.at.scale * (Math.hypot(a.x - b.x, a.y - b.y) / from.spread), most)
     const box = event.currentTarget.getBoundingClientRect()
     const x = from.at.x + centre.x - from.centre.x
     const y = from.at.y + centre.y - from.centre.y
@@ -195,24 +214,75 @@ export function PageViewer({ pages, start = 0, title, onClose, onDetails }: Page
           style={{ transform: `translate(${at.x}px, ${at.y}px) scale(${at.scale})` }}
         >
           {page.kind === 'image' ? (
-            <img
-              src={page.src}
-              alt={format(strings.requests.pageAlt, { n: String(index + 1) })}
-              draggable={false}
-              className="h-full w-full select-none object-contain"
-            />
+            <>
+              <img
+                key={index}
+                src={page.src}
+                alt={format(strings.requests.pageAlt, { n: String(index + 1) })}
+                draggable={false}
+                onLoad={(event) => {
+                  const image = event.currentTarget
+                  const size = { w: image.naturalWidth, h: image.naturalHeight }
+                  // Laid-out size: a transform does not change it.
+                  const stage = { w: image.offsetWidth, h: image.offsetHeight }
+                  setNatural(size)
+                  setMost(Math.max(MAX_ZOOM, widthZoom(stage, size) * 2))
+                  const [box] = boxes
+                  if (box === undefined) return
+                  const [, , , y, , h] = box
+                  const there = focusOn(stage, size, { y, h })
+                  if (there !== null) setAt(there)
+                }}
+                className="h-full w-full select-none object-contain"
+              />
+              {natural !== null && boxes.length > 0 && (
+                /* `meet` centres the drawing exactly as `object-contain`
+                   centres the picture, so the two stay registered. */
+                <svg
+                  aria-hidden="true"
+                  viewBox={`0 0 ${natural.w} ${natural.h}`}
+                  preserveAspectRatio="xMidYMid meet"
+                  className="pointer-events-none absolute inset-0 h-full w-full"
+                >
+                  {boxes.map(([start, , x, y, w, h]) => (
+                    <rect
+                      key={start}
+                      data-testid="lit"
+                      x={(x - 0.006) * natural.w}
+                      y={y * natural.h - natural.w * 0.006}
+                      width={(w + 0.012) * natural.w}
+                      height={h * natural.h + natural.w * 0.012}
+                      rx={natural.w * 0.006}
+                      // In the picture's own units, so zooming thickens the
+                      // line no faster than it does the letters inside it.
+                      strokeWidth={natural.w * 0.005}
+                      className="fill-status-warn/20 stroke-status-warn"
+                    />
+                  ))}
+                </svg>
+              )}
+            </>
           ) : (
             <div
+              ref={words}
               tabIndex={0}
               role="group"
               aria-label={format(strings.requests.pageAlt, { n: String(index + 1) })}
               className="mx-3 h-full overflow-y-auto whitespace-pre-wrap rounded-2xl bg-surface p-4 text-sm [overflow-wrap:anywhere]"
             >
-              {page.text}
+              <MarkedText text={page.text} ranges={page.page?.text === page.text ? lit : []} />
             </div>
           )}
         </div>
       </div>
+
+      {/* In words as well: a reader cannot see a box, and a picture read before
+          words had places has none to draw. */}
+      {page.kind === 'image' && page.page !== undefined && first !== undefined && (
+        <p className="z-10 mx-3 mt-2 rounded-xl bg-surface px-3 py-2 text-center text-xs [overflow-wrap:anywhere]">
+          <Marked {...excerptOf(page.page.text, first)} />
+        </p>
+      )}
 
       <div className="z-10 flex min-h-[3.5rem] items-center justify-center gap-3 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
         {pages.length > 1 && (

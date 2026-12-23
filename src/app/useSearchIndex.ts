@@ -47,7 +47,7 @@ export function useSearchIndex(names: ReadonlyMap<string, string>): IndexEntry[]
        * know which screen to be standing on — and the whole point of indexing
        * the OCR is that the number is findable from wherever they are.
        */
-      ...requestEntries(requests),
+      ...requestEntries(requests, (id) => (id === undefined ? undefined : names.get(id))),
       ...buildIndex(profile, {
         documents: documents.map((document) => ({
           id: document.id,

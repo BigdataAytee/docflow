@@ -10,18 +10,18 @@
 import type { RequestPage, RequestRecord } from '../../domain/requests/types'
 
 export type Preview =
-  | { readonly kind: 'image'; readonly src: string }
-  | { readonly kind: 'text'; readonly text: string }
+  | { readonly kind: 'image'; readonly src: string; readonly page?: RequestPage }
+  | { readonly kind: 'text'; readonly text: string; readonly page?: RequestPage }
 
 export type ImageOf = (assetId: string) => string | undefined
 
 /** One page at full size: what the viewer and the request screen draw. */
 export function fullPage(page: RequestPage, imageOf: ImageOf, missing: string): Preview {
   const src = page.assetId === undefined ? undefined : imageOf(page.assetId)
-  if (src !== undefined) return { kind: 'image', src }
+  if (src !== undefined) return { kind: 'image', src, page }
   // A picture that is gone says so, and then says what had been read off it.
   const words = page.text.trim()
-  if (page.assetId === undefined && words !== '') return { kind: 'text', text: words }
+  if (page.assetId === undefined && words !== '') return { kind: 'text', text: page.text, page }
   return { kind: 'text', text: words === '' ? missing : `${missing}\n\n${words}` }
 }
 

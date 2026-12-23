@@ -61,6 +61,11 @@ export interface IndexableItem {
 export interface Searchable {
   /** Everything this entry can be found by, lower-cased. */
   readonly terms: readonly string[]
+  /**
+   * How this entry decides for itself, when terms are not enough: an enquiry
+   * is searched by every word on its pages, codes and all.
+   */
+  readonly matches?: (query: string) => boolean
 }
 
 export interface IndexEntry extends Searchable {
@@ -144,9 +149,11 @@ export function search<T extends Searchable>(
   const qDigits = digits(query)
   return entries
     .filter((entry) =>
-      entry.terms.some(
-        (term) => term.includes(q) || (qDigits !== '' && term.includes(qDigits)),
-      ),
+      entry.matches !== undefined
+        ? entry.matches(query)
+        : entry.terms.some(
+            (term) => term.includes(q) || (qDigits !== '' && term.includes(qDigits)),
+          ),
     )
     .slice(0, limit)
 }

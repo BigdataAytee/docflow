@@ -30,11 +30,11 @@ import { EmptyState, Icon, SkeletonList, StatusBadge } from '../../ui'
 import { format } from '../../domain/locale/data/strings'
 import { statusOf, urgencyOf, type LinkedQuotation } from '../../domain/requests/status'
 import type { RequestRecord } from '../../domain/requests/types'
-import { search } from '../search'
-import { requestEntries } from './index'
+import { matchRequest, type Hit } from './match'
 import { PageViewer } from './PageViewer'
 import { fullPage, previewOf, type ImageOf } from './preview'
 import { Thumb } from './Thumb'
+import { Why } from './Why'
 import { keepRequestView, readRequestView, type RequestView } from './viewMode'
 
 export type RequestFilter = 'all' | 'not_quoted' | 'quoted'
@@ -46,7 +46,8 @@ export interface RequestListProps {
   readonly nameOf: (customerId: string | undefined) => string | undefined
   readonly imageOf: ImageOf
   readonly today: string
-  readonly onOpen: (request: RequestRecord) => void
+  /** With what was searched for, so the request can point at it too. */
+  readonly onOpen: (request: RequestRecord, find: string) => void
   readonly onAdd: () => void
 }
 
@@ -63,14 +64,7 @@ export function RequestList({
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<RequestFilter>('all')
   const [view, setView] = useState<RequestView>(readRequestView)
-  const [viewing, setViewing] = useState<RequestRecord | null>(null)
-
-  /*
-   * THE INDEX, built once per change of the records — §L10's rule, and the
-   * reason searching inside a page's text stays usable offline: the OCR is
-   * tokenised when the list is built, not scanned on every keystroke.
-   */
-  const index = useMemo(() => requestEntries(requests ?? []), [requests])
+  const [viewing, setViewing] = useState<{ request: RequestRecord; hit: Hit | null } | null>(null)
 
   const visible = useMemo(() => {
     if (requests === null) return null
@@ -80,19 +74,24 @@ export function RequestList({
       return statusOf(request, quotations) === filter
     })
 
-    const q = query.trim()
-    const matched =
-      q === ''
-        ? byFilter
-        : (() => {
-            const hits = new Set(search(index, q, 200).map((entry) => entry.id))
-            return byFilter.filter((request) => hits.has(request.id))
-          })()
-
-    return [...matched].sort(
-      (a, b) => b.receivedAt.localeCompare(a.receivedAt) || b.number.localeCompare(a.number),
-    )
-  }, [requests, quotations, filter, query, index])
+    /*
+     * EVERY WORD ON EVERY PAGE, and why each one matched (`match.ts`). Each
+     * page is folded once and kept, so a keystroke compares strings the phone
+     * already holds: no network, and nothing to wait for.
+     */
+    const typed = query.trim()
+    return byFilter
+      .flatMap((request): { request: RequestRecord; hit: Hit | null }[] => {
+        if (typed === '') return [{ request, hit: null }]
+        const hit = matchRequest(request, typed, nameOf(request.customerId))
+        return hit === null ? [] : [{ request, hit }]
+      })
+      .sort(
+        (a, b) =>
+          b.request.receivedAt.localeCompare(a.request.receivedAt) ||
+          b.request.number.localeCompare(a.request.number),
+      )
+  }, [requests, quotations, filter, query, nameOf])
 
   const filters: readonly { id: RequestFilter; label: string }[] = [
     { id: 'all', label: strings.requests.filterAll },
@@ -106,10 +105,12 @@ export function RequestList({
   ] as const
 
   /** The picture itself, in either view. A tap on it opens the picture. */
-  const face = (request: RequestRecord, who: string, frame: string) => (
+  const face = (request: RequestRecord, hit: Hit | null, who: string, frame: string) => (
     <button
       type="button"
-      onClick={() => (request.pages.length === 0 ? onOpen(request) : setViewing(request))}
+      onClick={() =>
+        request.pages.length === 0 ? onOpen(request, query.trim()) : setViewing({ request, hit })
+      }
       aria-label={`${format(strings.requests.pagesOf, { number: request.number })} · ${who}`}
       className="tap-scale block shrink-0 rounded-lg"
     >
@@ -225,13 +226,15 @@ export function RequestList({
 
         {visible !== null && visible.length > 0 && view === 'tiles' && (
           <ul className="grid grid-cols-3 gap-2">
-            {visible.map((request) => (
+            {visible.map(({ request, hit }) => (
               <li key={request.id}>
                 {face(
                   request,
+                  hit,
                   nameOf(request.customerId) || request.buyerName || strings.requests.buyerUnknown,
                   'aspect-[3/4] w-full',
                 )}
+                {hit !== null && <Why hit={hit} />}
               </li>
             ))}
           </ul>
@@ -239,7 +242,7 @@ export function RequestList({
 
         {visible !== null && visible.length > 0 && view === 'gallery' && (
           <ul className="space-y-3">
-            {visible.map((request) => {
+            {visible.map(({ request, hit }) => {
               const quoted = statusOf(request, quotations) === 'quoted'
               const urgency = urgencyOf(request, today)
               // `||`: a detail cleared by hand is an empty string, and blank too.
@@ -247,10 +250,10 @@ export function RequestList({
                 nameOf(request.customerId) || request.buyerName || strings.requests.buyerUnknown
               return (
                 <li key={request.id} className="raised flex flex-wrap gap-3 rounded-2xl bg-surface p-2">
-                  {face(request, who, 'h-36 w-28')}
+                  {face(request, hit, who, 'h-36 w-28')}
                   <button
                     type="button"
-                    onClick={() => onOpen(request)}
+                    onClick={() => onOpen(request, query.trim())}
                     // A floor in rem: at double-size text the words drop under
                     // the picture instead of being squeezed off the side.
                     className="flex min-w-[8rem] flex-1 flex-col items-start gap-1 py-1 text-start"
@@ -270,6 +273,7 @@ export function RequestList({
                         {strings.requests.deadline} {request.deadlineAt}
                       </span>
                     ) : null}
+                    {hit !== null && <Why hit={hit} />}
                     <span className="mt-auto flex flex-wrap gap-1">
                       <StatusBadge
                         status={quoted ? 'quoted' : 'not_quoted'}
@@ -298,12 +302,14 @@ export function RequestList({
 
       {viewing !== null && (
         <PageViewer
-          pages={viewing.pages.map((page) =>
+          pages={viewing.request.pages.map((page) =>
             fullPage(page, imageOf, strings.requests.pageMissing),
           )}
-          title={viewing.number}
+          title={viewing.request.number}
+          start={viewing.hit?.page ?? 0}
+          find={query.trim()}
           onClose={() => setViewing(null)}
-          onDetails={() => onOpen(viewing)}
+          onDetails={() => onOpen(viewing.request, query.trim())}
         />
       )}
     </section>

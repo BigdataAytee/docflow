@@ -18,6 +18,7 @@
  * the same reason the Offer markup carries no invented price.
  */
 
+import type { PageWord } from '../../domain/requests/types'
 import { type MemoryState, emptyState } from '../../data/repositories'
 import type { DocumentRecord } from '../../data/repositories/types'
 import { quantity } from '../../domain/documents/types'
@@ -197,11 +198,40 @@ const ENQUIRY_LINES = [
   '   Filter element, fuel      6',
 ]
 
+const ENQUIRY_MORE = [
+  'Page 2',
+  '',
+  'For: Caterpillar forklift',
+  'Starter motor 43102-36601-71',
+  'Payment: 30 days',
+  'Certificates required',
+  'Phone: 0800 555 0142',
+]
+
+const LINE = { size: 16, wide: 9.6, top: 100, step: 36, left: 20, width: 360, height: 560 }
+
+/** What the phone's reader returns for `emailPicture`: each word and its box. */
+const wordsOf = (lines: readonly string[]): PageWord[] => {
+  let offset = 0
+  return lines.flatMap((line, at) => {
+    const from = offset
+    offset += line.length + 1
+    return [...line.matchAll(/\S+/g)].map((word): PageWord => [
+      from + word.index,
+      from + word.index + word[0].length,
+      (LINE.left + word.index * LINE.wide) / LINE.width,
+      (LINE.top + at * LINE.step - LINE.size) / LINE.height,
+      (word[0].length * LINE.wide) / LINE.width,
+      (LINE.size * 1.3) / LINE.height,
+    ])
+  })
+}
+
 /** A page that looks like one: the gallery is about recognising an email. */
 const emailPicture = (lines: readonly string[]): string =>
   `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="560"><rect width="360" height="560" fill="white"/><rect width="360" height="56" fill="#dbe3f4"/><g font-family="sans-serif" font-size="20" fill="#223">${lines
-      .map((line, at) => `<text x="20" y="${100 + at * 36}" xml:space="preserve">${line}</text>`)
+    `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="560"><rect width="360" height="560" fill="white"/><rect width="360" height="56" fill="#dbe3f4"/><g font-family="monospace" font-size="16" fill="#223">${lines
+      .map((line, at) => `<text x="20" y="${LINE.top + at * LINE.step}" textLength="${line.length * LINE.wide}" xml:space="preserve">${line}</text>`)
       .join('')}</g></svg>`,
   )}`
 
@@ -276,19 +306,15 @@ export function shotState(region: string, companyId = SHOT_COMPANY_ID): MemorySt
           {
             id: 'pg_1',
             assetId: 'as_req_page_1',
-            text: [
-              'Request for quotation',
-              'Tender no. T-4471',
-              'Submission deadline: 24 December 2026',
-              '1. 32A66-10101  Hydraulic hose assembly  12 pcs',
-              '2. P012717      Filter element, fuel      6 pcs',
-            ].join('\n'),
+            text: ENQUIRY_LINES.join('\n'),
+            words: wordsOf(ENQUIRY_LINES),
             addedAt: '2026-12-20T09:12:00.000Z',
           },
           {
             id: 'pg_2',
             assetId: 'as_req_page_2',
-            text: 'Payment: 30 days\nCertificates required\nQuote in full',
+            text: ENQUIRY_MORE.join('\n'),
+            words: wordsOf(ENQUIRY_MORE),
             addedAt: '2026-12-20T09:13:00.000Z',
           },
         ],
@@ -323,7 +349,7 @@ export function shotState(region: string, companyId = SHOT_COMPANY_ID): MemorySt
         id: 'as_req_page_2',
         companyId,
         kind: 'request_page' as const,
-        dataUrl: emailPicture(['Page 2', '', 'Payment: 30 days', 'Certificates required', 'Quote in full']),
+        dataUrl: emailPicture(ENQUIRY_MORE),
         createdAt: '2026-12-20T09:13:00.000Z',
       },
     ],

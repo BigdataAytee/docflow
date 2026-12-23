@@ -28,13 +28,17 @@ import { liveQuotationFor, quotedAt, statusOf, urgencyOf } from '../../domain/re
 import type { LinkedQuotation } from '../../domain/requests/status'
 import type { RequestLine, RequestPatch, RequestRecord } from '../../domain/requests/types'
 import { Field } from './Field'
+import { matchRequest } from './match'
 import { PageViewer } from './PageViewer'
 import { fullPage, type ImageOf } from './preview'
 import { Thumb } from './Thumb'
+import { Marked } from './Why'
 import { Sheet } from './Sheet'
 
 export interface RequestDetailProps {
   readonly request: RequestRecord
+  /** What was searched for to get here, or nothing. */
+  readonly find?: string
   readonly quotations: readonly LinkedQuotation[]
   /** The quotation's own reference, for the line that names it. */
   readonly referenceOf: (quotationId: string) => string | undefined
@@ -52,6 +56,7 @@ export interface RequestDetailProps {
 
 export function RequestDetail({
   request,
+  find = '',
   quotations,
   referenceOf,
   imageOf,
@@ -71,6 +76,8 @@ export function RequestDetail({
   /* A page whose picture is gone still says so: a row that quietly vanished is
      how a lost screenshot goes unnoticed for a month. */
   const pages = request.pages.map((page) => fullPage(page, imageOf, strings.requests.pageMissing))
+
+  const hit = find === '' ? null : matchRequest(request, find, customerName)
 
   const live = liveQuotationFor(request, quotations)
   const quoted = statusOf(request, quotations) === 'quoted'
@@ -130,6 +137,22 @@ export function RequestDetail({
               })
             : format(strings.requests.answeredBy, { reference: referenceOf(live.id) ?? '' })}
           <span className="block text-xs opacity-70">{strings.requests.openQuotation}</span>
+        </button>
+      )}
+
+      {/* Arrived from a search: straight to the page that has it. */}
+      {hit?.page !== undefined && (
+        <button
+          type="button"
+          onClick={() => setZoomed(hit.page ?? 0)}
+          className="raised tap-scale mt-3 w-full rounded-xl bg-surface p-3 text-start text-sm"
+        >
+          <span className="block font-semibold">
+            {format(strings.requests.foundOn, { n: String(hit.page + 1) })}
+          </span>
+          <span className="block text-xs [overflow-wrap:anywhere]">
+            <Marked {...hit.excerpt} />
+          </span>
         </button>
       )}
 
@@ -278,6 +301,7 @@ export function RequestDetail({
         <PageViewer
           pages={pages}
           start={zoomed}
+          find={find}
           title={request.number}
           onClose={() => setZoomed(null)}
         />

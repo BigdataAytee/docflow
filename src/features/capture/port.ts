@@ -87,6 +87,17 @@ export interface Captured {
    * partial result is returned rather than thrown away.
    */
   readonly partial: boolean
+  /** Where each word sits on the picture, from a reader that says. */
+  readonly words?: readonly SeenWord[]
+}
+
+/** A word and its box, as fractions of the picture's own size. */
+export interface SeenWord {
+  readonly t: string
+  readonly x: number
+  readonly y: number
+  readonly w: number
+  readonly h: number
 }
 
 /** Speaking. */

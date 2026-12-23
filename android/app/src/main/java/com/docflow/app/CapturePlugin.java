@@ -12,6 +12,7 @@ import android.speech.SpeechRecognizer;
 
 import androidx.activity.result.ActivityResult;
 
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -22,6 +23,7 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
 import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.Text;
 import com.google.mlkit.vision.text.TextRecognition;
 import com.google.mlkit.vision.text.TextRecognizer;
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
@@ -378,6 +380,32 @@ public class CapturePlugin extends Plugin {
         recognise(call, image);
     }
 
+    /**
+     * Where each word is, as fractions of the picture, so a search can point
+     * at it at any size. In reading order: the web side pairs them with the
+     * text by walking both.
+     */
+    private static JSArray wordsOf(Text text, float width, float height) {
+        JSArray words = new JSArray();
+        if (width <= 0 || height <= 0) return words;
+        for (Text.TextBlock block : text.getTextBlocks()) {
+            for (Text.Line line : block.getLines()) {
+                for (Text.Element element : line.getElements()) {
+                    android.graphics.Rect box = element.getBoundingBox();
+                    if (box == null) continue;
+                    JSObject word = new JSObject();
+                    word.put("t", element.getText());
+                    word.put("x", (double) (box.left / width));
+                    word.put("y", (double) (box.top / height));
+                    word.put("w", (double) (box.width() / width));
+                    word.put("h", (double) (box.height() / height));
+                    words.put(word);
+                }
+            }
+        }
+        return words;
+    }
+
     /** The bundled Latin model. Nothing is fetched and nothing is sent. */
     private void recognise(PluginCall call, InputImage image) {
         TextRecognizer reader = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
@@ -391,6 +419,7 @@ public class CapturePlugin extends Plugin {
                 JSObject out = new JSObject();
                 out.put("text", found);
                 out.put("partial", false);
+                out.put("words", wordsOf(text, image.getWidth(), image.getHeight()));
                 call.resolve(out);
             })
             .addOnFailureListener(failure -> call.reject("engine_failed"));

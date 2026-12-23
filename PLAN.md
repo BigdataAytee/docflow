@@ -4339,6 +4339,32 @@ nothing and is never worth a question (Rule #1).
 branch that could have become a question is in one pure function, so "no form"
 is a thing the tests can check rather than a thing the screens promise.
 
+### Every word on every picture (23 Dec 2026)
+
+Search runs over the complete text of every page, as the phone read it, and
+over the details, the customer and the number: one box, here and on Home.
+
+* **`match.ts` is the only matcher for enquiries.** Case, accents and
+  punctuation are dropped from both sides and any run of characters inside is a
+  match. For codes and phrases it also reads across spaces, because a reader
+  may see one where the email has a dash. `0803...` and `+234 803...` are one
+  phone number.
+* **The stored text IS the index.** Each page is folded once in memory; nothing
+  is saved beside it that could fall behind. 1,500 full pages take about 10 ms
+  on the build machine.
+* **It says why.** The row names the page and quotes the words; the page opens
+  there with the word boxed. The boxes come from ML Kit's own word positions,
+  kept on the page (`words`). A page read before this has none, so the words
+  are quoted under the picture instead.
+* **A scrolling screenshot keeps its width.** Held to 2000 on its long edge a
+  nine-screen email came out 240 wide, unreadable by a person or by ML Kit. It
+  opens zoomed to the match.
+* The brief's `3210136601` for `43102-36601-71` is not a run inside that number
+  (`310236601` is). Not loosened: a near match on a part number is a wrong part.
+
+It finds what the phone READ: a letter ML Kit misreads is a letter it cannot
+find. The Java that returns the boxes is not compiled or run here; walk 15.
+
 ### The list is a gallery (23 Dec 2026)
 
 You look for an enquiry by what the email looked like, so every row leads with
@@ -4564,3 +4590,6 @@ These are the parts a browser cannot stand in for.
     SQLite half of "survives", which the memory store cannot prove.
 14. **The viewer on a phone.** Pinch, swipe between two pages, swipe down, and
     the gallery scrolling with fifty requests in it.
+15. **Search a real enquiry.** Add a real emailed RFQ and a long scrolling
+    screenshot, then search a part code, half of it, and the buyer's phone
+    number. The right page opens with the box ON the word. Then in airplane mode.

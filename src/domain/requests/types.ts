@@ -70,8 +70,18 @@ export interface RequestPage {
    */
   readonly thumb?: string
   readonly text: string
+  /** Where each word is on the picture, so a search can point at it. */
+  readonly words?: readonly PageWord[]
   readonly addedAt: string
 }
+
+/**
+ * One word the reader saw: where it is in `text` (start, end), then where it
+ * is on the picture (x, y, width, height) as fractions of its size, so the
+ * same numbers hold however large the picture is drawn. A tuple, because a
+ * page holds hundreds and the names would outweigh the numbers.
+ */
+export type PageWord = readonly [number, number, number, number, number, number]
 
 export interface RequestRecord {
   readonly id: string

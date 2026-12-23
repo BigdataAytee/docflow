@@ -6,7 +6,7 @@ main
 StaticText: ENQUIRIES
 heading: Requests
 button: + New request
-searchbox: Search enquiries, part numbers, anything on a page…
+searchbox: Any word or part number…
 group: Show
 button: All
 button: Not quoted

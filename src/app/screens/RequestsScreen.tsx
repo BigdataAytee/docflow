@@ -17,8 +17,8 @@
  * the NUMBER comes back from the store that minted it inside the write.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { useCompany } from '../context'
 import { useAppData } from '../store'
@@ -33,6 +33,7 @@ import {
   customerNamed,
   likelyNames,
   matchCustomer,
+  placeWords,
   planIngest,
   withPage,
   type Landed,
@@ -66,7 +67,14 @@ async function wordsOn(dataUrl: string): Promise<Landed> {
   if (port.readImage === undefined) return { dataUrl, text: '' }
   try {
     const captured = await port.readImage({ dataUrl })
-    return { dataUrl, text: captured.text, partial: captured.partial }
+    return {
+      dataUrl,
+      text: captured.text,
+      partial: captured.partial,
+      ...(captured.words === undefined
+        ? {}
+        : { words: placeWords(captured.text, captured.words) }),
+    }
   } catch {
     // Nothing readable on it — a blurred photo, a picture of a lorry. The
     // page is kept; a person can read it with their own eyes and type what
@@ -83,7 +91,10 @@ async function pageOf(
   fingerprint: string | undefined,
 ): Promise<RequestPage> {
   const kept = {
+    // ALL of it, exactly as read. The fields are a convenience taken from
+    // this; the search runs over this.
     text: landed.text,
+    ...(landed.words === undefined ? {} : { words: landed.words }),
     addedAt: at,
     ...(fingerprint === undefined ? {} : { fingerprint }),
   }
@@ -123,8 +134,11 @@ export function RequestsScreen({ today = todayIso() }: { today?: string }) {
   const [note, setNote] = useState<string | null>(null)
 
   const quotations = useMemo(() => quotationsOf(documents), [documents])
-  const nameOf = (customerId: string | undefined): string | undefined =>
-    customers.find((customer) => customer.id === customerId)?.name
+  const nameOf = useCallback(
+    (customerId: string | undefined): string | undefined =>
+      customers.find((customer) => customer.id === customerId)?.name,
+    [customers],
+  )
 
   /** Write the record and go to it. Nothing is asked on the way. */
   const create = async (
@@ -269,7 +283,9 @@ export function RequestsScreen({ today = todayIso() }: { today?: string }) {
         nameOf={nameOf}
         imageOf={(assetId) => assets.find((asset) => asset.id === assetId)?.dataUrl}
         today={today}
-        onOpen={(request) => navigate(requestPath(request.id))}
+        onOpen={(request, find) =>
+          navigate(requestPath(request.id), find === '' ? {} : { state: { find } })
+        }
         onAdd={() => {
           setNote(null)
           setChoosing(true)
@@ -306,6 +322,8 @@ export function RequestsScreen({ today = todayIso() }: { today?: string }) {
 
 export function RequestScreen({ today = todayIso() }: { today?: string }) {
   const { id } = useParams<{ id: string }>()
+  // What somebody searched for to get here, so the pages can point at it.
+  const find = (useLocation().state as { find?: string } | null)?.find ?? ''
   const { strings, profile } = useCompany()
   const { company, requests, documents, customers, assets, actions } = useAppData()
   const navigate = useNavigate()
@@ -434,6 +452,7 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
     <>
       <RequestDetail
         request={request}
+        find={find}
         quotations={quotations}
         referenceOf={(quotationId) =>
           documents.find((document) => document.id === quotationId)?.issuedReference ?? undefined

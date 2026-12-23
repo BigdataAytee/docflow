@@ -21,6 +21,7 @@ import {
   type CapturePorts,
   type CaptureRefusal,
   type Captured,
+  type SeenWord,
   CaptureError,
   available,
   unavailable,
@@ -32,7 +33,9 @@ interface CapturePluginShape {
   listen(options: { locale: string }): Promise<{ text: string; partial: boolean }>
   stop(): Promise<void>
   readText(options: { source: string }): Promise<{ text: string; partial: boolean }>
-  readImage(options: { dataUrl: string }): Promise<{ text: string; partial: boolean }>
+  readImage(options: {
+    dataUrl: string
+  }): Promise<{ text: string; partial: boolean; words?: readonly SeenWord[] }>
 }
 
 const Capture = registerPlugin<CapturePluginShape>('Capture')
@@ -75,9 +78,15 @@ const availabilityOf = (result: { ok: boolean; why?: string }): Availability => 
  * Continue manually with whatever was recovered" means a half-heard sentence
  * is worth more than an error, and the review screen says which it is holding.
  */
-const capturedOf = (result: { text: string; partial: boolean }): Captured => ({
+const capturedOf = (result: {
+  text: string
+  partial: boolean
+  words?: readonly SeenWord[]
+}): Captured => ({
   text: result.text,
   partial: result.partial === true,
+  // An older plugin sends none; the search still finds, it just cannot point.
+  ...(Array.isArray(result.words) ? { words: result.words } : {}),
 })
 
 export const nativeCapturePorts = (): CapturePorts => ({
