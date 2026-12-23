@@ -17,7 +17,7 @@
  * that matches it without anyone drawing one.
  */
 
-import type { TemplateDefinition } from '../../pdf/templates'
+import { SPINE, type TemplateDefinition } from '../../pdf/templates'
 
 export interface TemplateThumbProps {
   readonly template: TemplateDefinition
@@ -156,11 +156,11 @@ function header(
           ))}
         </>
       )
-    // Sikky — a coloured spine down the left edge, boxed address.
+    // Sikky — the same cream spine the page has, boxed address, centred title.
     case 'spine':
       return (
         <>
-          <span className={common} style={{ left: 0, top: 0, bottom: 0, width: '7%', backgroundColor: mark }} />
+          <span data-spine className={common} style={{ left: 0, top: 0, bottom: 0, width: '10%', backgroundColor: SPINE }} />
           <span className={common} style={{ right: '12%', top: '10%', width: '26%', height: '11%', border: `0.5px solid ${mark}`, opacity: 0.7 }} />
           <span className={common} style={{ left: '30%', right: '30%', top: '30%', height: '2%', backgroundColor: mark }} />
         </>

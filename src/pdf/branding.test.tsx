@@ -18,6 +18,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { render, waitFor } from '@testing-library/react'
 
+import { TemplateThumb } from '../features/documents/TemplateThumb'
 import { DocumentPage } from './DocumentPage'
 import { TEMPLATES, templateById } from './templates'
 import { composeDocument } from './compose'
@@ -186,7 +187,41 @@ describe('The business address prints where §F puts one, and nowhere else', () 
   /** §F: Sikky is "coloured spine, boxed office address, centred underlined title". */
   it('boxes the office address on Sikky', () => {
     const { article } = draw('sikky', modelWith({ address: ADDRESS }))
-    expect(article.textContent).toContain(ADDRESS)
+    const box = article.querySelector<HTMLElement>('[data-office-box]')
+    expect(box).toHaveTextContent(ADDRESS)
+    // Four sides. One rule down its edge is not a box.
+    for (const side of ['Top', 'Right', 'Bottom', 'Left'] as const) {
+      expect(box?.style[`border${side}Width`], side).toBe('1.5px')
+    }
+  })
+
+  /*
+   * THE CUSTOMER'S LABEL NAMES THE CUSTOMER, once. Sikky also printed it over
+   * the business's own address, so the owner's office stood under "Bill to".
+   */
+  it.each(['invoice', 'quotation', 'receipt', 'waybill'] as const)(
+    'heads one block with the customer label on every design: %s',
+    (type) => {
+      const model = { ...modelWith({ address: ADDRESS }), partyLabel: `For the ${type}` }
+      for (const template of TEMPLATES) {
+        const { view, article } = draw(template.id, model)
+        expect(article.textContent?.split(model.partyLabel), template.id).toHaveLength(2)
+        view.unmount()
+      }
+    },
+  )
+
+  /** The picker showed a bold spine in the business's colour; the page is cream. */
+  it('shows the same spine in the picker as on the page', () => {
+    const spine = (root: ParentNode) => {
+      const { width, backgroundColor } = (root.querySelector('[data-spine]') as HTMLElement).style
+      return { width, backgroundColor }
+    }
+    const { view, article } = draw('sikky', modelWith({}))
+    const page = spine(article)
+    view.unmount()
+    const picker = render(<TemplateThumb template={templateById('sikky')} accent="#ff0000" />)
+    expect(spine(picker.container)).toEqual(page)
   })
 
   /*
@@ -226,6 +261,6 @@ describe('The business address prints where §F puts one, and nowhere else', () 
   it('draws no empty box on Sikky when there is no address', () => {
     const { article } = draw('sikky', modelWith({}))
     expect(article.textContent).toContain('Sola Ventures')
-    expect(article.textContent).not.toContain(ADDRESS)
+    expect(article.querySelector('[data-office-box]')).toBeNull()
   })
 })

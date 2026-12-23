@@ -54,6 +54,9 @@ const define = (
   ...over,
 })
 
+/** Sikky's spine: warm paper, not ink. One value, for the page and its picture in the picker. */
+export const SPINE = '#fdf0dc'
+
 /** §H — the original ten. */
 const ORIGINAL_TEN: readonly TemplateDefinition[] = [
   define('classic', 'Classic', 'rule', { fontFamily: 'georgia' }),

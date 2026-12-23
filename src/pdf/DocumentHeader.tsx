@@ -28,7 +28,7 @@
 import type { ReactNode } from 'react'
 
 import type { PageModel } from './compose'
-import type { HeaderStyle, TemplateDefinition } from './templates'
+import { SPINE, type HeaderStyle, type TemplateDefinition } from './templates'
 
 export interface DocumentHeaderProps {
   readonly model: PageModel
@@ -859,20 +859,18 @@ export function DocumentHeader({ model, template, ink, logo, formatAmount }: Doc
             LOGO LEFT, OFFICE RIGHT, then the business beneath both — the
             reference's arrangement exactly.
 
-            The address is ranged right against a single brand-coloured rule
-            on its leading edge, not boxed on all four sides: the box competed
-            with the cream spine down the page and made two frames out of one
-            design. `OFFICE` names what the block is, which is the reason it
-            reads as an address rather than as a stray second business.
+            BOXED ON ALL FOUR SIDES, which is what §H says, and with NO label:
+            this is the business's own address. It carried the customer's
+            label, so the owner's office was printed under "Bill to".
           */}
           <header className="flex items-start justify-between gap-[16px]">
             <div className="shrink-0">{logo}</div>
             {model.branding.address !== undefined && model.branding.address.trim() !== '' && (
               <div
-                className="max-w-[46%] shrink-0 ps-[6px] text-end text-[12.5px] leading-snug opacity-75"
-                style={{ borderInlineStart: `2px solid ${ink}` }}
+                data-office-box
+                className="max-w-[46%] shrink-0 px-[10px] py-[7px] text-[12.5px] leading-snug"
+                style={{ border: `1.5px solid ${ink}` }}
               >
-                <p className="font-bold uppercase tracking-wide">{model.partyLabel}</p>
                 <p data-business-address className="break-words">
                   {model.branding.address}
                 </p>
@@ -1098,9 +1096,10 @@ export function PageChrome({
     case 'spine':
       return (
         <span
+          data-spine
           aria-hidden="true"
           className="pointer-events-none absolute inset-y-0 start-0"
-          style={{ width: '10%', backgroundColor: '#fdf0dc' }}
+          style={{ width: '10%', backgroundColor: SPINE }}
         />
       )
 
