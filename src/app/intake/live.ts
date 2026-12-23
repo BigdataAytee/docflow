@@ -18,14 +18,26 @@ const watch = (one: () => void): (() => void) => {
   return () => watching.delete(one)
 }
 
-/** Undefined once it is over. */
+/** Here, and being opened: said from the moment the file lands. */
+export const LANDED = 0.02
+
+/** Undefined once it is over. Until then it only ever goes forward. */
 export function setProgress(pageId: string, fraction: number | undefined): void {
   if (fraction === undefined) progress.delete(pageId)
+  else if ((progress.get(pageId) ?? 0) > fraction) return
   // To the whole hundredth: finer than that is a redraw nobody can see.
   else if (progress.get(pageId) === Math.floor(fraction * 100) / 100) return
   else progress.set(pageId, Math.floor(fraction * 100) / 100)
   tell()
 }
+
+/** Files on their way in, with no request of their own to say so on yet. */
+let arriving = 0
+export function setArriving(change: number): void {
+  arriving += change
+  tell()
+}
+export const useArriving = (): number => useSyncExternalStore(watch, () => arriving)
 
 /** From 0 to 1 while a page is being read; undefined before and after. */
 export const useProgress = (pageId: string): number | undefined =>

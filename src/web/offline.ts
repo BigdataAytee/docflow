@@ -8,7 +8,7 @@
  * first time they scan.
  */
 
-import { PDF_FILES, PDF_PATH, READ_PATH } from './engine-paths'
+import { HEIC_FILES, HEIC_PATH, PDF_FILES, PDF_PATH, READ_PATH } from './engine-paths'
 
 const QUIET_MS = 10_000
 
@@ -24,6 +24,7 @@ async function keepReader(): Promise<void> {
   if (connection?.saveData === true) return
   for (const file of await readerFiles()) await fetch(`${READ_PATH}${file}`)
   for (const file of PDF_FILES) await fetch(`${PDF_PATH}${file}`)
+  for (const file of HEIC_FILES) await fetch(`${HEIC_PATH}${file}`)
 }
 
 export async function keepOffline(): Promise<void> {

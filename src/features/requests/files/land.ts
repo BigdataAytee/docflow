@@ -10,8 +10,9 @@
 import type { PageReading } from '../../../domain/requests/types'
 import { capturePorts } from '../../capture/ports'
 import { CaptureError } from '../../capture/port'
+import { isHeic } from '../../photos/heic'
+import { whileMoving, type Patience } from '../../../web/inTime'
 import { placeWords, type ReadPage } from '../ingest'
-import { inTime } from './inTime'
 import { officeText, wordsIn } from './office'
 import { isOldOffice, xlsText } from './xls'
 
@@ -20,8 +21,19 @@ export const nameOf = (file: Blob): string => ('name' in file && typeof file.nam
 /** What a file is, from what is in it: a name can say anything. */
 export function kindOf(bytes: Uint8Array, type: string): 'pdf' | 'picture' | 'other' {
   if (new TextDecoder('latin1').decode(bytes.subarray(0, 1024)).includes('%PDF-')) return 'pdf'
-  return type.startsWith('image/') ? 'picture' : 'other'
+  return type.startsWith('image/') || isHeic(bytes) ? 'picture' : 'other'
 }
+
+/**
+ * How long a reader may go without getting any further. The first time it has
+ * its engine to fetch, which on a poor connection is most of this; once it is
+ * reading it says so every second or so, and silence means it has stopped.
+ */
+export const READING: Patience = { quiet: 60_000, most: 120_000 }
+const ONCE_READING_MS = 20_000
+/** `ocr.ts`: the engine is ready, and the rest of the bar is the reading. */
+const READY = 0.1
+const patience = (fraction: number): number => (fraction < READY ? READING.quiet : ONCE_READING_MS)
 
 /** The words on a picture, first look. */
 export async function readPicture(
@@ -30,8 +42,21 @@ export async function readPicture(
   onProgress: (fraction: number) => void,
 ): Promise<ReadPage> {
   try {
-    const { text, unsure, poor, words } = await inTime(
-      capturePorts().text.readImage({ dataUrl, everything: true, onProgress, ...(from === undefined ? {} : { from }) }),
+    const { text, unsure, poor, words } = await whileMoving(
+      (signal, moved) =>
+        capturePorts().text.readImage({
+          dataUrl,
+          everything: true,
+          signal,
+          onProgress: (fraction) => {
+            // One that was given up on may still be talking.
+            if (signal.aborted) return
+            moved(patience(fraction))
+            onProgress(fraction)
+          },
+          ...(from === undefined ? {} : { from }),
+        }),
+      READING,
     )
     if (text.trim() === '') return { text: '', reading: 'blank' }
     return {
@@ -51,8 +76,17 @@ export async function readPicture(
 
 /** What a second look at a doubtful one saw. Nothing, when it could not. */
 export const lookAgain = (dataUrl: string, from: Blob | undefined): Promise<string> =>
-  inTime(
-    capturePorts().text.readImage({ dataUrl, everything: true, again: true, ...(from === undefined ? {} : { from }) }),
+  whileMoving(
+    (signal, moved) =>
+      capturePorts().text.readImage({
+        dataUrl,
+        everything: true,
+        again: true,
+        signal,
+        onProgress: (fraction) => moved(patience(fraction)),
+        ...(from === undefined ? {} : { from }),
+      }),
+    READING,
   ).then(
     ({ text }) => text,
     () => '',

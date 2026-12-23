@@ -170,7 +170,7 @@ describe.skipIf(!ENABLED)('dropping in an enquiry', () => {
   it('says when a page was not read, and reads it when asked again', async () => {
     const { page, allow } = await open({ reader: false })
     await add(page, at('rfq-forklift.png'))
-    await page.getByText('The words on this could not be read, so a search will not find them.').waitFor()
+    await page.getByText(/its words could not be read/).waitFor()
     await page.goto(`${site.origin}/requests`)
     await page.getByText('Words not read').waitFor()
     await page.getByRole('searchbox').fill('battery')

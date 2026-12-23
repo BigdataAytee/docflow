@@ -163,6 +163,8 @@ export interface TextRecognitionPort {
     readonly again?: boolean
     /** How far along it is, from 0 to 1. Never goes back. */
     readonly onProgress?: (fraction: number) => void
+    /** Given up on: let go of the engine, so the next picture has one that works. */
+    readonly signal?: AbortSignal
   }): Promise<Captured>
 }
 

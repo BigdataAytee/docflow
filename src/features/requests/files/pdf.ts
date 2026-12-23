@@ -11,7 +11,7 @@ import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 
 import { pdfEngine } from '../../../web/engines'
 import type { SeenWord } from '../../capture/port'
-import { inTime } from './inTime'
+import { inTime } from '../../../web/inTime'
 
 export interface PdfPage {
   readonly text: string
@@ -71,25 +71,24 @@ async function wordsOf(page: PDFPageProxy): Promise<{ text: string; words: SeenW
   return { text: text.trim(), words }
 }
 
-async function pictureOf(page: PDFPageProxy): Promise<Blob> {
+async function pictureOf(page: PDFPageProxy): Promise<ImageBitmap> {
   const size = page.getViewport({ scale: 1 })
   const viewport = page.getViewport({ scale: Math.sqrt(PIXELS / (size.width * size.height)) })
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(viewport.width)
   canvas.height = Math.round(viewport.height)
   await page.render({ canvas, viewport }).promise
-  const picture = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.92))
+  const picture = await createImageBitmap(canvas)
   // Given back now: a phone holds only so many of these at once.
   canvas.width = 0
   canvas.height = 0
-  if (picture === null) throw new Error('the page could not be drawn')
   return picture
 }
 
 export interface OpenPdf {
   readonly pages: readonly PdfPage[]
   /** A4 at something a phone can show and a person can zoom into. */
-  picture(index: number): Promise<Blob>
+  picture(index: number): Promise<ImageBitmap>
   close(): void
 }
 

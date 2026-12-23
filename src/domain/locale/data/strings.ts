@@ -664,9 +664,14 @@ export interface UiStrings {
     /** Under a page while it is read, and before its turn. */
     readonly readingPart: string
     readonly readingNext: string
+    readonly opening: string
+    readonly arriving: string
+    readonly tookTooLong: string
+    readonly photoLost: string
     /** Whether a page was read: the few words on a row, then the sentence. */
     readonly notRead: string
     readonly notReadBody: string
+    readonly notKeptBody: string
     readonly noWords: string
     readonly noWordsBody: string
     /** Read, and mostly wrong: a photo of handwriting. Never called a failure. */
@@ -1951,8 +1956,14 @@ const EN: UiStrings = {
     dropHere: 'Let go to add it',
     readingPart: 'Reading… {percent}%',
     readingNext: 'Next in line to be read',
+    opening: 'Getting it ready…',
+    arriving: 'Adding it…',
+    tookTooLong: 'It took too long to open. Try it again.',
+    photoLost:
+      'Your phone closed this page while the camera was open, so the photo did not get here. Take it with your camera first, then add it with “Add a screenshot”.',
     notRead: 'Words not read',
-    notReadBody: 'The words on this could not be read, so a search will not find them.',
+    notReadBody: 'The picture is kept, but its words could not be read. Try again, or type in what matters.',
+    notKeptBody: 'The app was closed before this picture was kept. Add it again, or type in what it says.',
     noWords: 'No words found',
     noWordsBody:
       'Saved. There are no printed words on it. If it is written by hand, type the lines that matter and a search will find them.',

@@ -6,8 +6,18 @@
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname, join } from 'node:path'
+import { brotliCompressSync, constants } from 'node:zlib'
 
-const DIST = join(process.cwd(), 'dist')
+/** `SITE` measures another build: the one before a change, say. */
+const DIST = process.env.SITE ?? join(process.cwd(), 'dist')
+
+/** Packed as the host packs it, or a first load is timed at three times its size. */
+const packed = new Map<string, Buffer>()
+function small(file: string): Buffer {
+  const held = packed.get(file) ?? brotliCompressSync(readFileSync(file), { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } })
+  packed.set(file, held)
+  return held
+}
 const TYPES: Readonly<Record<string, string>> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -33,7 +43,7 @@ const headers = (): Record<string, string> => {
   return found
 }
 
-export async function serveSite(): Promise<{ origin: string; stop: () => Promise<void> }> {
+export async function serveSite({ pack = false } = {}): Promise<{ origin: string; stop: () => Promise<void> }> {
   const sent = headers()
   const server = createServer((request, response) => {
     const path = decodeURIComponent(new URL(request.url ?? '/', 'http://x').pathname)
@@ -42,7 +52,12 @@ export async function serveSite(): Promise<{ origin: string; stop: () => Promise
       path !== '/' && asset.startsWith(DIST) && existsSync(asset) && statSync(asset).isFile()
         ? asset
         : join(DIST, 'index.html')
-    response.writeHead(200, { ...sent, 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' })
+    const type = { ...sent, 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }
+    if (pack && /\.(html|js|mjs|css|wasm|json|svg|webmanifest)$/.test(file)) {
+      response.writeHead(200, { ...type, 'content-encoding': 'br' })
+      return void response.end(small(file))
+    }
+    response.writeHead(200, type)
     createReadStream(file).pipe(response)
   })
   await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready))

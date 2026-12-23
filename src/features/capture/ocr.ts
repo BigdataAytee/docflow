@@ -14,7 +14,8 @@
 import type { Worker as Reader } from 'tesseract.js'
 
 import { pictureEngine } from '../../web/engines'
-import { blobOf } from '../photos/resize'
+import { asBlob, blobOf, openPicture } from '../../web/draw'
+import { TookTooLong } from '../../web/inTime'
 import { CaptureError, type Captured, type SeenWord, type TextRecognitionPort, available, unavailable } from './port'
 
 const IDLE_MS = 60_000
@@ -90,23 +91,21 @@ export function readingScale(width: number, height: number): number {
   return Math.min(LARGEST, Math.sqrt(PIXELS / (width * height)), EDGE / Math.max(width, height))
 }
 
-async function drawn(picture: Blob, times = 1): Promise<HTMLCanvasElement> {
-  const bitmap = await createImageBitmap(picture).catch(() => {
-    throw new CaptureError('nothing_captured')
+/** As the reader wants it, and how big that is. */
+async function drawn(picture: Blob, times = 1): Promise<{ image: Blob; width: number; height: number }> {
+  const opened = await openPicture(picture).catch((cause: unknown) => {
+    throw cause instanceof TookTooLong ? cause : new CaptureError('nothing_captured')
   })
-  const scale = readingScale(bitmap.width, bitmap.height) * times
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale))
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale))
-  const context = canvas.getContext('2d')
-  if (context === null) throw new CaptureError('engine_failed', 'no canvas')
-  // Paper, not black, behind a picture with see-through parts.
-  context.fillStyle = 'white'
-  context.fillRect(0, 0, canvas.width, canvas.height)
-  context.imageSmoothingQuality = 'high'
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  bitmap.close()
-  return canvas
+  try {
+    const { width: w, height: h } = opened.size
+    const scale = readingScale(w, h) * times
+    const to = { width: Math.max(1, Math.round(w * scale)), height: Math.max(1, Math.round(h * scale)) }
+    const [image] = await opened.make({ from: opened.size, to, type: 'image/jpeg', quality: 0.95 })
+    if (image === undefined) throw new CaptureError('engine_failed', 'no canvas')
+    return { image: asBlob(image), ...to }
+  } finally {
+    opened.close()
+  }
 }
 
 /** The second look: small enough to stumble over different words. */
@@ -129,13 +128,9 @@ async function read(picture: Blob, { everything, again, onProgress }: Look): Pro
   }
   tell = (status, fraction) =>
     reached(status === 'recognizing text' ? READY + (1 - READY) * fraction : READY * 0.9 * fraction)
-  const [canvas, worker] = await Promise.all([drawn(picture, again ? SMALLER : 1), start()])
+  const [{ image, width: w, height: h }, worker] = await Promise.all([drawn(picture, again ? SMALLER : 1), start()])
   reached(READY)
-  const { width: w, height: h } = canvas
-  const { data } = await worker.recognize(canvas, {}, { text: true, blocks: !again })
-  // Given back now: a phone holds only so many of these at once.
-  canvas.width = 0
-  canvas.height = 0
+  const { data } = await worker.recognize(image, {}, { text: true, blocks: !again })
   const text = data.text.trim()
   if (again) return { text, partial: false }
   // Kept whole when it is only to be searched: a doubtful word found is worth
@@ -167,6 +162,23 @@ async function read(picture: Blob, { everything, again, onProgress }: Look): Pro
   }
 }
 
+/**
+ * STOPPED WHEN IT IS GIVEN UP ON. A reader that hangs used to be left where it
+ * was, and as they are read in turn every picture after it hung as well.
+ */
+const until = <T,>(signal: AbortSignal | undefined, work: () => Promise<T>): Promise<T> =>
+  new Promise<T>((done, failed) => {
+    const stop = (): void => {
+      release()
+      failed(new CaptureError('engine_failed', 'given up on'))
+    }
+    if (signal?.aborted === true) return failed(new CaptureError('engine_failed', 'given up on'))
+    signal?.addEventListener('abort', stop, { once: true })
+    void work()
+      .then(done, failed)
+      .finally(() => signal?.removeEventListener('abort', stop))
+  })
+
 const rest = (): void => {
   clearTimeout(idle)
   idle = setTimeout(release, IDLE_MS)
@@ -183,10 +195,10 @@ export const browserReader: TextRecognitionPort = {
     void start().catch(() => undefined)
     rest()
   },
-  readImage: ({ dataUrl, from, everything = false, again = false, onProgress }) => {
+  readImage: ({ dataUrl, from, everything = false, again = false, onProgress, signal }) => {
     clearTimeout(idle)
     // In turn: two pages at once is twice the memory and no sooner.
-    const result = tail.then(() => read(from ?? blobOf(dataUrl), { everything, again, onProgress }))
+    const result = tail.then(() => until(signal, () => read(from ?? blobOf(dataUrl), { everything, again, onProgress })))
     tail = result.catch(() => undefined).then(() => {
       tell = undefined
       rest()

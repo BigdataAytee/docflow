@@ -135,6 +135,22 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
   {
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      // On a page that is never idle it answers seven seconds late, and a photo
+      // that waits for it looks like an app that has hung.
+      'no-restricted-properties': [
+        'error',
+        { property: 'toBlob', message: 'Waits for an idle page. Use `packed` or `openPicture` from src/web/draw.' },
+      ],
+    },
+  },
+  {
+    // What opens an iPhone's photo; the engine is loaded into it as a script.
+    files: ['tools/heic-worker.js'],
+    languageOptions: { globals: { ...globals.worker, libheif: 'readonly' } },
+  },
+  {
     // The offline worker, and the names the build writes into it.
     files: ['tools/offline/sw.js'],
     languageOptions: {

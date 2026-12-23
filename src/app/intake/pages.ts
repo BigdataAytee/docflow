@@ -14,12 +14,13 @@
 import type { AppActions } from '../store'
 import type { AssetRecord } from '../../data/repositories'
 import { readingOf, type RequestPage, type RequestPatch, type RequestRecord } from '../../domain/requests/types'
-import { blobOf, dataUrlOf, shrinkPage, thumbOf } from '../../features/photos/resize'
+import { blobOf, dataUrlOf, pageCopy, type PageCopy } from '../../features/photos/resize'
 import { kindOf, lookAgain, readOther, readPicture } from '../../features/requests/files/land'
 import { openPdf, type PdfPage } from '../../features/requests/files/pdf'
 import { placeWords, type ReadPage } from '../../features/requests/ingest'
+import { TookTooLong, inTime } from '../../web/inTime'
 import { lane } from './lane'
-import { dropFile, setProgress } from './live'
+import { LANDED, dropFile, setProgress } from './live'
 
 export interface PageWorkDeps {
   readonly actions: () => AppActions
@@ -46,6 +47,11 @@ type Changes = ReadonlyMap<string, { readonly [K in keyof RequestPage]?: Request
 
 /** How a page stands once it has been read: these are said, or they are gone. */
 const read = (page: ReadPage) => ({ ...page, reading: page.reading, unsure: page.unsure })
+
+/** It has been opened, and the reading of it begins. */
+const OPENED = 0.05
+/** Longer than keeping one ever takes. Past it the next file is let through. */
+const KEEP_MS = 60_000
 
 /** Pages of a PDF whose pictures are written together: each write is the whole row. */
 const TOGETHER = 8
@@ -91,17 +97,22 @@ export function pageWork(deps: PageWorkDeps): PageWork {
     (await deps.actions().storeAsset('request_page', dataUrl)).id
 
   /** The copy that is kept, and the small one. False when nobody wants them any more. */
-  const keepPicture = async (requestId: string, pageId: string, dataUrl: string): Promise<boolean> => {
-    const thumb = await thumbOf(dataUrl).catch(() => undefined)
+  const keepPicture = async (requestId: string, pageId: string, { dataUrl, thumb }: PageCopy): Promise<boolean> => {
     const assetId = await store(dataUrl)
-    const kept = await change(requestId, new Map([[pageId, { assetId, ...(thumb === undefined ? {} : { thumb }) }]]))
+    const kept = await change(requestId, new Map([[pageId, { assetId, thumb }]]))
     if (kept === null) await deps.discard(assetId)
     return kept !== null
   }
 
   const look = (requestId: string, pageId: string, dataUrl: string, from?: Blob, printed = ''): void => {
+    // Its turn may be a while: until then it says it is next in line.
+    setProgress(pageId, undefined)
     reading.add(async () => {
-      setProgress(pageId, 0)
+      // Deleted while it waited: nobody wants it read.
+      const home = deps.homeOf(requestId)
+      const there = deps.actions().now().requests.find((held) => held.id === home)
+      if (there?.pages.some((page) => page.id === pageId) !== true) return
+      setProgress(pageId, OPENED)
       try {
         const seen = await readPicture(dataUrl, from, (fraction) => setProgress(pageId, fraction))
         // What little a scan did carry is kept too, and is searched with the rest.
@@ -111,6 +122,8 @@ export function pageWork(deps: PageWorkDeps): PageWork {
         // Nothing is filled in from words that are mostly wrong.
         const updated = await change(requestId, new Map([[pageId, read(page)]]), page.reading === 'poor' ? printed : text)
         if (updated !== null && page.unsure === true) second(requestId, pageId, dataUrl, from)
+      } catch (cause) {
+        await failed(requestId, pageId, cause)
       } finally {
         setProgress(pageId, undefined)
       }
@@ -165,7 +178,7 @@ export function pageWork(deps: PageWorkDeps): PageWork {
     if (found === null && waiting.length > 0) return open.close()
 
     drawing.add(async () => {
-      let ready = new Map<string, { assetId: string; thumb?: string }>()
+      let ready = new Map<string, { assetId: string; thumb: string }>()
       const write = async (): Promise<boolean> => {
         const batch = ready
         ready = new Map()
@@ -180,10 +193,9 @@ export function pageWork(deps: PageWorkDeps): PageWork {
           if (held[index]?.assetId !== undefined) continue
           const id = idOf(index)
           const picture = await open.picture(index)
-          const dataUrl = await shrinkPage(picture)
-          const thumb = await thumbOf(dataUrl).catch(() => undefined)
-          ready.set(id, { assetId: await store(dataUrl), ...(thumb === undefined ? {} : { thumb }) })
-          if (page.scanned) scans.push(() => look(requestId, id, dataUrl, picture, page.text))
+          const { dataUrl, thumb } = await pageCopy(picture)
+          ready.set(id, { assetId: await store(dataUrl), thumb })
+          if (page.scanned) scans.push(() => look(requestId, id, dataUrl, undefined, page.text))
           if (index > 0 && !page.scanned && ready.size < TOGETHER) continue
           if (!(await write())) return
           for (const scan of scans.splice(0)) scan()
@@ -221,30 +233,52 @@ export function pageWork(deps: PageWorkDeps): PageWork {
   /** Everything went wrong at once: the page says so, and so does the screen. */
   const failed = async (requestId: string, pageId: string, cause: unknown): Promise<void> => {
     deps.onProblem(requestId, cause)
-    await change(requestId, new Map([[pageId, { reading: 'failed' }]]))
+    await inTime(change(requestId, new Map([[pageId, { reading: 'failed' }]])), KEEP_MS)
+  }
+
+  /**
+   * ALL AT ONCE: made small once, and then kept, drawn small and read from that
+   * one copy, side by side. The full-size photo is opened the one time.
+   *
+   * 'stuck' is a picture that did not open in time, and may the next time.
+   */
+  const land = async (requestId: string, pageId: string, file: Blob): Promise<'done' | 'stuck' | 'not a picture'> => {
+    let copy: PageCopy
+    try {
+      copy = await inTime(pageCopy(file), KEEP_MS)
+    } catch (cause) {
+      return cause instanceof TookTooLong ? 'stuck' : 'not a picture'
+    }
+    // A small one is read from what came: packing it again blurs small letters.
+    look(requestId, pageId, copy.dataUrl, copy.smaller ? undefined : file)
+    await inTime(keepPicture(requestId, pageId, copy), KEEP_MS)
+    return 'done'
   }
 
   return {
     keep(requestId, pageId, file, bytes) {
       holdOpen(pageId, true)
+      setProgress(pageId, LANDED)
       keeping.add(async () => {
         try {
           const kind = kindOf(bytes, file.type)
+          let stuck = false
           if (kind === 'picture') {
-            const dataUrl = await shrinkPage(file).catch(() => undefined)
-            if (dataUrl !== undefined) {
-              if (await keepPicture(requestId, pageId, dataUrl)) look(requestId, pageId, dataUrl, file)
-              return
-            }
-            // Called a picture, and nothing here can draw it: kept as a file.
+            const went = await land(requestId, pageId, file)
+            if (went === 'done') return
+            stuck = went === 'stuck'
+            // Nothing here can draw it: kept as the file it came as.
             dropFile(pageId)
           }
+          setProgress(pageId, undefined)
           const page = await fileOn(requestId, pageId, file, kind === 'pdf' ? 'application/pdf' : file.type)
           holdOpen(pageId, false)
           if (page === undefined) return
-          if (kind === 'pdf') await pdf(requestId, [page], bytes)
+          if (stuck) await change(requestId, new Map([[pageId, { reading: 'failed' }]]))
+          else if (kind === 'pdf') await pdf(requestId, [page], bytes)
           else await other(requestId, pageId, bytes)
         } catch (cause) {
+          setProgress(pageId, undefined)
           await failed(requestId, pageId, cause)
         } finally {
           holdOpen(pageId, false)
@@ -265,7 +299,19 @@ export function pageWork(deps: PageWorkDeps): PageWork {
           // Closed before it was kept: nothing is left to read, and the page says so.
           if (original === null) return void (await change(requestId, new Map([[page.id, { reading: 'failed' }]])))
           const bytes = new Uint8Array(await blobOf(original.dataUrl).arrayBuffer())
-          if (kindOf(bytes, page.file?.type ?? '') !== 'pdf') return await other(requestId, page.id, bytes)
+          const kind = kindOf(bytes, page.file?.type ?? '')
+          if (kind === 'picture') {
+            // One that would not open when it came. The original is kept until it has.
+            setProgress(page.id, LANDED)
+            const went = await land(requestId, page.id, new Blob([bytes], { type: page.file?.type ?? '' }))
+            if (went !== 'done') setProgress(page.id, undefined)
+            if (went === 'stuck') return void (await change(requestId, new Map([[page.id, { reading: 'failed' }]])))
+            if (went === 'done') {
+              await change(requestId, new Map([[page.id, { file: undefined }]]))
+              return await deps.discard(original.id)
+            }
+          }
+          if (kind !== 'pdf') return await other(requestId, page.id, bytes)
           let pages: readonly RequestPage[] = []
           await deps.actions().updateRequest(deps.homeOf(requestId), (stored) => {
             pages = stored.pages.filter((held) => held.file?.assetId === page.file?.assetId)

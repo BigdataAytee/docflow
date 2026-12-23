@@ -245,6 +245,12 @@ export const STORAGE_KEYS: readonly StorageKey[] = [
     lifetime: 'Until you clear your browser data for DocFlow',
   },
   {
+    key: 'docflow.camera',
+    purpose: 'Remembers that you opened the camera from here, so a photo your phone lost on the way back can be explained',
+    essential: true,
+    lifetime: 'Until the camera closes, or you close the tab',
+  },
+  {
     key: 'docflow.requestsView',
     purpose: 'Remembers whether you chose the large or the small view of requests',
     essential: true,

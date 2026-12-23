@@ -6,6 +6,7 @@
  * drawing of a document, never two that could disagree.
  */
 
+import { asBlob, packed } from '../../web/draw'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import type { ReactNode } from 'react'
@@ -170,14 +171,5 @@ function wordsOf(sheet: HTMLElement): PageText[] {
   return runs
 }
 
-const jpegOf = (canvas: HTMLCanvasElement): Promise<Uint8Array> =>
-  new Promise((done, fail) => {
-    canvas.toBlob(
-      (blob) => {
-        if (blob === null) return fail(new Error('This browser cannot draw the page.'))
-        void blob.arrayBuffer().then((bytes) => done(new Uint8Array(bytes)), fail)
-      },
-      'image/jpeg',
-      QUALITY,
-    )
-  })
+const jpegOf = async (canvas: HTMLCanvasElement): Promise<Uint8Array> =>
+  new Uint8Array(await asBlob(await packed(canvas, QUALITY)).arrayBuffer())

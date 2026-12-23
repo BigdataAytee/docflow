@@ -11,6 +11,10 @@ import qcms from '../../node_modules/pdfjs-dist/wasm/qcms_bg.wasm?url'
 import english from '../../node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz?url'
 import readerCore from '../../node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm.js?raw'
 import readerWorker from '../../node_modules/tesseract.js/dist/worker.min.js?raw'
+import heif from '../../node_modules/libheif-js/libheif-wasm/libheif.js?raw'
+import heifCore from '../../node_modules/libheif-js/libheif-wasm/libheif.wasm?url'
+import heicWorker from '../../tools/heic-worker.js?raw'
+import DrawWorker from './draw.worker?worker&inline'
 import type { WorkerOptions } from 'tesseract.js'
 
 import type { PdfEngine } from './engines'
@@ -36,6 +40,15 @@ ${readerWorker}`,
   ),
   langPath: 'packed',
 })
+
+export const heicEngine = (): Worker =>
+  new Worker(
+    script(`${heif}
+self.packedHeif = Uint8Array.from(atob('${heifCore.slice(heifCore.indexOf(',') + 1)}'), (c) => c.charCodeAt(0));
+${heicWorker}`),
+  )
+
+export const drawEngine = (): Worker => new DrawWorker()
 
 const WASM: Readonly<Record<string, string>> = {
   'jbig2.wasm': jbig2,

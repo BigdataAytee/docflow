@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { useCompany } from '../../app/context'
-import { useProgress } from '../../app/intake/live'
+import { LANDED, useProgress } from '../../app/intake/live'
 import { format } from '../../domain/locale/data/strings'
 import type { UiStrings } from '../../domain/locale/data/strings'
 import { readingOf, type PageReading, type RequestPage, type RequestRecord } from '../../domain/requests/types'
@@ -43,7 +43,12 @@ const useReadingLine = (pageId: string): { said: string; percent: number | undef
   const percent = fraction === undefined ? undefined : Math.round(fraction * 100)
   return {
     percent,
-    said: percent === undefined ? strings.requests.readingNext : format(strings.requests.readingPart, { percent: String(percent) }),
+    said:
+      fraction === undefined || percent === undefined
+        ? strings.requests.readingNext
+        : fraction <= LANDED
+          ? strings.requests.opening
+          : format(strings.requests.readingPart, { percent: String(percent) }),
   }
 }
 
@@ -51,6 +56,11 @@ function ReadingShort({ pageId }: { readonly pageId: string }) {
   const { said } = useReadingLine(pageId)
   return <span className="rounded-full border border-edge/10 px-2 py-0.5 text-[11px] font-semibold tabular-nums">{said}</span>
 }
+
+/** Between one step and the next the bar stands still, and the app has not. */
+export const Moving = () => (
+  <div aria-hidden className="absolute inset-y-0 start-0 w-1/3 rounded-full bg-brand-light/50 motion-safe:animate-header-sheen motion-reduce:hidden" />
+)
 
 function ReadingBar({ pageId }: { readonly pageId: string }) {
   const { strings } = useCompany()
@@ -65,9 +75,10 @@ function ReadingBar({ pageId }: { readonly pageId: string }) {
         aria-valuemax={100}
         aria-valuetext={said}
         {...(percent === undefined ? {} : { 'aria-valuenow': percent })}
-        className="recessed mt-1 h-1.5 overflow-hidden rounded-full"
+        className="recessed relative mt-1 h-1.5 overflow-hidden rounded-full"
       >
         <div className="h-full rounded-full bg-brand" style={{ width: `${percent ?? 0}%` }} />
+        <Moving />
       </div>
     </div>
   )
@@ -160,8 +171,18 @@ export function ReadingNote({ page, onRetry, onType, typing, onTyping }: Reading
   const { strings } = useCompany()
   const s = strings.requests
   const state = readingOf(page)
-  if (state === 'waiting') return <ReadingBar pageId={page.id} />
   if (typing) return <TypeIn page={page} onType={onType} onClose={() => onTyping(false)} />
+  // Nobody has to wait for it: what they know can go in now.
+  if (state === 'waiting') {
+    return (
+      <>
+        <ReadingBar pageId={page.id} />
+        <button type="button" onClick={() => onTyping(true)} className="min-h-tap text-xs font-semibold text-brand-ink underline">
+          {(page.typed ?? '') === '' ? s.typeIn : s.typedChange}
+        </button>
+      </>
+    )
+  }
   if ((page.typed ?? '') !== '') {
     return (
       <div className="mt-1 text-xs [overflow-wrap:anywhere]">
@@ -174,15 +195,16 @@ export function ReadingNote({ page, onRetry, onType, typing, onTyping }: Reading
     )
   }
   if (state === 'read') return null
+  const kept = (page.assetId ?? page.file?.assetId) !== undefined
   const said = {
-    failed: s.notReadBody,
+    failed: kept ? s.notReadBody : s.notKeptBody,
     blank: s.noWordsBody,
     poor: s.poorBody,
     locked: s.fileLocked,
     unreadable: s.fileUnreadable,
   }[state]
   // A poor one has been looked at twice already: a third would say the same.
-  const again = (state === 'failed' || state === 'blank') && (page.assetId ?? page.file?.assetId) !== undefined
+  const again = (state === 'failed' || state === 'blank') && kept
   return (
     <div className="mt-1 text-xs [overflow-wrap:anywhere]">
       {state === 'poor' && <p className="text-sm font-semibold">{s.poor}</p>}

@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path'
 
 import type { Plugin } from 'vite'
 
-import { HEAR_PATH, PDF_FILES, PDF_PATH, PDF_VERSION, READ_PATH, READ_VERSION } from '../src/web/engine-paths'
+import { HEAR_PATH, HEIC_PATH, HEIC_VERSION, PDF_FILES, PDF_PATH, PDF_VERSION, READ_PATH, READ_VERSION } from '../src/web/engine-paths'
 import { hearingFiles } from './hearing'
 
 const require = createRequire(import.meta.url)
@@ -53,10 +53,26 @@ export function pdfFiles(): Readonly<Record<string, string>> {
   )
 }
 
+/** What opens an iPhone's photo. */
+export function heicFiles(): Readonly<Record<string, string>> {
+  const from = packageDir('libheif-js')
+  const installed = (require('libheif-js/package.json') as { version: string }).version
+  if (installed !== HEIC_VERSION) {
+    throw new Error(`src/web/engine-paths.ts says ${HEIC_VERSION}; libheif-js is ${installed}`)
+  }
+  const at = HEIC_PATH.slice(1)
+  return {
+    [`${at}worker.js`]: join(process.cwd(), 'tools/heic-worker.js'),
+    [`${at}libheif.js`]: join(from, 'libheif-wasm/libheif.js'),
+    [`${at}libheif.wasm`]: join(from, 'libheif-wasm/libheif.wasm'),
+    [`${at}LICENSE`]: join(from, 'libheif/LICENSE'),
+  }
+}
+
 export const engines = (): Plugin => ({
   name: 'docflow-engines',
   configureServer(server) {
-    const files = { ...engineFiles(), ...pdfFiles() }
+    const files = { ...engineFiles(), ...pdfFiles(), ...heicFiles() }
     let hearing: ReturnType<typeof hearingFiles> | undefined
     server.middlewares.use((request, response, next) => {
       const path = (request.url ?? '').split('?')[0] ?? ''
@@ -76,7 +92,7 @@ export const engines = (): Plugin => ({
     })
   },
   generateBundle() {
-    for (const [fileName, file] of Object.entries({ ...engineFiles(), ...pdfFiles() })) {
+    for (const [fileName, file] of Object.entries({ ...engineFiles(), ...pdfFiles(), ...heicFiles() })) {
       this.emitFile({ type: 'asset', fileName, source: readFileSync(file) })
     }
     for (const [fileName, source] of Object.entries(hearingFiles())) {

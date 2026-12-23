@@ -30,6 +30,7 @@ import { useCompany } from '../../app/context'
 import { Icon, type IconName } from '../../ui'
 import { ACCEPTED } from '../photos/resize'
 import { Sheet } from '../../ui/Sheet'
+import { cameraDone, cameraOpened } from './camera'
 
 export interface SourceChooserProps {
   /** What was chosen, as it is. The caller closes this and does everything else. */
@@ -75,7 +76,9 @@ export function SourceChooser({
         {...(from === 'files' ? {} : { accept: ACCEPTED })}
         {...(from === 'camera' ? { capture: 'environment' as const } : { multiple: true })}
         className="sr-only"
+        onClick={from === 'camera' ? cameraOpened : undefined}
         onChange={(event) => {
+          cameraDone()
           const picked = [...(event.target.files ?? [])]
           // Cleared, so picking the SAME file twice still fires a change —
           // which is exactly the gesture the duplicate check exists for.

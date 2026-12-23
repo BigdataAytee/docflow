@@ -27,7 +27,11 @@ import { withPage, withTyped } from '../../features/requests/ingest'
 import { readRfq, readTyped } from '../../features/requests/rfq'
 import { useCompany } from '../context'
 import { useAppData } from '../store'
-import { showFile } from './live'
+import { inTime, TookTooLong } from '../../web/inTime'
+import { isHeic } from '../../features/photos/heic'
+import { photoLost } from '../../features/requests/camera'
+import { Arriving } from './Arriving'
+import { setArriving, showFile } from './live'
 import { pageWork, type PageWork } from './pages'
 
 /** Something to say, and the request it is about, if it is about one. */
@@ -67,6 +71,9 @@ export function useIntake(): Intake {
   return value
 }
 
+/** Longer than a file takes, even one the phone has to fetch from its own cloud. */
+const LAND_MS = 60_000
+
 const wordsOf = (request: RequestRecord): string => request.pages.map(reliedOn).join('\n')
 
 export function IntakeProvider({ children }: { readonly children: ReactNode }) {
@@ -105,7 +112,12 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
 
   const failure = (cause: unknown): string =>
     format(here.current.strings.requests.fileFailed, {
-      reason: cause instanceof Error ? cause.message : String(cause),
+      reason:
+        cause instanceof TookTooLong
+          ? here.current.strings.requests.tookTooLong
+          : cause instanceof Error
+            ? cause.message
+            : String(cause),
     })
 
   /** Once for each request, when its reference is first known. */
@@ -179,7 +191,7 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
         : { file: { name: nameOf(file), type: kind === 'pdf' ? 'application/pdf' : file.type } }),
     }
     // Drawn from the file itself until there is a copy of it to draw.
-    if (kind === 'picture') showFile(page.id, held)
+    if (kind === 'picture' && !isHeic(bytes)) showFile(page.id, held)
     const placed = await place(page, into, '')
     if (placed !== null) work.keep(placed.id, page.id, held, bytes)
     return placed
@@ -188,6 +200,8 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
   const intake = useMemo<Omit<Intake, 'repeated' | 'note'>>(() => {
     const take: Intake['take'] = (files, into) => {
       setNote(null)
+      // Said before a byte of it is read: a large photo takes a moment to arrive.
+      setArriving(files.length)
       // Wakes while the record is written. Only for a picture: a PDF or a
       // document has its own words, and most of the time needs no reader.
       if (files.some((file) => file.type.startsWith('image/'))) capturePorts().text.warm?.()
@@ -195,11 +209,13 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
         const made: RequestRecord[] = []
         for (const file of files) {
           try {
-            const placed = await takeOne(file, into)
+            const placed = await inTime(takeOne(file, into), LAND_MS)
             if (placed !== null) made.push(placed)
           } catch (cause) {
             // One that cannot be opened: still in the cloud, or no room for it.
             setNote({ text: failure(cause), requestId: into })
+          } finally {
+            setArriving(-1)
           }
         }
         return made
@@ -273,7 +289,19 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
     }
   }, [loading, work])
 
+  // The camera took the app down with it: said, or it looks like a photo lost for no reason.
+  useEffect(() => {
+    if (!photoLost()) return
+    const [, on] = /^\/requests\/([^/]+)$/.exec(window.location.pathname) ?? []
+    setNote({ text: here.current.strings.requests.photoLost, requestId: on })
+  }, [])
+
   const value = useMemo<Intake>(() => ({ ...intake, repeated, note }), [intake, repeated, note])
-  return <IntakeContext.Provider value={value}>{children}</IntakeContext.Provider>
+  return (
+    <IntakeContext.Provider value={value}>
+      {children}
+      <Arriving />
+    </IntakeContext.Provider>
+  )
 }
 

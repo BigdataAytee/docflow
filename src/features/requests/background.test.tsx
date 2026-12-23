@@ -35,8 +35,7 @@ const asked = reader.asked as Asked[]
 
 vi.mock('../photos/resize', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../photos/resize')>()),
-  shrinkPage: () => kept.when,
-  thumbOf: async () => 'data:image/jpeg;base64,dGh1bWI=',
+  pageCopy: () => kept.when.then((dataUrl) => ({ dataUrl, thumb: 'data:image/jpeg;base64,dGh1bWI=', smaller: false })),
 }))
 vi.mock('../capture/ports', () => ({
   capturePorts: () => ({
@@ -140,6 +139,23 @@ describe('Guard — the request is there before a word has been read', () => {
 })
 
 describe('Guard — everything else goes on while it reads', () => {
+  it('takes what somebody types in without waiting for the reader', async () => {
+    const { saved } = open('/requests')
+    await screen.findByRole('searchbox')
+    drop(picture('one'))
+    await heading('REQ-0001')
+    expect(await screen.findByRole('progressbar')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Type the details in myself' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'What it says' }), { target: { value: '20 bags of cement' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(async () => expect((await saved())[0]?.pages[0]?.typed).toBe('20 bags of cement'))
+    // And the reading, when it does come, takes none of it away.
+    await waitFor(() => expect(asked).toHaveLength(1))
+    asked[0]?.answer({ text: 'something else' })
+    await waitFor(async () => expect((await saved())[0]?.pages[0]?.text).toBe('something else'))
+    expect((await saved())[0]?.pages[0]?.typed).toBe('20 bags of cement')
+  })
+
   it('takes a second file, and a third, while the first is still being read', async () => {
     const { saved } = open('/requests')
     await screen.findByRole('searchbox')
@@ -436,6 +452,6 @@ describe('Guard — a request that goes while it is read, and an app that closes
     const { saved } = open('/requests/req_1', waiting({}))
     await waitFor(async () => expect((await saved())[0]?.pages[0]?.reading).toBe('failed'))
     expect(asked).toHaveLength(0)
-    expect(screen.getByText(/could not be read, so a search will not find them/)).toBeInTheDocument()
+    expect(screen.getByText(/closed before this picture was kept/)).toBeInTheDocument()
   })
 })

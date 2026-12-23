@@ -212,6 +212,19 @@ describe.skipIf(!ENABLED)('how long a person waits', () => {
     }
     await opening(page, '/requests/req_299', 'section[aria-label="REQ-0300"]')
     keep('save a change to a request', await saving(page))
+    await opening(page, '/doc/doc_596', '[data-action-bar]')
+    for (const again of ['', ', again']) {
+      await page.getByRole('button', { name: /^(Share|Send)/ }).first().click()
+      const save = page.getByRole('button', { name: 'Save the PDF' })
+      await save.waitFor()
+      const pressed = Date.now()
+      const saved = page.waitForEvent('download')
+      await save.click()
+      await saved
+      keep(`make a PDF${again}`, Date.now() - pressed)
+      await page.keyboard.press('Escape')
+      await save.waitFor({ state: 'detached' }).catch(() => undefined)
+    }
     await page.waitForTimeout(500)
     const heap = await page.evaluate(() => (performance as unknown as { memory: { usedJSHeapSize: number } }).memory.usedJSHeapSize)
     if (rate === 1) found['memory held by the page'] = `${Math.round(heap / 1_000_000)} MB`

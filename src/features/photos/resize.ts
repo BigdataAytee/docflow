@@ -19,10 +19,12 @@
  * part that needs one.
  */
 
-export interface Size {
-  readonly width: number
-  readonly height: number
-}
+import { asDataUrl, openPicture, type Opened } from '../../web/draw'
+import { TookTooLong } from '../../web/inTime'
+import type { Outline, Size } from '../../web/paint'
+import { isHeic, jpegOf } from './heic'
+
+export { blobOf, dataUrlOf } from '../../web/draw'
 
 /** Long edge, in pixels. A delivery photo is read, not enlarged. */
 export const MAX_EDGE = 1600
@@ -111,27 +113,35 @@ export function pageSize(source: Size): Size {
 /** Letters, not foliage: the ringing shows on type long before it shows on a photograph. */
 export const PAGE_QUALITY = 0.88
 
-/** The page of an enquiry, kept legible enough to read it again later. */
-export async function shrinkPage(file: Blob): Promise<string> {
-  const canvas = await shrunk(file, pageSize)
-  // Not `toDataURL`, which packs the picture while the page stands still.
-  const packed = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', PAGE_QUALITY))
-  if (packed === null) throw new PhotoError('no_canvas')
-  return dataUrlOf(packed)
+export interface PageCopy {
+  readonly dataUrl: string
+  /** The gallery's picture of it. */
+  readonly thumb: string
+  /** Smaller than what came, or it came as something the reader cannot open: work from this. */
+  readonly smaller: boolean
 }
 
-export const dataUrlOf = (blob: Blob): Promise<string> =>
-  new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(reader.error ?? new Error('unreadable'))
-    reader.readAsDataURL(blob)
-  })
+/** The page of an enquiry, kept legible enough to read it again later. */
+export const shrinkPage = async (file: Blob): Promise<string> => (await pageCopy(file)).dataUrl
 
-export function blobOf(dataUrl: string): Blob {
-  const [head = '', payload = ''] = dataUrl.split(',', 2)
-  const bytes = Uint8Array.from(atob(payload), (char) => char.charCodeAt(0))
-  return new Blob([bytes], { type: /^data:([^;,]+)/.exec(head)?.[1] ?? '' })
+/** Opened once, whatever is made of it: a camera's photo is fifty megabytes open. */
+export async function pageCopy(file: Blob | ImageBitmap): Promise<PageCopy> {
+  const { picture, converted } = file instanceof Blob ? await opened(file) : { picture: await openPicture(file), converted: true }
+  try {
+    const to = pageSize(picture.size)
+    const [page, thumb] = await picture.make(
+      { from: picture.size, to, type: 'image/jpeg', quality: PAGE_QUALITY },
+      { ...thumbCrop(picture.size), type: 'image/jpeg', quality: THUMB_QUALITY },
+    )
+    if (page === undefined || thumb === undefined) throw new PhotoError('no_canvas')
+    return {
+      dataUrl: await asDataUrl(page),
+      thumb: await asDataUrl(thumb),
+      smaller: converted || to.width < picture.size.width,
+    }
+  } finally {
+    picture.close()
+  }
 }
 
 /** Three to a row on a phone at 3x, with a little over for the gallery's. */
@@ -145,7 +155,7 @@ export const THUMB_QUALITY = 0.7
  * A scrolling screenshot is six screens tall. Shrunk whole it is a grey
  * ribbon; its first screen is the part somebody recognises.
  */
-export function thumbCrop(source: Size): { readonly from: Size; readonly to: Size } {
+export function thumbCrop(source: Size): Outline {
   const scale = Math.min(1, THUMB_WIDTH / Math.max(1, source.width))
   const tall = Math.min(source.height, THUMB_HEIGHT / scale)
   return {
@@ -157,63 +167,48 @@ export function thumbCrop(source: Size): { readonly from: Size; readonly to: Siz
   }
 }
 
-/** The gallery's picture of a page, from the page as it was stored. */
-export async function thumbOf(dataUrl: string): Promise<string> {
-  const bitmap = await createImageBitmap(blobOf(dataUrl))
-  try {
-    const { from, to } = thumbCrop(bitmap)
-    const canvas = document.createElement('canvas')
-    canvas.width = to.width
-    canvas.height = to.height
-    const context = canvas.getContext('2d')
-    if (context === null) throw new PhotoError('no_canvas')
-    context.drawImage(bitmap, 0, 0, from.width, from.height, 0, 0, to.width, to.height)
-    return canvas.toDataURL('image/jpeg', THUMB_QUALITY)
-  } finally {
-    bitmap.close()
-  }
-}
-
-/**
- * The one encoder. Every size and format this app stores goes through it.
- *
- * Three copies of "decode, measure, draw, encode" had already been written,
- * differing only in a number — which is three places for the EXIF-dropping
- * re-encode and the orientation fix to drift apart.
- */
+/** The one encoder. Every other size this app stores goes through it. */
 async function shrinkAs(
   file: Blob,
   maxEdge: number,
-  mime: 'image/jpeg' | 'image/png',
+  type: 'image/jpeg' | 'image/png',
   quality?: number,
 ): Promise<string> {
-  const canvas = await shrunk(file, (source) => targetSize(source, maxEdge))
-  return quality === undefined ? canvas.toDataURL(mime) : canvas.toDataURL(mime, quality)
+  const { picture } = await opened(file)
+  try {
+    const [made] = await picture.make({
+      from: picture.size,
+      to: targetSize(picture.size, maxEdge),
+      type,
+      ...(quality === undefined ? {} : { quality }),
+    })
+    if (made === undefined) throw new PhotoError('no_canvas')
+    return await asDataUrl(made)
+  } finally {
+    picture.close()
+  }
 }
 
-async function shrunk(file: Blob, sizeFor: (source: Size) => Size): Promise<HTMLCanvasElement> {
-  if (!isImage(file.type)) throw new PhotoError('not_an_image')
+/** From the first few bytes: a whole photo is not read to be told its kind. */
+const heic = (file: Blob): Promise<boolean> =>
+  new Promise((done) => {
+    const reader = new FileReader()
+    reader.onload = () => done(isHeic(new Uint8Array(reader.result as ArrayBuffer)))
+    reader.onerror = () => done(false)
+    reader.readAsArrayBuffer(file.slice(0, 12))
+  })
 
-  let bitmap: ImageBitmap
+async function opened(file: Blob): Promise<{ picture: Opened; converted: boolean }> {
+  const iphone = await heic(file)
+  if (!isImage(file.type) && !iphone) throw new PhotoError('not_an_image')
   try {
-    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
-  } catch {
-    throw new PhotoError('unreadable')
+    return { picture: await openPicture(file), converted: iphone }
+  } catch (cause) {
+    // Taking for ever is not the same as being impossible: it is worth another go.
+    if (cause instanceof TookTooLong) throw cause
+    if (!iphone) throw new PhotoError('unreadable')
   }
-
-  const size = sizeFor({ width: bitmap.width, height: bitmap.height })
-  const canvas = document.createElement('canvas')
-  canvas.width = size.width
-  canvas.height = size.height
-  const context = canvas.getContext('2d')
-  if (context === null) {
-    bitmap.close()
-    throw new PhotoError('no_canvas')
-  }
-  context.drawImage(bitmap, 0, 0, size.width, size.height)
-  bitmap.close()
-
-  return canvas
+  return { picture: await openPicture(await jpegOf(file)), converted: true }
 }
 
 /* ------------------------------------------------------- line-item photos */

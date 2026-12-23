@@ -57,15 +57,17 @@ const readImage = vi.hoisted(() => vi.fn(async () => ({ text: '', partial: false
 vi.mock('../photos/resize', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../photos/resize')>()),
   // jsdom has no canvas, so what was shared passes through as it came.
-  shrinkPage: (file: File) =>
-    file.name === 'shared.png'
+  pageCopy: async (file: File) => ({
+    smaller: false,
+    thumb: await thumb(),
+    dataUrl: await (file.name === 'shared.png'
       ? new Promise((done) => {
           const reader = new FileReader()
           reader.onload = () => done(reader.result)
           reader.readAsDataURL(file)
         })
-      : shrink(),
-  thumbOf: thumb,
+      : shrink()),
+  }),
 }))
 
 vi.mock('../capture/ports', () => ({

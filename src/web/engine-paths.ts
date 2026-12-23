@@ -19,6 +19,10 @@ export const PDF_FILES: readonly string[] = [
   'wasm/qcms_bg.wasm',
 ]
 
+/** What turns an iPhone's photo into one this browser can open. */
+export const HEIC_VERSION = '1.23.7'
+export const HEIC_PATH = `/heic/${HEIC_VERSION}/`
+export const HEIC_FILES: readonly string[] = ['worker.js', 'libheif.js', 'libheif.wasm']
 
 /**
  * The listening engine: Whisper, the smallest English one, and what runs it.
@@ -50,4 +54,4 @@ export const HEAR_BYTES = Object.values(HEAR_FILES).reduce((sum, size) => sum + 
 /** Where `tools/offline/sw.js` keeps engines, and the page may keep them too. */
 export const ENGINE_CACHE = 'docflow-engines'
 
-export const ENGINE_PATHS: readonly string[] = [READ_PATH, PDF_PATH, HEAR_PATH]
+export const ENGINE_PATHS: readonly string[] = [READ_PATH, PDF_PATH, HEIC_PATH, HEAR_PATH]
