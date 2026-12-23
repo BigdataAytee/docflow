@@ -9,12 +9,10 @@ StaticText: Not quoted yet
 StaticText: Due soon
 button: Actions
 StaticText: ···
-term: Came in
-StaticText: 2026-12-20
-term: Last changed
-StaticText: 2026-12-20
-term: Quoted
-StaticText: —
+heading: Pages
+button: Page 1 of this enquiry
+button: Page 2 of this enquiry
+button: Add another page
 StaticText: Who asked
 button: Who asked Okoro & Sons
 StaticText: Their reference
@@ -37,9 +35,11 @@ StaticText: Their part number
 button: Their part number P012717
 StaticText: Qty
 button: Qty 6
-heading: Pages
-button: Page 1 of this enquiry
-image: Page 1 of this enquiry
-button: Add another page
+term: Came in
+StaticText: 2026-12-20
+term: Last changed
+StaticText: 2026-12-20
+term: Quoted
+StaticText: —
 button: Create quotation
 button: Done

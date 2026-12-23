@@ -581,14 +581,12 @@ export interface UiStrings {
     readonly eyebrow: string
     readonly countLine: string
     readonly oneCount: string
-    readonly itemCount: string
     readonly partNumber: string
     readonly none: string
     readonly noneBody: string
     readonly noMatch: string
     readonly add: string
     readonly addPage: string
-    readonly openHint: string
     readonly received: string
     readonly deadline: string
     readonly changed: string
@@ -638,6 +636,14 @@ export interface UiStrings {
     readonly fromRequest: string
     readonly actions: string
     readonly delete: string
+    readonly pagesOf: string
+    readonly pageOf: string
+    readonly pageNext: string
+    readonly pagePrevious: string
+    readonly details: string
+    readonly view: string
+    readonly viewGallery: string
+    readonly viewTiles: string
   }
   readonly home: {
     readonly outstanding: string
@@ -1789,14 +1795,12 @@ const EN: UiStrings = {
     eyebrow: 'ENQUIRIES',
     countLine: '{count} requests',
     oneCount: '1 request',
-    itemCount: '{count} items',
     partNumber: 'Their part number',
     none: 'No enquiries yet',
     noneBody: 'Screenshot a customer’s email and share it here — it becomes a record you can answer later.',
     noMatch: 'Nothing matched that search.',
     add: '+ New request',
     addPage: 'Add another page',
-    openHint: 'Tap a request to open it.',
     /* The four dates, each named for the question it answers. */
     received: 'Came in',
     deadline: 'They need it by',
@@ -1854,6 +1858,15 @@ const EN: UiStrings = {
     /* The sheet. */
     actions: 'Actions',
     delete: 'Delete this request',
+    /* The gallery, and the picture full screen. */
+    pagesOf: 'Pages of {number}',
+    pageOf: '{n} of {total}',
+    pageNext: 'Next page',
+    pagePrevious: 'Previous page',
+    details: 'Details',
+    view: 'View as',
+    viewGallery: 'Gallery',
+    viewTiles: 'Tiles',
   },
   home: {
     outstanding: 'Outstanding',

@@ -11,8 +11,16 @@ group: Show
 button: All
 button: Not quoted
 button: Quoted
-StaticText: Tap a request to open it.
-button: REQ-0001 2026-12-24 Okoro & Sons · T-4471 2 items
+group: View as
+button: Gallery
+button: Tiles
+button: Pages of REQ-0002 · Adeyemi Hardware
+StaticText: Good afternoon. Please send your best price for 40 roofing sheets, long span, delivered this week. Thank you.
+button: REQ-0002 Adeyemi Hardware Came in 2026-12-21
+StaticText: Not quoted yet
+button: Pages of REQ-0001 · Okoro & Sons
+StaticText: 2
+button: REQ-0001 Okoro & Sons T-4471 Came in 2026-12-20 They need it by 2026-12-24
 StaticText: Not quoted yet
 StaticText: Due soon
 navigation: Sections

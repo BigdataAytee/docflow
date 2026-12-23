@@ -185,6 +185,26 @@ function documents(companyId: string, currency: string, market: MarketFixture): 
   return out
 }
 
+const ENQUIRY_LINES = [
+  'Request for quotation',
+  '',
+  'Tender no. T-4471',
+  'Closing: 24 December 2026',
+  '',
+  '1. 32A66-10101',
+  '   Hydraulic hose assembly   12',
+  '2. P012717',
+  '   Filter element, fuel      6',
+]
+
+/** A page that looks like one: the gallery is about recognising an email. */
+const emailPicture = (lines: readonly string[]): string =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="560"><rect width="360" height="560" fill="white"/><rect width="360" height="56" fill="#dbe3f4"/><g font-family="sans-serif" font-size="20" fill="#223">${lines
+      .map((line, at) => `<text x="20" y="${100 + at * 36}" xml:space="preserve">${line}</text>`)
+      .join('')}</g></svg>`,
+  )}`
+
 /** The whole screenshot company, for one market. */
 export function shotState(region: string, companyId = SHOT_COMPANY_ID): MemoryState {
   const market = MARKETS[region]
@@ -226,7 +246,7 @@ export function shotState(region: string, companyId = SHOT_COMPANY_ID): MemorySt
     })),
     documents: documents(companyId, profile.currency, market),
     /*
-     * ONE ENQUIRY, so the sweeps have something to measure.
+     * TWO ENQUIRIES, one a picture of two pages and one pasted, so the sweeps have something to measure.
      *
      * A screen with an empty state is a screen the contrast and large-text
      * sweeps cannot see: no row, no badge, no deadline chip. The text is a
@@ -265,6 +285,29 @@ export function shotState(region: string, companyId = SHOT_COMPANY_ID): MemorySt
             ].join('\n'),
             addedAt: '2026-12-20T09:12:00.000Z',
           },
+          {
+            id: 'pg_2',
+            assetId: 'as_req_page_2',
+            text: 'Payment: 30 days\nCertificates required\nQuote in full',
+            addedAt: '2026-12-20T09:13:00.000Z',
+          },
+        ],
+      },
+      {
+        // One that was pasted: no picture, so the gallery shows its words.
+        id: 'req_2',
+        companyId,
+        number: 'REQ-0002',
+        ...(market.customers[1] === undefined ? {} : { customerId: market.customers[1].id }),
+        receivedAt: '2026-12-21',
+        changedAt: '2026-12-21T15:40:00.000Z',
+        lineItems: [{ description: 'Roofing sheets, long span', quantityMilli: 40_000 }],
+        pages: [
+          {
+            id: 'pg_3',
+            text: 'Good afternoon. Please send your best price for 40 roofing sheets, long span, delivered this week. Thank you.',
+            addedAt: '2026-12-21T15:40:00.000Z',
+          },
         ],
       },
     ],
@@ -273,12 +316,15 @@ export function shotState(region: string, companyId = SHOT_COMPANY_ID): MemorySt
         id: 'as_req_page_1',
         companyId,
         kind: 'request_page' as const,
-        // A flat grey page: the sweeps measure the chrome around it, and a
-        // photograph of an email would only make the file bigger.
-        dataUrl:
-          'data:image/svg+xml;base64,' +
-          'PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iNDAwIj48cmVjdCB3aWR0aD0iMzAwIiBoZWlnaHQ9IjQwMCIgZmlsbD0iI2U1ZTdlYiIvPjwvc3ZnPg==',
+        dataUrl: emailPicture(ENQUIRY_LINES),
         createdAt: '2026-12-20T09:12:00.000Z',
+      },
+      {
+        id: 'as_req_page_2',
+        companyId,
+        kind: 'request_page' as const,
+        dataUrl: emailPicture(['Page 2', '', 'Payment: 30 days', 'Certificates required', 'Quote in full']),
+        createdAt: '2026-12-20T09:13:00.000Z',
       },
     ],
   }

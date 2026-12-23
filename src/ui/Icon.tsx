@@ -21,6 +21,7 @@
 
 /** Every glyph the app draws. A name that is not here is a type error. */
 export type IconName =
+  | 'grid'
   | 'home'
   | 'users'
   | 'chart-bar'
@@ -72,6 +73,12 @@ export type IconName =
  * `currentColor` does all of it.
  */
 const PATHS: Readonly<Record<IconName, readonly string[]>> = {
+  grid: [
+    'M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4',
+    'M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4',
+    'M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4',
+    'M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4',
+  ],
   home: [
     'M5 12l-2 0l9 -9l9 9l-2 0',
     'M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7',

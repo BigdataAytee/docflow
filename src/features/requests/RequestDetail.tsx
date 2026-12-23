@@ -28,7 +28,9 @@ import { liveQuotationFor, quotedAt, statusOf, urgencyOf } from '../../domain/re
 import type { LinkedQuotation } from '../../domain/requests/status'
 import type { RequestLine, RequestPatch, RequestRecord } from '../../domain/requests/types'
 import { Field } from './Field'
-import { PageZoom } from './prompts'
+import { PageViewer } from './PageViewer'
+import { fullPage, type ImageOf } from './preview'
+import { Thumb } from './Thumb'
 import { Sheet } from './Sheet'
 
 export interface RequestDetailProps {
@@ -36,7 +38,7 @@ export interface RequestDetailProps {
   readonly quotations: readonly LinkedQuotation[]
   /** The quotation's own reference, for the line that names it. */
   readonly referenceOf: (quotationId: string) => string | undefined
-  readonly imageOf: (assetId: string) => string | undefined
+  readonly imageOf: ImageOf
   readonly customerName?: string | undefined
   readonly today: string
   readonly onPatch: (patch: RequestPatch) => void
@@ -63,8 +65,12 @@ export function RequestDetail({
   onDelete,
 }: RequestDetailProps) {
   const { strings, profile } = useCompany()
-  const [zoomed, setZoomed] = useState<string | null>(null)
+  const [zoomed, setZoomed] = useState<number | null>(null)
   const [sheet, setSheet] = useState(false)
+
+  /* A page whose picture is gone still says so: a row that quietly vanished is
+     how a lost screenshot goes unnoticed for a month. */
+  const pages = request.pages.map((page) => fullPage(page, imageOf, strings.requests.pageMissing))
 
   const live = liveQuotationFor(request, quotations)
   const quoted = statusOf(request, quotations) === 'quoted'
@@ -127,21 +133,29 @@ export function RequestDetail({
         </button>
       )}
 
-      {/* THE FOUR DATES, each with the question it answers. */}
-      <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-        <div>
-          <dt className="opacity-70">{strings.requests.received}</dt>
-          <dd className="tabular-nums">{request.receivedAt}</dd>
-        </div>
-        <div>
-          <dt className="opacity-70">{strings.requests.changed}</dt>
-          <dd className="tabular-nums">{request.changedAt.slice(0, 10)}</dd>
-        </div>
-        <div>
-          <dt className="opacity-70">{strings.requests.quotedOn}</dt>
-          <dd className="tabular-nums">{answered?.slice(0, 10) ?? '—'}</dd>
-        </div>
-      </dl>
+      {/* THE PICTURE FIRST. It is what the enquiry is; the rest was read off it. */}
+      <h2 className="sr-only">{strings.requests.pages}</h2>
+      <ul className="mt-4 grid grid-cols-2 gap-2">
+        {pages.map((page, index) => (
+          <li key={request.pages[index]?.id} className={pages.length === 1 ? 'col-span-2' : ''}>
+            <button
+              type="button"
+              onClick={() => setZoomed(index)}
+              aria-label={format(strings.requests.pageAlt, { n: String(index + 1) })}
+              className="tap-scale block w-full rounded-lg"
+            >
+              <Thumb preview={page} className={pages.length === 1 ? 'h-72 w-full' : 'h-60 w-full'} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button
+        type="button"
+        onClick={onAddPage}
+        className="raised tap-scale mt-2 min-h-tap rounded-full bg-surface px-4 text-sm font-semibold"
+      >
+        {strings.requests.addPage}
+      </button>
 
       <div className="mt-4 grid gap-3">
         <Field
@@ -216,64 +230,21 @@ export function RequestDetail({
         </ul>
       )}
 
-      <h2 className="mt-5 text-sm font-semibold">{strings.requests.pages}</h2>
-      <ul className="mt-2 grid grid-cols-3 gap-2">
-        {request.pages.map((page, index) => {
-          // Words that were pasted: there is no picture to be missing, and
-          // the words are the page.
-          if (page.assetId === undefined)
-            return (
-              <li
-                key={page.id}
-                className="recessed col-span-3 whitespace-pre-wrap rounded-lg p-3 text-xs [overflow-wrap:anywhere]"
-              >
-                {page.text}
-              </li>
-            )
-          const url = imageOf(page.assetId)
-          /*
-           * A PAGE WHOSE PICTURE IS NOT THERE STILL SAYS SO.
-           *
-           * Rendering nothing was the easy thing: the row vanishes and the
-           * screen looks fine, which is how a lost screenshot would go
-           * unnoticed for a month. The record knows a page was added; if the
-           * picture behind it cannot be found, that is the one fact worth
-           * putting on the screen.
-           */
-          if (url === undefined)
-            return (
-              <li
-                key={page.id}
-                className="recessed flex h-24 items-center justify-center rounded-lg p-2 text-center text-[11px] opacity-70"
-              >
-                {strings.requests.pageMissing}
-              </li>
-            )
-          return (
-            <li key={page.id}>
-              <button
-                type="button"
-                onClick={() => setZoomed(url)}
-                aria-label={format(strings.requests.pageAlt, { n: String(index + 1) })}
-                className="block w-full overflow-hidden rounded-lg"
-              >
-                <img
-                  src={url}
-                  alt={format(strings.requests.pageAlt, { n: String(index + 1) })}
-                  className="h-24 w-full object-cover"
-                />
-              </button>
-            </li>
-          )
-        })}
-      </ul>
-      <button
-        type="button"
-        onClick={onAddPage}
-        className="raised tap-scale mt-2 min-h-tap rounded-full bg-surface px-4 text-sm font-semibold"
-      >
-        {strings.requests.addPage}
-      </button>
+      {/* THE FOUR DATES, each with the question it answers. */}
+      <dl className="mt-5 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+        <div>
+          <dt className="opacity-70">{strings.requests.received}</dt>
+          <dd className="tabular-nums">{request.receivedAt}</dd>
+        </div>
+        <div>
+          <dt className="opacity-70">{strings.requests.changed}</dt>
+          <dd className="tabular-nums">{request.changedAt.slice(0, 10)}</dd>
+        </div>
+        <div>
+          <dt className="opacity-70">{strings.requests.quotedOn}</dt>
+          <dd className="tabular-nums">{answered?.slice(0, 10) ?? '—'}</dd>
+        </div>
+      </dl>
 
       {/* THE TWO OPTIONS. §G: the last control is not under the system bar. */}
       <div className="glass-solid sticky bottom-0 z-10 -mx-4 mt-6 flex flex-wrap gap-2 border-t border-edge/5 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
@@ -303,7 +274,14 @@ export function RequestDetail({
         </button>
       </div>
 
-      {zoomed !== null && <PageZoom src={zoomed} onClose={() => setZoomed(null)} />}
+      {zoomed !== null && (
+        <PageViewer
+          pages={pages}
+          start={zoomed}
+          title={request.number}
+          onClose={() => setZoomed(null)}
+        />
+      )}
 
       {sheet && (
         <Sheet label={strings.requests.actions} onDismiss={() => setSheet(false)}>

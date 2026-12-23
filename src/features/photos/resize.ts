@@ -93,6 +93,12 @@ export async function shrinkPage(file: Blob): Promise<string> {
   return shrinkAs(file, PAGE_EDGE, 'image/jpeg', PAGE_QUALITY)
 }
 
+function blobOf(dataUrl: string): Blob {
+  const [head = '', payload = ''] = dataUrl.split(',', 2)
+  const bytes = Uint8Array.from(atob(payload), (char) => char.charCodeAt(0))
+  return new Blob([bytes], { type: /^data:([^;,]+)/.exec(head)?.[1] ?? '' })
+}
+
 /**
  * A picture that arrived as a data URL — the share sheet's — through the same
  * door as one picked from the gallery. The duplicate check compares stored
@@ -100,10 +106,47 @@ export async function shrinkPage(file: Blob): Promise<string> {
  * came in. Decoded by hand: `fetch` on a data URL is still `fetch`.
  */
 export async function shrinkPageUrl(dataUrl: string): Promise<string> {
-  const [head = '', payload = ''] = dataUrl.split(',', 2)
-  const bytes = Uint8Array.from(atob(payload), (char) => char.charCodeAt(0))
-  const type = /^data:([^;,]+)/.exec(head)?.[1] ?? ''
-  return shrinkAs(new Blob([bytes], { type }), PAGE_EDGE, 'image/jpeg', PAGE_QUALITY)
+  return shrinkAs(blobOf(dataUrl), PAGE_EDGE, 'image/jpeg', PAGE_QUALITY)
+}
+
+/** Three to a row on a phone at 3x, with a little over for the gallery's. */
+export const THUMB_WIDTH = 360
+export const THUMB_HEIGHT = 480
+export const THUMB_QUALITY = 0.7
+
+/**
+ * How much of a page its thumbnail shows: full width, cut from the TOP.
+ *
+ * A scrolling screenshot is six screens tall. Shrunk whole it is a grey
+ * ribbon; its first screen is the part somebody recognises.
+ */
+export function thumbCrop(source: Size): { readonly from: Size; readonly to: Size } {
+  const scale = Math.min(1, THUMB_WIDTH / Math.max(1, source.width))
+  const tall = Math.min(source.height, THUMB_HEIGHT / scale)
+  return {
+    from: { width: source.width, height: tall },
+    to: {
+      width: Math.max(1, Math.round(source.width * scale)),
+      height: Math.max(1, Math.round(tall * scale)),
+    },
+  }
+}
+
+/** The gallery's picture of a page, from the page as it was stored. */
+export async function thumbOf(dataUrl: string): Promise<string> {
+  const bitmap = await createImageBitmap(blobOf(dataUrl))
+  try {
+    const { from, to } = thumbCrop(bitmap)
+    const canvas = document.createElement('canvas')
+    canvas.width = to.width
+    canvas.height = to.height
+    const context = canvas.getContext('2d')
+    if (context === null) throw new PhotoError('no_canvas')
+    context.drawImage(bitmap, 0, 0, from.width, from.height, 0, 0, to.width, to.height)
+    return canvas.toDataURL('image/jpeg', THUMB_QUALITY)
+  } finally {
+    bitmap.close()
+  }
 }
 
 /**

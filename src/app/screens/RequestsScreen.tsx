@@ -43,7 +43,7 @@ import { quotationFromRequest } from '../../domain/requests/convert'
 import { fingerprintOf } from '../../domain/requests/fingerprint'
 import { capturePorts } from '../../features/capture/ports'
 import { duplicateVerdict } from '../../domain/requests/duplicates'
-import { shrinkPageUrl } from '../../features/photos/resize'
+import { shrinkPageUrl, thumbOf } from '../../features/photos/resize'
 import { onShared, sharedCount, takeOneShared } from '../../native/share-target'
 import type { RequestPage, RequestRecord } from '../../domain/requests/types'
 import type { DocumentRecord } from '../../data/repositories'
@@ -91,7 +91,15 @@ async function pageOf(
   // and then dropped, so nothing else in it could ever be searched for.
   if (landed.dataUrl === undefined) return { id: `pg_${at}`, ...kept }
   const asset = await store(landed.dataUrl)
-  return { id: `pg_${asset.id}`, assetId: asset.id, ...kept }
+  // Made here, once, so the gallery never has to. A page that cannot be drawn
+  // small is still a page: the list falls back to the full one.
+  const thumb = await thumbOf(landed.dataUrl).catch(() => undefined)
+  return {
+    id: `pg_${asset.id}`,
+    assetId: asset.id,
+    ...(thumb === undefined ? {} : { thumb }),
+    ...kept,
+  }
 }
 
 /** The hash the duplicate check compares: the picture's bytes, or the pasted words. */
@@ -105,7 +113,7 @@ type Pending =
 
 export function RequestsScreen({ today = todayIso() }: { today?: string }) {
   const { strings, profile } = useCompany()
-  const { requests, documents, customers, loading, actions } = useAppData()
+  const { requests, documents, customers, assets, loading, actions } = useAppData()
   const navigate = useNavigate()
   const [choosing, setChoosing] = useState(false)
   const [arrivals, setArrivals] = useState(0)
@@ -259,6 +267,7 @@ export function RequestsScreen({ today = todayIso() }: { today?: string }) {
         requests={loading ? null : requests}
         quotations={quotations}
         nameOf={nameOf}
+        imageOf={(assetId) => assets.find((asset) => asset.id === assetId)?.dataUrl}
         today={today}
         onOpen={(request) => navigate(requestPath(request.id))}
         onAdd={() => {

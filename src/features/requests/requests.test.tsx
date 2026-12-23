@@ -13,8 +13,8 @@
  * offline guard's honest half — airplane mode on real hardware is §Q's gate.
  */
 
-import { describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { App } from '../../app/App'
@@ -49,6 +49,8 @@ const RFQ = [
 ].join('\n')
 
 const shrink = vi.hoisted(() => vi.fn(async () => PIXEL))
+const THUMB = 'data:image/jpeg;base64,dGh1bWI='
+const thumb = vi.hoisted(() => vi.fn(async () => 'data:image/jpeg;base64,dGh1bWI='))
 const readImage = vi.hoisted(() => vi.fn(async () => ({ text: '', partial: false })))
 
 vi.mock('../photos/resize', async (importOriginal) => ({
@@ -56,6 +58,7 @@ vi.mock('../photos/resize', async (importOriginal) => ({
   shrinkPage: shrink,
   // The share sheet's door: jsdom has no canvas, so the bytes pass through.
   shrinkPageUrl: async (dataUrl: string) => dataUrl,
+  thumbOf: thumb,
 }))
 
 vi.mock('../capture/ports', () => ({
@@ -601,7 +604,7 @@ describe('Guard — all four dates are recorded', () => {
   it('shows when it came in, when it is due, when it changed and when it was answered', async () => {
     const user = userEvent.setup()
     renderAt('/requests', withRequest(stored({ deadlineAt: '2026-12-24' })))
-    await user.click(await screen.findByRole('button', { name: /REQ-0001/ }))
+    await user.click(await screen.findByRole('button', { name: /^REQ-0001/ }))
 
     await screen.findByRole('heading', { name: 'REQ-0001' })
     const dateOf = (question: string): string | undefined =>
@@ -727,7 +730,7 @@ describe('Guard — the picture itself is kept, not just a note that there was o
     // And on the screen, as the picture of page one — the thing a person
     // comes back a week later to read.
     const shown = screen.getByRole('button', { name: 'Page 1 of this enquiry' })
-    expect(within(shown).getByRole('img')).toHaveAttribute('src', dropped)
+    expect(shown.querySelector('img')).toHaveAttribute('src', dropped)
 
     // Full size, in one tap, because a thumbnail is not a reference.
     await user.click(shown)
@@ -811,7 +814,7 @@ describe('Guard — the picture itself is kept, not just a note that there was o
       state.requests.push(stored())
     })
 
-    expect(await screen.findByText('This page is missing its picture.')).toBeInTheDocument()
+    expect(await screen.findByText(/This page is missing its picture\./)).toBeInTheDocument()
   })
 })
 
@@ -886,7 +889,7 @@ describe('Guard — saving is the default, and Done is just leaving', () => {
 
     // Back in the box, sitting there, exactly as it was saved.
     expect(await screen.findByRole('heading', { name: 'Requests' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /REQ-0001.*Not quoted yet/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^REQ-0001.*Not quoted yet/ })).toBeInTheDocument()
     expect(await repositories.requests.list(DEV_COMPANY_ID)).toEqual(before)
     expect(state.documents).toHaveLength(documents)
   })
@@ -910,7 +913,7 @@ describe('Guard — the list is newest first, with one filter', () => {
         stored({ id: 'r2', number: 'REQ-0002', receivedAt: '2026-12-19', deadlineAt: '2026-12-19' }),
       )(state)
     })
-    const rows = await screen.findAllByRole('button', { name: /REQ-000/ })
+    const rows = await screen.findAllByRole('button', { name: /^REQ-000/ })
     expect(rows.map((row) => /REQ-\d+/.exec(row.textContent ?? '')?.[0])).toEqual([
       'REQ-0003',
       'REQ-0002',
@@ -1112,7 +1115,7 @@ describe('Guard — the search covers ALL of a page', () => {
       withRequest(stored({ pages: [{ ...page('x'), text: `${long}\n77B21-90909 Gasket` }] })),
     )
     await user.type(await screen.findByRole('searchbox'), '77B21-90909')
-    expect(screen.getByRole('button', { name: /REQ-0001/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^REQ-0001/ })).toBeInTheDocument()
   })
 })
 
@@ -1143,5 +1146,186 @@ describe('Guard — a share that starts the app waits for the records', () => {
     )
     expect(await screen.findByText(/already on REQ-0001/)).toBeInTheDocument()
     expect(await repositories.requests.list(DEV_COMPANY_ID)).toHaveLength(1)
+  })
+})
+
+/** Three pages, each a different picture, so "which one" is a real question. */
+const threePages = (state: MemoryState): void => {
+  const urls = ['b25l', 'dHdv', 'dGhyZWU='].map((body) => `data:image/jpeg;base64,${body}`)
+  state.requests.push(
+    stored({
+      pages: urls.map((_url, at) => ({ ...page(`f${at}`), id: `pg_${at}`, assetId: `as_${at}` })),
+    }),
+  )
+  urls.forEach((dataUrl, at) =>
+    state.assets.push({
+      id: `as_${at}`,
+      companyId: DEV_COMPANY_ID,
+      kind: 'request_page',
+      dataUrl,
+      createdAt: '2026-12-20T09:00:00.000Z',
+    }),
+  )
+}
+
+const shownPage = (): string | null | undefined =>
+  screen.getByRole('dialog').querySelector('img')?.getAttribute('src')
+
+/** One finger, down to up, across the full-screen page. */
+const swipe = (dx: number, dy: number): void => {
+  const stage = screen.getByTestId('page-stage')
+  fireEvent.pointerDown(stage, { pointerId: 1, clientX: 200, clientY: 300 })
+  fireEvent.pointerMove(stage, { pointerId: 1, clientX: 200 + dx, clientY: 300 + dy })
+  fireEvent.pointerUp(stage, { pointerId: 1, clientX: 200 + dx, clientY: 300 + dy })
+}
+
+describe('Guard — the list is a gallery', () => {
+  beforeEach(() => localStorage.removeItem('docflow.requestsView'))
+
+  it('makes the small picture once, on add, and draws the list from it', async () => {
+    const user = userEvent.setup()
+    shrink.mockResolvedValue(PIXEL)
+    readImage.mockResolvedValue({ text: RFQ, partial: false })
+    thumb.mockClear()
+    const { repositories } = renderAt('/requests')
+    await dropIn(user)
+    await user.click(await screen.findByRole('button', { name: 'Done' }))
+
+    const saved = (await repositories.requests.list(DEV_COMPANY_ID))[0]
+    expect(saved?.pages[0]?.thumb, 'not kept with the page').toBe(THUMB)
+    const face = await screen.findByRole('button', { name: /^Pages of REQ-0001/ })
+    expect(face.querySelector('img')).toHaveAttribute('src', THUMB)
+    expect(thumb).toHaveBeenCalledTimes(1)
+  })
+
+  it('gives every row a picture or words, never an empty frame', async () => {
+    renderAt('/requests', (state) => {
+      // A page older than thumbnails: its full picture.
+      withRequest(stored({ id: 'r1', number: 'REQ-0001' }))(state)
+      // Pasted: its own first lines.
+      const { assetId: _none, ...words } = page('w')
+      state.requests.push(
+        stored({ id: 'r2', number: 'REQ-0002', pages: [{ ...words, text: 'Dear sir, kindly quote' }] }),
+      )
+      // Its picture is gone: says so, and what had been read.
+      state.requests.push(
+        stored({ id: 'r3', number: 'REQ-0003', pages: [{ ...page('g'), assetId: 'as_gone' }] }),
+      )
+      // Pasted before pasted words were kept at all.
+      state.requests.push(stored({ id: 'r4', number: 'REQ-0004', pages: [] }))
+    })
+    const face = (n: number) => screen.getByRole('button', { name: new RegExp(`^Pages of REQ-000${n}`) })
+    await screen.findByRole('button', { name: /^Pages of REQ-0001/ })
+    expect(face(1).querySelector('img')).toHaveAttribute('src', PIXEL)
+    expect(face(2)).toHaveTextContent('Dear sir, kindly quote')
+    expect(face(3)).toHaveTextContent(/missing its picture.*32A66-10101/)
+    expect(face(4)).toHaveTextContent('Hydraulic hose assembly')
+  })
+
+  it('says how many pages there are, on the picture', async () => {
+    renderAt('/requests', threePages)
+    expect(await screen.findByRole('button', { name: /^Pages of REQ-0001/ })).toHaveTextContent('3')
+  })
+
+  it('switches to tiles, and is still tiles on the next visit', async () => {
+    const user = userEvent.setup()
+    renderAt('/requests', withRequest(stored()))
+    await user.click(await screen.findByRole('button', { name: 'Tiles' }))
+    // Pure pictures: the row of words is gone.
+    expect(screen.getByRole('button', { name: /^Pages of REQ-0001/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^REQ-0001/ })).toBeNull()
+    cleanup()
+
+    renderAt('/requests', withRequest(stored()))
+    expect(await screen.findByRole('button', { name: 'Tiles' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', { name: /^REQ-0001/ })).toBeNull()
+  })
+})
+
+describe('Guard — a tap on the picture opens the picture', () => {
+  beforeEach(() => localStorage.removeItem('docflow.requestsView'))
+
+  it('goes straight to full screen at full size, with the details one tap on', async () => {
+    const user = userEvent.setup()
+    renderAt('/requests', (state) => {
+      withRequest(stored({ pages: [{ ...page('x'), thumb: THUMB }] }))(state)
+    })
+    await user.click(await screen.findByRole('button', { name: /^Pages of REQ-0001/ }))
+
+    // The FULL picture, not the small one, and not the details screen.
+    expect(shownPage()).toBe(PIXEL)
+    expect(screen.getByRole('dialog').parentElement).toBe(document.body)
+    expect(screen.queryByRole('button', { name: 'Create quotation' })).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Details' }))
+    expect(await screen.findByRole('heading', { name: 'REQ-0001' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('swipes between pages, stops at the ends, and swipes down to close', async () => {
+    const user = userEvent.setup()
+    renderAt('/requests', threePages)
+    await user.click(await screen.findByRole('button', { name: /^Pages of REQ-0001/ }))
+
+    expect(shownPage()).toContain('b25l')
+    swipe(120, 0)
+    expect(shownPage(), 'ran off the front').toContain('b25l')
+    swipe(-120, 0)
+    expect(shownPage()).toContain('dHdv')
+    swipe(-20, 0)
+    expect(shownPage(), 'a wobble turned the page').toContain('dHdv')
+    swipe(-120, 0)
+    swipe(-120, 0)
+    expect(shownPage()).toContain('dGhyZWU=')
+    expect(screen.getByText('3 of 3')).toBeInTheDocument()
+
+    swipe(0, 160)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('zooms on a pinch, and a zoomed page moves rather than turning or closing', async () => {
+    const user = userEvent.setup()
+    renderAt('/requests', threePages)
+    await user.click(await screen.findByRole('button', { name: /^Pages of REQ-0001/ }))
+    const stage = screen.getByTestId('page-stage')
+    const moved = () => (stage.firstElementChild as HTMLElement).style.transform
+
+    fireEvent.pointerDown(stage, { pointerId: 1, clientX: 100, clientY: 300 })
+    fireEvent.pointerDown(stage, { pointerId: 2, clientX: 200, clientY: 300 })
+    fireEvent.pointerMove(stage, { pointerId: 2, clientX: 300, clientY: 300 })
+    expect(moved()).toContain('scale(2)')
+    fireEvent.pointerUp(stage, { pointerId: 2, clientX: 300, clientY: 300 })
+    fireEvent.pointerUp(stage, { pointerId: 1, clientX: 100, clientY: 300 })
+
+    swipe(-200, 0)
+    swipe(0, 300)
+    expect(shownPage()).toContain('b25l')
+    expect(moved()).toContain('scale(2)')
+  })
+
+  it('turns pages without a swipe too', async () => {
+    const user = userEvent.setup()
+    renderAt('/requests', threePages)
+    await user.click(await screen.findByRole('button', { name: /^Pages of REQ-0001/ }))
+    await user.click(screen.getByRole('button', { name: 'Next page' }))
+    expect(shownPage()).toContain('dHdv')
+    await user.keyboard('{ArrowRight}')
+    expect(shownPage()).toContain('dGhyZWU=')
+  })
+})
+
+describe('Guard — the request leads with its pages', () => {
+  it('puts them before the details, and opens the one that was tapped', async () => {
+    const user = userEvent.setup()
+    renderAt('/requests/req_seed', threePages)
+    const second = await screen.findByRole('button', { name: 'Page 2 of this enquiry' })
+    const after = (label: string): boolean =>
+      (second.compareDocumentPosition(screen.getByText(label)) &
+        Node.DOCUMENT_POSITION_FOLLOWING) !==
+      0
+    expect(after('Who asked')).toBe(true)
+    expect(after('Came in')).toBe(true)
+    await user.click(second)
+    expect(shownPage()).toContain('dHdv')
   })
 })

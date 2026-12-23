@@ -4339,6 +4339,28 @@ nothing and is never worth a question (Rule #1).
 branch that could have become a question is in one pure function, so "no form"
 is a thing the tests can check rather than a thing the screens promise.
 
+### The list is a gallery (23 Dec 2026)
+
+You look for an enquiry by what the email looked like, so every row leads with
+its first page: the picture, or the first words of one that was pasted. A
+tiles view is pictures and nothing else, and the choice is remembered on the
+phone. Tapping a picture opens the PICTURE full screen; the words beside it,
+or `Details` on the viewer, open the request — which now leads with its pages.
+
+* **Thumbnails are made once, on add**, 360x480 cut from the top of the page
+  (about 20 KB), and live on the page's own row, so the list decodes no full
+  screenshot. A page older than this, or one that would not shrink, falls back
+  to its full picture; one whose picture is gone says so and shows its words.
+* **The viewer** (`PageViewer`): pinch, double tap, swipe between the pages of
+  one request, swipe down to close, with buttons and keys for each. What a
+  finger meant is pure (`gesture.ts`). A pasted page scrolls instead, so it
+  closes by its button.
+* Walked with real touch events in a browser. A missed tap after a swipe
+  turned out to be the harness: an instant flick on a reused page. At finger
+  speed it did not happen in 22 tries.
+
+Not walked: any of it on a phone. Pinch in the Android WebView is walk 14.
+
 ### A dump box: saving is the default (22 Dec 2026)
 
 The owner's trim: dump a screenshot, it is saved, that is the whole thing. A
@@ -4540,3 +4562,5 @@ These are the parts a browser cannot stand in for.
     all a browser can ever show.
 13. **A request added in airplane mode**, then force-quit, then reopened — the
     SQLite half of "survives", which the memory store cannot prove.
+14. **The viewer on a phone.** Pinch, swipe between two pages, swipe down, and
+    the gallery scrolling with fifty requests in it.

@@ -61,6 +61,14 @@ export interface RequestPage {
   /** The image itself, in the asset store. Absent when words were pasted instead. */
   readonly assetId?: string
   readonly fingerprint?: string
+  /**
+   * A small picture of the top of the page, made once when it was added.
+   *
+   * ON THE ROW, unlike the image: some twenty kilobytes, so the gallery draws
+   * from the list it already has instead of decoding every full screenshot
+   * for a frame an inch wide. Derived — losing it costs speed, never a page.
+   */
+  readonly thumb?: string
   readonly text: string
   readonly addedAt: string
 }

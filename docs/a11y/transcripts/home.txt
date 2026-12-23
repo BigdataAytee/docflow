@@ -29,7 +29,7 @@ button: 3 Invoices
 button: 3 Quotations
 button: 3 Receipts
 button: 3 Waybills
-button: 1 request
+button: 2 requests
 StaticText: Requests
 region: Needs attention
 heading: Needs attention
