@@ -13,7 +13,7 @@ import type { PageModel, TableRow } from './compose'
 import type { PrintPage } from './paginate'
 import type { TemplateDefinition } from './templates'
 import { LOGO_SCALE, fitLogo } from './logo'
-import { DocumentHeader, HEADER_DRAWS_HEADLINE, PageChrome, contentInset, headerCarriesParty } from './DocumentHeader'
+import { Dates, DocumentHeader, HEADER_DRAWS_HEADLINE, PageChrome, contentInset, headerCarriesDates, headerCarriesParty } from './DocumentHeader'
 
 /** A4 portrait: 210 × 297 mm. */
 export const A4_ASPECT = 210 / 297
@@ -368,12 +368,9 @@ export function DocumentPage({
               <p className="opacity-80">{model.party.address}</p>
             )}
           </div>
-          <div className="shrink-0 text-end">
-            <p className="tabular-nums">{model.issueDate}</p>
-            {model.dueDate !== undefined && (
-              <p className="tabular-nums opacity-70">{model.dueDate}</p>
-            )}
-          </div>
+          {!headerCarriesDates(template) && (
+            <Dates model={model} className="shrink-0 content-start" />
+          )}
         </section>
         )}
 

@@ -25,7 +25,7 @@
  * can change the arrangement and never the words (Rule #5, §D.2).
  */
 
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 
 import type { PageModel } from './compose'
 import { SPINE, type HeaderStyle, type TemplateDefinition } from './templates'
@@ -205,6 +205,18 @@ const Ref = ({ model, className = '' }: { model: PageModel; className?: string }
   </>
 )
 
+/** The dates, each beside its own word, in two columns so they line up. */
+export const Dates = ({ model, className = '' }: { model: PageModel; className?: string }) => (
+  <dl data-dates className={`grid grid-cols-[auto_auto] gap-x-[10px] ${className}`}>
+    {model.dates.map(({ label, value }) => (
+      <Fragment key={`${label}:${value}`}>
+        <dt className="text-end opacity-60">{label}</dt>
+        <dd className="text-end tabular-nums">{value}</dd>
+      </Fragment>
+    ))}
+  </dl>
+)
+
 /* -------------------------------------------------------------- the rules */
 
 const Rule = ({ ink, opacity = 1, height = 3 }: { ink: string; opacity?: number; height?: number }) => (
@@ -364,10 +376,7 @@ export function DocumentHeader({ model, template, ink, logo, formatAmount }: Doc
                 {model.title}
               </h2>
               <Ref model={model} className="mt-[2px]" />
-              <p className="mt-[4px] text-[12.5px] tabular-nums opacity-60">{model.issueDate}</p>
-              {model.dueDate !== undefined && (
-                <p className="text-[12.5px] tabular-nums opacity-60">{model.dueDate}</p>
-              )}
+              <Dates model={model} className="mt-[4px] justify-end text-[12.5px]" />
             </div>
           </header>
           {/*
@@ -568,7 +577,7 @@ export function DocumentHeader({ model, template, ink, logo, formatAmount }: Doc
             {[
               [model.partyLabel, model.party.name],
               ['', model.reference],
-              ['', model.issueDate],
+              [model.dates[0]?.label ?? '', model.dates[0]?.value ?? ''],
               [model.headline?.label ?? '', model.headline === null ? '' : formatAmount(model.headline.amount.minor, model.headline.amount.currency)],
             ].map(([label, value], cell) => (
               <div
@@ -1184,6 +1193,10 @@ export function contentInset(template: TemplateDefinition): {
  */
 export const headerCarriesParty = (template: TemplateDefinition): boolean =>
   template.headerStyle === 'condensed'
+
+/** Minimal's dates sit under its title, so the party band leaves them out. */
+export const headerCarriesDates = (template: TemplateDefinition): boolean =>
+  template.headerStyle === 'hairline'
 
 /** Every style the page knows how to draw — the list the tests walk. */
 export const HEADER_STYLES: readonly HeaderStyle[] = [

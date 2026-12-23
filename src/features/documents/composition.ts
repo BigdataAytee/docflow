@@ -241,6 +241,11 @@ export interface ComposableInput {
 export function composableOf(input: ComposableInput): ComposableDocument {
   const { draft, design, company, customer, profile, reference, status, replaces, today } = input
 
+  const address =
+    draft.type === 'waybill' && draft.deliveryAddress?.trim()
+      ? draft.deliveryAddress
+      : customer?.address
+
   const provisional = (type: DocumentType): string =>
     `${company?.numberingPrefixes?.[type] ?? numberingPrefix(profile, type)}-…`
 
@@ -265,10 +270,15 @@ export function composableOf(input: ComposableInput): ComposableDocument {
       reference ?? draft.referenceOverride ?? input.suggestedReference ?? provisional(draft.type),
     issueDate: draft.issueDate ?? today,
     ...(draft.dueDate === undefined ? {} : { dueDate: draft.dueDate }),
+    ...(draft.validUntil === undefined ? {} : { validUntil: draft.validUntil }),
+    ...(draft.dispatchDate === undefined ? {} : { dispatchDate: draft.dispatchDate }),
+    ...(draft.expectedDate === undefined ? {} : { expectedDate: draft.expectedDate }),
     lineItems: draft.lineItems,
     party: {
       name: customer?.name ?? '',
-      ...(customer?.address === undefined ? {} : { address: customer.address }),
+      // A delivery goes where it was told to, which need not be the
+      // customer's own address (§E: "delivery documents show a delivery address").
+      ...(address === undefined ? {} : { address }),
       ...(customer?.phone === undefined ? {} : { phone: customer.phone }),
     },
     /*
@@ -398,6 +408,13 @@ export function composeOptionsOf(input: ComposeOptionsInput): Omit<ComposeOption
       totalBilled: strings.totals.totalBilled,
       lessPaidOn: strings.totals.lessPaidOn,
       balanceDue: strings.totals.balanceDue,
+    },
+    dateLabels: {
+      issued: strings.details.issueDate,
+      due: strings.details.dueDate,
+      validUntil: strings.details.validUntil,
+      dispatch: strings.details.dispatch,
+      expected: strings.details.expected,
     },
     columnLabels: {
       description: strings.items.description,

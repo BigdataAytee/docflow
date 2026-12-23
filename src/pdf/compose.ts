@@ -78,6 +78,10 @@ export interface ComposableDocument {
   readonly reference: string
   readonly issueDate: string
   readonly dueDate?: string
+  /** A quotation's second date, and a delivery's two (§G step 1, §E). */
+  readonly validUntil?: string
+  readonly dispatchDate?: string
+  readonly expectedDate?: string
   /**
    * What this document replaces, already worked out by the feature that made
    * it: §G's Rev 2 on a quotation, or a reissued receipt.
@@ -311,8 +315,11 @@ export interface PageModel {
   readonly replacesLine: string | null
   readonly partyLabel: string
   readonly party: PartySnapshot
-  readonly issueDate: string
-  readonly dueDate?: string
+  /**
+   * Its dates, each with the word for it: a bare pair of dates leaves the
+   * customer to guess which one they have to pay by. One or two, never none.
+   */
+  readonly dates: readonly { readonly label: string; readonly value: string }[]
   readonly columns: readonly TableColumn[]
   readonly rows: readonly TableRow[]
   /** Null on a delivery document. There is no zero total to print (§V). */
@@ -449,6 +456,8 @@ export interface ComposeOptions {
    * (Rule #5) — and a table built from what is enabled today would not have it.
    */
   readonly paymentMethodLabel?: (id: string) => string
+  /** The words beside the dates — the same ones the form asked for them with. */
+  readonly dateLabels?: DateLabels
   readonly branding: CompanyBranding
   /**
    * The words beside the figures above the total.
@@ -559,6 +568,41 @@ function buildBalanceStatement(
     dueLabel: labels?.balanceDue ?? 'Balance due',
     due: balanceDue(billedTotal, deductions),
   }
+}
+
+export interface DateLabels {
+  readonly issued: string
+  readonly due: string
+  readonly validUntil: string
+  readonly dispatch: string
+  readonly expected: string
+}
+
+/**
+ * Which dates this type prints, in the order its form asks for them.
+ *
+ * Only an invoice has a due date: a receipt has nothing left to pay (§G). A
+ * delivery is dated by when the goods go out; until that is filled in, a
+ * draft shows the day it was made.
+ */
+function datesOf(
+  document: ComposableDocument,
+  labels: DateLabels | undefined,
+): { readonly label: string; readonly day: string }[] {
+  const { type, issueDate, dueDate, validUntil, dispatchDate, expectedDate } = document
+  const first =
+    type === 'waybill' && dispatchDate
+      ? { label: labels?.dispatch ?? '', day: dispatchDate }
+      : { label: labels?.issued ?? '', day: issueDate }
+
+  const second = {
+    invoice: { label: labels?.due ?? '', day: dueDate },
+    quotation: { label: labels?.validUntil ?? '', day: validUntil },
+    waybill: { label: labels?.expected ?? '', day: expectedDate },
+    receipt: { label: '', day: undefined },
+  }[type]
+
+  return second.day ? [first, { label: second.label, day: second.day }] : [first]
 }
 
 export function composeDocument(
@@ -690,10 +734,10 @@ export function composeDocument(
      * every type, every template and the PDF all get it from one line: a new
      * design cannot forget, and neither can a new document type.
      */
-    issueDate: formatDocumentDate(document.issueDate, options.dateFormat),
-    ...(document.dueDate === undefined
-      ? {}
-      : { dueDate: formatDocumentDate(document.dueDate, options.dateFormat) }),
+    dates: datesOf(document, options.dateLabels).map(({ label, day }) => ({
+      label,
+      value: formatDocumentDate(day, options.dateFormat),
+    })),
     columns,
     rows,
     totals,
