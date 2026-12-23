@@ -69,7 +69,7 @@ export function RequestDetail({
   onAddPage,
   onDelete,
 }: RequestDetailProps) {
-  const { strings, profile } = useCompany()
+  const { showDate, strings, profile } = useCompany()
   const [zoomed, setZoomed] = useState<number | null>(null)
   const [sheet, setSheet] = useState(false)
 
@@ -257,7 +257,7 @@ export function RequestDetail({
       <dl className="mt-5 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
         <div>
           <dt className="opacity-70">{strings.requests.received}</dt>
-          <dd className="tabular-nums">{request.receivedAt}</dd>
+          <dd className="tabular-nums">{showDate(request.receivedAt)}</dd>
         </div>
         <div>
           <dt className="opacity-70">{strings.requests.changed}</dt>

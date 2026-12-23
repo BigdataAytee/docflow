@@ -8,6 +8,7 @@
  * on its own.
  */
 
+import { formatDocumentDate } from '../domain/locale/dates'
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
 
 import type { Repositories } from '../data/repositories'
@@ -21,6 +22,8 @@ export interface CompanyContextValue {
   readonly profile: LocaleProfile
   readonly strings: UiStrings
   readonly direction: 'ltr' | 'rtl'
+  /** A stored day as this business writes it: `23 Dec 2026`. */
+  readonly showDate: (day: string) => string
   /**
    * §R: "a local demo is never passed off as an account."
    *
@@ -38,6 +41,8 @@ export interface CompanyProviderProps {
   readonly companyId: string
   readonly repositories: Repositories
   readonly profile: LocaleProfile
+  /** The company's own; decides whether the day or the month comes first. */
+  readonly dateFormat?: string
   /** Defaults to the locale's own language; §D allows a per-user override. */
   readonly language?: string
   /** Defaults to false: an account unless something says otherwise. */
@@ -50,6 +55,7 @@ export function CompanyProvider({
   repositories,
   profile,
   language,
+  dateFormat,
   isDemo = false,
   children,
 }: CompanyProviderProps) {
@@ -61,15 +67,24 @@ export function CompanyProvider({
       profile,
       strings: stringsFor(language ?? table.language),
       direction: table.direction,
+      showDate: (day) => formatDocumentDate(day, dateFormat),
       isDemo,
     }
-  }, [companyId, repositories, profile, language, isDemo])
+  }, [companyId, repositories, profile, language, dateFormat, isDemo])
 
   return (
     <CompanyContext.Provider value={value}>
       <div dir={value.direction}>{children}</div>
     </CompanyContext.Provider>
   )
+}
+
+/**
+ * The same company, for a page drawn outside the app's own tree: the PDF maker
+ * lays a page out in a root of its own, which no context reaches.
+ */
+export function SameCompany({ of, children }: { of: ReturnType<typeof useCompany>; children: ReactNode }) {
+  return <CompanyContext.Provider value={of}>{children}</CompanyContext.Provider>
 }
 
 export function useCompany(): CompanyContextValue {

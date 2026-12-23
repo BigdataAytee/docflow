@@ -74,8 +74,17 @@ npm test            # money property tests + lifecycle tests (blocking)
 npm run build       # must stay green on every commit
 npm run verify      # all four, in the order CI runs them
 npm run test:browser # the BUILT site in a real browser: records survive, engines run
+npm run test:buttons # presses every control on every screen: no dead buttons
 npm run test:tail   # the suite, last 30 lines, EXIT CODE INTACT
 ```
+
+### No dead buttons
+
+**What does not work yet is not shown.** No "coming soon", no control that is
+greyed out because the thing behind it does not exist, no button whose handler
+is empty. A control may be switched off only while the person can still switch
+it on (a form half filled in, a delivery not yet sent), and then it says how.
+`npm run test:buttons` presses everything; a new screen goes in its list.
 
 ### Guards
 

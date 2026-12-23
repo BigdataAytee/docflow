@@ -83,7 +83,7 @@ export function ContactPage({
   onEdit,
   onBack,
 }: ContactPageProps) {
-  const { strings } = useCompany()
+  const { showDate, strings } = useCompany()
 
   const [newLabel, setNewLabel] = useState('')
   const [note, setNote] = useState(customer.privateNote ?? '')
@@ -272,7 +272,7 @@ export function ContactPage({
                         {row.reference}
                       </span>
                       {row.date !== undefined && (
-                        <span className="block text-xs tabular-nums opacity-70">{row.date}</span>
+                        <span className="block text-xs tabular-nums opacity-70">{showDate(row.date)}</span>
                       )}
                     </span>
                     <StatusBadge status={row.status} label={row.statusLabel} />

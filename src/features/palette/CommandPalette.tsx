@@ -200,7 +200,7 @@ export function CommandPalette({ open, onClose, onGo, index }: CommandPalettePro
         />
 
         <p className="sr-only" role="status" aria-live="polite">
-          {format(p.resultCount, { count: rows.length })}
+          {rows.length === 1 ? p.oneResult : format(p.resultCount, { count: rows.length })}
         </p>
 
         {rows.length === 0 ? (

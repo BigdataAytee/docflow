@@ -81,7 +81,7 @@ describe('Each payment carries its own Receipt button (§G)', () => {
       <PaymentList onUndo={() => undefined} payments={[part]} prefill={NGN(95_000_00)} onRecord={() => {}} onReceipt={() => {}} />,
     )
     expect(screen.getByText('₦50,000.00')).toBeInTheDocument()
-    expect(screen.getByText(/2026-09-11 · Bank transfer · GTB\/8842/)).toBeInTheDocument()
+    expect(screen.getByText(/11 Sep 2026 · Bank transfer · GTB\/8842/)).toBeInTheDocument()
   })
 
   it('hands the right payment to the receipt action', async () => {

@@ -685,6 +685,7 @@ export function createMemoryRepositories(state: MemoryState = emptyState()): Rep
   }
 
   return {
+    publicPages: true,
     account,
     companies,
     customers,

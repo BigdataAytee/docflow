@@ -60,7 +60,7 @@ export function RequestList({
   onOpen,
   onAdd,
 }: RequestListProps) {
-  const { strings } = useCompany()
+  const { showDate, strings } = useCompany()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<RequestFilter>('all')
   const [view, setView] = useState<RequestView>(readRequestView)
@@ -266,7 +266,7 @@ export function RequestList({
                       </span>
                     ) : null}
                     <span className="text-xs opacity-70 tabular-nums">
-                      {strings.requests.received} {request.receivedAt}
+                      {strings.requests.received} {showDate(request.receivedAt)}
                     </span>
                     {request.deadlineAt ? (
                       <span className="text-xs opacity-70 tabular-nums">

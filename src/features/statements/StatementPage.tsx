@@ -37,7 +37,7 @@ export function StatementPage({
   accent = '#2b3fd6',
   fromLabel,
 }: StatementPageProps) {
-  const { strings } = useCompany()
+  const { showDate, strings } = useCompany()
   const s = strings.statements
 
   return (
@@ -55,10 +55,10 @@ export function StatementPage({
           <div className="shrink-0 text-end text-xs">
             <p className="font-semibold">{customerName}</p>
             <p className="mt-1 opacity-70">
-              {s.from} {fromLabel ?? statement.from}
+              {s.from} {fromLabel ?? showDate(statement.from)}
             </p>
             <p className="opacity-70">
-              {s.to} {statement.to}
+              {s.to} {showDate(statement.to)}
             </p>
           </div>
         </div>
@@ -109,7 +109,7 @@ export function StatementPage({
             <tbody>
               {statement.rows.map((row) => (
                 <tr key={`${row.kind}-${row.reference}-${row.date}`} className="border-t border-edge/5">
-                  <td className="py-1.5 tabular-nums">{row.date}</td>
+                  <td className="py-1.5 tabular-nums">{showDate(row.date)}</td>
                   <td className="py-1.5 break-words">
                     {row.reference}
                     {row.kind === 'credit' && (

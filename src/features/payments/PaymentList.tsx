@@ -6,7 +6,7 @@
  * part payment."
  */
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { useCompany } from '../../app/context'
 import { ConfirmSheet, EmptyState } from '../../ui'
@@ -21,6 +21,8 @@ import { methodName } from './methods'
 import { localDay } from '../../domain/dates/calendar'
 
 export interface PaymentListProps {
+  /** Goes up each time the button at the top of the page asks for the form. */
+  readonly openTimes?: number
   readonly payments: readonly Payment[]
   readonly prefill: Money
   readonly onRecord: (input: { amount: Money; method: string; reference?: string }) => void
@@ -29,14 +31,21 @@ export interface PaymentListProps {
   readonly onUndo: (payment: Payment) => void
 }
 
-export function PaymentList({ payments, prefill, onRecord, onReceipt, onUndo }: PaymentListProps) {
-  const { profile, strings } = useCompany()
+export function PaymentList({ openTimes = 0, payments, prefill, onRecord, onReceipt, onUndo }: PaymentListProps) {
+  const { profile, showDate, strings } = useCompany()
   // Rule #4: the word on this button is the type's own label, resolved through
   // the terminology table — not a UI string. A Nigerian owner reading English
   // and a Mexican owner reading English do not see the same word here, and
   // that is the whole point of §D.
   const receiptLabel = typeLabel(profile, 'receipt')
   const [open, setOpen] = useState(false)
+  const form = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (openTimes > 0) setOpen(true)
+  }, [openTimes])
+  useEffect(() => {
+    if (open) form.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+  }, [open, openTimes])
   // Prefilled to the balance (§G). Changing it downward is a part payment,
   // which needs no separate control — it is the same field with a smaller sum.
   const [amount, setAmount] = useState(minorAsTyped(prefill.minor, prefill.currency))
@@ -63,7 +72,7 @@ export function PaymentList({ payments, prefill, onRecord, onReceipt, onUndo }: 
                   {formatMoney(payment.amount)}
                 </span>
                 <span className="block truncate text-xs opacity-70">
-                  {localDay(payment.paidAt)} · {methodName(strings, payment.method)}
+                  {showDate(localDay(payment.paidAt))} · {methodName(strings, payment.method)}
                   {payment.reference !== undefined && ` · ${payment.reference}`}
                 </span>
               </span>

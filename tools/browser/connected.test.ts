@@ -5,7 +5,7 @@
  * and reads it back on every screen that shows it, then once more after the
  * browser has been closed: a link that breaks on one screen breaks here.
  */
-import { readFileSync } from 'node:fs'
+import { copyFileSync, readFileSync, statSync } from 'node:fs'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { BrowserContext, Page } from 'playwright'
@@ -114,6 +114,23 @@ describe.skipIf(!ENABLED)('records and everywhere they show', () => {
     await agree()
   }, 60_000)
 
+  /** The file a customer opens. */
+  it('makes a real PDF of what was on the screen', async () => {
+    await page.goto(`${origin}/list/invoice`)
+    await page.getByText('Part paid').waitFor()
+    await page.getByText('INV-0001').first().click()
+    await button('Share PDF').click()
+    const coming = page.waitForEvent('download')
+    await button('Save the PDF').click()
+    const file = await coming
+    expect(file.suggestedFilename()).toMatch(/^INV-0001.*\.pdf$/)
+    const path = (await file.path()) as string
+    if (process.env['KEEP_PDF'] !== undefined) copyFileSync(path, process.env['KEEP_PDF'])
+    const words = pdfText(path)
+    for (const word of ['INV-0001', 'Okoro & Sons', '₦50,000.00', '0123456789']) expect(words).toContain(word)
+    expect(statSync(path).size).toBeGreaterThan(40_000)
+  })
+
   /** Undone, the debt is back and the papers it made are cancelled. */
   it('takes a mistaken payment back everywhere', async () => {
     await page.goto(`${origin}/list/invoice`)
@@ -212,7 +229,99 @@ describe.skipIf(!ENABLED)('records and everywhere they show', () => {
     await page.getByText(`Exported everything as ${download.suggestedFilename()}`).waitFor()
   })
 
+  /**
+   * ONE CHAIN, READ FROM EVERY LINK OF IT: the enquiry, the quotation that
+   * answers it, and the invoice that quotation became. Then deleted at one
+   * end, and the browser closed and opened, and read again.
+   */
+  it('names each document from the other end, and remembers it', async () => {
+    await page.goto(`${origin}/settings/company`)
+    await page.locator('input[type=file]').first().setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: DOT })
+    await button('Replace').waitFor()
+
+    await page.goto(`${origin}/requests`)
+    await button(/New request/).click()
+    await page.getByRole('dialog').locator('input[type=file]').first()
+      .setInputFiles({ name: 'enquiry.png', mimeType: 'image/png', buffer: DOT })
+    await page.getByRole('heading', { name: 'REQ-0001' }).waitFor()
+    const request = new URL(page.url()).pathname
+    // Asked once the picture has been read, because nothing on it says who.
+    await button('Leave it blank for now').click({ timeout: 30_000 })
+    await button('Create quotation').click()
+    await page.waitForURL(/edit/)
+    const quotation = new URL(page.url()).pathname.replace('/edit/', '/doc/')
+    // A draft names its enquiry too, and the enquiry names the draft.
+    await button('From REQ-0001').waitFor()
+    expect(await text(request)).toContain('Answered by a draft quotation')
+
+    await page.goto(origin + quotation.replace('/doc/', '/edit/'))
+    await button('From REQ-0001').waitFor()
+    await button(/Choose who/).click()
+    await page.getByText('Okoro Trading').first().click()
+    await button('Items').first().click()
+    await page.getByLabel('Description').fill('Granite')
+    await page.getByLabel('Unit price').fill('9000')
+    await button('Add').first().click()
+    await button('Review').first().click()
+    await button(/^Save /).click()
+    await page.waitForURL(/doc\//)
+    expect(await text(request)).toMatch(/Answered by QUO-0001/)
+
+    await page.goto(origin + quotation)
+    // The logo reaches the page, and so the PDF, which is drawn from it.
+    await page.locator('.a4-sheet img').first().waitFor({ state: 'attached' })
+    await button('Convert to…').click()
+    await button('Turn into Invoice').click()
+    await page.waitForURL((url) => url.pathname !== quotation)
+    const invoice = new URL(page.url()).pathname.replace('/edit/', '/doc/')
+    expect(await text(invoice)).toContain('Made from QUO-0001')
+    await page.goto(origin + quotation)
+    await button(/Became invoice/).click()
+    await page.waitForURL(origin + invoice)
+
+    await context.close()
+    context = await profile.start()
+    ;({ page } = await openPage(context, origin))
+    expect(await text(quotation)).toMatch(/From REQ-0001/)
+    expect(await text(quotation)).toMatch(/Became invoice/)
+    expect(await text('/requests')).toContain('REQ-0001')
+
+    await page.goto(origin + request)
+    await button('Actions').click()
+    await button('Delete this request').click()
+    const sure = page.getByRole('dialog').getByRole('button', { name: /Delete/ })
+    if (await sure.isVisible()) await sure.last().click()
+    await page.waitForTimeout(800)
+    expect(await text('/requests')).not.toContain('REQ-0001')
+    expect(await text(quotation)).not.toContain('REQ-0001')
+    expect(await text(quotation)).toMatch(/QUO-0001/)
+  }, 60_000)
+
+  it('makes a PDF of the statement, every row of it', async () => {
+    await page.goto(`${origin}/customers`)
+    await page.getByText('Okoro Trading').first().click()
+    await button(/Statement/).first().click()
+    await button('Share the statement').click()
+    const coming = page.waitForEvent('download')
+    await button('Save the PDF').click()
+    const words = pdfText((await (await coming).path()) as string)
+    for (const word of ['Okoro Trading', 'INV-0001', 'Sola Ventures', '₦50,000.00']) expect(words).toContain(word)
+  })
+
   it('complained about nothing', () => {
     expect(complaints).toEqual([])
   })
 })
+
+/** The smallest picture there is. */
+const DOT = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+)
+
+/** The words in it, as a reader copies them: each run's ActualText. */
+function pdfText(path: string): string {
+  return [...readFileSync(path, 'latin1').matchAll(/ActualText <FEFF([0-9A-F]+)>/g)]
+    .map((run) => Buffer.from(run[1] ?? '', 'hex').swap16().toString('utf16le'))
+    .join('\n')
+}

@@ -758,6 +758,7 @@ export function createSqliteRepositories(
   }
 
   return {
+    publicPages: false,
     account,
     companies,
     customers,

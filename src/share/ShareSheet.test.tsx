@@ -5,13 +5,13 @@
  */
 
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { CompanyProvider } from '../app/context'
 import { createMemoryRepositories, emptyState } from '../data/repositories'
 import { ShareSheet } from './ShareSheet'
-import type { ShareCapability, SharePort, ShareResult } from './port'
+import type { ShareCapability, SharePort, ShareResult, SharedFile } from './port'
 
 const port = (
   capability: ShareCapability,
@@ -21,6 +21,8 @@ const port = (
   share: vi.fn(async () => result),
 })
 
+const PDF: SharedFile = { name: 'INV-0042.pdf', mimeType: 'application/pdf', bytes: new Uint8Array([1]) }
+
 const EVERYTHING: ShareCapability = { sheet: true, files: true, clipboard: true }
 const CLIPBOARD_ONLY: ShareCapability = { sheet: false, files: false, clipboard: true }
 const NOTHING: ShareCapability = { sheet: false, files: false, clipboard: false }
@@ -29,6 +31,7 @@ function renderSheet(over: Partial<React.ComponentProps<typeof ShareSheet>> = {}
   const props: React.ComponentProps<typeof ShareSheet> = {
     port: port(EVERYTHING),
     text: { title: 'Invoice INV-0042', body: 'Invoice INV-0042\nFor Ade Stores\n— Sola Ventures' },
+    makeFile: async () => PDF,
     onResult: vi.fn(),
     onClose: vi.fn(),
     ...over,
@@ -53,21 +56,39 @@ describe('Nothing sent unseen (§L1, applied here)', () => {
     expect(screen.getByText(/For Ade Stores/)).toBeInTheDocument()
   })
 
-  it('says the PDF is not attached yet, rather than implying it is', () => {
-    renderSheet()
-    expect(screen.getByText(/The PDF attaches itself in the installed app/)).toBeInTheDocument()
+  it('sends the PDF with the text, and names it first', async () => {
+    const user = userEvent.setup()
+    const props = renderSheet()
+    await screen.findByText('INV-0042.pdf goes with it.')
+    await user.click(screen.getByRole('button', { name: 'Send it' }))
+    expect(props.port.share).toHaveBeenCalledWith(expect.objectContaining({ file: PDF }))
   })
 
-  it('drops that line once there is a file to attach', () => {
-    renderSheet({ fileName: 'INV-0042.pdf' })
-    expect(screen.queryByText(/attaches itself/)).not.toBeInTheDocument()
+  it('says to attach it by hand where the browser cannot, and saves it', async () => {
+    const user = userEvent.setup()
+    const save = vi.fn(() => true)
+    renderSheet({ port: port(CLIPBOARD_ONLY), save })
+    await screen.findByText(/cannot attach INV-0042.pdf/)
+    await user.click(screen.getByRole('button', { name: 'Save the PDF' }))
+    expect(save).toHaveBeenCalledWith(PDF)
+    expect(screen.getByText('INV-0042.pdf is in your downloads.')).toBeInTheDocument()
+  })
+
+  it('offers only the text, by name, when the PDF could not be made', async () => {
+    renderSheet({ makeFile: () => Promise.reject(new Error('no canvas')) })
+    expect(await screen.findByRole('button', { name: 'Send the text' })).toBeEnabled()
+    expect(screen.getByText(/could not be made/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save the PDF' })).toBeDisabled()
   })
 })
 
+/** What it says after the button: the last of the two live lines. */
+const outcome = () => screen.getAllByRole('status').at(-1) as HTMLElement
+
 describe('It offers only what the platform can do (§N)', () => {
-  it('offers the sheet when there is one', () => {
+  it('offers the sheet when there is one', async () => {
     renderSheet()
-    expect(screen.getByRole('button', { name: 'Send it' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Send it' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Copy the text' })).not.toBeInTheDocument()
   })
 
@@ -89,9 +110,9 @@ describe('What it says afterwards (§M)', () => {
   it('says the document was handed over, and that arrival is unknowable', async () => {
     const user = userEvent.setup()
     renderSheet()
-    await user.click(screen.getByRole('button', { name: 'Send it' }))
+    await user.click(await screen.findByRole('button', { name: 'Send it' }))
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Handed to the app you picked.')
+    await waitFor(() => expect(outcome()).toHaveTextContent('Handed to the app you picked.'))
     expect(
       screen.getByText('DocFlow cannot tell whether it arrived — only that you sent it.'),
     ).toBeInTheDocument()
@@ -100,10 +121,10 @@ describe('What it says afterwards (§M)', () => {
   it('never says sent, delivered or received', async () => {
     const user = userEvent.setup()
     renderSheet()
-    await user.click(screen.getByRole('button', { name: 'Send it' }))
-    await screen.findByRole('status')
+    await user.click(await screen.findByRole('button', { name: 'Send it' }))
+    await screen.findByText(/Handed/)
 
-    const spoken = screen.getByRole('status').textContent?.toLowerCase() ?? ''
+    const spoken = outcome().textContent?.toLowerCase() ?? ''
     for (const word of ['delivered', 'received', 'read it', 'arrived at']) {
       expect(spoken).not.toContain(word)
     }
@@ -112,30 +133,30 @@ describe('What it says afterwards (§M)', () => {
   it('says what happened when the sheet was dismissed', async () => {
     const user = userEvent.setup()
     renderSheet({ port: port(EVERYTHING, { outcome: 'dismissed', channel: 'sheet' }) })
-    await user.click(screen.getByRole('button', { name: 'Send it' }))
-    expect(await screen.findByRole('status')).toHaveTextContent('Nothing was sent.')
+    await user.click(await screen.findByRole('button', { name: 'Send it' }))
+    await waitFor(() => expect(outcome()).toHaveTextContent('Nothing was sent.'))
   })
 
   it('says the copy landed, not that it was sent', async () => {
     const user = userEvent.setup()
     renderSheet({ port: port(EVERYTHING, { outcome: 'handed_off', channel: 'clipboard' }) })
-    await user.click(screen.getByRole('button', { name: 'Send it' }))
-    expect(await screen.findByRole('status')).toHaveTextContent(
+    await user.click(await screen.findByRole('button', { name: 'Send it' }))
+    await waitFor(() => expect(outcome()).toHaveTextContent(
       'Copied. Paste it wherever you like.',
-    )
+    ))
   })
 
   it('offers a way forward after a failure', async () => {
     const user = userEvent.setup()
     renderSheet({ port: port(EVERYTHING, { outcome: 'failed', channel: 'sheet', reason: 'nope' }) })
-    await user.click(screen.getByRole('button', { name: 'Send it' }))
-    expect(await screen.findByRole('status')).toHaveTextContent(/copy the text/i)
+    await user.click(await screen.findByRole('button', { name: 'Send it' }))
+    await waitFor(() => expect(outcome()).toHaveTextContent(/copy the text/i))
   })
 
   it('hands the result up so it can be recorded', async () => {
     const user = userEvent.setup()
     const props = renderSheet()
-    await user.click(screen.getByRole('button', { name: 'Send it' }))
+    await user.click(await screen.findByRole('button', { name: 'Send it' }))
     expect(props.onResult).toHaveBeenCalledWith({ outcome: 'handed_off', channel: 'sheet' })
   })
 })

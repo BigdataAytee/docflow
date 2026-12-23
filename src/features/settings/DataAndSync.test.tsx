@@ -169,17 +169,17 @@ describe('The export button does something (Rule #6)', () => {
   })
 })
 
-describe('Storage on this phone is measured, and upload state is true (§G, §R)', () => {
+describe('Storage on this device is measured, and upload state is true (§G, §R)', () => {
   it('shows the document count and the bytes behind the images', () => {
     renderPanel({ documentCount: 23, assetBytes: 3_565_158 })
-    expect(screen.getByText('Storage on this phone')).toBeInTheDocument()
+    expect(screen.getByText('Storage on this device')).toBeInTheDocument()
     expect(screen.getByText('23')).toBeInTheDocument()
     expect(screen.getByText('3.4 MB')).toBeInTheDocument()
   })
 
   it('leaves the card out entirely when there is nothing to report', () => {
     renderPanel()
-    expect(screen.queryByText('Storage on this phone')).not.toBeInTheDocument()
+    expect(screen.queryByText('Storage on this device')).not.toBeInTheDocument()
   })
 
   /**

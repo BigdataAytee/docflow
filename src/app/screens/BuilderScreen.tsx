@@ -20,7 +20,8 @@ import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { useCompany } from '../context'
 import { useAppData } from '../store'
-import { HOME, documentPath, editDocumentPath, settingsPath } from '../paths'
+import { HOME, documentPath, editDocumentPath, requestPath, settingsPath } from '../paths'
+import { requestBehind } from '../../domain/requests/convert'
 import { deviceId } from '../device'
 import { DOCUMENT_TYPES, type DocumentType } from '../../domain/documents/types'
 /*
@@ -1170,7 +1171,8 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
   const heardCustomerName = (location.state as { heardCustomerName?: string } | null)
     ?.heardCustomerName
   const { profile, strings } = useCompany()
-  const { company, customers, documents, payments, assets, loading, actions } = useAppData()
+  const { company, customers, documents, payments, assets, requests, loading, actions } =
+    useAppData()
   const navigate = useNavigate()
 
   /*
@@ -1965,6 +1967,8 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
       })
   }
 
+  const enquiry = requestBehind(id ?? '', requests)
+
   return (
     <BuilderShell
       type={state.draft.type}
@@ -1986,6 +1990,15 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
         setState(goToStep(state, clampStep(target, stepKeysFor(state.draft).length)))
       }}
     >
+      {enquiry !== undefined && (
+        <button
+          type="button"
+          className="glass mb-3 min-h-tap w-full rounded-2xl px-4 text-sm font-medium"
+          onClick={() => navigate(requestPath(enquiry.id))}
+        >
+          {format(strings.requests.fromRequest, { number: enquiry.number })}
+        </button>
+      )}
       <StepBody
         step={state.step}
         draft={state.draft}

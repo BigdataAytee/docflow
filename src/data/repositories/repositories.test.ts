@@ -750,6 +750,13 @@ describe('Requests are numbered, scoped and deleted whole', () => {
     expect(await repos.requests.get(RIVAL, mine?.id ?? '')).toBeNull()
   })
 
+  it('remembers that who it is from was left blank', async () => {
+    const { id } = await repos.requests.create(enquiry(), ctx('req-1'))
+    expect(await repos.requests.get(ACME, id)).not.toHaveProperty('buyerName')
+    await repos.requests.update(id, { buyerName: '' }, ctx('req-1-later'))
+    expect((await repos.requests.get(ACME, id))?.buyerName).toBe('')
+  })
+
   it('refuses to rename a request, because its number is its name', async () => {
     const created = await repos.requests.create(enquiry(), ctx('req-1'))
     const patched = await repos.requests.update(

@@ -118,7 +118,9 @@ describe('What each backend hands over', () => {
         demo,
       ),
     ]) {
-      expect(Object.keys(backend.repositories).sort()).toEqual([
+      expect(Object.keys(backend.repositories)
+          .filter((key) => key !== 'publicPages')
+          .sort()).toEqual([
         'account',
         'assets',
         'companies',

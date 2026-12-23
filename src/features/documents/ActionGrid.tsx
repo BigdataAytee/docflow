@@ -16,9 +16,11 @@
 import type { ReactNode } from 'react'
 
 import type { ActionBlocker, ActionId, DocumentAction } from './actions'
-import type { UiStrings } from '../../domain/locale/data/strings'
+import { format, type UiStrings } from '../../domain/locale/data/strings'
 
 export interface ActionGridProps {
+  /** The number the next revision would carry. */
+  readonly revision?: number
   readonly actions: readonly DocumentAction[]
   readonly strings: UiStrings
   /** What each live pill does. An action with no handler is never drawn live. */
@@ -33,6 +35,7 @@ const LABEL: Record<ActionId, (s: UiStrings['savedDocument']['action']) => strin
   copy_accept_link: (a) => a.copyAcceptLink,
   they_paid: (a) => a.theyPaid,
   duplicate_rev2: (a) => a.duplicateRev2,
+  record_answer: (a) => a.recordAnswer,
   void_and_reissue: (a) => a.voidAndReissue,
   open_invoice: (a) => a.openInvoice,
   copy_signing_link: (a) => a.copySigningLink,
@@ -45,12 +48,14 @@ const REASON: Record<ActionBlocker, (s: UiStrings['savedDocument']['blocked']) =
   sealed: (b) => b.sealed,
   voided: (b) => b.voided,
   no_invoice: (b) => b.noInvoice,
+  answered: (b) => b.answered,
+  replaced: (b) => b.replaced,
   nothing_to_convert: (b) => b.nothingToConvert,
   nothing_owed: (b) => b.nothingOwed,
   no_payment: (b) => b.noPayment,
 }
 
-export function ActionGrid({ actions, strings, onAction }: ActionGridProps): ReactNode {
+export function ActionGrid({ actions, strings, revision = 2, onAction }: ActionGridProps): ReactNode {
   const s = strings.savedDocument
 
   return (
@@ -61,7 +66,7 @@ export function ActionGrid({ actions, strings, onAction }: ActionGridProps): Rea
       data-action-grid
     >
       {actions.map((action) => {
-        const label = LABEL[action.id](s.action)
+        const label = format(LABEL[action.id](s.action), { number: String(revision) })
         const reason = action.blockedBy === undefined ? null : REASON[action.blockedBy](s.blocked)
 
         return (

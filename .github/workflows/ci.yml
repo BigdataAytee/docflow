@@ -93,6 +93,8 @@ jobs:
       # What only a browser can prove: records outlive the tab, and the engines
       # run under the policy the host really sends.
       - run: npm run test:browser
+      # Every control on every screen, pressed: no dead buttons.
+      - run: npm run test:buttons
 
   rls:
     name: RLS — two-company isolation (§P, §Q gate)

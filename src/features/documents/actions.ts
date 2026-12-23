@@ -31,6 +31,7 @@ export type ActionId =
   | 'copy_accept_link'
   | 'they_paid'
   | 'duplicate_rev2'
+  | 'record_answer'
   | 'void_and_reissue'
   | 'open_invoice'
   | 'copy_signing_link'
@@ -54,6 +55,10 @@ export type ActionBlocker =
   | 'voided'
   /** This receipt stands alone — there is no invoice behind it to open. */
   | 'no_invoice'
+  /** They have said yes or no already, and an answer is not taken back (§P). */
+  | 'answered'
+  /** A newer revision stands in its place. */
+  | 'replaced'
   /** §G's convert list has no target for this type. */
   | 'nothing_to_convert'
   /**
@@ -100,6 +105,14 @@ export interface ActionInput {
    * module deliberately knows nothing about money.
    */
   readonly reissuable?: boolean
+  /**
+   * Quotations: whether a customer could open a link at all. The page they
+   * would answer on is on the web, so with no server behind the app the slot
+   * is the owner writing down what they were told instead.
+   */
+  readonly linkable?: boolean
+  readonly answerable?: boolean
+  readonly revisable?: boolean
 }
 
 /** §G's convert list: quote → invoice/delivery; invoice → delivery; delivery → invoice. */
@@ -188,8 +201,16 @@ export function documentActions(
         convert,
         input.status === 'accepted'
           ? allow('they_paid')
-          : when(issued, 'copy_accept_link', 'not_issued'),
-        when(issued, 'duplicate_rev2', 'not_issued'),
+          : when(
+              issued && input.answerable !== false,
+              input.linkable === false ? 'record_answer' : 'copy_accept_link',
+              issued ? 'answered' : 'not_issued',
+            ),
+        when(
+          issued && input.revisable !== false,
+          'duplicate_rev2',
+          issued ? 'replaced' : 'not_issued',
+        ),
       ]
 
     case 'receipt':

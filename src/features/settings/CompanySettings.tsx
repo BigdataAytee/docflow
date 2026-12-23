@@ -167,33 +167,7 @@ export function CompanySettings({
           >
             {logoUrl === undefined ? s.uploadLogo : s.replaceLogo}
           </button>
-          {/*
-            Present, and honestly out of service. Phase 6 builds the engine
-            behind it; until then a control that did nothing would be worse
-            than one that says why (§N).
-          */}
-          <button
-            type="button"
-            disabled
-            aria-describedby="logo-ai-note"
-            /*
-             * Reads as OUT OF SERVICE, not as the primary action.
-             *
-             * It was the brand gradient at `opacity-40`, which on a phone
-             * still looks like the filled, confident button on the panel —
-             * next to a plain white "Upload" it read as the thing to press.
-             * §N is not satisfied by a control being inert; it has to LOOK
-             * inert, or the reason underneath is read as a caption rather
-             * than as the explanation of why nothing happened.
-             */
-            className="min-h-tap cursor-not-allowed rounded-full border border-edge/10 bg-ink/[0.06] px-4 text-xs font-semibold text-ink/40"
-          >
-            {s.createLogo}
-          </button>
         </div>
-        <p id="logo-ai-note" className="mt-2 text-xs leading-relaxed opacity-70">
-          {s.createLogoLater}
-        </p>
 
         {problem !== null && (
           <p

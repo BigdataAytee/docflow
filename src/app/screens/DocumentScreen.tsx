@@ -34,7 +34,7 @@ import { nextSequence } from '../../features/documents/reference'
 import { PageHeader, SkeletonList, StatusBadge } from '../../ui'
 import { BuilderCard } from '../../features/documents/BuilderCard'
 import type { UiStrings } from '../../domain/locale/data/strings'
-import { LivePreview } from '../../features/documents/LivePreview'
+import { LivePreview, documentSheets } from '../../features/documents/LivePreview'
 import { ActionGrid } from '../../features/documents/ActionGrid'
 import { documentActions } from '../../features/documents/actions'
 import {
@@ -104,9 +104,9 @@ import { useReview } from '../ReviewHost'
 import { createWebSharePort } from '../../share/web'
 import { todayIso } from '../../domain/dates/calendar'
 import { lastShared, shareCount, shareEventFor } from '../../share/events'
-// `shareFileName` is deliberately not imported: there is no rendered file to
-// attach until §Q Phase 4's native PDF writer, and the sheet says so.
-import { shareTextFor } from '../../share/text'
+import { SendText } from '../../share/SendText'
+import { internationalDigits } from '../../domain/locale/data/dial-codes'
+import { shareFileName, shareTextFor } from '../../share/text'
 import { deviceId } from '../device'
 import { buildReference } from '../../features/documents/reference'
 import { freezeLabels, numberingPrefix } from '../../domain/locale/profile'
@@ -118,6 +118,10 @@ import { requestBehind } from '../../domain/requests/convert'
 import { offeredReference } from '../../features/documents/draftReference'
 import { displayStatus, totalOf } from '../derive'
 import { localDay } from '../../domain/dates/calendar'
+
+/** Brings the part of the page a button is about to the middle of it. */
+const bringIntoView = (id: string): void =>
+  document.getElementById(id)?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
 
 export function DocumentScreen({ today = todayIso() }: { today?: string }) {
   const { id } = useParams<{ id: string }>()
@@ -146,7 +150,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
    */
   const cameFromQuotation = arrivedWith?.fromQuotation
   const rowAction = arrivedWith?.rowAction
-  const { profile, strings } = useCompany()
+  const { profile, repositories, showDate, strings } = useCompany()
   const review = useReview()
   const {
     company,
@@ -289,6 +293,8 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
   const customer = customers.find((row) => row.id === record?.customerId)
 
   const [discarding, setDiscarding] = useState(false)
+  /** How many times "Record a payment" was pressed: each opens the form. */
+  const [taking, setTaking] = useState(0)
 
   const mine = useMemo(
     () =>
@@ -665,6 +671,51 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
   const recordedAnswer = answerOn(record)
   const outstanding = invoiceOutstanding(record.id, total, payments, mineCredits)
 
+  /** §G's next revision: the same work on a new draft, the original untouched. */
+  const makeRevision = () => {
+  setRevisionProblem(null)
+  let revised
+  try {
+    revised = reviseDocument(record, { documents, on: today })
+  } catch (cause) {
+    setRevisionProblem(
+      format(strings.revision.failed, {
+        reason: cause instanceof Error ? cause.message : String(cause),
+      }),
+    )
+    return
+  }
+  void actions
+    .createDraftWithKey(
+      {
+        type: revised.draft.type,
+        status: 'draft',
+        currency: revised.draft.currency,
+        lineItems: revised.draft.lineItems,
+        totalMinor: 0,
+        supersedesId: revised.supersedesId,
+        ...(revised.draft.customerId === undefined
+          ? {}
+          : { customerId: revised.draft.customerId }),
+        ...(revised.draft.issueDate === undefined
+          ? {}
+          : { issueDate: revised.draft.issueDate }),
+        ...(revised.draft.signatureAssetId === undefined
+          ? {}
+          : { signatureAssetId: revised.draft.signatureAssetId }),
+      },
+      revised.idempotencyKey,
+    )
+    .then((created) => navigate(editDocumentPath(created.id)))
+    .catch((cause: unknown) => {
+      setRevisionProblem(
+        format(strings.revision.failed, {
+          reason: cause instanceof Error ? cause.message : String(cause),
+        }),
+      )
+    })
+  }
+
   const chase = (() => {
     if (!isInvoice || outstanding.minor <= 0 || tone === null) return null
     try {
@@ -677,7 +728,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
           currency: record.currency,
           formatAmount: (amount) => formatMoney(amount),
           templates: strings.chase,
-          ...(record.dueDate === undefined ? {} : { dueDate: record.dueDate }),
+          ...(record.dueDate === undefined ? {} : { dueDate: showDate(record.dueDate) }),
           ...(company?.bankFields === undefined ? {} : { bankValues: company.bankFields }),
         },
         tone,
@@ -698,7 +749,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
       // its message either (§G, §I, §V).
       ...(isInvoice ? { total } : {}),
       ...(isInvoice && outstanding.minor > 0 ? { outstanding } : {}),
-      ...(record.dueDate === undefined ? {} : { dueDate: record.dueDate }),
+      ...(record.dueDate === undefined ? {} : { dueDate: showDate(record.dueDate) }),
     },
     businessName: company?.name ?? '',
     profile,
@@ -970,8 +1021,12 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
                * knows nothing about money, so the answer is handed to it.
                */
               reissuable: canReissue(record, payments),
+              linkable: repositories.publicPages,
+              answerable: answers.length > 0,
+              revisable: canRevise(record) && newerRevision === null,
             })}
             strings={strings}
+            revision={nextRevisionNumber}
             onAction={(id) => {
               /*
                * THEY'VE PAID — one navigation, and no writing on this screen.
@@ -1002,7 +1057,13 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
                * says a receipt is evidence of a payment, so it follows money
                * ARRIVING rather than being spun out of the request for it.
                */
-              if (id === 'record_payment' || id === 'chase') return setMore(true)
+              if (id === 'record_payment') return setTaking((times) => times + 1)
+              if (id === 'chase') {
+                setTone((current) => current ?? 'softer')
+                return bringIntoView('action-target-chase')
+              }
+              if (id === 'record_answer') return bringIntoView('action-target-record_answer')
+              if (id === 'duplicate_rev2') return makeRevision()
               if (id === 'open_invoice' && record.linkedInvoiceId !== undefined) {
                 return navigate(documentPath(record.linkedInvoiceId))
               }
@@ -1152,7 +1213,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
         {signing && (
           <SignDeliverySheet
             onClose={() => setSigning(false)}
-            {...(canSign(record)
+            {...(canSign(record) && repositories.publicPages
               ? {
                   onSendLink: () => {
                     setSigning(false)
@@ -1210,7 +1271,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
             aria-label={strings.signature.confirmDelivery}
           >
             <p className="font-semibold">
-              {format(strings.signature.deliveredOn, { date: localDay(record.signedAt) })}
+              {format(strings.signature.deliveredOn, { date: showDate(localDay(record.signedAt)) })}
             </p>
             <p className="mt-0.5 opacity-80">
               {format(strings.signature.signedBy, {
@@ -1367,7 +1428,11 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
           quotation may be converted from — and nothing could reach either.
         */}
         {answers.length > 0 && (
-          <section className="glass rounded-2xl p-4" aria-label={strings.answer.title}>
+          <section
+            id="action-target-record_answer"
+            className="glass rounded-2xl p-4"
+            aria-label={strings.answer.title}
+          >
             <h2 className="text-sm font-semibold">{strings.answer.title}</h2>
             <p className="mt-0.5 text-xs opacity-70">{strings.answer.explain}</p>
             <div className="mt-3 flex gap-2">
@@ -1407,7 +1472,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
                 </button>
               ))}
             </div>
-            <CopyLinkRow anchorId="action-target-copy_accept_link" documentId={record.id} kind="accept"
+            {linking && repositories.publicPages && <CopyLinkRow anchorId="action-target-copy_accept_link" documentId={record.id} kind="accept"
             typeLabel={labels.printedTitle}
             reference={record.issuedReference ?? record.id}
             recipient={customer?.name ?? ''}
@@ -1427,7 +1492,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
                 void actions.recordShare(rest)
               }
             }}
-          />
+          />}
           </section>
         )}
 
@@ -1446,64 +1511,6 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
           >
             {answerProblem}
           </p>
-        )}
-
-        {/*
-          §G's "duplicate as Rev 2", offered only while this is still the
-          latest offer. Once a newer one exists the notice above IS the link
-          to it, and a second button saying the same thing in the same place
-          is noise rather than a choice (Rule #1).
-        */}
-        {canRevise(record) && newerRevision === null && (
-          <button
-            type="button"
-            className="doc-action min-h-tap rounded-full border-brand/30 px-3 text-[12.5px] font-semibold text-brand-ink"
-            onClick={() => {
-              setRevisionProblem(null)
-              let revised
-              try {
-                revised = reviseDocument(record, { documents, on: today })
-              } catch (cause) {
-                setRevisionProblem(
-                  format(strings.revision.failed, {
-                    reason: cause instanceof Error ? cause.message : String(cause),
-                  }),
-                )
-                return
-              }
-              void actions
-                .createDraftWithKey(
-                  {
-                    type: revised.draft.type,
-                    status: 'draft',
-                    currency: revised.draft.currency,
-                    lineItems: revised.draft.lineItems,
-                    totalMinor: 0,
-                    supersedesId: revised.supersedesId,
-                    ...(revised.draft.customerId === undefined
-                      ? {}
-                      : { customerId: revised.draft.customerId }),
-                    ...(revised.draft.issueDate === undefined
-                      ? {}
-                      : { issueDate: revised.draft.issueDate }),
-                    ...(revised.draft.signatureAssetId === undefined
-                      ? {}
-                      : { signatureAssetId: revised.draft.signatureAssetId }),
-                  },
-                  revised.idempotencyKey,
-                )
-                .then((created) => navigate(editDocumentPath(created.id)))
-                .catch((cause: unknown) => {
-                  setRevisionProblem(
-                    format(strings.revision.failed, {
-                      reason: cause instanceof Error ? cause.message : String(cause),
-                    }),
-                  )
-                })
-            }}
-          >
-            {format(strings.revision.make, { number: String(nextRevisionNumber) })}
-          </button>
         )}
 
         {revisionProblem !== null && (
@@ -1775,6 +1782,21 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
           </button>
         )}
 
+        {/* The other end of the same link: a quotation names what it became. */}
+        {conversionsOf(documents, record.id).map((made) => (
+          <button
+            key={made.id}
+            type="button"
+            className="glass min-h-tap w-full rounded-2xl px-4 text-sm font-medium"
+            onClick={() => navigate(documentPath(made.id))}
+          >
+            {format(strings.convert.became, {
+              label: typeInSentence(profile, made.type),
+              reference: made.issuedReference ?? `(${strings.savedDocument.notIssuedYet})`,
+            })}
+          </button>
+        ))}
+
         {/*
           THE ENQUIRY THIS ANSWERS, for the owner and nobody else. It is on
           this screen and never on the page or in the share text: a request's
@@ -1794,8 +1816,28 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
           <ShareSheet
             port={port}
             text={shareText}
+            makeFile={async () => {
+              const { makePdf } = await import('../../pdf/file/paper')
+              return {
+                name: shareFileName(record.issuedReference, 'document'),
+                mimeType: 'application/pdf',
+                bytes: await makePdf({
+                  title: shareText.title,
+                  sheets: documentSheets(
+                    {
+                      document: composable,
+                      templateId: design.templateId,
+                      composeOptions,
+                      ...(design.brandColour === undefined ? {} : { brandColour: design.brandColour }),
+                    },
+                    profile,
+                    strings.common.next,
+                  ),
+                }),
+              }
+            }}
             sharedCount={timesShared}
-            {...(latestShare === null ? {} : { lastSharedAt: localDay(latestShare.at) })}
+            {...(latestShare === null ? {} : { lastSharedAt: showDate(localDay(latestShare.at)) })}
             onClose={() => setSharing(false)}
             onResult={(result) => {
               const event = shareEventFor({
@@ -1939,6 +1981,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
               ink={TYPE_PALETTE[record.type].ink}
             >
             <PaymentList
+              openTimes={taking}
               payments={mine}
               prefill={prefillAmount(record.id, total, payments, mineCredits)}
               onRecord={(input) => {
@@ -2018,6 +2061,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
             </BuilderCard>
 
             <BuilderCard
+              id="action-target-chase"
               title={strings.chase.title}
               icon="bell"
               ink={TYPE_PALETTE[record.type].ink}
@@ -2047,6 +2091,11 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
                         {chase.text}
                       </pre>
                       <p className="mt-2 text-[11px] opacity-70">{strings.chase.nothingSendsUnseen}</p>
+                      <SendText
+                        port={port}
+                        text={{ title: strings.chase.title, body: chase.text }}
+                        whatsApp={internationalDigits(customer?.phone, company?.localeRegion ?? '')}
+                      />
                     </>
                   )}
                 </>

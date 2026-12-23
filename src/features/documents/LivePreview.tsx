@@ -16,6 +16,9 @@
  * class of bug §H's "one piece of state" clause exists to prevent.
  */
 
+import type { ReactElement } from 'react'
+
+import type { LocaleProfile } from '../../domain/locale/profile'
 import { useCompany } from '../../app/context'
 import { composeDocument, type ComposableDocument, type ComposeOptions } from '../../pdf/compose'
 import { FOOTER_ROW_COST, ROWS_PER_PAGE, paginate } from '../../pdf/paginate'
@@ -33,29 +36,33 @@ export interface LivePreviewProps {
 }
 
 
-export function LivePreview({
-  document,
-  templateId,
-  composeOptions,
-  brandColour,
-}: LivePreviewProps) {
+export function LivePreview(props: LivePreviewProps) {
   const { profile, strings } = useCompany()
+  return documentSheets(props, profile, strings.common.next)[0] ?? null
+}
 
+/**
+ * Every page of it. The preview shows the first and the PDF has them all, from
+ * this one place, so the file is what was on the screen.
+ */
+export function documentSheets(
+  { document, templateId, composeOptions, brandColour }: LivePreviewProps,
+  profile: LocaleProfile,
+  continuedLabel: string,
+): ReactElement[] {
   const model = composeDocument(document, { ...composeOptions, profile })
   const pages = paginate(model, { rowsPerPage: ROWS_PER_PAGE, footerRowCost: FOOTER_ROW_COST })
-  const first = pages[0]
-  if (first === undefined) return null
-
-  return (
+  return pages.map((page, index) => (
     <DocumentPage
+      key={index}
       model={model}
       template={templateById(templateId)}
-      page={first}
+      page={page}
       totalPages={pages.length}
       formatAmount={(minor, currency) => formatMoney(money(currency, minor))}
       currency={document.currency}
       accent={brandColour ?? TYPE_PALETTE[document.type].accent}
-      continuedLabel={strings.common.next}
+      continuedLabel={continuedLabel}
     />
-  )
+  ))
 }

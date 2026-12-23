@@ -168,6 +168,7 @@ export function createCustomerRepository(db: SupabaseClient): CustomerRepository
 
 export function createSupabaseRepositories(db: SupabaseClient): Repositories {
   return {
+    publicPages: true,
     account: accountRepository(db),
     companies: createCompanyRepository(db),
     customers: createCustomerRepository(db),

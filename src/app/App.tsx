@@ -12,6 +12,7 @@
  * 5) without a line changing above this file (CLAUDE.md).
  */
 
+import { regionProfile } from '../features/settings/region'
 import { useMemo, type ReactNode } from 'react'
 import {
   Navigate,
@@ -241,6 +242,14 @@ function LocaleFromCompany({
     ? company.localeLanguage
     : 'en'
 
+  const dateFormat = useMemo(() => {
+    try {
+      return regionProfile(company?.localeRegion ?? '').dateFormat
+    } catch {
+      return undefined
+    }
+  }, [company])
+
   if (loading) return <LoadingPage />
 
   return (
@@ -249,6 +258,7 @@ function LocaleFromCompany({
       repositories={repositories}
       profile={profile}
       language={language}
+      {...(dateFormat === undefined ? {} : { dateFormat })}
       isDemo={isDemo}
     >
       {error === null ? (

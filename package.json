@@ -40,7 +40,8 @@
     "dev:showcase": "vite --mode demo --port 5175",
     "sweep:homecards": "npm run shots:build && cross-env SWEEP=1 vitest run tools/sweeps/homecards.test.ts",
     "sweep:pdfsizes": "npm run shots:build && cross-env SWEEP=1 vitest run tools/sweeps/pdfsizes.test.ts",
-    "sweep:contrast": "npm run shots:build && cross-env SWEEP=1 vitest run tools/sweeps/contrast.test.ts"
+    "sweep:contrast": "npm run shots:build && cross-env SWEEP=1 vitest run tools/sweeps/contrast.test.ts",
+    "test:buttons": "npm run shots:build && cross-env BROWSER=1 vitest run tools/browser/buttons.test.ts"
   },
   "dependencies": {
     "@sqlite.org/sqlite-wasm": "3.55.0-build1",

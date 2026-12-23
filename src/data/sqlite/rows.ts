@@ -555,7 +555,8 @@ export const toRequest = (row: SqlRow): RequestRecord => ({
   companyId: requiredText(row['company_id'], 'company_id'),
   number: requiredText(row['number'], 'number'),
   ...optional('customerId', text(row['customer_id'])),
-  ...optional('buyerName', text(row['buyer_name'])),
+  // An empty name is an answer, "I will say later", and not the same as none.
+  ...(typeof row['buyer_name'] === 'string' ? { buyerName: row['buyer_name'] } : {}),
   ...optional('buyerReference', text(row['buyer_reference'])),
   ...optional('deliveryLocation', text(row['delivery_location'])),
   receivedAt: requiredText(row['received_at'], 'received_at'),

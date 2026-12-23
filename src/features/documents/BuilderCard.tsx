@@ -21,6 +21,8 @@ import type { ReactNode } from 'react'
 import { Icon, type IconName } from '../../ui'
 
 export interface BuilderCardProps {
+  /** Where a button elsewhere on the page scrolls to. */
+  readonly id?: string
   readonly title: string
   readonly icon: IconName
   /** The type's colour AS INK — see the note above. */
@@ -30,9 +32,9 @@ export interface BuilderCardProps {
   readonly children: ReactNode
 }
 
-export function BuilderCard({ title, icon, ink, action, children }: BuilderCardProps) {
+export function BuilderCard({ id, title, icon, ink, action, children }: BuilderCardProps) {
   return (
-    <section className="glass-solid overflow-hidden rounded-2xl">
+    <section {...(id === undefined ? {} : { id })} className="glass-solid overflow-hidden rounded-2xl">
       {/*
         h2, not h3. The only heading above these cards is the builder's h1, so
         an h3 leaves a reader jumping by heading level with nothing at level 2

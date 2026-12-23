@@ -5,12 +5,16 @@
 import { useMemo, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 
-import { useCompany } from '../context'
+import { SameCompany, useCompany } from '../context'
 import { useAppData } from '../store'
 import { CUSTOMERS, customerPath, documentPath, statementPath } from '../paths'
 import { CustomerList } from '../../features/customers/CustomerList'
 import { CustomerSheet } from '../../features/customers/CustomerSheet'
 import { ContactPage, type HistoryRow } from '../../features/customers/ContactPage'
+import { formatMoney } from '../../features/customers/formatMoney'
+import { ShareSheet } from '../../share/ShareSheet'
+import { shareFileName } from '../../share/text'
+import { createWebSharePort } from '../../share/web'
 import { StatementPage } from '../../features/statements/StatementPage'
 import {
   OPEN_START,
@@ -35,7 +39,8 @@ export function CustomersScreen() {
   const invoices = useMemo(() => billedInvoices(documents), [documents])
 
   return (
-    <>
+    // Clear of the menu bar, which used to lie on top of Save and Cancel.
+    <div className="pb-28">
       <CustomerList
         invoices={invoices}
         payments={payments}
@@ -57,7 +62,7 @@ export function CustomersScreen() {
           />
         </div>
       )}
-    </>
+    </div>
   )
 }
 
@@ -116,7 +121,7 @@ export function ContactScreen({ today = todayIso() }: { today?: string }) {
       documents.some((row) => row.customerId === customer.id) ||
       payments.some((row) => row.customerId === customer.id)
     return (
-      <div className="px-4 py-4">
+      <div className="px-4 pb-28 pt-4">
         <CustomerSheet
           current={customer}
           onCancel={() => setEditing(false)}
@@ -177,6 +182,9 @@ export function StatementScreen({ today = todayIso() }: { today?: string }) {
   // §G: "for any period". Twelve months is the opening offer, not a hidden
   // assumption — the picker is on screen and the dates print on the page.
   const [period, setPeriod] = useState<Period>(() => periodFor('last_12', today))
+  const [sharing, setSharing] = useState(false)
+  const port = useMemo(() => createWebSharePort(), [])
+  const here = useCompany()
 
   const customer = customers.find((row) => row.id === customerId)
 
@@ -229,6 +237,53 @@ export function StatementScreen({ today = todayIso() }: { today?: string }) {
           customerName={customer.name}
           {...(period.from === OPEN_START ? { fromLabel: strings.statements.everything } : {})}
         />
+        {sharing ? (
+          <ShareSheet
+            // A different period is a different page, so a different file.
+            key={`${period.from}:${period.to}`}
+            port={port}
+            text={{
+              title: strings.statements.title,
+              body: [
+                `${strings.statements.title} · ${customer.name}`,
+                `${strings.statements.closingBalance}: ${formatMoney(statement.closingBalance)}`,
+                format(strings.share.fromBusiness, { business: company?.name ?? '' }),
+              ].join('\n'),
+            }}
+            makeFile={async () => {
+              const { makePdf } = await import('../../pdf/file/paper')
+              return {
+                name: shareFileName(`${strings.statements.title} ${customer.name} ${period.to}`, 'statement'),
+                mimeType: 'application/pdf',
+                bytes: await makePdf({
+                  title: strings.statements.title,
+                  sheets: [
+                    <SameCompany key="statement" of={here}>
+                      <StatementPage
+                        statement={statement}
+                        businessName={company?.name ?? ''}
+                        customerName={customer.name}
+                        {...(period.from === OPEN_START
+                          ? { fromLabel: strings.statements.everything }
+                          : {})}
+                      />
+                    </SameCompany>,
+                  ],
+                }),
+              }
+            }}
+            onResult={() => undefined}
+            onClose={() => setSharing(false)}
+          />
+        ) : (
+          <button
+            type="button"
+            className="raised tap-scale min-h-tap w-full rounded-full bg-brand px-4 text-sm font-semibold text-white"
+            onClick={() => setSharing(true)}
+          >
+            {strings.statements.share}
+          </button>
+        )}
       </div>
     </div>
   )

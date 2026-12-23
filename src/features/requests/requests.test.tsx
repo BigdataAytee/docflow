@@ -609,7 +609,7 @@ describe('Guard — all four dates are recorded', () => {
     await screen.findByRole('heading', { name: 'REQ-0001' })
     const dateOf = (question: string): string | undefined =>
       screen.getByText(question).parentElement?.querySelector('dd')?.textContent ?? undefined
-    expect(dateOf('Came in')).toBe('2026-12-20')
+    expect(dateOf('Came in')).toBe('20 Dec 2026')
     expect(dateOf('Last changed')).toBe('2026-12-20')
     expect(dateOf('Quoted')).toBe('—')
     expect(says('They need it by')).toBe('2026-12-24')

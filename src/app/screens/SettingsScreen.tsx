@@ -100,7 +100,9 @@ export function SettingsIndexScreen() {
           ? strings.settings.notSetUpYet
           : undefined
       case 'items':
-        return format(strings.settings.itemCount, { count: items.length })
+        return items.length === 1
+          ? strings.settings.oneItem
+          : format(strings.settings.itemCount, { count: items.length })
       case 'signature':
         return company?.defaultSignatureAssetId == null ? strings.settings.notSet : undefined
       case 'region':

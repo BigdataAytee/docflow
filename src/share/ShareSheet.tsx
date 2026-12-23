@@ -10,24 +10,27 @@
  *    app in this category says "Sent!"; that is the lie this one does not tell.
  *  · A platform that cannot open a sheet says so and offers the clipboard. A
  *    platform that can do neither says that. No button here opens nothing (§N).
- *  · Until §Q Phase 4's native PDF writer exists there is no file to attach,
- *    and the sheet says the text goes out on its own rather than implying a
- *    PDF is riding along.
+ *  · The PDF is made when the sheet opens, not when "Send" is pressed: a
+ *    phone only opens its share sheet straight after a tap. Where the browser
+ *    cannot hand a file to another app, saving it is the way, and is offered
+ *    everywhere.
  */
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { useCompany } from '../app/context'
 import { format } from '../domain/locale/data/strings'
-import type { ShareResult, SharePort } from './port'
+import type { ShareResult, SharePort, SharedFile } from './port'
+import { saveFile, type SaveFile } from './save'
 import type { ShareText } from './text'
 import { useFocusOnOpen } from '../ui'
 
 export interface ShareSheetProps {
   readonly port: SharePort
   readonly text: ShareText
-  /** Present once there is a rendered document to attach (Phase 4). */
-  readonly fileName?: string
+  /** Draws the PDF, on this device. */
+  readonly makeFile: () => Promise<SharedFile>
+  readonly save?: SaveFile
   readonly onResult: (result: ShareResult) => void
   readonly onClose: () => void
   readonly sharedCount?: number
@@ -37,7 +40,8 @@ export interface ShareSheetProps {
 export function ShareSheet({
   port,
   text,
-  fileName,
+  makeFile,
+  save = saveFile,
   onResult,
   onClose,
   sharedCount = 0,
@@ -53,11 +57,27 @@ export function ShareSheet({
 
   const can = port.capability()
 
+  const [file, setFile] = useState<SharedFile | 'making' | 'failed'>('making')
+  const [saved, setSaved] = useState(false)
+  // What was open when the sheet opened: an issued document does not change.
+  const make = useRef(makeFile)
+  useEffect(() => {
+    let open = true
+    make.current().then(
+      (made) => open && setFile(made),
+      () => open && setFile('failed'),
+    )
+    return () => {
+      open = false
+    }
+  }, [])
+  const ready = typeof file === 'string' ? null : file
+
   const run = () => {
     if (busy) return
     setBusy(true)
     void port
-      .share({ title: text.title, text: text.body })
+      .share({ title: text.title, text: text.body, ...(ready === null ? {} : { file: ready }) })
       .then((outcome) => {
         setResult(outcome)
         onResult(outcome)
@@ -90,19 +110,23 @@ export function ShareSheet({
         {text.body}
       </pre>
 
-      {fileName === undefined && (
-        <p className="mt-2 text-[11px] opacity-70">{s.fileComingWithApp}</p>
-      )}
+      <p className="mt-2 text-xs opacity-70" role="status">
+        {ready === null
+          ? file === 'failed'
+            ? s.fileFailed
+            : s.fileMaking
+          : format(can.files ? s.fileGoes : s.fileApart, { file: ready.name })}
+      </p>
 
       <div className="mt-4 flex flex-col gap-2">
         {can.sheet && (
           <button
             type="button"
             className="raised tap-scale min-h-tap w-full rounded-xl bg-gradient-to-b from-brand-light to-brand text-sm font-semibold text-white disabled:opacity-70"
-            disabled={busy}
+            disabled={busy || file === 'making'}
             onClick={run}
           >
-            {s.openSheet}
+            {can.files && ready !== null ? s.openSheet : s.sendText}
           </button>
         )}
 
@@ -117,6 +141,20 @@ export function ShareSheet({
           >
             {s.copyInstead}
           </button>
+        )}
+
+        <button
+          type="button"
+          className="tap-scale min-h-tap w-full rounded-xl border border-edge/10 bg-surface text-sm font-semibold disabled:opacity-70"
+          disabled={ready === null}
+          onClick={() => ready !== null && setSaved(save(ready))}
+        >
+          {s.savePdf}
+        </button>
+        {saved && (
+          <p className="text-xs opacity-70" role="status">
+            {format(s.savedPdf, { file: ready?.name ?? '' })}
+          </p>
         )}
 
         {!can.sheet && !can.clipboard && (

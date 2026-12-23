@@ -188,7 +188,10 @@ export function DocumentList({
           <span className="min-w-0 [overflow-wrap:anywhere]">{plural}</span>
         </h1>
         <p className="relative mb-[11px] text-[11.5px] text-white">
-          {format(strings.lists.countLine, { count: rows?.length ?? 0, label: pluralInline })}
+          {format(strings.lists.countLine, {
+            count: rows?.length ?? 0,
+            label: rows?.length === 1 ? labelInSentence(profile, type) : pluralInline,
+          })}
         </p>
         <button
           type="button"

@@ -657,7 +657,8 @@ export function toRequest(row: Row): RequestRecord {
     pages: Array.isArray(row['pages']) ? (row['pages'] as RequestPage[]) : [],
     ...omitNull({
       customerId: text(row['customer_id']),
-      buyerName: text(row['buyer_name']),
+      // An empty name is an answer, "I will say later", and not the same as none.
+      buyerName: typeof row['buyer_name'] === 'string' ? row['buyer_name'] : undefined,
       buyerReference: text(row['buyer_reference']),
       deliveryLocation: text(row['delivery_location']),
       deadlineAt: day(row['deadline_at']),

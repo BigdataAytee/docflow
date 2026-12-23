@@ -717,6 +717,11 @@ export interface RequestRepository {
 }
 
 export interface Repositories {
+  /**
+   * Whether a customer can open a link to a document: only with a server
+   * behind the app. Without one, nothing that makes a link is offered.
+   */
+  readonly publicPages: boolean
   readonly account: AccountRepository
   readonly companies: CompanyRepository
   readonly customers: CustomerRepository

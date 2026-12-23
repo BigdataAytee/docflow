@@ -58,28 +58,27 @@ export function ProSettings({
 
       <p className="text-xs opacity-70">{p.freeForever}</p>
 
-      <button
-        type="button"
-        onClick={onManage}
-        disabled={!billingAvailable}
-        className="min-h-tap w-full rounded-xl bg-surface text-sm font-semibold disabled:opacity-70"
-      >
-        {p.managePlan}
-      </button>
+      {/* Nothing to buy or restore until there is a till: not shown, rather than
+          shown and dead. */}
+      {billingAvailable && (
+        <>
+          <button
+            type="button"
+            onClick={onManage}
+            className="min-h-tap w-full rounded-xl bg-surface text-sm font-semibold"
+          >
+            {p.managePlan}
+          </button>
 
-      {/*
-        §U: "Restore purchases is always present." Present, and honestly
-        disabled until there is a store to restore from — §N's rule that an
-        unavailable capability is stated plainly rather than dressed up.
-      */}
-      <button
-        type="button"
-        onClick={onRestore}
-        disabled={!billingAvailable}
-        className="min-h-tap w-full rounded-xl bg-surface text-sm font-semibold disabled:opacity-70"
-      >
-        {p.restore}
-      </button>
+          <button
+            type="button"
+            onClick={onRestore}
+            className="min-h-tap w-full rounded-xl bg-surface text-sm font-semibold"
+          >
+            {p.restore}
+          </button>
+        </>
+      )}
     </section>
   )
 }

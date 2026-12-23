@@ -454,7 +454,12 @@ export function DetailsStep({
 
             {enabledPaymentMethodCount > 0 ? (
               <span className="rounded-full bg-status-good-tint px-3 py-1 text-xs font-semibold text-status-good">
-                {format(strings.details.paymentReady, { count: enabledPaymentMethodCount })}
+                {format(
+                  enabledPaymentMethodCount === 1
+                    ? strings.details.paymentReady
+                    : strings.details.paymentsReady,
+                  { count: enabledPaymentMethodCount },
+                )}
               </span>
             ) : (
               <button

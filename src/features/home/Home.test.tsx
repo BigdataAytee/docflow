@@ -148,7 +148,7 @@ describe('One page per type, never combined tabs (§G)', () => {
     // catalogue carries both forms because case is part of the word and
     // which part depends on the language (§D).
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Invoices')
-    expect(screen.getByText('1 invoices')).toBeInTheDocument()
+    expect(screen.getByText('1 invoice')).toBeInTheDocument()
   })
 
   it('names the search after the type (§G)', () => {

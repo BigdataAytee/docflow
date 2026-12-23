@@ -150,13 +150,12 @@ describe('The quiet row in Settings (§U)', () => {
     return { onManage, onRestore }
   }
 
-  it('always offers Restore purchases, and says when it cannot work', () => {
-    // §U: "Restore purchases is always present." Present, and honestly
-    // disabled until there is a store to restore from (§N).
+  it('offers Restore and Manage once there is a till, and neither before', () => {
     row()
-    const restore = screen.getByRole('button', { name: strings.pro.restore })
-    expect(restore).toBeInTheDocument()
-    expect(restore).toBeDisabled()
+    expect(screen.queryByRole('button')).toBeNull()
+    row({ billingAvailable: true })
+    expect(screen.getByRole('button', { name: strings.pro.restore })).toBeEnabled()
+    expect(screen.getByRole('button', { name: strings.pro.managePlan })).toBeEnabled()
   })
 
   it('says Free plainly when nothing is bought', () => {

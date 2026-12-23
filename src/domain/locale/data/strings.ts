@@ -217,6 +217,7 @@ export interface UiStrings {
     readonly records: string
     readonly noMatch: string
     readonly resultCount: string
+    readonly oneResult: string
     /**
      * The RESULT LIST's own name. It was `title`, so the dialog, the field
      * and the list were all called "Go anywhere" and a reader heard the same
@@ -328,6 +329,7 @@ export interface UiStrings {
     readonly currencyAndPayment: string
     readonly currency: string
     readonly paymentReady: string
+    readonly paymentsReady: string
     readonly paymentNotSet: string
     readonly setUpPayment: string
     /** §G: the blue return band over a Settings panel reached from a draft. */
@@ -440,8 +442,6 @@ export interface UiStrings {
     readonly noLogoYet: string
     readonly uploadLogo: string
     readonly replaceLogo: string
-    readonly createLogo: string
-    readonly createLogoLater: string
     readonly logoUnreadable: string
     readonly nameStyle: string
     readonly logoSize: string
@@ -461,6 +461,7 @@ export interface UiStrings {
     readonly notSetUpYet: string
     readonly notSet: string
     readonly itemCount: string
+    readonly oneItem: string
     readonly noSavedItems: string
     readonly noSavedItemsBody: string
     readonly usedTimes: string
@@ -790,7 +791,13 @@ export interface UiStrings {
     readonly failed: string
     readonly unavailable: string
     readonly neverClaimsDelivery: string
-    readonly fileComingWithApp: string
+    readonly fileMaking: string
+    readonly fileFailed: string
+    readonly fileGoes: string
+    readonly fileApart: string
+    readonly sendText: string
+    readonly savePdf: string
+    readonly savedPdf: string
     readonly sharedOnce: string
     readonly sharedTimes: string
     readonly lastSharedOn: string
@@ -805,6 +812,7 @@ export interface UiStrings {
     readonly alreadyMade: string
     readonly openIt: string
     readonly madeFrom: string
+    readonly became: string
     readonly originalUntouched: string
     readonly failed: string
   }
@@ -1072,6 +1080,7 @@ export interface UiStrings {
       readonly copyAcceptLink: string
       readonly theyPaid: string
       readonly duplicateRev2: string
+      readonly recordAnswer: string
       readonly voidAndReissue: string
       readonly openInvoice: string
       readonly copySigningLink: string
@@ -1089,6 +1098,8 @@ export interface UiStrings {
       readonly sealed: string
       readonly voided: string
       readonly noInvoice: string
+      readonly answered: string
+      readonly replaced: string
       readonly nothingToConvert: string
       readonly noPayment: string
       readonly nothingOwed: string
@@ -1484,6 +1495,7 @@ const EN: UiStrings = {
     records: 'Records',
     noMatch: 'Nothing matches that',
     resultCount: '{count} results',
+    oneResult: '1 result',
     results: 'Results',
     openList: 'All {label}',
   },
@@ -1583,6 +1595,7 @@ const EN: UiStrings = {
     currencyAndPayment: 'Currency & payment',
     currency: 'Currency',
     paymentReady: '{count} payment method ready',
+    paymentsReady: '{count} payment methods ready',
     paymentNotSet: 'No payment method yet',
     setUpPayment: 'Set up payment',
     settingUpPayment: 'Setting up payment for your document',
@@ -1695,8 +1708,6 @@ const EN: UiStrings = {
     noLogoYet: 'No logo yet',
     uploadLogo: 'Upload',
     replaceLogo: 'Replace',
-    createLogo: 'Create with AI',
-    createLogoLater: 'Coming soon — upload an image for now.',
     logoUnreadable: 'That file could not be read as an image.',
     nameStyle: 'Name style',
     logoSize: 'Logo size',
@@ -1714,12 +1725,13 @@ const EN: UiStrings = {
     notSetUpYet: 'Not set up yet',
     notSet: 'Not set',
     itemCount: '{count} items',
+    oneItem: '1 item',
     noSavedItems: 'Nothing saved yet',
     noSavedItemsBody: 'Items you type into a document are kept here for next time.',
     usedTimes: 'used {count}×',
     theme: 'Dark mode',
-    themeHint: 'Follows your phone unless you choose.',
-    themeSystem: 'Follow phone',
+    themeHint: 'Follows this device unless you choose.',
+    themeSystem: 'Follow device',
     themeLight: 'Light',
     themeDark: 'Dark',
     legal: 'Privacy & terms',
@@ -2042,9 +2054,15 @@ const EN: UiStrings = {
     copied: 'Copied. Paste it wherever you like.',
     dismissed: 'Nothing was sent.',
     failed: 'That did not go through. Try again, or copy the text.',
-    unavailable: 'This phone cannot open a share sheet. Copy the text instead.',
+    unavailable: 'This browser cannot open a share sheet. Save the PDF instead.',
     neverClaimsDelivery: 'DocFlow cannot tell whether it arrived — only that you sent it.',
-    fileComingWithApp: 'The PDF attaches itself in the installed app. For now the text goes out on its own.',
+    fileMaking: 'Getting the PDF ready…',
+    fileFailed: 'The PDF could not be made on this device. The text can still be sent.',
+    fileGoes: '{file} goes with it.',
+    fileApart: 'This browser cannot attach {file}. Save it, then attach it yourself.',
+    sendText: 'Send the text',
+    savePdf: 'Save the PDF',
+    savedPdf: '{file} is in your downloads.',
     sharedOnce: 'Sent once',
     sharedTimes: 'Sent {count} times',
     lastSharedOn: 'Last sent {date}',
@@ -2060,6 +2078,7 @@ const EN: UiStrings = {
     alreadyMade: 'Already made: {label}',
     openIt: 'Open it',
     madeFrom: 'Made from {reference}',
+    became: 'Became {label} {reference}',
     originalUntouched: 'This document stays exactly as it is.',
     failed: 'That could not be made: {reason}',
   },
@@ -2248,7 +2267,7 @@ const EN: UiStrings = {
       not_native: 'This browser cannot do this. Type it instead.',
       no_permission: 'Permission was declined. You can turn it on in your phone settings, or type it instead.',
       not_on_device:
-        'This phone can only do this by sending the recording away, so DocFlow will not use it. Type it instead.',
+        'This device can only do this by sending the recording away, so DocFlow will not use it. Type it instead.',
       no_engine: 'This browser cannot do this. Type it instead.',
       cancelled: '',
       nothing_captured: 'Nothing could be read from that. You can still type it.',
@@ -2383,7 +2402,8 @@ const EN: UiStrings = {
        * the same act reached from the other end (§G).
        */
       theyPaid: 'They’ve paid',
-      duplicateRev2: 'Duplicate as Rev 2',
+      duplicateRev2: 'Make Rev {number}',
+      recordAnswer: 'Record their answer',
       voidAndReissue: 'Void and reissue',
       openInvoice: 'Open the invoice',
       copySigningLink: 'Ask them to sign',
@@ -2395,6 +2415,8 @@ const EN: UiStrings = {
       sealed: 'Signed for — sealed',
       voided: 'Already void',
       noInvoice: 'Not against an invoice',
+      answered: 'Already answered',
+      replaced: 'A newer one took its place',
       nothingToConvert: 'Nothing to convert to',
       noPayment: 'No payment left to acknowledge',
       /*
@@ -2555,7 +2577,7 @@ const EN: UiStrings = {
     title: 'Data & sync',
     uploadState: 'Upload state',
     noAccountToSyncTo: 'There is no account on this device, so nothing is uploaded anywhere.',
-    storageTitle: 'Storage on this phone',
+    storageTitle: 'Storage on this device',
     storageDocuments: 'Documents',
     storageImages: 'Photos, logos, signatures',
     exportAll: 'Export all my data',

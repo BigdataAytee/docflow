@@ -1631,7 +1631,7 @@ describe('Sharing a document (§B, §G, §M)', () => {
     expect(sheet).toHaveTextContent('Invoice INV-0042')
     expect(sheet).toHaveTextContent('For Ade Stores')
     expect(sheet).toHaveTextContent('₦145,000.00 still outstanding')
-    expect(sheet).toHaveTextContent('Due 2026-09-30')
+    expect(sheet).toHaveTextContent('Due 30 Sep 2026')
     expect(sheet).toHaveTextContent('— Sola Ventures')
   })
 
@@ -1736,7 +1736,7 @@ describe('Sharing a document (§B, §G, §M)', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Share PDF' }))
     expect(screen.getByText(/Sent once/)).toBeInTheDocument()
-    expect(screen.getByText(/Last sent 2026-09-11/)).toBeInTheDocument()
+    expect(screen.getByText(/Last sent 11 Sep 2026/)).toBeInTheDocument()
   })
 })
 
@@ -3337,7 +3337,8 @@ describe('Duplicate as Rev 2 (§G, Rule #5, §M)', () => {
   it('offers nothing on a draft, which can simply be edited', async () => {
     renderAt('/doc/doc_quote', offer({ status: 'draft', issuedReference: null, frozenLabels: null }))
     expect(await screen.findByRole('button', { name: 'Carry on editing' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Make Rev/ })).not.toBeInTheDocument()
+    // Dark, and it says why: there is nothing sent to make a second one of.
+    expect(screen.getByRole('button', { name: /Make Rev/ })).toBeDisabled()
   })
 
   it('offers nothing on an invoice, whose corrections are void or credit (Rule #5)', async () => {
@@ -3425,8 +3426,8 @@ describe('Duplicate as Rev 2 (§G, Rule #5, §M)', () => {
       })
     })
 
-    // No second Rev 2, and no second control either: the notice IS the link.
-    expect(screen.queryByRole('button', { name: /Make Rev/ })).not.toBeInTheDocument()
+    // No second Rev 2: the notice IS the link.
+    expect(await screen.findByRole('button', { name: /Make Rev/ })).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Open it' })).not.toBeInTheDocument()
 
     await user.click(await screen.findByRole('button', { name: /Replaced by QUO-0014/ }))
@@ -3988,6 +3989,7 @@ describe('Recording the customer’s answer (§G, §P)', () => {
     const user = userEvent.setup()
     const state = renderAt('/doc/doc_quote', offered())
 
+    await user.click(await screen.findByRole('button', { name: 'Ask them to accept' }))
     await user.click(
       await screen.findByRole('button', { name: 'Copy a link for them to accept' }),
     )

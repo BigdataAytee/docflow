@@ -29,8 +29,13 @@ export function DemoBanner({ durable = false }: { durable?: boolean }) {
       className="sticky top-0 z-50 bg-status-warn-tint px-4 py-2 text-center text-[11px] font-medium text-status-warn"
       role="status"
     >
-      <span className="font-bold">{a.demoTitle}</span> ·{' '}
-      {durable ? a.demoBodyKept : a.demoBody}
+      {durable ? (
+        a.demoBodyKept
+      ) : (
+        <>
+          <span className="font-bold">{a.demoTitle}</span> · {a.demoBody}
+        </>
+      )}
     </div>
   )
 }
