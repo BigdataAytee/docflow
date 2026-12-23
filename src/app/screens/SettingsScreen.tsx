@@ -11,7 +11,7 @@
  * nothing here touches them.
  */
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, NavLink, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { countryName } from '../../domain/locale/data/countries'
@@ -42,12 +42,13 @@ import { useSessionActions } from '../session-context'
 import { ThemeSettings } from '../../features/theme/ThemeSettings'
 import { useThemeChoice } from '../../features/theme/ThemeContext'
 import { runExport } from '../../features/export/action'
-import { createWebSharePort } from '../../share/web'
+import { saveFile } from '../../share/save'
 import { applyRegion, regionProfile } from '../../features/settings/region'
 import { ACCOUNT_COUNTRY_KEY } from '../../domain/locale/bank-fields'
 import { PPM, percentToPpm } from '../../domain/money/money'
 import { type UiStrings, format } from '../../domain/locale/data/strings'
 import { ALWAYS_AVAILABLE, methodName } from '../../features/payments/methods'
+import { withBankValue } from '../../features/payments/bankAccount'
 
 const isPanel = (value: string | undefined): value is SettingsPanel =>
   value !== undefined && (SETTINGS_PANELS as readonly string[]).includes(value)
@@ -310,9 +311,9 @@ function SettingsPanelBody() {
           onNameStyle={(style) => void actions.updateCompany({ nameStyle: style })}
           onLogoSize={(size) => void actions.updateCompany({ logoSize: size })}
           onPrefix={(type, value) =>
-            void actions.updateCompany({
-              numberingPrefixes: { ...company.numberingPrefixes, [type]: value },
-            })
+            void actions.updateCompany((stored) => ({
+              numberingPrefixes: { ...stored.numberingPrefixes, [type]: value },
+            }))
           }
         />
       )
@@ -341,7 +342,7 @@ function SettingsPanelBody() {
           bankValues={company.bankFields}
           methods={paymentMethods(company, strings)}
           onBankValue={(kind, value) =>
-            void actions.updateCompany({ bankFields: { ...company.bankFields, [kind]: value } })
+            void actions.updateCompany((stored) => withBankValue(stored, kind, value))
           }
           /*
            * §J: the account's country chooses the field set, so a change to
@@ -349,20 +350,20 @@ function SettingsPanelBody() {
            * the reserved key, so it travels with the account it describes.
            */
           onAccountCountry={(country) =>
-            void actions.updateCompany({
-              bankFields: { ...company.bankFields, [ACCOUNT_COUNTRY_KEY]: country },
-            })
+            void actions.updateCompany((stored) => ({
+              bankFields: { ...stored.bankFields, [ACCOUNT_COUNTRY_KEY]: country },
+            }))
           }
           {...(company.paymentLinks === undefined ? {} : { paymentLinks: company.paymentLinks })}
           enabledMethodIds={company.enabledPaymentMethods}
           /* §J's links are the business's DEFAULTS; a document may differ. */
           onPaymentLinks={(paymentLinks) => void actions.updateCompany({ paymentLinks })}
           onToggleMethod={(methodId, next) =>
-            void actions.updateCompany({
+            void actions.updateCompany((stored) => ({
               enabledPaymentMethods: next
-                ? [...new Set([...company.enabledPaymentMethods, methodId])]
-                : company.enabledPaymentMethods.filter((id) => id !== methodId),
-            })
+                ? [...new Set([...stored.enabledPaymentMethods, methodId])]
+                : stored.enabledPaymentMethods.filter((id) => id !== methodId),
+            }))
           }
         />
       )
@@ -468,7 +469,6 @@ function ProPanel() {
 function DeleteAccountPanel() {
   const { companyId, repositories, strings } = useCompany()
   const { company } = useAppData()
-  const port = useMemo(() => createWebSharePort(), [])
 
   const [lifecycle, setLifecycle] = useState<Lifecycle>({ state: 'active' })
   const [exported, setExported] = useState(false)
@@ -488,11 +488,11 @@ function DeleteAccountPanel() {
       now={new Date()}
       exported={exported}
       onExport={() => {
-        void runExport(repositories, companyId, port).then((outcome) => {
+        void runExport(repositories, companyId, saveFile).then((outcome) => {
           // "Exported" means the archive left the app, not that a button was
           // pressed: an incomplete or failed export must not tick the box a
           // person is relying on before they end the account.
-          setExported(outcome.kind === 'shared' || outcome.kind === 'copied')
+          setExported(outcome.kind === 'saved')
         })
       }}
       onRequest={(typedName) => {
@@ -542,7 +542,6 @@ function AppearancePanel() {
 function DataAndSyncPanel() {
   const { companyId, repositories } = useCompany()
   const { documents, assets } = useAppData()
-  const port = useMemo(() => createWebSharePort(), [])
 
   // §G's "storage used", counted from what the company actually holds. Every
   // asset is a data URL, so the bytes are in hand rather than estimated.
@@ -554,7 +553,7 @@ function DataAndSyncPanel() {
       failedCount={0}
       documentCount={documents.length}
       assetBytes={assetBytes}
-      onExport={() => runExport(repositories, companyId, port)}
+      onExport={() => runExport(repositories, companyId, saveFile)}
     />
   )
 }

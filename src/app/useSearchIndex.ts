@@ -14,7 +14,7 @@ import { useMemo } from 'react'
 
 import { useCompany } from './context'
 import { useAppData } from './store'
-import { totalOf } from './derive'
+import { shownTotalOf } from './derive'
 import { requestEntries } from '../features/requests'
 import { buildIndex, type IndexEntry } from '../features/search'
 import { shownReference } from '../features/documents/draftReference'
@@ -67,7 +67,11 @@ export function useSearchIndex(names: ReadonlyMap<string, string>): IndexEntry[]
           frozenLabels: document.frozenLabels,
           ...customerNameOf(names, document.customerId),
           // A delivery document carries no money, so it is not findable by one.
-          ...(document.type === 'waybill' ? {} : { total: totalOf(document) }),
+          // A draft is found by what its lines come to, as its row shows it.
+          ...(() => {
+            const total = shownTotalOf(document)
+            return total === null ? {} : { total }
+          })(),
           lineDescriptions: document.lineItems.map((line) => line.description),
         })),
         customers: customers.map((customer) => ({

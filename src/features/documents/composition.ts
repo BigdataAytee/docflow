@@ -407,7 +407,14 @@ export function composeOptionsOf(input: ComposeOptionsInput): Omit<ComposeOption
       amount: strings.totals.payable,
       unit: strings.items.unit,
     },
-    ...(company?.bankFields === undefined ? {} : { bankValues: company.bankFields }),
+    /*
+     * §J: "everything switched on prints", so what is switched OFF does not.
+     * The account used to print either way, which left the switch beside it
+     * doing nothing.
+     */
+    ...(company?.enabledPaymentMethods.includes('bank_transfer') === true
+      ? { bankValues: company.bankFields }
+      : {}),
     /*
      * §I: "online methods under a dashed divider labelled 'Other payment
      * methods', cash listed separately" — so everything switched on EXCEPT

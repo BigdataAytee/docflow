@@ -119,7 +119,7 @@ describe('The export button does something (Rule #6)', () => {
 
   it('says what happened, naming the file', async () => {
     const outcome: ExportOutcome = {
-      kind: 'shared',
+      kind: 'saved',
       filename: 'docflow-export-2026-09-13.json',
       result: { archive: {} as never, failed: [], complete: true },
     }
@@ -160,7 +160,7 @@ describe('The export button does something (Rule #6)', () => {
 
     expect(button).toBeDisabled()
     release({
-      kind: 'shared',
+      kind: 'saved',
       filename: 'x.json',
       result: { archive: {} as never, failed: [], complete: true },
     })

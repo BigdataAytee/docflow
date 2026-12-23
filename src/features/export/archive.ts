@@ -31,6 +31,7 @@ import type {
   Expense,
   Payment,
   Repositories,
+  RequestRecord,
   SavedItem,
   ShareEvent,
 } from '../../data/repositories/types'
@@ -60,6 +61,7 @@ export interface Archive {
   readonly shares: readonly ShareEvent[]
   readonly credits: readonly CreditNoteRecord[]
   readonly assets: readonly AssetRecord[]
+  readonly requests: readonly RequestRecord[]
 }
 
 export interface ExportResult {
@@ -150,6 +152,7 @@ export async function exportArchive(
   const shares = await attempt('shares', () => repositories.shares.list(companyId), [], failed)
   const credits = await attempt('credits', () => repositories.credits.list(companyId), [], failed)
   const assets = await attempt('assets', () => repositories.assets.list(companyId), [], failed)
+  const requests = await attempt('requests', () => repositories.requests.list(companyId), [], failed)
 
   const archive: Archive = {
     meta: {
@@ -166,6 +169,7 @@ export async function exportArchive(
         shares: shares.length,
         credits: credits.length,
         assets: assets.length,
+        requests: requests.length,
       },
     },
     company,
@@ -177,6 +181,7 @@ export async function exportArchive(
     shares,
     credits,
     assets,
+    requests,
   }
 
   return { archive, failed, complete: failed.length === 0 }

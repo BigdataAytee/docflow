@@ -34,6 +34,11 @@ export interface StatementDocument {
   /** An unissued draft has none, and is not on a statement (§M). */
   readonly issueDate?: string
   readonly issuedReference: string | null
+  /**
+   * A bill for what was left of an earlier one. That earlier bill is already
+   * a charge on this page, so this one is not a second.
+   */
+  readonly billsBalance?: boolean
 }
 
 export type StatementRowKind = 'charge' | 'payment' | 'credit'
@@ -86,7 +91,10 @@ interface Movement {
 
 /** Issued, non-void invoices are the only thing that increases what is owed. */
 const billable = (document: StatementDocument): boolean =>
-  document.type === 'invoice' && document.status !== 'draft' && document.status !== 'void'
+  document.type === 'invoice' &&
+  document.billsBalance !== true &&
+  document.status !== 'draft' &&
+  document.status !== 'void'
 
 export function composeStatement(input: StatementInput): Statement {
   const currency = input.currency

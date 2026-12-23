@@ -62,8 +62,7 @@ export interface DataAndSyncProps {
 /** What the last export did, said plainly (§N: never dressed up). */
 function exportMessage(outcome: ExportOutcome, strings: UiStrings): string {
   switch (outcome.kind) {
-    case 'shared':
-    case 'copied':
+    case 'saved':
       return `${strings.dataSync.exportDone} ${outcome.filename}`
     case 'incomplete':
       return `${strings.dataSync.exportIncomplete} ${outcome.result.failed

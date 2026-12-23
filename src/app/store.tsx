@@ -93,7 +93,17 @@ export interface AppData {
 
 export interface AppActions {
   reload(): Promise<void>
-  updateCompany(patch: Partial<Company>): Promise<void>
+  /**
+   * A FUNCTION WHEN THE PATCH IS BUILT FROM WHAT IS ALREADY THERE.
+   *
+   * `{ bankFields: { ...company.bankFields, [kind]: value } }` spreads the
+   * company this RENDER saw. Two bank boxes filled inside one save therefore
+   * both started from the same old list, and the second write put the first
+   * one's box back to empty: an invoice went out with a bank and a name and
+   * no account number. The function is handed the stored company, after every
+   * earlier save has finished.
+   */
+  updateCompany(patch: Partial<Company> | ((stored: Company) => Partial<Company>)): Promise<void>
   addCustomer(customer: Omit<Customer, 'id' | 'companyId'>): Promise<Customer>
   updateCustomer(id: string, patch: Partial<Customer>): Promise<void>
   /**
@@ -243,6 +253,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   // overwrite it — the sort of bug that shows up only on a bad connection.
   const generation = useRef(0)
 
+  /** The last company save, so the next one starts from what it stored. */
+  const companySaves = useRef<Promise<void>>(Promise.resolve())
+
   const load = useCallback(async () => {
     const mine = (generation.current += 1)
     try {
@@ -378,7 +391,19 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     return {
       reload: load,
       async updateCompany(patch) {
-        await repositories.companies.update(companyId, patch, key('company'))
+        const write = async (): Promise<void> => {
+          if (typeof patch !== 'function') {
+            await repositories.companies.update(companyId, patch, key('company'))
+            return
+          }
+          const stored = await repositories.companies.get(companyId)
+          if (stored === null) throw new Error(`No company ${companyId}.`)
+          await repositories.companies.update(companyId, patch(stored), key('company'))
+        }
+        // One at a time, and a failed save must not stop the next.
+        const mine = companySaves.current.then(write, write)
+        companySaves.current = mine
+        await mine
         await load()
       },
       async addCustomer(customer) {

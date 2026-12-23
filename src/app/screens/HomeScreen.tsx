@@ -51,7 +51,7 @@ import {
   displayStatus,
   dueDates,
   statDocuments,
-  totalOf,
+  shownTotalOf,
 } from '../derive'
 import { todayIso } from '../../domain/dates/calendar'
 import { CaptureSheet, type CaptureKind } from '../../features/capture/CaptureSheet'
@@ -143,7 +143,9 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
 
     const status = displayStatus(document, payments, today, creditNotes, documents)
     const name = document.customerId === undefined ? undefined : names.get(document.customerId)
-    const amount = document.type === 'waybill' ? undefined : formatMoney(totalOf(document))
+    // What the row in the list says: a draft is worth its lines, not zero.
+    const shown = shownTotalOf(document)
+    const amount = shown === null ? undefined : formatMoney(shown)
 
     return [name, strings.statuses[status] ?? status, amount].filter((part) => part !== undefined).join(' · ')
   }

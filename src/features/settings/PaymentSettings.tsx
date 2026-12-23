@@ -31,10 +31,11 @@
 
 import { useMemo, useState } from 'react'
 
+import { countriesByName, countryName } from '../../domain/locale/data/countries'
+import { currencyForCountry } from '../payments/bankAccount'
 import { useCompany } from '../../app/context'
 import { type UiStrings, format } from '../../domain/locale/data/strings'
 import { fieldsFor, validateBankDetails } from '../../domain/locale/bank-fields'
-import { COUNTRY_CURRENCY, countriesByName, countryName } from '../../domain/locale/data/countries'
 import type { BankField } from '../../domain/locale/data/currencies'
 import { Icon, type IconName } from '../../ui'
 import { PaymentLinkSection } from './PaymentLinkSection'
@@ -46,16 +47,7 @@ const METHOD_ICONS: Readonly<Record<string, IconName>> = {
   cash_on_delivery: 'cash',
 }
 
-/**
- * The currency an account in this country is held in (§J).
- *
- * A lookup, not a rule: `COUNTRY_CURRENCY` is the same table the region
- * picker and the onboarding screen read, and the field set still comes from
- * §J's currency definition. A country nobody has listed falls back to the
- * company's own currency rather than to a guess.
- */
-export const currencyForCountry = (country: string, fallback: string): string =>
-  COUNTRY_CURRENCY[country.trim().toUpperCase()] ?? fallback
+export { currencyForCountry }
 
 /**
  * What a row says under the method's name.

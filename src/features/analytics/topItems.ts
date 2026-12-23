@@ -22,6 +22,11 @@ export interface SoldDocument {
   readonly currency: CurrencyCode
   readonly issueDate?: string
   readonly lineItems: readonly LineItem[]
+  /**
+   * A bill for the rest of an earlier one. It repeats that bill's lines, so
+   * counting it would sell the same goods again with every part payment.
+   */
+  readonly billsBalance?: boolean
 }
 
 export interface TopItem {
@@ -38,7 +43,10 @@ const groupingKey = (description: string): string =>
   description.trim().toLowerCase().replace(/\s+/g, ' ')
 
 const sold = (document: SoldDocument): boolean =>
-  document.type === 'invoice' && document.status !== 'draft' && document.status !== 'void'
+  document.type === 'invoice' &&
+  document.billsBalance !== true &&
+  document.status !== 'draft' &&
+  document.status !== 'void'
 
 interface Accumulator {
   readonly currency: CurrencyCode

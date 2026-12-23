@@ -1,5 +1,5 @@
 /**
- * `runExport` — the decision layer between the archive and the share sheet.
+ * `runExport` — the decision layer between the archive and the file.
  *
  * This file exists because two mutations survived without it: handing over an
  * incomplete archive, and reporting a dismissed share as a success. Both are
@@ -8,12 +8,15 @@
  * them had nothing testing it at all.
  */
 
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
 import { createMemoryRepositories, emptyState } from '../../data/repositories'
 import type { MemoryState } from '../../data/repositories'
 import type { Repositories } from '../../data/repositories/types'
-import type { ShareCapability, SharePort, ShareResult } from '../../share/port'
+import type { SharedFile } from '../../share/port'
+import type { SaveFile } from '../../share/save'
 import { runExport } from './action'
 
 const COMPANY = 'co_1'
@@ -36,22 +39,14 @@ const state = (): MemoryState => ({
   ],
 })
 
-const ALL: ShareCapability = { sheet: true, files: true, clipboard: true }
-
-function port(result: ShareResult, capability: ShareCapability = ALL) {
-  const sent: { title: string; text: string; fileName?: string }[] = []
-  const value: SharePort = {
-    capability: () => capability,
-    share: async (payload) => {
-      sent.push({
-        title: payload.title,
-        text: payload.text,
-        ...(payload.file === undefined ? {} : { fileName: payload.file.name }),
-      })
-      return result
-    },
+/** A device that takes files, and what it was given. */
+function disk(takes = true) {
+  const files: SharedFile[] = []
+  const save: SaveFile = (file) => {
+    if (takes) files.push(file)
+    return takes
   }
-  return { port: value, sent }
+  return { save, files }
 }
 
 const broken = (): Repositories => ({
@@ -65,90 +60,54 @@ const broken = (): Repositories => ({
 })
 
 const at = () => new Date('2026-09-13T10:00:00.000Z')
+const run = (save: SaveFile, repositories = createMemoryRepositories(state())) =>
+  runExport(repositories, COMPANY, save, at)
 
 describe('An incomplete archive is never handed over', () => {
-  it('does not share it, and says why', async () => {
-    const { port: share, sent } = port({ outcome: 'handed_off', channel: 'sheet' })
-
-    const outcome = await runExport(broken(), COMPANY, share, at)
-
-    expect(outcome.kind).toBe('incomplete')
-    // The share was never attempted. An owner who receives a file believes it
-    // whole — there is no second chance to add a caveat later.
-    expect(sent).toEqual([])
+  it('saves nothing, and says why', async () => {
+    const { save, files } = disk()
+    expect((await run(save, broken())).kind).toBe('incomplete')
+    // The owner believes a file whole: there is no second chance for a caveat.
+    expect(files).toEqual([])
   })
 })
 
 describe('What actually happened is what gets reported', () => {
-  it('calls a dismissed share a failure, not a success', async () => {
-    // The person changed their mind, so no file exists. Saying "Exported"
-    // here is a claim about a file that was never written.
-    const { port: share } = port({ outcome: 'dismissed', channel: 'sheet' })
-
-    const outcome = await runExport(createMemoryRepositories(state()), COMPANY, share, at)
-
-    expect(outcome.kind).toBe('failed')
-    expect(outcome).toHaveProperty('reason', 'dismissed')
+  it('says it plainly when the device cannot save files (§N)', async () => {
+    expect((await run(disk(false).save)).kind).toBe('unavailable')
   })
 
-  it('distinguishes a file handed to the sheet from text on the clipboard', async () => {
-    const viaSheet = await runExport(
-      createMemoryRepositories(state()),
-      COMPANY,
-      port({ outcome: 'handed_off', channel: 'sheet' }).port,
-      at,
-    )
-    const viaClipboard = await runExport(
-      createMemoryRepositories(state()),
-      COMPANY,
-      port({ outcome: 'handed_off', channel: 'clipboard' }).port,
-      at,
-    )
-
-    expect(viaSheet.kind).toBe('shared')
-    expect(viaClipboard.kind).toBe('copied')
-  })
-
-  it('reports a failed share with its reason', async () => {
-    const { port: share } = port({ outcome: 'failed', channel: 'sheet', reason: 'no space' })
-
-    const outcome = await runExport(createMemoryRepositories(state()), COMPANY, share, at)
-
-    expect(outcome).toMatchObject({ kind: 'failed', reason: 'no space' })
-  })
-
-  it('says so plainly when the device can neither share nor copy (§N)', async () => {
-    const { port: share, sent } = port(
-      { outcome: 'unavailable', channel: 'none' },
-      { sheet: false, files: false, clipboard: false },
-    )
-
-    const outcome = await runExport(createMemoryRepositories(state()), COMPANY, share, at)
-
-    expect(outcome.kind).toBe('unavailable')
-    expect(sent).toEqual([])
+  it('reports a refusal with its reason, never as saved', async () => {
+    const refuse: SaveFile = () => {
+      throw new Error('no space')
+    }
+    expect(await run(refuse)).toMatchObject({ kind: 'failed', reason: 'no space' })
   })
 })
 
 describe('What goes out', () => {
-  it('attaches the archive as a named JSON file where files are possible', async () => {
-    const { port: share, sent } = port({ outcome: 'handed_off', channel: 'sheet' })
-
-    await runExport(createMemoryRepositories(state()), COMPANY, share, at)
-
-    expect(sent[0]?.fileName).toBe('docflow-export-2026-09-13.json')
-    expect(JSON.parse(sent[0]?.text ?? '')).toHaveProperty('meta.archiveVersion')
+  it('is one named file holding every kind of record', async () => {
+    const { save, files } = disk()
+    expect(await run(save)).toMatchObject({ kind: 'saved', filename: 'docflow-export-2026-09-13.json' })
+    expect(files.map((file) => file.name)).toEqual(['docflow-export-2026-09-13.json'])
+    const archive = JSON.parse(new TextDecoder().decode(files[0]!.bytes)) as Record<string, unknown>
+    expect(Object.keys(archive).sort()).toEqual(
+      ['assets', 'company', 'credits', 'customers', 'documents', 'expenses', 'items', 'meta', 'payments', 'requests', 'shares'],
+    )
   })
 
-  it('still sends the text where files are not', async () => {
-    const { port: share, sent } = port(
-      { outcome: 'handed_off', channel: 'clipboard' },
-      { sheet: false, files: false, clipboard: true },
-    )
-
-    await runExport(createMemoryRepositories(state()), COMPANY, share, at)
-
-    expect(sent[0]?.fileName).toBeUndefined()
-    expect(sent[0]?.text).toContain('archiveVersion')
+  /**
+   * THE BACKUP LEFT EVERY ENQUIRY OUT, from the day enquiries were added.
+   * Whatever the app can list for a company is either in the file or named
+   * here with the reason it is not.
+   */
+  it('leaves out no kind of record without saying so', () => {
+    const NOT_RECORDS = ['account', 'publicLinks', 'documents', 'payments', 'recurrences', 'credits']
+    const listed = Object.entries(createMemoryRepositories(state()))
+      .filter(([, repository]) => typeof repository === 'object' && 'list' in (repository as object))
+      .map(([name]) => name)
+      .filter((name) => !NOT_RECORDS.includes(name))
+    const source = readFileSync('src/features/export/archive.ts', 'utf8')
+    for (const name of listed) expect(source, name).toContain(`repositories.${name}.list(`)
   })
 })

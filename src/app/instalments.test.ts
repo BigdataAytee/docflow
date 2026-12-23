@@ -22,10 +22,13 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { statDocuments } from './derive'
+import { analyticsRecords, statDocuments, statementDocuments } from './derive'
 import type { DocumentRecord, Payment } from '../data/repositories'
 import { money } from '../domain/money/money'
+import { ageingByCurrency } from '../features/analytics/ageing'
+import { topItems } from '../features/analytics/topItems'
 import { outstandingByCurrency } from '../features/home/stats'
+import { composeStatement } from '../features/statements/compose'
 
 const NGN = (minor: number) => money('NGN', minor)
 
@@ -181,5 +184,35 @@ describe('Replaced and cancelled, as Home sees them (§K)', () => {
   it('keeps the debt on the live follow-up until its replacement is issued', () => {
     const draft = { ...reissued, status: 'draft' } as DocumentRecord
     expect(outstanding([original, bal1, draft], [p1])).toBe(TOTAL - FIRST)
+  })
+})
+
+/**
+ * THE OTHER PLACES THAT ADD UP THE SAME DEBT. Home was right and the Business
+ * page said ₦60,000 for ₦30,000 owed; the customer's statement charged the
+ * goods once on the bill and again on the bill for what was left of it.
+ */
+describe('Every page that adds up a debt agrees with Home', () => {
+  const documents = [original, bal1, bal2]
+  const payments = [p1, p2]
+  const owed = outstanding(documents, payments)
+
+  it('Business: how late the money is', () => {
+    const ageing = ageingByCurrency(analyticsRecords(documents), payments, '2026-09-20')
+    expect(ageing.get('NGN')?.total.minor).toBe(owed)
+  })
+
+  it('Business: goods sold once are counted once', () => {
+    const [best] = topItems(analyticsRecords(documents))
+    expect(best).toMatchObject({ documentCount: 1, value: NGN(TOTAL) })
+  })
+
+  it("the customer's statement", () => {
+    const statement = composeStatement({
+      customerId: 'cus_1', currency: 'NGN', from: '2026-01-01', to: '2027-01-01',
+      documents: statementDocuments(documents), payments,
+    })
+    expect(statement.charged.minor).toBe(TOTAL)
+    expect(statement.closingBalance.minor).toBe(owed)
   })
 })

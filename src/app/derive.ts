@@ -123,6 +123,7 @@ export const soldDocuments = (documents: readonly DocumentRecord[]): SoldDocumen
     currency: document.currency,
     lineItems: document.lineItems,
     ...(document.issueDate === undefined ? {} : { issueDate: document.issueDate }),
+    ...(document.billsBalanceOfId === undefined ? {} : { billsBalance: true }),
   }))
 
 export const statementDocuments = (documents: readonly DocumentRecord[]): StatementDocument[] =>
@@ -136,6 +137,7 @@ export const statementDocuments = (documents: readonly DocumentRecord[]): Statem
       total: totalOf(document),
       issuedReference: document.issuedReference,
       ...(document.issueDate === undefined ? {} : { issueDate: document.issueDate }),
+      ...(document.billsBalanceOfId === undefined ? {} : { billsBalance: true }),
     }))
 
 /**
@@ -403,8 +405,14 @@ export function currenciesInUse(
  */
 export const analyticsRecords = (
   documents: readonly DocumentRecord[],
-): (AgeingDocument & SoldDocument)[] =>
-  documents.map((document) => ({
+): (AgeingDocument & SoldDocument)[] => {
+  /*
+   * THE BUSINESS PAGE READS THIS ONE, and it was the only projection that did
+   * not say which bills have moved. ₦50,000 billed and ₦20,000 paid showed
+   * ₦60,000 not yet due here while Home said ₦30,000.
+   */
+  const superseded = supersededIn(documents)
+  return documents.map((document) => ({
     id: document.id,
     type: document.type,
     status: document.status,
@@ -413,7 +421,10 @@ export const analyticsRecords = (
     lineItems: document.lineItems,
     ...(document.dueDate === undefined ? {} : { dueDate: document.dueDate }),
     ...(document.issueDate === undefined ? {} : { issueDate: document.issueDate }),
+    ...(superseded.has(document.id) ? { balanceSuperseded: true } : {}),
+    ...(document.billsBalanceOfId === undefined ? {} : { billsBalance: true }),
   }))
+}
 
 export const documentsOf = (
   documents: readonly DocumentRecord[],

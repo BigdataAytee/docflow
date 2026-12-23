@@ -1056,6 +1056,9 @@ function NewReceiptFlow({ today = todayIso() }: { today?: string }) {
 }
 
 
+/** How long a pause in typing is before the draft is written. */
+const AUTOSAVE_MS = 600
+
 /**
  * The receipt Path A is about to issue, drawn as it will print (§H, Rule #5).
  *
@@ -1295,7 +1298,10 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
         discountRatePpm: percentToPpm(design.discountPercent),
       })
       // Only now — a commit that threw must not print "Saved" (§C).
-      setState((latest) => (latest === null ? latest : committed(latest, now())))
+      // And only for what was written: a change made meanwhile is still unsaved.
+      setState((latest) =>
+        latest === null || latest.draft !== draft ? latest : committed(latest, now()),
+      )
     },
     [id, actions, now, design],
   )
@@ -1331,6 +1337,31 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
     },
     [],
   )
+
+  /*
+   * AND WHILE IT STAYS OPEN. Leaving the screen saved it and closing the tab
+   * did not, so ten items typed on one step were gone after a reload, under a
+   * heading that said "Draft saved automatically". A short pause writes it,
+   * and so does the page being hidden, which on a phone is often the last
+   * thing it is ever told.
+   */
+  const issuing = useRef(false)
+  useEffect(() => {
+    if (state === null || !state.dirty || issuing.current) return
+    const write = () => {
+      // Refused or full: it stays unsaved on screen, and the next change retries.
+      if (!issuing.current) void committer.current(state).catch(() => undefined)
+    }
+    const hidden = () => {
+      if (document.visibilityState === 'hidden') write()
+    }
+    const timer = setTimeout(write, AUTOSAVE_MS)
+    document.addEventListener('visibilitychange', hidden)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', hidden)
+    }
+  }, [state])
 
   /*
    * The payment half of the issue context, computed ONCE (§J).
@@ -1846,6 +1877,8 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
     }
 
     setIssueProblem(null)
+    // From here the document is on its way to being frozen (Rule #5).
+    issuing.current = true
     void commit(state)
       /*
        * THE BILL FIRST, then the receipt (§V).
@@ -1901,9 +1934,10 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
               }),
         }),
       )
-      .catch((cause: unknown) =>
-        setIssueProblem(format(strings.builder.couldNotIssue, { reason: String(cause) })),
-      )
+      .catch((cause: unknown) => {
+        issuing.current = false
+        setIssueProblem(format(strings.builder.couldNotIssue, { reason: String(cause) }))
+      })
   }
 
   return (

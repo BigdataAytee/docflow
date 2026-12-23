@@ -38,6 +38,7 @@ const ARRAY_PARTS = [
   'shares',
   'credits',
   'assets',
+  'requests',
 ] as const
 
 /**
