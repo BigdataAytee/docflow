@@ -122,7 +122,7 @@ export function ContactPage({
           <button
             type="button"
             onClick={onEdit}
-            className="min-h-tap min-w-tap rounded-full px-3 text-sm font-semibold text-brand-ink"
+            className="min-h-tap min-w-tap rounded-full px-3 text-sm font-semibold text-white"
           >
             {strings.contact.edit}
           </button>

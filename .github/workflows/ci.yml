@@ -81,7 +81,8 @@ jobs:
 
   browser:
     name: the built site in a real browser
-    runs-on: ubuntu-latest
+    # Not `latest`: the pinned Playwright has no browser for a newer Ubuntu.
+    runs-on: ubuntu-24.04
     env:
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '0'
     steps:
