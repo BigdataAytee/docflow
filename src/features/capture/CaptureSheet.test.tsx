@@ -28,7 +28,7 @@ const portsThatHear = (text: string, partial = false): CapturePorts => ({
   },
   text: {
     availability: () => Promise.resolve(available()),
-    read: () => Promise.resolve({ text, partial }),
+    readImage: () => Promise.resolve({ text, partial }),
   },
 })
 
@@ -40,7 +40,7 @@ const portsThatRefuse = (why: Parameters<typeof unavailable>[0]): CapturePorts =
   },
   text: {
     availability: () => Promise.resolve(unavailable(why)),
-    read: () => Promise.reject(new CaptureError(why)),
+    readImage: () => Promise.reject(new CaptureError(why)),
   },
 })
 
@@ -249,7 +249,8 @@ describe('A picture that cannot be read can still be chosen (§N)', () => {
   })
 
   const shot = () => new File(['pretend-jpeg-bytes'], 'order.jpg', { type: 'image/jpeg' })
-  const fileInput = () => document.querySelector<HTMLInputElement>('input[type="file"]')
+  const fileInput = () =>
+    document.querySelector<HTMLInputElement>('input[type="file"]:not([capture])')
 
   it.each(['not_native', 'no_engine', 'not_on_device'] as const)(
     'offers the gallery when %s, and says why in the same breath',
@@ -363,6 +364,51 @@ describe('A picture that cannot be read can still be chosen (§N)', () => {
     expect(result.customerName).toBeUndefined()
   })
 
+  /** The camera only opens from a tap, so both ways in are offered first. */
+  it('offers the camera and the gallery when it can read, and reads nothing yet', async () => {
+    const ports = portsThatHear('10 bags of cement')
+    const readImage = vi.spyOn(ports.text, 'readImage')
+    show(ports, vi.fn(), 'scan')
+
+    await screen.findByRole('button', { name: 'Take a photo' })
+    expect(document.querySelectorAll('input[type="file"][capture="environment"]')).toHaveLength(1)
+    expect(document.querySelectorAll('input[type="file"]:not([capture])')).toHaveLength(1)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(readImage).not.toHaveBeenCalled()
+  })
+
+  it('reads the picture, shows it beside the words, and hands on only the lines', async () => {
+    const user = userEvent.setup()
+    stubShrink()
+    const onConfirmed = show(portsThatHear('Invoice for Okoro\n10 bags of cement at 5000 each'), vi.fn(), 'scan')
+
+    await screen.findByRole('button', { name: 'Take a photo' })
+    await user.upload(document.querySelector<HTMLInputElement>('input[capture]')!, shot())
+    await screen.findByRole('img', { name: /picture you chose/i })
+    expect(screen.getByText('What the picture says')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Create the draft/ }))
+
+    const result = onConfirmed.mock.calls[0]?.[0]
+    expect(result.items[0]).toMatchObject({ quantityMilli: 10_000, unitPriceMinor: 500_000 })
+    // A picture of the whole order is not a photo of its first line.
+    expect(result.photoDataUrl).toBeUndefined()
+  })
+
+  it.each([
+    ['nothing could be read', () => Promise.reject(new CaptureError('nothing_captured'))],
+    ['there were words but no lines', () => Promise.resolve({ text: 'ok', partial: false })],
+  ])('keeps the picture to type from when %s', async (_why, readImage) => {
+    const user = userEvent.setup()
+    stubShrink()
+    const ports = portsThatHear('')
+    const onConfirmed = show({ ...ports, text: { ...ports.text, readImage } }, vi.fn(), 'scan')
+    await screen.findByRole('button', { name: 'Choose a picture' })
+    await user.upload(document.querySelector<HTMLInputElement>('input[type="file"]:not([capture])')!, shot())
+    await user.type((await screen.findAllByLabelText(/Description|Item/i))[0]!, 'Roofing sheets')
+    await user.click(screen.getByRole('button', { name: /Create the draft/ }))
+    expect(onConfirmed.mock.calls[0]?.[0].photoDataUrl).toBe('data:image/jpeg;base64,PICTURE')
+  })
+
   it('says so when the file is not a picture, and stays put', async () => {
     /*
      * `applyAccept: false` because the input carries `accept="image/*"`, and
@@ -403,7 +449,7 @@ describe('A capture that cannot run is not started (§N)', () => {
     },
     text: {
       availability: () => Promise.resolve(unavailable('no_engine')),
-      read: () => Promise.resolve({ text: SPOKEN, partial: false }),
+      readImage: () => Promise.resolve({ text: SPOKEN, partial: false }),
     },
   })
 

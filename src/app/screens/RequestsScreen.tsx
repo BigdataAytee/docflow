@@ -64,7 +64,6 @@ const quotationsOf = (documents: readonly DocumentRecord[]): readonly DocumentRe
  */
 async function wordsOn(dataUrl: string): Promise<Landed> {
   const port = capturePorts().text
-  if (port.readImage === undefined) return { dataUrl, text: '' }
   try {
     const captured = await port.readImage({ dataUrl })
     return {

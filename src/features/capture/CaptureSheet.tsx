@@ -41,7 +41,7 @@ import type { DocumentType } from '../../domain/documents/types'
 import { format } from '../../domain/locale/data/strings'
 import { type ExtractedItem, extract } from '../ai/extract'
 import { type ReviewState, confirm, reviewOf } from '../ai/review'
-import { ACCEPTED, PhotoError, shrinkItemPhoto } from '../photos/resize'
+import { ACCEPTED, PhotoError, shrinkItemPhoto, shrinkPage } from '../photos/resize'
 import { type CapturePorts, CaptureError, type CaptureRefusal } from './port'
 import { Icon, useFocusOnOpen } from '../../ui'
 
@@ -105,9 +105,14 @@ type Phase =
        * IS what came in: §N's "source image beside the editable result".
        */
       readonly picture?: string
+      /** Its lines were read off it, so it is not a photo OF one of them. */
+      readonly read?: boolean
     }
-  /** Nothing can read a picture here, so one can still be CHOSEN (§N). */
-  | { readonly at: 'pick'; readonly why: CaptureRefusal }
+  /**
+   * Take one or choose one. `why` is there when nothing here can READ it, in
+   * which case it can still come along to be typed from (§N).
+   */
+  | { readonly at: 'pick'; readonly why?: CaptureRefusal }
   | { readonly at: 'refused'; readonly why: CaptureRefusal }
 
 export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: CaptureSheetProps) {
@@ -134,6 +139,7 @@ export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: Ca
   const started = useRef(false)
   /** The §N picker's hidden input, clicked by the visible button. */
   const file = useRef<HTMLInputElement | null>(null)
+  const camera = useRef<HTMLInputElement | null>(null)
   /** A picture that could not be read AS A FILE — not a refusal, a bad file. */
   const [problem, setProblem] = useState<string | null>(null)
   const [storing, setStoring] = useState(false)
@@ -162,11 +168,16 @@ export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: Ca
         if (!availability.ok) throw new CaptureError(availability.why)
         return kind === 'speak'
           ? ports.speech.listen({ locale: profile.locale })
-          : ports.text.read({ source: 'camera' })
+          : null
       })
 
     void run
       .then((captured) => {
+        // A camera opens from somebody's own tap or not at all.
+        if (captured === null) {
+          setPhase({ at: 'pick' })
+          return
+        }
         const extraction = extract(captured.text, { profile, currency })
         setItems([...extraction.items])
         setCustomerName(extraction.customerName ?? '')
@@ -252,7 +263,56 @@ export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: Ca
     if (picked === undefined) return
     setProblem(null)
     setStoring(true)
-    void shrinkItemPhoto(picked)
+    const readable = phase.at === 'pick' && phase.why === undefined
+    void (readable ? readIt(picked) : Promise.resolve(false))
+      .then((read) => {
+        if (!read) return keepIt(picked)
+      })
+      .catch((cause: unknown) => {
+        setStoring(false)
+        setPhase({ at: 'pick', ...(readable ? {} : phase.at === 'pick' ? phase : {}) })
+        setProblem(
+          cause instanceof PhotoError && cause.field === 'not_an_image'
+            ? strings.photo.notAnImage
+            : format(strings.photo.failed, {
+                reason: cause instanceof Error ? cause.message : String(cause),
+              }),
+        )
+      })
+  }
+
+  /**
+   * Read, and put beside what was read (§N: "source image beside the editable
+   * result"). At reading size, not a line item's: 640px is enough to look at
+   * and too little to read small print from.
+   *
+   * False when there were no lines to be had, whatever the reason. The picture
+   * is then worth exactly what it was before anybody tried.
+   */
+  const readIt = async (picked: File): Promise<boolean> => {
+    const dataUrl = await shrinkPage(picked)
+    setPhase({ at: 'working' })
+    try {
+      const captured = await ports.text.readImage({ dataUrl })
+      const extraction = extract(captured.text, { profile, currency })
+      if (extraction.items.length === 0) return false
+      setItems([...extraction.items])
+      setCustomerName(extraction.customerName ?? '')
+      setPhase({
+        at: 'review',
+        state: reviewOf(extraction),
+        partial: captured.partial,
+        picture: dataUrl,
+        read: true,
+      })
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  const keepIt = (picked: File): Promise<void> =>
+    shrinkItemPhoto(picked)
       .then((dataUrl) => {
         /*
          * ONE EMPTY LINE, and no pretence that anything was read.
@@ -271,17 +331,6 @@ export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: Ca
           picture: dataUrl,
         })
       })
-      .catch((cause: unknown) => {
-        setStoring(false)
-        setProblem(
-          cause instanceof PhotoError && cause.field === 'not_an_image'
-            ? strings.photo.notAnImage
-            : format(strings.photo.failed, {
-                reason: cause instanceof Error ? cause.message : String(cause),
-              }),
-        )
-      })
-  }
 
   const title = kind === 'speak' ? s.speakTitle : s.scanTitle
 
@@ -366,38 +415,60 @@ export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: Ca
           remains" is the second button, unchanged from every other refusal.
         */}
         {phase.at === 'pick' && (
-          <div className="space-y-3 py-4" data-capture-pick={phase.why}>
-            <p className="text-[13.5px] leading-relaxed" role="alert">
-              {s.why[phase.why] ?? s.why['engine_failed']}
-            </p>
-            <p className="text-[12.5px] opacity-70">{s.pictureKept}</p>
+          <div className="space-y-3 py-4" data-capture-pick={phase.why ?? 'ready'}>
+            {phase.why === undefined ? (
+              <p className="text-[13.5px] leading-relaxed">{s.scanHint}</p>
+            ) : (
+              <>
+                <p className="text-[13.5px] leading-relaxed" role="alert">
+                  {s.why[phase.why] ?? s.why['engine_failed']}
+                </p>
+                <p className="text-[12.5px] opacity-70">{s.pictureKept}</p>
+              </>
+            )}
             {/*
-              A BARE FILE INPUT, with no `capture` attribute — deliberately.
+              TWO INPUTS, because one cannot ask for both.
 
               `ItemPhoto`'s two walks are the reason: `capture="environment"`
               does not offer the camera, it goes straight to it, and a person
               reaching for a picture they already have could not get to it.
-              This entry point exists for a picture that already exists, which
-              is what §N calls "a gallery/file entry point".
             */}
-            <input
-              ref={file}
-              type="file"
-              accept={ACCEPTED}
-              className="sr-only"
-              onChange={(event) => {
-                const picked = event.target.files?.[0]
-                // Cleared, so choosing the SAME file twice still fires.
-                event.target.value = ''
-                chose(picked)
-              }}
-            />
+            {([
+              [camera, 'environment'],
+              [file, undefined],
+            ] as const).map(([ref, capture]) => (
+              <input
+                key={capture ?? 'gallery'}
+                ref={ref}
+                type="file"
+                accept={ACCEPTED}
+                {...(capture === undefined ? {} : { capture })}
+                tabIndex={-1}
+                aria-hidden="true"
+                className="sr-only"
+                onChange={(event) => {
+                  const picked = event.target.files?.[0]
+                  // Cleared, so choosing the SAME file twice still fires.
+                  event.target.value = ''
+                  chose(picked)
+                }}
+              />
+            ))}
+            <button
+              type="button"
+              disabled={storing}
+              data-capture-take
+              onClick={() => camera.current?.click()}
+              className="w-full rounded-full bg-brand py-3 text-[13.5px] font-semibold text-white disabled:opacity-70"
+            >
+              {strings.photo.takeNow}
+            </button>
             <button
               type="button"
               disabled={storing}
               data-capture-choose
               onClick={() => file.current?.click()}
-              className="w-full rounded-full bg-brand py-3 text-[13.5px] font-semibold text-white disabled:opacity-70"
+              className="glass-pill min-h-tap w-full rounded-full text-[13.5px] font-semibold text-brand-ink disabled:opacity-70"
             >
               {strings.photo.chooseExisting}
             </button>
@@ -457,14 +528,7 @@ export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: Ca
               heard" box over an empty string would be a box claiming a
               reading that never happened.
             */}
-            {phase.picture === undefined ? (
-              <div className="rounded-xl bg-ink/[0.04] px-3 py-2">
-                <p className="text-[10px] font-semibold uppercase tracking-wide">{s.heard}</p>
-                <p className="mt-1 text-[12.5px] leading-relaxed" data-capture-original>
-                  {phase.state.extraction.originalText}
-                </p>
-              </div>
-            ) : (
+            {phase.picture !== undefined && (
               <img
                 src={phase.picture}
                 alt={s.pictureAlt}
@@ -472,9 +536,19 @@ export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: Ca
                 className="max-h-[38dvh] w-full rounded-xl object-contain"
               />
             )}
+            {(phase.picture === undefined || phase.read === true) && (
+              <div className="rounded-xl bg-ink/[0.04] px-3 py-2">
+                <p className="text-[10px] font-semibold uppercase tracking-wide">
+                  {phase.read === true ? s.readText : s.heard}
+                </p>
+                <p className="mt-1 max-h-40 overflow-y-auto whitespace-pre-wrap text-[12.5px] leading-relaxed" data-capture-original>
+                  {phase.state.extraction.originalText}
+                </p>
+              </div>
+            )}
 
             <p className="text-[12.5px] opacity-70">
-              {phase.picture === undefined ? s.reviewHint : s.typeFromPicture}
+              {phase.picture === undefined || phase.read === true ? s.reviewHint : s.typeFromPicture}
             </p>
 
             <label className="block">
@@ -595,7 +669,9 @@ export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: Ca
                     : { customerName: confirmed.customerName }),
                   items: confirmed.items,
                   /* The picture goes with the line it belongs to (§N, §G). */
-                  ...(phase.picture === undefined ? {} : { photoDataUrl: phase.picture }),
+                  ...(phase.picture === undefined || phase.read === true
+                    ? {}
+                    : { photoDataUrl: phase.picture }),
                 })
               }}
               className="w-full rounded-full bg-brand py-3 text-[13.5px] font-semibold text-white disabled:opacity-70"

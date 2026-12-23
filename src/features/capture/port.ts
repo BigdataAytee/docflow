@@ -116,32 +116,15 @@ export interface SpeechPort {
   stop(): Promise<void>
 }
 
-/** Photographing. */
+/** Reading a picture the app already holds. */
 export interface TextRecognitionPort {
   availability(): Promise<Availability>
   /**
-   * Reads text out of one image.
-   *
-   * `source` is asked EXPLICITLY rather than left to the platform: the
-   * per-item photo walk found that a bare file input opens the gallery on
-   * this phone and the camera on others, so a trader who had photographed
-   * the invoice that morning could not reach the shot. The same mistake is
-   * not worth making twice.
+   * Choosing the picture is the screen's job, not this port's: a browser only
+   * opens a camera from somebody's own tap, and both callers keep the picture
+   * anyway, to be checked against what was read.
    */
-  read(options: { readonly source: 'camera' | 'gallery' }): Promise<Captured>
-  /**
-   * Reads text out of an image the APP already holds.
-   *
-   * `read` above picks the picture itself and hands back words alone, which
-   * is right for a line item: the photograph was only ever a way of typing.
-   * The enquiry inbox KEEPS the picture — it is a page of the record, and
-   * the thing a person will zoom into when the reader got a digit wrong — so
-   * it picks the image, stores it, and asks for the words separately.
-   *
-   * Optional, because a browser has no engine at all and saying so is the
-   * port's job rather than a stub's.
-   */
-  readImage?(options: { readonly dataUrl: string }): Promise<Captured>
+  readImage(options: { readonly dataUrl: string }): Promise<Captured>
 }
 
 export interface CapturePorts {
@@ -149,15 +132,8 @@ export interface CapturePorts {
   readonly text: TextRecognitionPort
 }
 
-/**
- * The ports a browser gets.
- *
- * Not an error and not a stub that pretends: a browser genuinely has no
- * on-device engine this app is willing to use, so it says so and the buttons
- * explain themselves. `npm run dev` stays usable and nothing silently
- * reaches for the network to make a demo look better.
- */
-export const unavailablePorts = (why: CaptureRefusal = 'not_native'): CapturePorts => ({
+/** Ports that say no, for a device with nothing to run. */
+export const unavailablePorts = (why: CaptureRefusal = 'no_engine'): CapturePorts => ({
   speech: {
     availability: () => Promise.resolve(unavailable(why)),
     listen: () => Promise.reject(new CaptureError(why)),
@@ -165,6 +141,6 @@ export const unavailablePorts = (why: CaptureRefusal = 'not_native'): CapturePor
   },
   text: {
     availability: () => Promise.resolve(unavailable(why)),
-    read: () => Promise.reject(new CaptureError(why)),
+    readImage: () => Promise.reject(new CaptureError(why)),
   },
 })

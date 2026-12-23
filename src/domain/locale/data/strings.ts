@@ -896,6 +896,8 @@ export interface UiStrings {
     readonly speakHint: string
     readonly listening: string
     readonly stop: string
+    readonly readText: string
+    readonly scanHint: string
     readonly scanTitle: string
     readonly reading: string
     /** What came back, shown verbatim — §N: "the original text is preserved". */
@@ -2188,6 +2190,8 @@ const EN: UiStrings = {
     scanTitle: 'Photograph it',
     reading: 'Reading the picture…',
     heard: 'What the phone heard',
+    readText: 'What the picture says',
+    scanHint: 'Take a picture of an order, a list or an old document. It is read here and never leaves this device.',
     reviewTitle: 'Check this before it is saved',
     reviewHint: 'Nothing is saved until you tap the button below. Change anything that is wrong.',
     partial: 'Only part of this came through. What was caught is below.',
@@ -2200,14 +2204,14 @@ const EN: UiStrings = {
     tryAgain: 'Try again',
     pictureKept:
       'The picture can still come with you — choose it and it lands on the draft, where you type what it says beside it.',
-    typeFromPicture: 'Nothing here can read a picture, so type what it says. It stays on the line.',
+    typeFromPicture: 'No lines could be read from it, so type what it says. The picture stays on the line.',
     pictureAlt: 'The picture you chose',
     why: {
-      not_native: 'This works on the phone app, not in a browser.',
+      not_native: 'This browser cannot do this. Type it instead.',
       no_permission: 'Permission was declined. You can turn it on in your phone settings, or type it instead.',
       not_on_device:
         'This phone can only do this by sending the recording away, so DocFlow will not use it. Type it instead.',
-      no_engine: 'This phone has nothing installed that can do this. Type it instead.',
+      no_engine: 'This browser cannot do this. Type it instead.',
       cancelled: '',
       nothing_captured: 'Nothing could be read from that. You can still type it.',
       engine_failed: 'That did not work. You can still type it.',
