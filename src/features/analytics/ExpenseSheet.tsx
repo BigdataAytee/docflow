@@ -14,20 +14,26 @@ import { useId, useState } from 'react'
 import { useCompany } from '../../app/context'
 import { PhotoButton } from '../photos/PhotoButton'
 import { money, type Money } from '../../domain/money/money'
-import { minorUnitsFor } from '../../domain/locale/bank-fields'
+import { minorAsTyped, typedMinor } from '../../domain/money/typed'
 import { useFocusOnOpen } from '../../ui'
 
+export interface ExpenseInput {
+  amount: Money
+  spentOn: string
+  description: string
+  category?: string
+  photoAssetId?: string
+}
+
 export interface ExpenseSheetProps {
+  /** The expense being changed. Absent while adding one. */
+  readonly current?: ExpenseInput
+  readonly currentPhotoUrl?: string
+  readonly onRemove?: () => void
   readonly currency: string
   readonly today: string
   readonly knownCategories: readonly string[]
-  readonly onSave: (input: {
-    amount: Money
-    spentOn: string
-    description: string
-    category?: string
-    photoAssetId?: string
-  }) => void
+  readonly onSave: (input: ExpenseInput) => void
   readonly onCancel: () => void
   /**
    * Stores the photo and returns its asset id.
@@ -41,6 +47,9 @@ export interface ExpenseSheetProps {
 }
 
 export function ExpenseSheet({
+  current,
+  currentPhotoUrl,
+  onRemove,
   currency,
   today,
   knownCategories,
@@ -53,16 +62,16 @@ export function ExpenseSheet({
   const { strings } = useCompany()
   const ids = useId()
 
-  const [major, setMajor] = useState('')
-  const [spentOn, setSpentOn] = useState(today)
-  const [description, setDescription] = useState('')
-  const [category, setCategory] = useState('')
-  const [photoAssetId, setPhotoAssetId] = useState<string | null>(null)
-  const [photoUrl, setPhotoUrl] = useState<string | null>(null)
+  const [major, setMajor] = useState(
+    current === undefined ? '' : minorAsTyped(current.amount.minor, currency),
+  )
+  const [spentOn, setSpentOn] = useState(current?.spentOn ?? today)
+  const [description, setDescription] = useState(current?.description ?? '')
+  const [category, setCategory] = useState(current?.category ?? '')
+  const [photoAssetId, setPhotoAssetId] = useState<string | null>(current?.photoAssetId ?? null)
+  const [photoUrl, setPhotoUrl] = useState<string | null>(currentPhotoUrl ?? null)
 
-  const scale = minorUnitsFor(currency)
-  const parsed = Number.parseFloat(major.replace(/,/g, ''))
-  const minor = Number.isFinite(parsed) ? Math.round(parsed * scale) : 0
+  const minor = typedMinor(major, currency) ?? 0
   const hasEvidence = description.trim() !== '' || photoAssetId !== null
   const canSave = minor > 0 && hasEvidence
 
@@ -83,7 +92,7 @@ export function ExpenseSheet({
       ref={panel}
       tabIndex={-1}
       className="glass rounded-2xl p-4 outline-none"
-      aria-label={strings.expenses.add}
+      aria-label={current === undefined ? strings.expenses.add : strings.expenses.edit}
     >
       <label className="block text-xs font-medium opacity-70" htmlFor={`${ids}-amount`}>
         {strings.expenses.amount}
@@ -167,9 +176,18 @@ export function ExpenseSheet({
           disabled={!canSave}
           onClick={save}
         >
-          {strings.expenses.save}
+          {current === undefined ? strings.expenses.save : strings.expenses.saveChange}
         </button>
       </div>
+      {onRemove !== undefined && (
+        <button
+          type="button"
+          className="mt-2 min-h-tap w-full rounded-xl text-sm font-semibold text-status-bad"
+          onClick={onRemove}
+        >
+          {strings.expenses.remove}
+        </button>
+      )}
     </section>
   )
 }

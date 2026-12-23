@@ -31,6 +31,7 @@ import { useCompany } from './context'
 import type {
   Company,
   Customer,
+  CustomerPatch,
   DocumentRecord,
   Expense,
   MutationContext,
@@ -105,7 +106,12 @@ export interface AppActions {
    */
   updateCompany(patch: Partial<Company> | ((stored: Company) => Partial<Company>)): Promise<void>
   addCustomer(customer: Omit<Customer, 'id' | 'companyId'>): Promise<Customer>
-  updateCustomer(id: string, patch: Partial<Customer>): Promise<void>
+  updateCustomer(id: string, patch: CustomerPatch): Promise<void>
+  removeCustomer(id: string): Promise<void>
+  discardDraft(id: string): Promise<void>
+  removeItem(id: string): Promise<void>
+  replaceExpense(expense: Expense): Promise<void>
+  removeExpense(id: string): Promise<void>
   /**
    * `signatureAssetId` is §G's default signature: it "signs new documents
    * unless you draw a different one", so it is applied once at creation
@@ -413,6 +419,26 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       },
       async updateCustomer(id, patch) {
         await repositories.customers.update(id, patch, key('customer.update'))
+        await load()
+      },
+      async removeCustomer(id) {
+        await repositories.customers.remove(companyId, id, key('customer.remove'))
+        await load()
+      },
+      async discardDraft(id) {
+        await repositories.documents.discardDraft(id, key('document.discard'))
+        await load()
+      },
+      async removeItem(id) {
+        await repositories.items.remove(id, key('item.remove'))
+        await load()
+      },
+      async replaceExpense(expense) {
+        await repositories.expenses.replace(expense, key('expense.replace'))
+        await load()
+      },
+      async removeExpense(id) {
+        await repositories.expenses.remove(id, key('expense.remove'))
         await load()
       },
       async createDraft(type, currency, signatureAssetId) {

@@ -369,7 +369,7 @@ function SettingsPanelBody() {
       )
 
     case 'items':
-      return <SavedItems />
+      return <SavedItems onRemove={(id) => actions.removeItem(id)} />
 
     case 'signature':
       return <DefaultSignature />

@@ -1,5 +1,5 @@
 /**
- * THE INBOX'S ONE SHEET — the picker, the two questions and the actions.
+ * THE ONE SHEET, for every short question that rises from the foot of the screen.
  *
  * Each of them had been drawn its own way, and two were drawn where nobody
  * was looking: "Who is this from?" and the `···` actions were panels at the
@@ -16,7 +16,7 @@
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
-import { useFocusOnOpen } from '../../ui'
+import { useFocusOnOpen } from './focus'
 
 export interface SheetProps {
   readonly label: string

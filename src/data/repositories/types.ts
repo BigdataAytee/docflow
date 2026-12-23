@@ -440,12 +440,22 @@ export interface RecurrenceRepository {
   ): Promise<RecurrenceRecord>
 }
 
+/** A key present and undefined CLEARS the field; an absent key leaves it. */
+export type CustomerPatch = {
+  readonly [Key in keyof Omit<Customer, 'id' | 'companyId'>]?: Customer[Key] | undefined
+}
+
 export interface CustomerRepository {
   list(companyId: string): Promise<Customer[]>
   get(companyId: string, id: string): Promise<Customer | null>
   search(companyId: string, query: string): Promise<Customer[]>
   create(customer: Omit<Customer, 'id'>, ctx: MutationContext): Promise<Customer>
-  update(id: string, patch: Partial<Customer>, ctx: MutationContext): Promise<Customer>
+  update(id: string, patch: CustomerPatch, ctx: MutationContext): Promise<Customer>
+  /**
+   * Only somebody nothing was ever made for. A document names its customer,
+   * so one with documents or payments is refused rather than left nameless.
+   */
+  remove(companyId: string, id: string, ctx: MutationContext): Promise<void>
 }
 
 export interface DocumentRepository {
@@ -459,6 +469,12 @@ export interface DocumentRepository {
   ): Promise<DocumentRecord>
   /** Drafts only. An issued document is immutable (Rule #5). */
   updateDraft(id: string, patch: Partial<DocumentRecord>, ctx: MutationContext): Promise<DocumentRecord>
+  /**
+   * Throws a draft away. An issued document is refused (Rule #5): it is
+   * cancelled, and stays. An enquiry the draft was answering is unanswered
+   * again.
+   */
+  discardDraft(id: string, ctx: MutationContext): Promise<void>
   /** Freezes reference and labels together, once (§M). */
   issue(
     id: string,
@@ -527,6 +543,8 @@ export interface ItemRepository {
   suggest(companyId: string, prefix: string): Promise<SavedItem[]>
   /** The catalogue builds itself from what gets typed (§L2). */
   remember(item: Omit<SavedItem, 'id' | 'timesUsed'>, ctx: MutationContext): Promise<SavedItem>
+  /** Off the list. Documents keep their own copy of the line (Rule #5). */
+  remove(id: string, ctx: MutationContext): Promise<void>
 }
 
 /**
@@ -638,6 +656,9 @@ export interface LinkTokenRepository {
 export interface ExpenseRepository {
   list(companyId: string): Promise<Expense[]>
   create(expense: Omit<Expense, 'id'>, ctx: MutationContext): Promise<Expense>
+  /** The whole expense as it should now stand, so a cleared field clears. */
+  replace(expense: Expense, ctx: MutationContext): Promise<Expense>
+  remove(id: string, ctx: MutationContext): Promise<void>
 }
 
 /**

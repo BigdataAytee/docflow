@@ -25,6 +25,7 @@
 import { useState } from 'react'
 
 import { useCompany } from '../../app/context'
+import { internationalDigits } from '../../domain/locale/data/dial-codes'
 import { format } from '../../domain/locale/data/strings'
 import type { Customer } from '../../data/repositories'
 import { EmptyState, PageHeader, StatusBadge } from '../../ui'
@@ -52,6 +53,8 @@ export interface HistoryRow {
 }
 
 export interface ContactPageProps {
+  /** The business's country: how a local number becomes one WhatsApp takes. */
+  readonly region: string
   readonly customer: Customer
   readonly invoices: readonly BilledInvoice[]
   readonly payments: readonly Payment[]
@@ -62,10 +65,12 @@ export interface ContactPageProps {
   readonly onNote: (note: string) => void
   readonly onOpenDocument: (id: string) => void
   readonly onStatement: () => void
+  readonly onEdit: () => void
   readonly onBack: () => void
 }
 
 export function ContactPage({
+  region,
   customer,
   invoices,
   payments,
@@ -75,6 +80,7 @@ export function ContactPage({
   onNote,
   onOpenDocument,
   onStatement,
+  onEdit,
   onBack,
 }: ContactPageProps) {
   const { strings } = useCompany()
@@ -85,7 +91,7 @@ export function ContactPage({
   const balances = customerBalances(customer.id, invoices, payments, creditNotes)
   const behaviour = paymentBehaviour(customer.id, invoices, payments)
 
-  const digits = customer.phone?.replace(/\D/g, '') ?? ''
+  const digits = internationalDigits(customer.phone, region)
   const canReach = digits !== ''
 
   /*
@@ -110,6 +116,15 @@ export function ContactPage({
             className="min-h-tap min-w-tap text-xl leading-none"
           >
             ‹
+          </button>
+        }
+        trailing={
+          <button
+            type="button"
+            onClick={onEdit}
+            className="min-h-tap min-w-tap rounded-full px-3 text-sm font-semibold text-brand-ink"
+          >
+            {strings.contact.edit}
           </button>
         }
       />
@@ -162,7 +177,8 @@ export function ContactPage({
             />
             <button
               type="submit"
-              className="raised tap-scale min-h-tap rounded-xl bg-gradient-to-b from-brand-light to-brand px-4 text-sm font-semibold text-white"
+              disabled={newLabel.trim() === ''}
+              className="raised tap-scale min-h-tap rounded-xl bg-gradient-to-b from-brand-light to-brand px-4 text-sm font-semibold text-white disabled:opacity-70"
             >
               {strings.contact.saveLabel}
             </button>

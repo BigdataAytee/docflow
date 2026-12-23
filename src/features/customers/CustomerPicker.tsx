@@ -23,6 +23,7 @@
 import { useMemo, useState } from 'react'
 
 import { useCompany } from '../../app/context'
+import { internationalDigits } from '../../domain/locale/data/dial-codes'
 import { format } from '../../domain/locale/data/strings'
 import type { Customer } from '../../data/repositories'
 import type { Payment } from '../../domain/payments/ledger'
@@ -56,6 +57,8 @@ export interface CustomerPickerProps {
   readonly suggestedName?: string
   /** Delivery documents carry no money, so no balance chip appears (§G, §I). */
   readonly showBalance?: boolean
+  /** The business's country, for the WhatsApp number. */
+  readonly region?: string
 }
 
 export function CustomerPicker({
@@ -67,6 +70,7 @@ export function CustomerPicker({
   onAdd,
   suggestedName,
   showBalance = true,
+  region = '',
 }: CustomerPickerProps) {
   const { strings } = useCompany()
 
@@ -155,7 +159,7 @@ export function CustomerPicker({
       </div>
 
       {selected !== undefined && (
-        <Chips customer={selected} invoices={invoices} payments={payments} showBalance={showBalance} />
+        <Chips customer={selected} invoices={invoices} payments={payments} showBalance={showBalance} region={region} />
       )}
 
       {open && (
@@ -216,15 +220,17 @@ function Chips({
   invoices,
   payments,
   showBalance,
+  region,
 }: {
   customer: Customer
   invoices: readonly BilledInvoice[]
   payments: readonly Payment[]
   showBalance: boolean
+  region: string
 }) {
   const { strings } = useCompany()
 
-  const digits = customer.phone?.replace(/\D/g, '') ?? ''
+  const digits = internationalDigits(customer.phone, region)
   const balances = customerBalances(customer.id, invoices, payments)
   const owing = hasOutstanding(balances)
 

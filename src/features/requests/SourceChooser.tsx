@@ -30,7 +30,7 @@ import { useCompany } from '../../app/context'
 import { Icon, type IconName } from '../../ui'
 import { ACCEPTED, PhotoError, shrinkPage } from '../photos/resize'
 import { format } from '../../domain/locale/data/strings'
-import { Sheet } from './Sheet'
+import { Sheet } from '../../ui/Sheet'
 
 export interface SourceChooserProps {
   /** The picture, already shrunk. The caller does everything else. */

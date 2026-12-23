@@ -32,6 +32,7 @@ import type {
   Company,
   CreditNoteRecord,
   Customer,
+  CustomerPatch,
   DocumentRecord,
   Expense,
   LinkTokenRecord,
@@ -221,6 +222,16 @@ export function fromCustomer(patch: Partial<Customer>): Row {
     labels: patch.labels,
     private_note: patch.privateNote,
   })
+}
+
+/** An edit: a field present without a value is cleared, not skipped. */
+export function fromCustomerPatch(patch: CustomerPatch): Row {
+  const row = fromCustomer(patch as Partial<Customer>)
+  const columns = { phone: 'phone', email: 'email', address: 'address', privateNote: 'private_note' } as const
+  for (const [field, column] of Object.entries(columns)) {
+    if (field in patch && patch[field as keyof typeof columns] === undefined) row[column] = null
+  }
+  return row
 }
 
 // ---------------------------------------------------------------- documents

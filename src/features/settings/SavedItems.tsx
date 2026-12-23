@@ -18,7 +18,7 @@ import { format } from '../../domain/locale/data/strings'
 import type { SavedItem } from '../../data/repositories'
 import { formatMoney } from '../customers/formatMoney'
 
-export function SavedItems({ onRemove }: { onRemove?: (id: string) => void }) {
+export function SavedItems({ onRemove }: { onRemove?: (id: string) => Promise<void> }) {
   const { companyId, repositories, strings } = useCompany()
   const [items, setItems] = useState<SavedItem[] | null>(null)
 
@@ -85,7 +85,11 @@ export function SavedItems({ onRemove }: { onRemove?: (id: string) => void }) {
               {onRemove !== undefined && (
                 <button
                   type="button"
-                  onClick={() => onRemove(item.id)}
+                  onClick={() =>
+                    void onRemove(item.id).then(() =>
+                      setItems((rows) => rows?.filter((row) => row.id !== item.id) ?? null),
+                    )
+                  }
                   aria-label={`${strings.common.remove} ${item.name}`}
                   className="min-h-tap min-w-tap shrink-0 rounded-full text-ink/50"
                 >

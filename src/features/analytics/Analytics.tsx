@@ -26,7 +26,7 @@ import { type ExpenseEntry, inOutKept, monthlyBars, shiftMonths, tallestBar } fr
 import { type SoldDocument, topItems } from './topItems'
 import { type AskFacts } from './ask'
 import { AskBox } from './AskBox'
-import { ExpenseSheet } from './ExpenseSheet'
+import { ExpenseSheet, type ExpenseInput } from './ExpenseSheet'
 
 export interface AnalyticsRecord extends AgeingDocument, SoldDocument {}
 
@@ -34,7 +34,9 @@ export interface AnalyticsProps {
   readonly documents: readonly AnalyticsRecord[]
   readonly payments: readonly Payment[]
   readonly expenses: readonly ExpenseEntry[]
-  readonly expenseLines: readonly { id: string; description: string; category?: string; amount: Money; spentOn: string }[]
+  readonly expenseLines: readonly (ExpenseInput & { readonly id: string; readonly photoUrl?: string })[]
+  readonly onChangeExpense: (id: string, input: ExpenseInput) => void
+  readonly onRemoveExpense: (id: string) => void
   readonly creditNotes?: readonly CreditNote[]
   readonly customerNames: ReadonlyMap<string, string>
   readonly customerOf: ReadonlyMap<string, string>
@@ -55,6 +57,7 @@ export interface AnalyticsProps {
 export function Analytics(props: AnalyticsProps) {
   const { strings } = useCompany()
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [changing, setChanging] = useState<string | null>(null)
 
   const month = useMemo(
     () => ({ from: shiftMonths(props.today, 0), to: shiftMonths(props.today, 1) }),
@@ -207,7 +210,31 @@ export function Analytics(props: AnalyticsProps) {
               ) : (
                 <ul className="mt-3 space-y-2">
                   {props.expenseLines.map((line) => (
-                    <li key={line.id} className="flex items-baseline justify-between gap-3 text-sm">
+                    <li key={line.id}>
+                      {changing === line.id ? (
+                        <ExpenseSheet
+                          current={line}
+                          {...(line.photoUrl === undefined ? {} : { currentPhotoUrl: line.photoUrl })}
+                          currency={line.amount.currency}
+                          today={props.today}
+                          knownCategories={props.knownCategories}
+                          {...(props.onStorePhoto === undefined ? {} : { onStorePhoto: props.onStorePhoto })}
+                          onCancel={() => setChanging(null)}
+                          onSave={(input) => {
+                            props.onChangeExpense(line.id, input)
+                            setChanging(null)
+                          }}
+                          onRemove={() => {
+                            props.onRemoveExpense(line.id)
+                            setChanging(null)
+                          }}
+                        />
+                      ) : (
+                      <button
+                        type="button"
+                        onClick={() => setChanging(line.id)}
+                        className="flex min-h-tap w-full items-center justify-between gap-3 text-start text-sm"
+                      >
                       <span className="min-w-0 break-words">
                         {line.description === '' ? strings.expenses.fromPhoto : line.description}
                         {line.category !== undefined && (
@@ -215,6 +242,8 @@ export function Analytics(props: AnalyticsProps) {
                         )}
                       </span>
                       <span className="shrink-0 tabular-nums font-medium">{formatMoney(line.amount)}</span>
+                      </button>
+                      )}
                     </li>
                   ))}
                 </ul>

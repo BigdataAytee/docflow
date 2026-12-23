@@ -19,10 +19,11 @@ import {
   periodFor,
 } from '../../features/statements/PeriodPicker'
 import { composeStatement, statementCurrencies } from '../../features/statements/compose'
+import { format } from '../../domain/locale/data/strings'
 import { PageHeader, SkeletonList } from '../../ui'
 import { shownReference } from '../../features/documents/draftReference'
 import { deviceId } from '../device'
-import { billedInvoices, displayStatus, statementDocuments, totalOf } from '../derive'
+import { billedInvoices, displayStatus, shownTotalOf, statementDocuments } from '../derive'
 import { todayIso } from '../../domain/dates/calendar'
 import { localDay } from '../../domain/dates/calendar'
 
@@ -68,6 +69,7 @@ export function ContactScreen({ today = todayIso() }: { today?: string }) {
   const navigate = useNavigate()
 
   const customer = customers.find((row) => row.id === customerId)
+  const [editing, setEditing] = useState(false)
 
   const invoices = useMemo(() => billedInvoices(documents), [documents])
 
@@ -98,7 +100,10 @@ export function ContactScreen({ today = todayIso() }: { today?: string }) {
           statusLabel: strings.statuses[status] ?? status,
           ...(document.issueDate === undefined ? {} : { date: document.issueDate }),
           // A delivery document shows no amount anywhere (§G, §I, §V).
-          ...(document.type === 'waybill' ? {} : { amount: totalOf(document) }),
+          ...(() => {
+            const amount = shownTotalOf(document)
+            return amount === null ? {} : { amount }
+          })(),
         }
       })
   }, [customerId, documents, payments, today, company, profile, strings, creditNotes])
@@ -106,8 +111,38 @@ export function ContactScreen({ today = todayIso() }: { today?: string }) {
   if (loading) return <SkeletonList rows={4} label={strings.common.loading} />
   if (customer === undefined) return <Navigate to={CUSTOMERS} replace />
 
+  if (editing) {
+    const named =
+      documents.some((row) => row.customerId === customer.id) ||
+      payments.some((row) => row.customerId === customer.id)
+    return (
+      <div className="px-4 py-4">
+        <CustomerSheet
+          current={customer}
+          onCancel={() => setEditing(false)}
+          onSave={(next) =>
+            void actions
+              .updateCustomer(customer.id, {
+                kind: next.kind,
+                name: next.name,
+                phone: next.phone,
+                email: next.email,
+                address: next.address,
+              })
+              .then(() => setEditing(false))
+          }
+          {...(named
+            ? { whyNotRemove: format(strings.customers.inUse, { name: customer.name }) }
+            : { onRemove: () => void actions.removeCustomer(customer.id) })}
+        />
+      </div>
+    )
+  }
+
   return (
     <ContactPage
+      onEdit={() => setEditing(true)}
+      region={company?.localeRegion ?? ''}
       customer={customer}
       invoices={invoices}
       payments={payments}
@@ -116,8 +151,8 @@ export function ContactScreen({ today = todayIso() }: { today?: string }) {
       onLabels={(labels) => void actions.updateCustomer(customer.id, { labels })}
       onNote={(note) =>
         void actions.updateCustomer(customer.id, {
-          // An emptied note is absent, not an empty string on the record.
-          ...(note.trim() === '' ? {} : { privateNote: note }),
+          // Present and undefined clears it: leaving the key out kept the old note.
+          privateNote: note.trim() === '' ? undefined : note,
         })
       }
       onOpenDocument={(id) => navigate(documentPath(id))}

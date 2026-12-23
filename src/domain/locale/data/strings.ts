@@ -263,6 +263,11 @@ export interface UiStrings {
     readonly isCompany: string
     readonly isPerson: string
     readonly save: string
+    readonly edit: string
+    readonly remove: string
+    readonly removeAsk: string
+    readonly removeWhy: string
+    readonly inUse: string
   }
   readonly contact: {
     readonly chat: string
@@ -280,6 +285,7 @@ export interface UiStrings {
     readonly saveLabel: string
     readonly removeLabel: string
     readonly back: string
+    readonly edit: string
   }
   readonly builder: {
     readonly stepOf: string
@@ -356,6 +362,9 @@ export interface UiStrings {
     readonly none: string
     readonly noneBody: string
     readonly savedToCatalogue: string
+    readonly change: string
+    readonly changing: string
+    readonly saveChange: string
   }
   readonly settings: {
     readonly regionAndLanguage: string
@@ -723,6 +732,13 @@ export interface UiStrings {
     readonly settledMade: string
     readonly settledReceipt: string
     readonly settledBalance: string
+    readonly undo: string
+    readonly undoAsk: string
+    readonly undoWhy: string
+    readonly undoDo: string
+    readonly undoLater: string
+    readonly undoFailed: string
+    readonly undoInstead: string
     readonly billBalanceWhy: Readonly<Record<string, string>>
     readonly billsBalanceOf: string
     readonly splitReceived: string
@@ -1038,6 +1054,9 @@ export interface UiStrings {
     readonly openStatement: string
     readonly notIssuedYet: string
     readonly continueEditing: string
+    readonly deleteDraft: string
+    readonly deleteDraftAsk: string
+    readonly deleteDraftWhy: string
     readonly needsDevice: string
     /**
      * §G's four actions per type, as pill labels.
@@ -1206,6 +1225,9 @@ export interface UiStrings {
     readonly photoAttached: string
     readonly fromPhoto: string
     readonly save: string
+    readonly edit: string
+    readonly saveChange: string
+    readonly remove: string
     readonly none: string
     readonly noneBody: string
     readonly photoNeverSetsAmount: string
@@ -1502,6 +1524,11 @@ const EN: UiStrings = {
     isCompany: 'A business',
     isPerson: 'A person',
     save: 'Save',
+    edit: 'Edit customer',
+    remove: 'Delete this customer',
+    removeAsk: 'Delete {name}?',
+    removeWhy: 'This cannot be undone.',
+    inUse: '{name} is named on documents or payments, so they stay. You can still change their details.',
   },
   contact: {
     chat: 'Chat',
@@ -1519,6 +1546,7 @@ const EN: UiStrings = {
     saveLabel: 'Add',
     removeLabel: 'Remove {label}',
     back: 'All customers',
+    edit: 'Edit',
   },
   builder: {
     stepOf: 'Step {current} of {total}',
@@ -1585,6 +1613,9 @@ const EN: UiStrings = {
     none: 'Nothing added yet',
     noneBody: 'Type what you are selling and it is saved for next time.',
     savedToCatalogue: 'Saved to your items',
+    change: 'Change {name}',
+    changing: 'Change this item',
+    saveChange: 'Save the change',
   },
   settings: {
     regionAndLanguage: 'Region & language',
@@ -1929,6 +1960,13 @@ const EN: UiStrings = {
     settledMade: 'Payment saved. Two documents were made:',
     settledReceipt: 'Receipt {reference}',
     settledBalance: 'For the balance: {reference}',
+    undo: 'Undo',
+    undoAsk: 'Undo this payment of {amount}?',
+    undoWhy: 'For a payment recorded by mistake. The amount is owed again, and the papers made for it are cancelled.',
+    undoDo: 'Undo the payment',
+    undoLater: 'A later payment was taken on {reference}. Undo that one first.',
+    undoFailed: 'That could not be undone: {reason}',
+    undoInstead: 'This bills what was left after a payment. Undo that payment instead, and this is cancelled with it.',
     /*
      * The reasons, in words, keyed by the code the domain throws.
      *
@@ -2368,6 +2406,9 @@ const EN: UiStrings = {
       nothingOwed: '0',
     },
     continueEditing: 'Carry on editing',
+    deleteDraft: 'Delete this draft',
+    deleteDraftAsk: 'Delete this draft?',
+    deleteDraftWhy: 'It was never sent, so nothing else changes. This cannot be undone.',
     needsDevice: 'Needs the installed app — coming with the phone build.',
   },
   design: {
@@ -2449,6 +2490,9 @@ const EN: UiStrings = {
     photoAttached: 'Receipt attached',
     fromPhoto: 'From the receipt photo',
     save: 'Add it',
+    edit: 'Change this expense',
+    saveChange: 'Save',
+    remove: 'Delete this expense',
     none: 'No expenses yet',
     noneBody: 'Add what you spend and "Kept" starts telling you the truth.',
     photoNeverSetsAmount: 'Type the amount yourself — a photo is kept as proof, never read for figures.',

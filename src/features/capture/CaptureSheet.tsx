@@ -33,6 +33,7 @@
  * shows that half rather than an error over an empty screen.
  */
 
+import { minorAsTyped, typedMinor } from '../../domain/money/typed'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -229,15 +230,19 @@ export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: Ca
    * different act from setting it to zero, and a zero on a document claims
    * the goods were free.
    */
-  const setPrice = (index: number, typed: string) =>
+  const [typing, setTyping] = useState<{ readonly index: number; readonly text: string } | null>(null)
+  const setPrice = (index: number, typed: string) => {
+    // What is in the box is what was typed: "12." is on its way to "12.50".
+    setTyping({ index, text: typed })
     setItems((current) =>
       current.map((item, at) => {
         if (at !== index) return item
         const { unitPriceMinor: _cleared, ...rest } = item
-        if (typed.trim() === '') return rest
-        return { ...rest, unitPriceMinor: Math.round(Number(typed) * 100) }
+        const minor = typedMinor(typed, currency)
+        return minor === null ? rest : { ...rest, unitPriceMinor: minor }
       }),
     )
+  }
 
   /**
    * A chosen picture, on its way to the draft (§N).
@@ -620,7 +625,11 @@ export function CaptureSheet({ kind, ports, currency, onClose, onConfirmed }: Ca
                       <input
                         inputMode="decimal"
                         value={
-                          item.unitPriceMinor === undefined ? '' : String(item.unitPriceMinor / 100)
+                          typing?.index === index
+                            ? typing.text
+                            : item.unitPriceMinor === undefined
+                              ? ''
+                              : minorAsTyped(item.unitPriceMinor, currency)
                         }
                         onChange={(event) => setPrice(index, event.target.value)}
                         placeholder={s.noPrice}

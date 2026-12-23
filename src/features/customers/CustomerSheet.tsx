@@ -15,27 +15,41 @@ import { useId, useState } from 'react'
 
 import { useCompany } from '../../app/context'
 import type { Customer } from '../../data/repositories'
-import { useFocusOnOpen } from '../../ui'
+import { format } from '../../domain/locale/data/strings'
+import { ConfirmSheet, useFocusOnOpen } from '../../ui'
 
 export type NewCustomer = Omit<Customer, 'id' | 'companyId'>
 
 export interface CustomerSheetProps {
   readonly initialName?: string
+  /** The customer being changed. Absent while adding one. */
+  readonly current?: Customer
+  /** Absent when they cannot be deleted; `whyNotRemove` then says why. */
+  readonly onRemove?: () => void
+  readonly whyNotRemove?: string
   readonly onSave: (customer: NewCustomer) => void
   readonly onCancel: () => void
 }
 
-export function CustomerSheet({ initialName = '', onSave, onCancel }: CustomerSheetProps) {
+export function CustomerSheet({
+  initialName = '',
+  current,
+  onSave,
+  onCancel,
+  onRemove,
+  whyNotRemove,
+}: CustomerSheetProps) {
   // Opening this panel moves focus into it, and its name is announced.
   const panel = useFocusOnOpen<HTMLFormElement>()
   const { strings } = useCompany()
   const ids = useId()
 
-  const [name, setName] = useState(initialName)
-  const [kind, setKind] = useState<Customer['kind']>('company')
-  const [phone, setPhone] = useState('')
-  const [email, setEmail] = useState('')
-  const [address, setAddress] = useState('')
+  const [name, setName] = useState(current?.name ?? initialName)
+  const [kind, setKind] = useState<Customer['kind']>(current?.kind ?? 'company')
+  const [phone, setPhone] = useState(current?.phone ?? '')
+  const [email, setEmail] = useState(current?.email ?? '')
+  const [address, setAddress] = useState(current?.address ?? '')
+  const [asking, setAsking] = useState(false)
 
   const trimmed = name.trim()
 
@@ -46,14 +60,14 @@ export function CustomerSheet({ initialName = '', onSave, onCancel }: CustomerSh
       ref={panel}
       tabIndex={-1}
       className="glass rounded-2xl p-4 outline-none"
-      aria-label={strings.customers.newCustomer}
+      aria-label={current === undefined ? strings.customers.newCustomer : strings.customers.edit}
       onSubmit={(event) => {
         event.preventDefault()
         if (trimmed === '') return
         onSave({
           kind,
           name: trimmed,
-          labels: [],
+          labels: current?.labels ?? [],
           // Absent, not empty: an empty string on the record would print as a
           // blank line on a document (§I).
           ...(phone.trim() === '' ? {} : { phone: phone.trim() }),
@@ -113,6 +127,26 @@ export function CustomerSheet({ initialName = '', onSave, onCancel }: CustomerSh
           {strings.customers.save}
         </button>
       </div>
+
+      {whyNotRemove !== undefined && <p className="mt-3 text-xs opacity-70">{whyNotRemove}</p>}
+      {onRemove !== undefined && (
+        <button
+          type="button"
+          className="mt-2 min-h-tap w-full rounded-xl text-sm font-semibold text-status-bad"
+          onClick={() => setAsking(true)}
+        >
+          {strings.customers.remove}
+        </button>
+      )}
+      {asking && onRemove !== undefined && (
+        <ConfirmSheet
+          title={format(strings.customers.removeAsk, { name: current?.name ?? '' })}
+          why={strings.customers.removeWhy}
+          action={strings.customers.remove}
+          onConfirm={onRemove}
+          onCancel={() => setAsking(false)}
+        />
+      )}
     </form>
   )
 }

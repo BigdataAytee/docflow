@@ -42,6 +42,7 @@ export interface DetailsStepProps {
    */
   readonly heardCustomerName?: string
   readonly invoices: readonly BilledInvoice[]
+  readonly region?: string
   readonly payments: readonly Payment[]
   readonly onChange: (patch: Partial<DocumentDraft>) => void
   readonly onAddCustomer: (customer: NewCustomer) => void
@@ -172,6 +173,7 @@ export function DetailsStep({
   customers,
   heardCustomerName,
   invoices,
+  region = '',
   payments,
   onChange,
   onAddCustomer,
@@ -392,6 +394,7 @@ export function DetailsStep({
           onSelect={(id) => onChange({ customerId: id })}
           onAdd={onAddCustomer}
           showBalance={showsMoney}
+          region={region}
         />
         {draft.type === 'waybill' && (
           <label className="block">

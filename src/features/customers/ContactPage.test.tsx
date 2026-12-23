@@ -64,6 +64,8 @@ function renderPage(over: Partial<React.ComponentProps<typeof ContactPage>> = {}
     onNote: vi.fn(),
     onOpenDocument: vi.fn(),
     onStatement: vi.fn(),
+    onEdit: vi.fn(),
+    region: 'NG',
     onBack: vi.fn(),
     ...over,
   }

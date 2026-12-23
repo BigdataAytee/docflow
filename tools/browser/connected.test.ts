@@ -114,6 +114,91 @@ describe.skipIf(!ENABLED)('records and everywhere they show', () => {
     await agree()
   }, 60_000)
 
+  /** Undone, the debt is back and the papers it made are cancelled. */
+  it('takes a mistaken payment back everywhere', async () => {
+    await page.goto(`${origin}/list/invoice`)
+    await page.getByText('Part paid').waitFor()
+    await page.getByText('INV-0001').first().click()
+    await button('Undo').click()
+    await button('Undo the payment').click()
+    await page.waitForTimeout(1500)
+    expect(await text('/')).toMatch(/₦50,000\.00\s+Outstanding/)
+    expect(await text('/customers')).toContain('Owes ₦50,000.00')
+    expect(await text('/analytics')).not.toContain('₦20,000.00')
+    expect(await text('/list/receipt')).toContain('Cancelled')
+  })
+
+  it('carries a changed name and phone to every page', async () => {
+    await page.goto(`${origin}/customers`)
+    await page.getByText('Okoro & Sons').first().click()
+    await button('Edit').click()
+    await page.getByLabel('Name').fill('Okoro Trading')
+    await page.getByLabel('Phone').fill('0803 555 0142')
+    await page.getByText(/they stay/).waitFor()
+    await button('Save').click()
+    expect(await page.getByRole('link', { name: 'Chat' }).getAttribute('href')).toBe('https://wa.me/2348035550142')
+    expect(await text('/list/invoice')).toContain('Okoro Trading')
+    await page.goto(origin)
+    await page.getByRole('searchbox').fill('okoro tra')
+    await page.getByText(/INV-0001/).first().waitFor()
+  })
+
+  it('changes a line in place, and a deleted draft is gone', async () => {
+    await page.goto(`${origin}/new/quotation`)
+    await page.waitForURL(/edit/)
+    const draft = page.url()
+    await button('Items').first().click()
+    await page.getByLabel('Description').fill('Sharp sand')
+    await page.getByLabel('Qty').fill('2')
+    await page.getByLabel('Unit price').fill('7,500')
+    await button('Add').first().click()
+    await button('Change Sharp sand').click()
+    expect(await page.getByLabel('Unit price').inputValue()).toBe('7500')
+    await page.getByLabel('Unit price').fill('8000')
+    await button('Save the change').click()
+    await page.waitForTimeout(1500)
+    await page.goto(draft)
+    await button('Items').first().click()
+    await page.getByText('₦16,000.00').first().waitFor()
+    expect(await button('Change Sharp sand').count()).toBe(1)
+
+    await page.goto(draft.replace('/edit/', '/doc/'))
+    await button('Delete this draft').click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete this draft' }).click()
+    await page.waitForURL(/list\/quotation/)
+    expect(await text('/list/quotation')).not.toContain('QUO-')
+  })
+
+  it('leaves nothing behind when a new one is opened and left', async () => {
+    await page.goto(origin)
+    await page.getByRole('searchbox').waitFor()
+    await page.goto(`${origin}/new/quotation`)
+    await page.waitForURL(/edit/)
+    await button('Cancel').first().click()
+    await page.waitForTimeout(800)
+    expect(await text('/list/quotation')).not.toContain('QUO-')
+  })
+
+  it('changes and deletes an expense, and Kept follows', async () => {
+    await page.goto(`${origin}/analytics`)
+    await button('Add an expense').click()
+    await page.getByLabel('Amount').fill('2,000')
+    await page.getByLabel('What was it for?').fill('Diesel')
+    await button('Add it').click()
+    await button(/Diesel/).waitFor()
+    expect(await text('/analytics')).toMatch(/Out\s+₦2,000\.00/)
+    await button(/Diesel/).click()
+    await page.getByLabel('Amount').fill('3000')
+    await button('Save').click()
+    await page.getByText('₦3,000.00').first().waitFor()
+    expect(await text('/analytics')).toMatch(/Out\s+₦3,000\.00/)
+    await button(/Diesel/).click()
+    await button('Delete this expense').click()
+    await page.waitForTimeout(500)
+    expect(await text('/analytics')).not.toContain('₦3,000.00')
+  })
+
+  /** The payment and its reversal are both kept: the ledger is never edited. */
   it('saves the whole backup as a file', async () => {
     await page.goto(`${origin}/settings/data`)
     const [download] = await Promise.all([page.waitForEvent('download'), button(/Export all/).click()])
@@ -122,7 +207,7 @@ describe.skipIf(!ENABLED)('records and everywhere they show', () => {
       meta: { counts: Record<string, number> }
       documents: unknown[]
     }
-    expect(kept.meta.counts).toMatchObject({ customers: 1, documents: 3, payments: 1, requests: 0 })
+    expect(kept.meta.counts).toMatchObject({ customers: 1, documents: 3, payments: 2, requests: 0 })
     expect(kept.documents).toHaveLength(3)
     await page.getByText(`Exported everything as ${download.suggestedFilename()}`).waitFor()
   })

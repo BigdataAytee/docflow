@@ -18,7 +18,7 @@
 
 import { useCompany } from '../../app/context'
 import { format } from '../../domain/locale/data/strings'
-import { Sheet } from './Sheet'
+import { Sheet } from '../../ui/Sheet'
 import type { NameOption } from './ingest'
 import type { RequestRecord } from '../../domain/requests/types'
 

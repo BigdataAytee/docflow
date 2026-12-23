@@ -605,6 +605,74 @@ describe('The catalogue builds itself from what gets typed (§L2)', () => {
   })
 })
 
+describe('What can be changed or deleted, and what cannot', () => {
+  const okoro = () =>
+    repos.customers.create({ companyId: ACME, kind: 'company', name: 'Okoro', phone: '0803', labels: [] }, ctx('c'))
+  const left = async () => (await repos.customers.list(ACME)).length
+
+  it('clears a detail that is emptied, and leaves the rest', async () => {
+    const { id } = await okoro()
+    await repos.customers.update(id, { name: 'Okoro & Sons', phone: undefined }, ctx('c-edit'))
+    const now = await repos.customers.get(ACME, id)
+    expect(now).toMatchObject({ name: 'Okoro & Sons', kind: 'company' })
+    expect(now).not.toHaveProperty('phone')
+  })
+
+  it('deletes a customer nothing was made for, once', async () => {
+    const { id } = await okoro()
+    await repos.customers.remove(ACME, id, ctx('c-gone'))
+    await repos.customers.remove(ACME, id, ctx('c-gone'))
+    expect(await left()).toBe(0)
+  })
+
+  it('keeps a customer a document names, and one another company has', async () => {
+    const { id } = await okoro()
+    await repos.customers.remove(RIVAL, id, ctx('c-rival'))
+    await repos.documents.createDraft({ ...draft(), customerId: id }, ctx('d'))
+    await expect(repos.customers.remove(ACME, id, ctx('c-gone'))).rejects.toThrow(/cannot be deleted/)
+    expect(await left()).toBe(1)
+  })
+
+  it('throws away a draft, and its enquiry is unanswered again', async () => {
+    const quote = await repos.documents.createDraft({ ...draft(), type: 'quotation' }, ctx('d'))
+    const request = await repos.requests.create(
+      { companyId: ACME, receivedAt: '2026-12-20', changedAt: '2026-12-20T09:00:00Z', lineItems: [], pages: [] },
+      ctx('r'),
+    )
+    await repos.requests.update(request.id, { quotationId: quote.id }, ctx('r-quoted'))
+    await repos.documents.discardDraft(quote.id, ctx('d-gone'))
+    expect(await repos.documents.get(ACME, quote.id)).toBeNull()
+    expect(await repos.requests.get(ACME, request.id)).not.toHaveProperty('quotationId')
+  })
+
+  it('never deletes an issued document (Rule #5)', async () => {
+    const made = await repos.documents.createDraft(draft(), ctx('d'))
+    await repos.documents.issue(
+      made.id,
+      { reference: 'INV-1', frozenLabels: freezeLabels({ locale: 'EN-NG' }, 'invoice'), totalMinor: 1 },
+      ctx('d-issue'),
+    )
+    await expect(repos.documents.discardDraft(made.id, ctx('d-gone'))).rejects.toThrow(/Only a draft/)
+    expect(await repos.documents.get(ACME, made.id)).not.toBeNull()
+  })
+
+  it('changes an expense whole, and deletes it; and takes an item off the list', async () => {
+    const spent = await repos.expenses.create(
+      { companyId: ACME, amount: money('NGN', 500), spentOn: '2026-12-01', description: 'Fuel', category: 'Van' },
+      ctx('e'),
+    )
+    const { category: _gone, ...rest } = spent
+    await repos.expenses.replace({ ...rest, amount: money('NGN', 700) }, ctx('e-edit'))
+    expect(await repos.expenses.list(ACME)).toEqual([{ ...rest, amount: money('NGN', 700) }])
+    await repos.expenses.remove(spent.id, ctx('e-gone'))
+    expect(await repos.expenses.list(ACME)).toEqual([])
+
+    const item = await repos.items.remember({ companyId: ACME, name: 'Cement' }, ctx('i'))
+    await repos.items.remove(item.id, ctx('i-gone'))
+    expect(await repos.items.list(ACME)).toEqual([])
+  })
+})
+
 describe('Search matches the frozen label as well as the type (§D.3)', () => {
   it('finds an issued document by its frozen printed title', async () => {
     const created = await repos.documents.createDraft({ ...draft(), type: 'waybill' }, ctx('s1'))

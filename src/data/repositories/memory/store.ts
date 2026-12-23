@@ -11,11 +11,13 @@
  *    immutability rule only once it reaches SQLite.
  */
 
+import { CUSTOMER_IN_USE, ISSUED_STAYS } from '../refusals'
 import {
   type AccountRepository,
   type Company,
   type CompanyRepository,
   type Customer,
+  type CustomerPatch,
   type CustomerRepository,
   type DocumentRecord,
   type DocumentRepository,
@@ -143,6 +145,13 @@ export const emptyState = (): MemoryState => ({
   requests: [],
 })
 
+/** A present key with no value removes the field, as the other stores do. */
+const patched = (current: Customer, patch: CustomerPatch): Customer => {
+  const next: Record<string, unknown> = { ...current, ...patch, id: current.id }
+  for (const key of Object.keys(next)) if (next[key] === undefined) delete next[key]
+  return next as unknown as Customer
+}
+
 export function createMemoryRepositories(state: MemoryState = emptyState()): Repositories {
   reserveSeededIds(state)
   const log = new IdempotencyLog()
@@ -193,9 +202,24 @@ export function createMemoryRepositories(state: MemoryState = emptyState()): Rep
         const index = state.customers.findIndex((c) => c.id === id)
         const current = state.customers[index]
         if (current === undefined) throw new RepositoryError(`No customer ${id}.`)
-        const updated = { ...current, ...patch, id: current.id }
+        const updated = patched(current, patch)
         state.customers[index] = updated
         return updated
+      })
+    },
+    async remove(companyId, id, ctx) {
+      log.once(ctx, () => {
+        const used =
+          state.documents.some((row) => row.companyId === companyId && row.customerId === id) ||
+          state.payments.some((row) => row.customerId === id)
+        if (used) throw new RepositoryError(CUSTOMER_IN_USE)
+        state.customers = state.customers.filter((row) => row.id !== id || row.companyId !== companyId)
+        state.requests = state.requests.map((row) => {
+          if (row.customerId !== id) return row
+          const { customerId: _gone, ...rest } = row
+          return rest
+        })
+        return { id }
       })
     },
   }
@@ -252,6 +276,21 @@ export function createMemoryRepositories(state: MemoryState = emptyState()): Rep
         }
         state.documents[index] = updated
         return updated
+      })
+    },
+    async discardDraft(id, ctx) {
+      log.once(ctx, () => {
+        const row = state.documents.find((document) => document.id === id)
+        // Already gone is already done.
+        if (row === undefined) return { id }
+        if (!isDraft(row.status)) throw new RepositoryError(ISSUED_STAYS)
+        state.documents = state.documents.filter((document) => document.id !== id)
+        state.requests = state.requests.map((request) => {
+          if (request.quotationId !== id) return request
+          const { quotationId: _gone, ...rest } = request
+          return rest
+        })
+        return { id }
       })
     },
     async attachDeliveryPhoto(id, assetId, ctx) {
@@ -397,6 +436,12 @@ export function createMemoryRepositories(state: MemoryState = emptyState()): Rep
         return created
       })
     },
+    async remove(id, ctx) {
+      log.once(ctx, () => {
+        state.items = state.items.filter((row) => row.id !== id)
+        return { id }
+      })
+    },
   }
 
   const expenses: ExpenseRepository = {
@@ -408,6 +453,20 @@ export function createMemoryRepositories(state: MemoryState = emptyState()): Rep
         const created: Expense = { ...expense, id: nextId('exp') }
         state.expenses.push(created)
         return created
+      })
+    },
+    async replace(expense, ctx) {
+      return log.once(ctx, () => {
+        const index = state.expenses.findIndex((row) => row.id === expense.id)
+        if (index === -1) throw new RepositoryError(`No expense ${expense.id}.`)
+        state.expenses[index] = expense
+        return expense
+      })
+    },
+    async remove(id, ctx) {
+      log.once(ctx, () => {
+        state.expenses = state.expenses.filter((row) => row.id !== id)
+        return { id }
       })
     },
   }

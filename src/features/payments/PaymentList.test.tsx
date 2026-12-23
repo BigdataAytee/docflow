@@ -78,7 +78,7 @@ describe('The paid-so-far bar reads as §G writes it', () => {
 describe('Each payment carries its own Receipt button (§G)', () => {
   it('lists date, method and reference', () => {
     wrap(
-      <PaymentList payments={[part]} prefill={NGN(95_000_00)} onRecord={() => {}} onReceipt={() => {}} />,
+      <PaymentList onUndo={() => undefined} payments={[part]} prefill={NGN(95_000_00)} onRecord={() => {}} onReceipt={() => {}} />,
     )
     expect(screen.getByText('₦50,000.00')).toBeInTheDocument()
     expect(screen.getByText(/2026-09-11 · Bank transfer · GTB\/8842/)).toBeInTheDocument()
@@ -88,7 +88,7 @@ describe('Each payment carries its own Receipt button (§G)', () => {
     const user = userEvent.setup()
     const onReceipt = vi.fn()
     wrap(
-      <PaymentList payments={[part]} prefill={NGN(95_000_00)} onRecord={() => {}} onReceipt={onReceipt} />,
+      <PaymentList onUndo={() => undefined} payments={[part]} prefill={NGN(95_000_00)} onRecord={() => {}} onReceipt={onReceipt} />,
     )
     await user.click(screen.getByRole('button', { name: 'Receipt' }))
     expect(onReceipt).toHaveBeenCalledWith(part)
@@ -106,7 +106,7 @@ describe('Each payment carries its own Receipt button (§G)', () => {
         profile={{ locale: 'ES' }}
         language="en"
       >
-        <PaymentList
+        <PaymentList onUndo={() => undefined}
           payments={[part]}
           prefill={NGN(95_000_00)}
           onRecord={() => {}}
@@ -120,7 +120,7 @@ describe('Each payment carries its own Receipt button (§G)', () => {
   it('hides a reversed payment from the list (§E)', () => {
     const reversal: Payment = reversalOf(part, 'p1r', '2026-09-12T00:00:00Z')
     wrap(
-      <PaymentList
+      <PaymentList onUndo={() => undefined}
         payments={[part, reversal]}
         prefill={TOTAL}
         onRecord={() => {}}
@@ -133,7 +133,7 @@ describe('Each payment carries its own Receipt button (§G)', () => {
   })
 
   it('shows an empty state rather than a blank panel', () => {
-    wrap(<PaymentList payments={[]} prefill={TOTAL} onRecord={() => {}} onReceipt={() => {}} />)
+    wrap(<PaymentList onUndo={() => undefined} payments={[]} prefill={TOTAL} onRecord={() => {}} onReceipt={() => {}} />)
     expect(screen.getByText(/no payments yet/i)).toBeInTheDocument()
   })
 })
@@ -142,7 +142,7 @@ describe('The sheet prefills to the balance (§G)', () => {
   it('opens with the outstanding amount already filled in', async () => {
     const user = userEvent.setup()
     wrap(
-      <PaymentList payments={[part]} prefill={NGN(95_000_00)} onRecord={() => {}} onReceipt={() => {}} />,
+      <PaymentList onUndo={() => undefined} payments={[part]} prefill={NGN(95_000_00)} onRecord={() => {}} onReceipt={() => {}} />,
     )
     await user.click(screen.getByRole('button', { name: 'Record a payment' }))
     expect(screen.getByLabelText('Amount')).toHaveValue('95000')
@@ -152,7 +152,7 @@ describe('The sheet prefills to the balance (§G)', () => {
     const user = userEvent.setup()
     const onRecord = vi.fn()
     wrap(
-      <PaymentList payments={[part]} prefill={NGN(95_000_00)} onRecord={onRecord} onReceipt={() => {}} />,
+      <PaymentList onUndo={() => undefined} payments={[part]} prefill={NGN(95_000_00)} onRecord={onRecord} onReceipt={() => {}} />,
     )
     await user.click(screen.getByRole('button', { name: 'Record a payment' }))
     await user.click(screen.getByRole('button', { name: 'Record it' }))
@@ -163,7 +163,7 @@ describe('The sheet prefills to the balance (§G)', () => {
     const user = userEvent.setup()
     const onRecord = vi.fn()
     wrap(
-      <PaymentList payments={[]} prefill={TOTAL} onRecord={onRecord} onReceipt={() => {}} />,
+      <PaymentList onUndo={() => undefined} payments={[]} prefill={TOTAL} onRecord={onRecord} onReceipt={() => {}} />,
     )
     await user.click(screen.getByRole('button', { name: 'Record a payment' }))
     const field = screen.getByLabelText('Amount')

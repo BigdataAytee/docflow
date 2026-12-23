@@ -19,6 +19,7 @@
  * cannot act on — the document IS issued, and the app would say it cannot be.
  */
 
+import { ISSUED_STAYS } from '../repositories/refusals'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { type DocumentRepository, type DocumentType, RepositoryError } from '../repositories'
@@ -104,6 +105,16 @@ export function createDocumentRepository(db: SupabaseClient): DocumentRepository
       return toDocument(await updateUnchanged(db, 'documents', row, safe, ctx))
     },
 
+    async discardDraft(id) {
+      // The status is in the statement, so nothing issued between the look and
+      // the delete can be taken with it.
+      const removed = await db.from('documents').delete().eq('id', id).eq('status', 'draft')
+      if (removed.error !== null) {
+        throw new RepositoryError(`Could not delete the draft: ${removed.error.message}`)
+      }
+      const left = await db.from('documents').select('id').eq('id', id).maybeSingle()
+      if (left.data !== null) throw new RepositoryError(ISSUED_STAYS)
+    },
     async attachDeliveryPhoto(id, assetId, ctx) {
       const { row, alreadyApplied } = await currentRow(db, 'documents', id, ctx)
       if (alreadyApplied) return toDocument(row)

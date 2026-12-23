@@ -84,6 +84,7 @@ export function StepBody(props: StepBodyProps) {
     case 'details':
       return (
         <DetailsStep
+          region={props.company?.localeRegion ?? ''}
           draft={props.draft}
           reference={props.reference}
           /*

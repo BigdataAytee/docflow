@@ -26,6 +26,7 @@
  * `catalogue.ts` — split by what makes each one hard rather than by size.
  */
 
+import { CUSTOMER_IN_USE } from '../repositories/refusals'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import {
@@ -35,7 +36,7 @@ import {
   type Repositories,
   RepositoryError,
 } from '../repositories'
-import { type Row, fromCompany, fromCustomer, toCompany, toCustomer } from './rows'
+import { type Row, fromCompany, fromCustomer, fromCustomerPatch, toCompany, toCustomer } from './rows'
 import { currentRow, insertOnce, orThrow } from './mutate'
 import { anyColumnLike, searchable } from './search'
 import { createDocumentRepository } from './documents'
@@ -126,12 +127,24 @@ export function createCustomerRepository(db: SupabaseClient): CustomerRepository
           `Could not update customer ${id}`,
           await db
             .from('customers')
-            .update({ ...fromCustomer(patch), idempotency_key: ctx.idempotencyKey })
+            .update({ ...fromCustomerPatch(patch), idempotency_key: ctx.idempotencyKey })
             .eq('id', id)
             .select()
             .maybeSingle(),
         ),
       )
+    },
+    async remove(companyId, id) {
+      // Asked first: the foreign key would quietly set the name to nothing.
+      for (const table of ['documents', 'payments'] as const) {
+        const used = await db.from(table).select('id').eq('company_id', companyId).eq('customer_id', id).limit(1)
+        if (used.error !== null) throw new RepositoryError(`Could not check the customer: ${used.error.message}`)
+        if ((used.data ?? []).length > 0) throw new RepositoryError(CUSTOMER_IN_USE)
+      }
+      const removed = await db.from('customers').delete().eq('id', id)
+      if (removed.error !== null) {
+        throw new RepositoryError(`Could not delete the customer: ${removed.error.message}`)
+      }
     },
   }
 }

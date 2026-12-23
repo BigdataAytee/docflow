@@ -1183,6 +1183,7 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
    * whole of what the return band needs.
    */
   const goToPaymentSettings = () => {
+    errand.current = true
     navigate(settingsPath('payment'), {
       state: { returnTo: location.pathname, errand: 'payment' },
     })
@@ -1328,15 +1329,39 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
   latest.current = state
   committer.current = commit
 
-  useEffect(
-    () => () => {
+  /** Coming back, from the saved items or the payment settings. */
+  const errand = useRef(false)
+  const touched = useRef(false)
+  if (state?.dirty === true) touched.current = true
+  const here = useRef(false)
+  const discard = useRef(actions.discardDraft)
+  discard.current = actions.discardDraft
+
+  useEffect(() => {
+    here.current = true
+    return () => {
+      here.current = false
       const leaving = latest.current
+      if (leaving === null) return
+      /*
+       * OPENED, LOOKED AT, LEFT. "+ New" writes the draft before a word is
+       * typed, so changing your mind left an empty numbered draft in the list
+       * every time. Asked a moment later, because StrictMode unmounts and
+       * comes straight back.
+       */
+      const empty = leaving.draft.lineItems.length === 0 && leaving.draft.customerId === undefined
+      if (justCreated && empty && !touched.current && !errand.current && id !== undefined) {
+        setTimeout(() => {
+          if (!here.current) void discard.current(id).catch(() => undefined)
+        }, 0)
+        return
+      }
       // `commit` returns early on a clean draft, so this costs nothing on the
       // way out of a document nobody touched.
-      if (leaving !== null) void committer.current(leaving)
-    },
-    [],
-  )
+      void committer.current(leaving)
+    }
+    // The document this screen opened with; a new one is a new screen.
+  }, [])
 
   /*
    * AND WHILE IT STAYS OPEN. Leaving the screen saved it and closing the tab
@@ -2004,6 +2029,7 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
         currencies={CURRENCY_CODES}
                 onOpenCatalogue={() => {
                   // Remember where we are: this leaves the builder screen.
+                  errand.current = true
                   rememberStep(id ?? '', state.step)
                   navigate(settingsPath('items'))
                 }}

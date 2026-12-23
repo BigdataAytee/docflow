@@ -47,6 +47,8 @@ import {
 import { templateById } from '../../pdf/templates'
 import { PaidSoFarBar } from '../../features/payments/PaidSoFarBar'
 import { PaymentList } from '../../features/payments/PaymentList'
+import { planUndo } from '../../features/payments/undoPayment'
+import { ConfirmSheet } from '../../ui/ConfirmSheet'
 import { RepeatToggle } from '../../features/recurring/RepeatToggle'
 import { ConvertSheet } from '../../features/documents/ConvertSheet'
 import { VoidSheet } from '../../features/documents/VoidSheet'
@@ -285,6 +287,8 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
   const repeatsUnavailable = recurrences === null
   const recurrence = recurrences?.find((row) => row.sourceDocumentId === id) ?? null
   const customer = customers.find((row) => row.id === record?.customerId)
+
+  const [discarding, setDiscarding] = useState(false)
 
   const mine = useMemo(
     () =>
@@ -909,6 +913,28 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
           >
             {strings.savedDocument.continueEditing}
           </button>
+        )}
+        {record.status === 'draft' && (
+          <button
+            type="button"
+            className="doc-action min-h-tap rounded-full border-status-bad/30 px-3 text-[12.5px] font-semibold text-status-bad"
+            onClick={() => setDiscarding(true)}
+          >
+            {strings.savedDocument.deleteDraft}
+          </button>
+        )}
+        {discarding && (
+          <ConfirmSheet
+            title={strings.savedDocument.deleteDraftAsk}
+            why={strings.savedDocument.deleteDraftWhy}
+            action={strings.savedDocument.deleteDraft}
+            onConfirm={() =>
+              void actions
+                .discardDraft(record.id)
+                .then(() => navigate(listPath(record.type), { replace: true }))
+            }
+            onCancel={() => setDiscarding(false)}
+          />
         )}
 
         {/*
@@ -1616,6 +1642,26 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
               setCrediting(true)
             }}
             onVoid={() => {
+              /*
+               * A bill for the balance after a SECOND payment replaced the one
+               * that payment was made on. Cancelling it by hand would send the
+               * debt home without that payment, asking for money already paid.
+               */
+              const earlier = payments.some((payment) =>
+                payment.allocations.some((allocation) =>
+                  documents.some(
+                    (row) =>
+                      row.id === allocation.invoiceId &&
+                      row.id !== record.id &&
+                      record.billsBalanceOfId !== undefined &&
+                      row.billsBalanceOfId === record.billsBalanceOfId,
+                  ),
+                ),
+              )
+              if (earlier) {
+                setVoidProblem(strings.payments.undoInstead)
+                return
+              }
               let decision
               try {
                 decision = voidDocument({
@@ -1919,6 +1965,29 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
                   input,
                   customerId: customer.id,
                 })
+              }}
+              onUndo={(payment) => {
+                setSettlementProblem(null)
+                setSettled(null)
+                const plan = planUndo(payment, documents, payments)
+                if (plan.kind === 'blocked') {
+                  const reference =
+                    documents.find((row) => row.id === plan.by)?.issuedReference ?? ''
+                  setSettlementProblem(format(strings.payments.undoLater, { reference }))
+                  return
+                }
+                // The money first, as when it was taken: the papers describe it.
+                void (async () => {
+                  await actions.reversePayment(payment.id)
+                  for (const id of plan.discard) await actions.discardDraft(id)
+                  for (const id of plan.cancel) await actions.transition(id, 'void')
+                })().catch((cause: unknown) =>
+                  setSettlementProblem(
+                    format(strings.payments.undoFailed, {
+                      reason: cause instanceof Error ? cause.message : String(cause),
+                    }),
+                  ),
+                )
               }}
               onReceipt={(payment) => {
                 // §G: "originals are never altered; links persist". The link

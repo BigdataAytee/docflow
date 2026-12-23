@@ -110,6 +110,13 @@ export function createItemRepository(db: SupabaseClient): ItemRepository {
       }
       return toItem(data as Row)
     },
+
+    async remove(id) {
+      const removed = await db.from('items').delete().eq('id', id)
+      if (removed.error !== null) {
+        throw new RepositoryError(`Could not delete the item: ${removed.error.message}`)
+      }
+    },
   }
 }
 
@@ -122,6 +129,28 @@ export function createExpenseRepository(db: SupabaseClient): ExpenseRepository {
 
     async create(expense, ctx) {
       return toExpense(await insertOnce(db, 'expenses', expense.companyId, ctx, fromExpense(expense)))
+    },
+
+    async replace(expense) {
+      // Every column, so one that was cleared is cleared. A replay writes the
+      // same values, so it needs no key.
+      const written = await db
+        .from('expenses')
+        .update({ category: null, photo_asset_id: null, ...fromExpense(expense) })
+        .eq('id', expense.id)
+        .select()
+        .maybeSingle()
+      if (written.error !== null || written.data === null) {
+        throw new RepositoryError(`Could not save the expense: ${written.error?.message ?? 'it is gone'}`)
+      }
+      return toExpense(written.data as Row)
+    },
+
+    async remove(id) {
+      const removed = await db.from('expenses').delete().eq('id', id)
+      if (removed.error !== null) {
+        throw new RepositoryError(`Could not delete the expense: ${removed.error.message}`)
+      }
     },
   }
 }

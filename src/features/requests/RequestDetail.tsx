@@ -33,7 +33,7 @@ import { PageViewer } from './PageViewer'
 import { fullPage, type ImageOf } from './preview'
 import { Thumb } from './Thumb'
 import { Marked } from './Why'
-import { Sheet } from './Sheet'
+import { Sheet } from '../../ui/Sheet'
 
 export interface RequestDetailProps {
   readonly request: RequestRecord

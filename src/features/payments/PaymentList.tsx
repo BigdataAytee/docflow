@@ -9,7 +9,9 @@
 import { useState } from 'react'
 
 import { useCompany } from '../../app/context'
-import { EmptyState } from '../../ui'
+import { ConfirmSheet, EmptyState } from '../../ui'
+import { format } from '../../domain/locale/data/strings'
+import { minorAsTyped, typedMinor } from '../../domain/money/typed'
 import { label as typeLabel } from '../../domain/locale/profile'
 import type { Money } from '../../domain/money/money'
 import { money } from '../../domain/money/money'
@@ -23,9 +25,11 @@ export interface PaymentListProps {
   readonly prefill: Money
   readonly onRecord: (input: { amount: Money; method: string; reference?: string }) => void
   readonly onReceipt: (payment: Payment) => void
+  /** Reverses it and cancels the papers it made (§E, Rule #3). */
+  readonly onUndo: (payment: Payment) => void
 }
 
-export function PaymentList({ payments, prefill, onRecord, onReceipt }: PaymentListProps) {
+export function PaymentList({ payments, prefill, onRecord, onReceipt, onUndo }: PaymentListProps) {
   const { profile, strings } = useCompany()
   // Rule #4: the word on this button is the type's own label, resolved through
   // the terminology table — not a UI string. A Nigerian owner reading English
@@ -35,11 +39,13 @@ export function PaymentList({ payments, prefill, onRecord, onReceipt }: PaymentL
   const [open, setOpen] = useState(false)
   // Prefilled to the balance (§G). Changing it downward is a part payment,
   // which needs no separate control — it is the same field with a smaller sum.
-  const [amount, setAmount] = useState(String(prefill.minor / 100))
+  const [amount, setAmount] = useState(minorAsTyped(prefill.minor, prefill.currency))
   const [method, setMethod] = useState('bank_transfer')
   const [reference, setReference] = useState('')
 
+  const minor = typedMinor(amount, prefill.currency) ?? 0
   const settled = effectivePayments([...payments])
+  const [undoing, setUndoing] = useState<Payment | null>(null)
 
   return (
     <section className="space-y-3">
@@ -68,6 +74,13 @@ export function PaymentList({ payments, prefill, onRecord, onReceipt }: PaymentL
               >
                 {receiptLabel}
               </button>
+              <button
+                type="button"
+                onClick={() => setUndoing(payment)}
+                className="min-h-tap shrink-0 rounded-full px-2 text-xs font-semibold text-status-bad"
+              >
+                {strings.payments.undo}
+              </button>
             </li>
           ))}
         </ul>
@@ -80,6 +93,19 @@ export function PaymentList({ payments, prefill, onRecord, onReceipt }: PaymentL
       >
         {strings.payments.recordPayment}
       </button>
+
+      {undoing !== null && (
+        <ConfirmSheet
+          title={format(strings.payments.undoAsk, { amount: formatMoney(undoing.amount) })}
+          why={strings.payments.undoWhy}
+          action={strings.payments.undoDo}
+          onConfirm={() => {
+            onUndo(undoing)
+            setUndoing(null)
+          }}
+          onCancel={() => setUndoing(null)}
+        />
+      )}
 
       {open && (
         <div className="glass-solid space-y-3 rounded-2xl p-4" role="dialog" aria-label={strings.payments.recordPayment}>
@@ -109,9 +135,10 @@ export function PaymentList({ payments, prefill, onRecord, onReceipt }: PaymentL
           <p className="text-xs opacity-70">{strings.payments.partPaymentNote}</p>
           <button
             type="button"
+            disabled={minor <= 0}
             onClick={() => {
               onRecord({
-                amount: money(prefill.currency, Math.round(Number(amount) * 100)),
+                amount: money(prefill.currency, minor),
                 method,
                 ...(reference.trim() === '' ? {} : { reference: reference.trim() }),
               })
@@ -119,7 +146,7 @@ export function PaymentList({ payments, prefill, onRecord, onReceipt }: PaymentL
               setMethod('bank_transfer')
               setReference('')
             }}
-            className="raised tap-scale min-h-tap w-full rounded-full bg-gradient-to-b from-brand-light to-brand text-sm font-semibold text-white"
+            className="raised tap-scale min-h-tap w-full rounded-full bg-gradient-to-b from-brand-light to-brand text-sm font-semibold text-white disabled:opacity-70"
           >
             {strings.payments.save}
           </button>

@@ -16,6 +16,7 @@
  * rewrite them").
  */
 
+import { ISSUED_STAYS } from '../repositories/refusals'
 import {
   type DocumentRecord,
   type DocumentRepository,
@@ -24,7 +25,7 @@ import {
 } from '../repositories/types'
 import { assertTransition, isDraft, isEvidenceSealed } from '../../domain/documents/lifecycle'
 import type { SqlDriver, SqlTransaction } from './driver'
-import { type MutationDeps, mutate, readBackBy } from './mutation'
+import { type MutationDeps, mutate, readBackBy, removedBack } from './mutation'
 import { documentColumns, toDocument, upsert } from './rows'
 
 const readBack = readBackBy('documents', toDocument)
@@ -171,6 +172,28 @@ export function createDocumentRepository(
       })
     },
 
+    async discardDraft(id, ctx) {
+      await mutate<{ id: string }>(
+        deps,
+        ctx,
+        {
+          entity: 'document',
+          kind: 'delete',
+          write: async (tx) => {
+            const row = await tx.get('select status from documents where id = ?', [id])
+            // Already gone is already done.
+            if (row === null) return { id }
+            if (row['status'] !== 'draft') throw new RepositoryError(ISSUED_STAYS)
+            // The enquiry it was answering is unanswered again, in this commit.
+            await tx.run('update requests set quotation_id = null where quotation_id = ?', [id])
+            await tx.run('delete from documents where id = ?', [id])
+            return { id }
+          },
+          recordId: (record) => record.id,
+        },
+        removedBack,
+      )
+    },
     async attachDeliveryPhoto(id, assetId, ctx) {
       return change(id, ctx, 'update', (current) => {
         if (isEvidenceSealed(current.type, current.status)) {

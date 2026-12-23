@@ -133,3 +133,6 @@ export const readBackBy =
     const row = await tx.get(`select * from ${table} where ${key} = ?`, [id])
     return row === null ? null : map(row)
   }
+
+/** What a delete hands back, and what a replayed one reads: the id alone. */
+export const removedBack = async (_tx: SqlTransaction, id: string): Promise<{ id: string }> => ({ id })

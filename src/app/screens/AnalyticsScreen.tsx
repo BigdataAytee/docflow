@@ -16,7 +16,7 @@ import { analyticsRecords, customerNames, customerOf } from '../derive'
 import { todayIso } from '../../domain/dates/calendar'
 
 export function AnalyticsScreen({ today = todayIso() }: { today?: string }) {
-  const { company, customers, documents, payments, expenses, creditNotes, loading, actions } =
+  const { company, customers, documents, payments, expenses, creditNotes, assets, loading, actions } =
     useAppData()
 
   const records = useMemo(() => analyticsRecords(documents), [documents])
@@ -36,8 +36,13 @@ export function AnalyticsScreen({ today = todayIso() }: { today?: string }) {
           amount: expense.amount,
           spentOn: expense.spentOn,
           ...(expense.category === undefined ? {} : { category: expense.category }),
+          ...(expense.photoAssetId === undefined ? {} : { photoAssetId: expense.photoAssetId }),
+          ...(() => {
+            const photoUrl = assets.find((asset) => asset.id === expense.photoAssetId)?.dataUrl
+            return photoUrl === undefined ? {} : { photoUrl }
+          })(),
         })),
-    [expenses],
+    [expenses, assets],
   )
 
   const categories = useMemo(
@@ -71,6 +76,12 @@ export function AnalyticsScreen({ today = todayIso() }: { today?: string }) {
       defaultCurrency={company?.currency ?? 'NGN'}
       knownCategories={categories}
       loading={loading}
+      onChangeExpense={(id, input) => {
+        const current = expenses.find((row) => row.id === id)
+        if (current === undefined) return
+        void actions.replaceExpense({ id, companyId: current.companyId, ...input })
+      }}
+      onRemoveExpense={(id) => void actions.removeExpense(id)}
       onAddExpense={(input) => {
         void actions.addExpense({
           amount: input.amount,

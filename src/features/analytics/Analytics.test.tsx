@@ -52,6 +52,8 @@ function renderPage(over: Partial<AnalyticsProps> = {}) {
     defaultCurrency: 'NGN',
     knownCategories: [],
     onAddExpense: vi.fn(),
+    onChangeExpense: vi.fn(),
+    onRemoveExpense: vi.fn(),
     ...over,
   }
   const repositories = createMemoryRepositories(emptyState())
@@ -101,6 +103,8 @@ describe('In / Out / Kept on screen (§G)', () => {
           defaultCurrency="NGN"
           knownCategories={[]}
           onAddExpense={(input) => added.push(input)}
+          onChangeExpense={vi.fn()}
+          onRemoveExpense={vi.fn()}
         />
       </CompanyProvider>,
     )
@@ -136,6 +140,8 @@ describe('In / Out / Kept on screen (§G)', () => {
           defaultCurrency="NGN"
           knownCategories={[]}
           onAddExpense={vi.fn()}
+          onChangeExpense={vi.fn()}
+          onRemoveExpense={vi.fn()}
         />
       </CompanyProvider>,
     )

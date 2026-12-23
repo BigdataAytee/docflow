@@ -32,6 +32,9 @@ import { isGeneratedLine } from '../payments/receiptFlow'
 import type { SavedItem } from '../../data/repositories'
 import { lineTotal } from '../../domain/money/totals'
 import { money } from '../../domain/money/money'
+import { parseAmount } from '../../domain/money/parse'
+import { minorAsTyped, typedMinor } from '../../domain/money/typed'
+import { format } from '../../domain/locale/data/strings'
 import { formatMoney } from '../customers/formatMoney'
 import { BuilderCard, TinyButton } from './BuilderCard'
 import type { DocumentDraft } from './builder'
@@ -55,8 +58,6 @@ export interface ItemsStepProps {
   /** The stored photos, by asset id, so a row can draw the one it has. */
   readonly photoUrls?: Readonly<Record<string, string>>
 }
-
-let nextLineId = 0
 
 export function ItemsStep({
   draft,
@@ -86,6 +87,9 @@ export function ItemsStep({
   const [suggestions, setSuggestions] = useState<SavedItem[]>([])
   const [showSuggestions, setShowSuggestions] = useState(false)
   const describe = useRef<HTMLInputElement>(null)
+  const priced = useRef<HTMLInputElement>(null)
+  /** The line in the boxes above, when it is one already on the document. */
+  const [changing, setChanging] = useState<string | null>(null)
 
   useEffect(() => {
     let live = true
@@ -97,17 +101,45 @@ export function ItemsStep({
     }
   }, [companyId, repositories, description])
 
-  const canAdd = description.trim() !== '' && (!showsMoney || price.trim() !== '')
+  const minor = showsMoney ? typedMinor(price, draft.currency) : null
+  const amount = parseAmount(qty, { scale: 1000 })
+  const canAdd =
+    description.trim() !== '' && amount !== null && amount > 0 && (!showsMoney || minor !== null)
 
   const add = () => {
     if (!canAdd) return
-    const minor = showsMoney ? Math.round(Number(price) * 100) : undefined
+    /*
+     * A CHANGED LINE KEEPS ITS PLACE, ITS PHOTO AND ITS UNIT. The only way to
+     * put a price on a line used to be to delete it and type it all again,
+     * which is every line of a quotation made from an enquiry.
+     */
+    if (changing !== null) {
+      onChange({
+        lineItems: draft.lineItems.map((row) =>
+          row.id !== changing
+            ? row
+            : {
+                ...row,
+                description: description.trim(),
+                quantityMilli: amount ?? row.quantityMilli,
+                ...(minor === null ? {} : { unitPriceMinor: minor }),
+              },
+        ),
+      })
+      onRemember?.({
+        name: description.trim(),
+        ...(minor === null ? {} : { unitPriceMinor: minor }),
+        ...(showsMoney && unit !== '' ? { unit } : {}),
+      })
+      return clear()
+    }
     const line: LineItem = {
-      id: `line_${++nextLineId}`,
+      // Unique across visits: a counter began again at 1 after every reload.
+      id: `line_${crypto.randomUUID()}`,
       description: description.trim(),
-      quantityMilli: toQuantity(Number(qty) || 1),
+      quantityMilli: amount ?? toQuantity(1),
       taxable: true,
-      ...(minor === undefined ? {} : { unitPriceMinor: minor }),
+      ...(minor === null ? {} : { unitPriceMinor: minor }),
       /*
        * NO UNIT ON A DELIVERY, not even one that arrived by the back door.
        *
@@ -149,7 +181,7 @@ export function ItemsStep({
      */
     onRemember?.({
       name: line.description,
-      ...(minor === undefined ? {} : { unitPriceMinor: minor }),
+      ...(minor === null ? {} : { unitPriceMinor: minor }),
       ...(line.unit === undefined ? {} : { unit: line.unit }),
     })
     setDescription('')
@@ -166,9 +198,31 @@ export function ItemsStep({
    * Taking a suggestion fills the price and the unit too — that is the point
    * of having saved it (§L2: "prices update next time").
    */
+  const clear = () => {
+    setChanging(null)
+    setDescription('')
+    setQty('1')
+    setPrice('')
+    setShowSuggestions(false)
+  }
+
+  /** Puts a line back in the boxes, with the cursor on what it is missing. */
+  const change = (line: LineItem) => {
+    setChanging(line.id)
+    setDescription(line.description)
+    setQty(String(line.quantityMilli / 1000))
+    const known = line.unitPriceMinor
+    setPrice(known === undefined || known === 0 ? '' : minorAsTyped(known, draft.currency))
+    setUnit(line.unit ?? '')
+    setShowSuggestions(false)
+    const box = showsMoney ? priced.current : describe.current
+    box?.focus()
+    box?.scrollIntoView?.({ block: 'center' })
+  }
+
   const takeSuggestion = (item: SavedItem) => {
     setDescription(item.name)
-    if (showsMoney && item.lastPrice !== undefined) setPrice(String(item.lastPrice.minor / 100))
+    if (showsMoney && item.lastPrice !== undefined) setPrice(minorAsTyped(item.lastPrice.minor, item.lastPrice.currency))
     // The unit comes back on a type that still has the field. A delivery does
     // not, so taking a suggestion on one fills the description and nothing else.
     if (showsMoney && item.unit !== undefined) setUnit(item.unit)
@@ -180,7 +234,12 @@ export function ItemsStep({
     ? suggestions.filter((item) => item.name.toLocaleLowerCase() !== description.trim().toLocaleLowerCase())
     : []
 
-  const title = showsMoney ? strings.items.addItem : strings.items.goods
+  const title =
+    changing !== null
+      ? strings.items.changing
+      : showsMoney
+        ? strings.items.addItem
+        : strings.items.goods
 
   return (
     <div className="space-y-3">
@@ -328,6 +387,7 @@ export function ItemsStep({
                 {strings.items.unitPrice}
               </span>
               <input
+                ref={priced}
                 inputMode="decimal"
                 value={price}
                 onChange={(event) => setPrice(event.target.value)}
@@ -341,14 +401,14 @@ export function ItemsStep({
             type="button"
             onClick={add}
             disabled={!canAdd}
-            aria-label={strings.items.add}
+            aria-label={changing === null ? strings.items.add : strings.items.saveChange}
             className="tap-scale grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] text-white disabled:opacity-70"
             style={{
               backgroundImage: `linear-gradient(160deg, ${accent}, ${accent})`,
               boxShadow: `0 3px 8px ${accent}4d, inset 0 1px 0 rgb(255 255 255 / 0.3)`,
             }}
           >
-            <Icon name="plus" size={1.1} />
+            <Icon name={changing === null ? 'plus' : 'check'} size={1.1} />
           </button>
         </div>
         </div>
@@ -363,7 +423,13 @@ export function ItemsStep({
               key={line.id}
               className="glass flex items-center gap-2 rounded-xl px-2.5 py-2"
             >
-              <span className="min-w-0 flex-1">
+              <button
+                type="button"
+                onClick={() => change(line)}
+                aria-label={format(strings.items.change, { name: line.description })}
+                aria-pressed={changing === line.id}
+                className="min-h-tap min-w-0 flex-1 text-start"
+              >
                 <span className="block truncate text-[11.5px] font-semibold">
                   {line.description}
                 </span>
@@ -386,7 +452,7 @@ export function ItemsStep({
                     .filter((part) => part !== '')
                     .join(' ')}
                 </span>
-              </span>
+              </button>
 
               {showsMoney && (
                 <span className="shrink-0 text-[11.5px] font-semibold tabular-nums">
@@ -435,7 +501,10 @@ export function ItemsStep({
 
               <button
                 type="button"
-                onClick={() => onChange({ lineItems: draft.lineItems.filter((_, i) => i !== index) })}
+                onClick={() => {
+                  if (changing === line.id) clear()
+                  onChange({ lineItems: draft.lineItems.filter((_, i) => i !== index) })
+                }}
                 aria-label={`${strings.common.remove}: ${line.description}`}
                 className="tap-scale grid min-h-tap min-w-tap shrink-0 place-items-center rounded-lg text-status-bad/70"
               >

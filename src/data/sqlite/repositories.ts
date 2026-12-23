@@ -13,6 +13,7 @@
  * write, upsert — and separating them would hide that.
  */
 
+import { CUSTOMER_IN_USE } from '../repositories/refusals'
 import {
   type AccountRepository,
   type AssetRepository,
@@ -39,7 +40,7 @@ import {
 import { reversalOf } from '../../domain/payments/ledger'
 import type { SqlDriver, SqlTransaction } from './driver'
 import { createDocumentRepository } from './documents'
-import { type MutationDeps, mutate, readBackBy } from './mutation'
+import { type MutationDeps, mutate, readBackBy, removedBack } from './mutation'
 import { createRequestRepository } from './requests'
 import {
   assetColumns,
@@ -192,14 +193,34 @@ export function createSqliteRepositories(
           write: async (tx) => {
             const current = await customerBack(tx, id)
             if (current === null) throw new RepositoryError(`No customer ${id}.`)
-            const updated = { ...current, ...patch, id: current.id }
+            const updated = { ...current, ...patch, id: current.id } as NonNullable<Awaited<ReturnType<typeof customerBack>>>
             const { sql, params } = upsert('customers', customerColumns(updated))
             await tx.run(sql, params)
-            return updated
+            return (await customerBack(tx, id)) ?? updated
           },
           recordId: (record) => record.id,
         },
         customerBack,
+      )
+    },
+    async remove(companyId, id, ctx) {
+      await run<{ id: string }>(
+        ctx,
+        {
+          entity: 'customer',
+          kind: 'delete',
+          write: async (tx) => {
+            const used =
+              (await tx.get('select id from documents where company_id = ? and customer_id = ? limit 1', [companyId, id])) ??
+              (await tx.get('select id from payments where customer_id = ? limit 1', [id]))
+            if (used !== null) throw new RepositoryError(CUSTOMER_IN_USE)
+            await tx.run('update requests set customer_id = null where customer_id = ?', [id])
+            await tx.run('delete from customers where id = ? and company_id = ?', [id, companyId])
+            return { id }
+          },
+          recordId: (record) => record.id,
+        },
+        removedBack,
       )
     },
   }
@@ -373,6 +394,21 @@ export function createSqliteRepositories(
         itemBack,
       )
     },
+    async remove(id, ctx) {
+      await run<{ id: string }>(
+        ctx,
+        {
+          entity: 'item',
+          kind: 'delete',
+          write: async (tx) => {
+            await tx.run('delete from items where id = ?', [id])
+            return { id }
+          },
+          recordId: (record) => record.id,
+        },
+        removedBack,
+      )
+    },
   }
 
   /* ------------------------------------------------------------- expenses */
@@ -402,6 +438,40 @@ export function createSqliteRepositories(
           recordId: (record) => record.id,
         },
         expenseBack,
+      )
+    },
+    async replace(expense, ctx) {
+      return run(
+        ctx,
+        {
+          entity: 'expense',
+          kind: 'update',
+          write: async (tx) => {
+            if ((await expenseBack(tx, expense.id)) === null) {
+              throw new RepositoryError(`No expense ${expense.id}.`)
+            }
+            const { sql, params } = upsert('expenses', expenseColumns(expense))
+            await tx.run(sql, params)
+            return expense
+          },
+          recordId: (record) => record.id,
+        },
+        expenseBack,
+      )
+    },
+    async remove(id, ctx) {
+      await run<{ id: string }>(
+        ctx,
+        {
+          entity: 'expense',
+          kind: 'delete',
+          write: async (tx) => {
+            await tx.run('delete from expenses where id = ?', [id])
+            return { id }
+          },
+          recordId: (record) => record.id,
+        },
+        removedBack,
       )
     },
   }
