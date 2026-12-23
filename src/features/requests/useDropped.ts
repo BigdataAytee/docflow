@@ -4,7 +4,7 @@
  * The third and fourth ways in, for somebody at a computer. A paste into a
  * field stays that field's: only files, and only when nobody is typing.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
 const typing = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && target.closest('input, textarea, [contenteditable="true"]') !== null
@@ -15,7 +15,8 @@ export function useDropped(onFiles: (files: readonly File[]) => void): boolean {
   const latest = useRef(onFiles)
   latest.current = onFiles
 
-  useEffect(() => {
+  // As it is drawn, not a moment after: a file dropped in between was lost.
+  useLayoutEffect(() => {
     const holdsFiles = (event: DragEvent): boolean => event.dataTransfer?.types.includes('Files') ?? false
     const drag = (event: DragEvent): void => {
       if (!holdsFiles(event)) return
