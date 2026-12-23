@@ -209,8 +209,8 @@
  * is only a design decision rather than a bug if the content inside it is
  * pushed clear.
  *
- * Scoped to `.native`, set by `src/native/boot.ts`, because the web build has
- * no overlaid status bar and would get a stripe of dead space.
+ * Everywhere, because an ordinary browser window reports every inset as zero;
+ * they are only real once the app is on the home screen.
  *
  * `env()` with a 0px fallback everywhere: a device with no notch reports
  * nothing, and an unresolved `env()` in a calc makes the whole declaration
@@ -218,7 +218,7 @@
  * cheapest phones rather than on the expensive one it was tested on.
  */
 @layer base {
-  .native body {
+  body {
     /*
      * NO `padding-top` HERE, and that is the correction.
      *
@@ -263,7 +263,7 @@
    * it. No inset is subtracted any more — with the body no longer padded,
    * `100dvh` already IS the room a full-height screen has.
    */
-  .native .min-h-screen {
+  body .min-h-screen {
     min-height: 100dvh;
   }
 
@@ -273,7 +273,8 @@
    * not, and a primary action under the gesture bar is a button that cannot be
    * pressed without dismissing the app.
    */
-  .native [data-safe-bottom] {
+  /* `body` in front so it outranks the utility an element also carries. */
+  body [data-safe-bottom] {
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.75rem);
   }
 }

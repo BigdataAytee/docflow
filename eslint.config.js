@@ -5,10 +5,6 @@ import docflow from './tools/eslint/no-hardcoded-type-name.js'
 
 export default tseslint.config(
   // /legacy is read-only reference (CLAUDE.md). Never linted, never built.
-  // `android` is Capacitor's generated native project — a copy of the built
-  // bundle plus Java the plugins own. Linting it reports thousands of problems
-  // in code nobody here writes, which is the fastest way to make a lint run
-  // something people stop reading.
   {
     ignores: [
       'dist',
@@ -30,7 +26,6 @@ export default tseslint.config(
       'docs/design-reference',
       'node_modules',
       'coverage',
-      'android',
       'ios',
     ],
   },

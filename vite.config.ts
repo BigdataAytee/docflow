@@ -46,6 +46,10 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  // The records' worker imports the SQLite engine, so it has to be a module.
+  worker: { format: 'es' },
+  // It finds its .wasm beside itself; pre-bundling moves one and not the other.
+  optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
   test: {
     globals: true,
     // jsdom for the screens; the domain suites do not care either way.

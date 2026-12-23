@@ -52,8 +52,6 @@ export interface SessionService {
    * which reads exactly like a button that did nothing.
    */
   signUp(email: string, password: string): Promise<{ needsEmailConfirmation: boolean }>
-  /** Completes a returning confirmation or reset link. */
-  completeFromUrl(url: string): Promise<void>
   /** Returns the provider URL to send the browser to. */
   signInWithGoogle(redirectTo: string): Promise<{ url: string }>
   /**

@@ -1,23 +1,13 @@
 /**
  * The SQL driver port (§C, §Q Phase 4).
  *
- * One narrow interface with two implementations, and the narrowness is the
- * point. On a phone the database is SQLCipher through
- * `@capacitor-community/sqlite`; in CI it is Node's built-in `node:sqlite`.
- * Both are REAL SQLite — the same parser, the same type affinities, the same
- * transaction semantics — so the contract suite that runs on every commit is
- * exercising the engine the device runs, not a mock of it. What the device run
- * then proves is the part CI genuinely cannot: that the file is encrypted, that
- * the key came out of secure storage, and that it opens (§Q Phase 1 gate).
+ * One narrow interface. In the browser the database is SQLite compiled to
+ * WebAssembly, in a worker (`browser.ts`); in CI it is that same engine in
+ * memory, and Node's own. All of it is REAL SQLite, so the contract suite that
+ * runs on every commit exercises the engine people run, not a mock of it.
  *
- * **Everything is async, including inside a transaction**, and that is a
- * correction rather than a preference. The first draft of this port took a
- * synchronous transaction body, on the reasoning that an `await` between two
- * statements lets other work interleave into the transaction. The reasoning
- * was right and the mechanism was wrong: the Capacitor bridge is one async
- * call per statement, so a synchronous body is not something a phone can
- * offer, and a port the device cannot implement is a port that would have been
- * discovered at the APK rather than at the type.
+ * **Everything is async, including inside a transaction**: the worker answers
+ * one message per statement.
  *
  * The hazard the sync body was aimed at is real, so it is closed where it
  * actually lives — `transaction` serialises on a queue, so two transactions on

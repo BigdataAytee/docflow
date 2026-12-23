@@ -35,7 +35,6 @@ function session(overrides: Partial<SessionService> & { stage?: SessionStage }):
       // "check your email" notice say otherwise for themselves.
       return { needsEmailConfirmation: false }
     },
-    completeFromUrl: async () => {},
     signInWithGoogle: async () => ({ url: 'https://accounts.example/auth' }),
     // Enabled by default here so the existing Google assertions keep testing
     // the button rather than accidentally testing that it is hidden. The

@@ -6,16 +6,16 @@
  * on the contract, because a company is made by signing up (§R), not by a
  * screen.
  *
- * `:memory:` is not a compromise here. It is the same SQLite build, the same
- * statements and the same triggers as the file on the phone; only the pages
- * live in RAM instead of on flash. What it cannot show is encryption, and this
- * harness does not claim to — that is `capacitor.ts` on a device, and §Q puts
- * it in the Phase 1 gate for exactly that reason.
+ * Twice: on Node's SQLite, and on the WebAssembly one the browser runs. What
+ * neither can show is that the file outlives the tab; `tools/browser` opens a
+ * real browser for that.
  *
  * Ids are minted deterministically so a failing case names the same row twice.
  */
 
 import type { CountableTable, RepositoryHarness } from '../repositories/harness'
+import type { SqlDriver } from './driver'
+import { type WasmDatabase, answer, driverOver } from './engine'
 import { migrate } from './migrate'
 import { createNodeDriver } from './node'
 import { createSqliteRepositories } from './repositories'
@@ -36,10 +36,10 @@ const LINK_TOKEN_FIELD_OF: Readonly<Record<string, string>> = {
   consumed_at: 'consumedAt',
 }
 
-export const sqliteHarness: RepositoryHarness = {
-  name: 'on SQLite',
+const harnessOn = (name: string, open: () => Promise<SqlDriver>): RepositoryHarness => ({
+  name,
   create: async (companyIds) => {
-    const driver = createNodeDriver(':memory:')
+    const driver = await open()
     await migrate(driver)
 
     await driver.transaction(async (tx) => {
@@ -78,4 +78,17 @@ export const sqliteHarness: RepositoryHarness = {
       dispose: () => driver.close(),
     }
   },
-}
+})
+
+export const sqliteHarness = harnessOn('on SQLite', async () => createNodeDriver(':memory:'))
+
+/** The engine the browser runs, through the driver the browser uses. */
+export const wasmHarness = harnessOn('on the browser’s SQLite', async () => {
+  const { default: init } = await import('@sqlite.org/sqlite-wasm')
+  const sqlite3 = await init()
+  const db = new sqlite3.oo1.DB(':memory:') as unknown as WasmDatabase
+  return driverOver(
+    async (sql, params) => answer(db, sql, params),
+    async () => db.close(),
+  )
+})

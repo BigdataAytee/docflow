@@ -43,7 +43,6 @@ const signedOut: SessionService = {
   onChange: () => () => {},
   signIn: async () => {},
   signUp: async () => ({ needsEmailConfirmation: false }),
-  completeFromUrl: async () => {},
   signInWithGoogle: async () => ({ url: '' }),
   enabledProviders: async () => new Set<string>(),
   sendPasswordReset: async () => {},

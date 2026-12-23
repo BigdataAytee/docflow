@@ -105,6 +105,10 @@ export interface UiStrings {
      */
     readonly demoBody: string
     readonly demoBodyKept: string
+    /** One tab holds the records at a time. */
+    readonly openElsewhere: string
+    readonly openElsewhereBody: string
+    readonly useItHere: string
     /**
      * What a refused sign-in says (§P, §S). The provider's own English —
      * "Email rate limit exceeded", "Invalid login credentials" — used to
@@ -1382,7 +1386,10 @@ const EN: UiStrings = {
     demoBody:
       'This is a demo with sample records on this device only. Nothing is saved to an account, and it is cleared when you close the tab.',
     demoBodyKept:
-      'Sample records on this phone only. Nothing is saved to an account, so nothing appears on another device.',
+      'Your records are kept in this browser only. Nothing is saved to an account, so nothing appears on another device.',
+    openElsewhere: 'DocFlow is open in another tab',
+    openElsewhereBody: 'Your records are safe. Only one tab can use them at a time, so nothing gets written twice.',
+    useItHere: 'Use it here',
     tooManyTries: 'Too many tries. Wait a moment and try again.',
     tooManyTriesIn: 'Too many tries. Try again in {wait}.',
     wrongDetails: 'That email and password do not match.',

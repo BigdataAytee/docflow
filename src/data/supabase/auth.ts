@@ -60,8 +60,6 @@ export interface AuthService {
     emailRedirectTo?: string,
     captchaToken?: string,
   ): Promise<AuthState>
-  /** Exchanges the code on a returning confirmation/reset link for a session. */
-  completeFromUrl(code: string): Promise<void>
   signInWithGoogle(redirectTo: string): Promise<{ url: string }>
   sendPasswordReset(email: string, redirectTo: string): Promise<void>
   signOut(): Promise<void>
@@ -239,17 +237,6 @@ export function createAuthService(
       })
       if (error !== null) throw providerRefusal(error)
       return toState(data.session)
-    },
-
-    /**
-     * Completes the round trip a returning link started.
-     *
-     * The PKCE verifier was stored when the link was requested, in this same
-     * WebView origin, so the exchange happens here rather than on any server.
-     */
-    async completeFromUrl(code) {
-      const { error } = await client.auth.exchangeCodeForSession(code)
-      if (error !== null) throw providerRefusal(error)
     },
 
     async signInWithGoogle(redirectTo) {

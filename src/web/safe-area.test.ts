@@ -1,9 +1,9 @@
 /**
  * Safe-area insets: counted once, and never instead of a screen's own padding.
  *
- * Two defects live here, both invisible outside a device, because `env()`
- * resolves to its fallback everywhere else and the `.native` class is only
- * ever added inside the shell. The responsive sweep at 320px in Chromium
+ * Two defects lived here (when the shell set a `.native` class), both invisible outside a device, because `env()`
+ * resolves to its fallback everywhere else and they are only real once the app
+ * is on a home screen. The responsive sweep at 320px in Chromium
  * cannot see either of them, which is why these are source assertions.
  *
  * ONE — the inset REPLACING a screen's padding. `index.css` carried:
@@ -58,11 +58,10 @@ function rules(source: string): { selector: string; body: string }[] {
 const HORIZONTAL = /padding-(inline(-start|-end)?|left|right)\s*:/
 
 describe('An inset adds to a screen’s padding, it does not replace it', () => {
-  it('sets horizontal insets on `body` and nowhere else under `.native`', () => {
+  it('sets horizontal insets on `body` and no other element', () => {
     const offenders = rules(css)
-      .filter((rule) => rule.selector.includes('.native'))
-      .filter((rule) => HORIZONTAL.test(rule.body))
-      .filter((rule) => !rule.selector.includes('.native body'))
+      .filter((rule) => /safe-area-inset/.test(rule.body) && HORIZONTAL.test(rule.body))
+      .filter((rule) => !/(^|[\s{},])body\s*$/.test(rule.selector))
       .map((rule) => rule.selector)
 
     // `[data-safe-*]` opt-ins are fine: an attribute an element asks for is a
@@ -81,7 +80,9 @@ describe('The top inset is counted once', () => {
    * stripe under the status bar was this, and nothing else.
    */
   it('is not applied by `body` on top of the bands that apply it', () => {
-    const bodyRules = rules(css).filter((rule) => rule.selector.includes('.native body'))
+    const bodyRules = rules(css).filter(
+      (rule) => /(^|[\s{},])body\s*$/.test(rule.selector) && /safe-area/.test(rule.body),
+    )
 
     /*
      * The scan found something. Without this the filter can silently match
@@ -89,7 +90,7 @@ describe('The top inset is counted once', () => {
      * assertion that a thing is ABSENT passes over an empty string while the
      * defect sits in the file. The mutation went green and said so.
      */
-    expect(bodyRules.length, 'no `.native body` rule was found to check').toBeGreaterThan(0)
+    expect(bodyRules.length, 'no `body` inset rule was found to check').toBeGreaterThan(0)
 
     const declarations = bodyRules.map((rule) => rule.body).join('\n')
     expect(declarations, 'body must not re-apply the top inset').not.toMatch(/padding-top\s*:/)
@@ -125,8 +126,8 @@ describe('The top inset is counted once', () => {
    * behind the keyboard covering half of it.
    */
   it('sizes full-height screens against the viewport the keyboard shrinks', () => {
-    const rule = rules(css).find((r) => r.selector.includes('.native .min-h-screen'))
-    expect(rule, '.native .min-h-screen must be overridden').toBeDefined()
+    const rule = rules(css).find((r) => r.selector.includes('body .min-h-screen'))
+    expect(rule, '.min-h-screen must be overridden, and outranked').toBeDefined()
     expect(rule?.body).toMatch(/dvh/)
   })
 })

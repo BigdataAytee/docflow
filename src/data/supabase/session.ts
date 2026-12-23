@@ -11,8 +11,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 import type { NewBusiness, SessionService, SessionStage } from '../session'
 import { readEnabledProviders } from '../../features/auth/providers'
-import { authRedirectTo, codeFromUrl } from '../../features/auth/redirect'
-import { isNative } from '../../app/platform'
+import { authRedirectTo } from '../../features/auth/redirect'
 import { readConfig } from './client'
 import { createAuthService } from './auth'
 import { accountState, companyFromToken, createCompany } from './account'
@@ -35,13 +34,9 @@ export function createSupabaseSession(
    */
   let providers: Promise<ReadonlySet<string>> | null = null
 
-  /*
-   * Where an emailed link should come back to. On a device that is the app's
-   * own scheme; `window.location.origin` there is `https://localhost`, which
-   * is real to the WebView and meaningless to an email client.
-   */
+  /* The site the person is on; the emailed link comes back to it. */
   const redirectTarget = (): string =>
-    authRedirectTo(isNative(), globalThis.location?.origin ?? '')
+    authRedirectTo(globalThis.location?.origin ?? '')
 
   /** The company claim from the session supabase-js persisted, if any. */
   const companyFromStorage = (): string | null => {
@@ -106,11 +101,6 @@ export function createSupabaseSession(
       return { needsEmailConfirmation: state.kind === 'signed_out' }
     },
 
-    async completeFromUrl(url) {
-      const code = codeFromUrl(url)
-      if (code === null) return
-      await auth.completeFromUrl(code)
-    },
     signInWithGoogle: (redirectTo) => auth.signInWithGoogle(redirectTo),
 
     enabledProviders() {

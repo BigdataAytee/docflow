@@ -16,7 +16,7 @@ import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { REQUESTS } from './paths'
-import { onShared, pollShared, sharedCount } from '../native/share-target'
+import { onShared, pollShared, sharedCount } from '../web/share-target'
 
 export function SharedWatcher() {
   const navigate = useNavigate()

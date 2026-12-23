@@ -23,7 +23,7 @@ import { createMemoryRepositories, type MemoryState } from '../../data/repositor
 import type { MutationContext } from '../../data/repositories'
 import type { RequestRecord } from '../../domain/requests/types'
 import { fingerprintOf } from '../../domain/requests/fingerprint'
-import { queueShared } from '../../native/share-target'
+import { queueShared } from '../../web/share-target'
 
 /*
  * THE PHONE'S TWO HALVES, STOOD IN FOR.

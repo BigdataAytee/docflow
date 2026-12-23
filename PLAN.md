@@ -4339,6 +4339,25 @@ nothing and is never worth a question (Rule #1).
 branch that could have become a question is in one pure function, so "no form"
 is a thing the tests can check rather than a thing the screens promise.
 
+### The web conversion (23 Dec 2026)
+
+The owner's decision: drop native, and make the browser the product. Capacitor,
+`android/`, the device gate and the native halves of share, contacts, back and
+boot are removed. Device walks written for the Android app below are history.
+
+* **Records are SQLite in this browser** (OPFS, in a worker), under the same
+  schema, repositories and outbox the phone had. Before this the web app
+  without an account forgot everything on a reload. The contract suite runs on
+  the browser's own engine; `tools/browser` proves reload, restart and a killed
+  browser.
+* **One tab holds the records at a time**, and hands them over when asked.
+  The first version raced itself on the second handover; walked and guarded.
+* **A private window** has nowhere to keep a file, so it falls back to memory
+  and the banner says so.
+* **Not encrypted at rest.** See CLAUDE.md.
+* **iPhone Safari can clear a site's storage after seven days unused** unless
+  it is on the home screen. Real risk to records; the backup action matters.
+
 ### Every word on every picture (23 Dec 2026)
 
 Search runs over the complete text of every page, as the phone read it, and

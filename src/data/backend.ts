@@ -52,15 +52,14 @@ export type Backend =
       /**
        * Whether these records survive closing the app.
        *
-       * "Demo" here means NO ACCOUNT, not "nothing is kept" — and the two had
-       * been conflated. On a phone this branch opens the encrypted SQLite
-       * store and everything persists across restarts; in a browser tab it is
-       * the in-memory store and nothing does. The banner said the browser's
-       * answer on both, so an installed app warned that work would be lost
-       * when it would not, four pixels above Home saying "Saved on this
-       * phone".
+       * "Demo" here means NO ACCOUNT, not "nothing is kept". Normally they are
+       * a SQLite file in this browser and do survive; a private window has
+       * nowhere to put one, so there they are in memory and do not. The banner
+       * has to give the true answer in both.
        */
       readonly durable: boolean
+      /** Told once, if another tab takes these records over. */
+      readonly onTaken?: (listener: () => void) => void
     }
 
 /** True when a Supabase project is configured for this build. */
@@ -75,6 +74,7 @@ export interface DemoSeed {
   readonly repositories: Repositories
   /** See `Backend`'s `durable` — the store decides, not the backend. */
   readonly durable: boolean
+  readonly onTaken?: (listener: () => void) => void
 }
 
 export async function createBackend(
@@ -88,6 +88,7 @@ export async function createBackend(
       companyId: seeded.companyId,
       repositories: seeded.repositories,
       durable: seeded.durable,
+      ...(seeded.onTaken === undefined ? {} : { onTaken: seeded.onTaken }),
     }
   }
 

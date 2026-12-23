@@ -18,7 +18,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { type Repositories, RepositoryError } from './index'
 import type { CountableTable, RepositoryHarness } from './harness'
 import { memoryHarness } from './memory/harness'
-import { sqliteHarness } from '../sqlite/harness'
+import { sqliteHarness, wasmHarness } from '../sqlite/harness'
 import { freezeLabels } from '../../domain/locale/profile'
 import { money } from '../../domain/money/money'
 import { quantity } from '../../domain/documents/types'
@@ -39,7 +39,7 @@ const draft = (companyId = ACME) => ({
   totalMinor: 1_500_000,
 })
 
-for (const harness of [memoryHarness, sqliteHarness]) {
+for (const harness of [memoryHarness, sqliteHarness, wasmHarness]) {
   describe(harness.name, () => {
     contract(harness)
   })

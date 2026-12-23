@@ -7,6 +7,13 @@
 PLAN.md, old code, a comment — conflicts with it, v6 wins there too. Read it
 before non-trivial work; cite the section (e.g. §M) in PR descriptions.
 
+**The one standing amendment (owner, 23 Dec 2026): DocFlow is a web app.** The
+native shell is gone; `android/` and Capacitor are in git history. Where v6
+says "on the phone", read "in this browser, on this device". Everything else in
+v6 stands: offline, on-device engines, no silent cloud. The one thing given up
+is encryption at rest, because a browser has nowhere to keep a key the page
+could not also read.
+
 ## The rules that are never traded away
 
 1. **Simplicity first.** Nothing may be harder than the legacy app. Machinery
@@ -31,7 +38,7 @@ before non-trivial work; cite the section (e.g. §M) in PR descriptions.
 
 * UI components import repositories from `src/data/repositories` — never a DB
   client, never Supabase, never SQLite directly.
-* Every mobile mutation = record write + outbox enqueue in ONE SQLite
+* Every on-device mutation = record write + outbox enqueue in ONE SQLite
   transaction. A failed commit must not show "Saved".
 * Server acknowledgement (not connectivity) completes an upload. All ops carry
   idempotency keys.
@@ -66,6 +73,7 @@ npm run lint        # includes docflow/no-hardcoded-type-name (Rule 4)
 npm test            # money property tests + lifecycle tests (blocking)
 npm run build       # must stay green on every commit
 npm run verify      # all four, in the order CI runs them
+npm run test:browser # the BUILT site in a real browser: records survive, engines run
 npm run test:tail   # the suite, last 30 lines, EXIT CODE INTACT
 ```
 
@@ -125,6 +133,8 @@ unavoidable, `set -o pipefail` first.
 | `src/domain/payments` | The ledger: allocations, reversals, balances |
 | `src/domain/locale` | Locale profiles and the §D terminology tables |
 | `tools/eslint` | The Rule-4 lint rule |
+| `src/data/sqlite` | The records in this browser: SQLite in a worker |
+| `tools/browser` | Suites that need a real browser (`BROWSER=1`) |
 | `docs/spikes` | Phase-0 spike protocols with pre-agreed kill criteria |
 | `docs/locale` | Native-speaker review sheet for the terminology drafts |
 | `docs/discoverability` | §T keyword sheets and store listings |

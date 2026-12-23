@@ -26,7 +26,7 @@
 
 import type { Repositories } from './types'
 import { memoryHarness } from './memory/harness'
-import { sqliteHarness } from '../sqlite/harness'
+import { sqliteHarness, wasmHarness } from '../sqlite/harness'
 
 /** The tables the contract suite needs to count. Named, not free-form SQL. */
 export type CountableTable = 'payments' | 'linkTokens' | 'assets' | 'documents'
@@ -62,4 +62,4 @@ export interface RepositoryHarness {
  *
  * This file is inside `src/data`, where naming an implementation is its job.
  */
-export const HARNESSES: readonly RepositoryHarness[] = [memoryHarness, sqliteHarness]
+export const HARNESSES: readonly RepositoryHarness[] = [memoryHarness, sqliteHarness, wasmHarness]

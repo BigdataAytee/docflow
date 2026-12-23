@@ -74,6 +74,26 @@ jobs:
       - name: Money, lifecycle and sync chaos tests
         run: npm test
 
+  browser:
+    name: the built site in a real browser
+    runs-on: ubuntu-latest
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '0'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+
+      # What only a browser can prove: records outlive the tab, and the engines
+      # run under the policy the host really sends.
+      - run: npm run test:browser
+
   rls:
     name: RLS — two-company isolation (§P, §Q gate)
     runs-on: ubuntu-latest

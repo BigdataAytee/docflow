@@ -338,10 +338,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
    * on the owner's screen until they happened to navigate somewhere that
    * rebuilt the store.
    *
-   * Two triggers, because there are two shells: `appStateChange` inside the
-   * native app, and `visibilitychange` in a browser. Both mean the same thing
-   * — somebody is looking at this again — and that is the moment to find out
-   * whether the world moved while they were not.
+   * `visibilitychange` and `focus` both mean somebody is looking at this again,
+   * which is the moment to find out whether the world moved while they were not.
    *
    * It is a re-read, not a sync: `load` is the same function the first render
    * uses, so an offline device fails it exactly the way it already fails and
@@ -356,22 +354,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     globalThis.addEventListener?.('visibilitychange', again)
     globalThis.addEventListener?.('focus', again)
 
-    let stop: (() => void) | null = null
-    void import('@capacitor/app')
-      .then(({ App }) => App.addListener('appStateChange', ({ isActive }) => {
-        if (isActive) again()
-      }))
-      .then((listener) => {
-        stop = () => void listener.remove()
-      })
-      .catch(() => {
-        // No Capacitor here — the browser listeners above are the whole story.
-      })
-
     return () => {
       globalThis.removeEventListener?.('visibilitychange', again)
       globalThis.removeEventListener?.('focus', again)
-      stop?.()
     }
   }, [load])
 
