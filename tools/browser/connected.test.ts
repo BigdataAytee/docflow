@@ -25,8 +25,15 @@ describe.skipIf(!ENABLED)('records and everywhere they show', () => {
   const text = async (path: string): Promise<string> => {
     await page.goto(origin + path)
     await page.locator('main, nav').first().waitFor()
-    await page.waitForTimeout(500)
-    return page.locator('body').innerText()
+    // Until it has stopped changing: a slow machine draws in more steps.
+    let seen = ''
+    for (let tries = 0; tries < 20; tries += 1) {
+      await page.waitForTimeout(500)
+      const now = await page.locator('body').innerText()
+      if (now !== '' && now === seen) break
+      seen = now
+    }
+    return seen
   }
 
   beforeAll(async () => {

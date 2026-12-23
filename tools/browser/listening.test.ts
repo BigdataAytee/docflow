@@ -96,7 +96,12 @@ describe.skipIf(!ENABLED)('speaking into a document', () => {
   }, 120_000)
 
   it('says what to do when the microphone is refused', async () => {
-    const { page } = await start(['--deny-permission-prompts'])
+    const { page } = await start([])
+    // Browsers differ in how a test may answer "Block"; what the page is told does not.
+    await page.evaluate(() => {
+      navigator.mediaDevices.getUserMedia = () =>
+        Promise.reject(new DOMException('Permission denied', 'NotAllowedError'))
+    })
     await press(page, 'Say it out loud')
     await press(page, 'Download it')
     await page.getByText(/Permission was declined/).waitFor()

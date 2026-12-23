@@ -1,4 +1,5 @@
 /** Starting the real app in a real browser, for the suites in this folder. */
+import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -24,6 +25,8 @@ export function browserProfile() {
       context.setDefaultTimeout(10_000)
       return context
     },
+    /** Not closed: gone, as when the battery dies or the phone wants the memory. */
+    kill: () => execFileSync('pkill', ['-9', '-f', dir]),
     forget: () => rmSync(dir, { recursive: true, force: true }),
   }
 }

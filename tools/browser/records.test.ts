@@ -42,9 +42,7 @@ describe.skipIf(!ENABLED)('records kept in the browser', () => {
     await page.getByRole('button', { name: 'Edit reference' }).waitFor()
 
     // Not closed: killed, the moment the screen says the record exists.
-    const crashed = page.waitForEvent('crash').catch(() => undefined)
-    await page.goto('chrome://crash').catch(() => undefined)
-    await crashed
+    profile.kill()
     await context.close().catch(() => undefined)
 
     context = await profile.start()
