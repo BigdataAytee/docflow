@@ -1,29 +1,36 @@
-/** Work done one piece at a time, behind whatever somebody is doing. */
+/** Work done in turn, behind whatever somebody is doing. */
 
 export interface Lane {
   /** Runs when everything before it has. `later` goes behind all that does not. */
   add(job: () => Promise<void>, later?: boolean): void
 }
 
-export function lane(): Lane {
+/** `width` is how many go at once, asked afresh each time one could start. */
+export function lane(width: () => number = () => 1): Lane {
   const first: (() => Promise<void>)[] = []
   const last: (() => Promise<void>)[] = []
-  let running = false
+  let running = 0
 
-  const run = async (): Promise<void> => {
-    if (running) return
-    running = true
-    for (let job = first.shift() ?? last.shift(); job !== undefined; job = first.shift() ?? last.shift()) {
+  const run = (): void => {
+    while (running < Math.max(1, width())) {
+      // What can wait goes when there is nothing else, not beside it.
+      const job = first.shift() ?? (running === 0 ? last.shift() : undefined)
+      if (job === undefined) return
+      running += 1
       // One that fails has said so itself, and must not hold up the next.
-      await job().catch((cause: unknown) => console.warn('Left undone:', cause))
+      void job()
+        .catch((cause: unknown) => console.warn('Left undone:', cause))
+        .finally(() => {
+          running -= 1
+          run()
+        })
     }
-    running = false
   }
 
   return {
     add(job, later = false) {
       ;(later ? last : first).push(job)
-      void run()
+      run()
     },
   }
 }

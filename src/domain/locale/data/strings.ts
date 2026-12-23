@@ -1324,6 +1324,11 @@ export interface UiStrings {
   readonly dataSync: {
     readonly title: string
     readonly uploadState: string
+    readonly readOnline: string
+    readonly readOnlineWhat: string
+    readonly readOnlineCount: string
+    readonly readOnlineSpent: string
+    readonly readOnlineUnknown: string
     readonly noAccountToSyncTo: string
     readonly storageTitle: string
     readonly storageDocuments: string
@@ -2625,6 +2630,12 @@ const EN: UiStrings = {
   dataSync: {
     title: 'Data & sync',
     uploadState: 'Upload state',
+    readOnline: 'Read pictures online',
+    readOnlineWhat:
+      'Pictures added to Requests go to Google to be read, handwriting too. Switched off, they are read on this device, which is slower and cannot read handwriting.',
+    readOnlineCount: '{used} of {limit} free readings used this month',
+    readOnlineSpent: 'All {limit} free readings are used. Until next month, pictures are read on this device.',
+    readOnlineUnknown: 'How many are used this month shows here when you are connected.',
     noAccountToSyncTo: 'There is no account on this device, so nothing is uploaded anywhere.',
     storageTitle: 'Storage on this device',
     storageDocuments: 'Documents',

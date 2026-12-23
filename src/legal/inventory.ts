@@ -89,6 +89,15 @@ export const DATA_CATEGORIES: readonly DataCategory[] = [
     optional: false,
   },
   {
+    id: 'requests',
+    what: 'The requests your customers send you, as you add them: screenshots, photographs and files, and the words read off them',
+    why: 'So you can find a request again and answer it',
+    subject: 'customer',
+    basis: 'legitimate_interest',
+    storedIn: ['device', 'account'],
+    optional: true,
+  },
+  {
     id: 'signatures',
     what: 'Signatures drawn on a delivery, the name and role of whoever signed, and any delivery photo attached',
     why: 'Evidence that goods arrived. It is what settles a dispute weeks later',
@@ -129,6 +138,12 @@ export const PROCESSORS: readonly Processor[] = [
     role: 'Database, authentication and server functions',
     sees: 'Everything stored in your account: your email address, your business details, your customers and your documents',
     where: '[[SUPABASE_REGION]]',
+  },
+  {
+    name: 'Google Cloud Vision',
+    role: 'Reading the words on pictures of customers’ requests',
+    sees: 'The pictures you add to Requests, and nothing else about you or your customers, only when you are signed in and only while “Read pictures online” is on in Settings → Data & sync. With it off, or without an account, pictures are read on your device',
+    where: 'Per Google Cloud’s own terms',
   },
   {
     name: 'Paystack',
@@ -249,6 +264,12 @@ export const STORAGE_KEYS: readonly StorageKey[] = [
     purpose: 'Remembers that you opened the camera from here, so a photo your phone lost on the way back can be explained',
     essential: true,
     lifetime: 'Until the camera closes, or you close the tab',
+  },
+  {
+    key: 'docflow.readOnline',
+    purpose: 'Remembers that you switched off reading pictures online',
+    essential: true,
+    lifetime: 'Until you switch it on again',
   },
   {
     key: 'docflow.requestsView',

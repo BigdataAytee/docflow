@@ -14,6 +14,14 @@ v6 stands: offline, on-device engines, no silent cloud. The one thing given up
 is encryption at rest, because a browser has nowhere to keep a key the page
 could not also read.
 
+**The second (owner, 23 Dec 2026): pictures of enquiries are read by Google
+first.** Signed in, with a key on the server, a picture added to Requests goes
+to Cloud Vision through `supabase/functions/read-picture`; without a key, a
+connection, an account or any of the month's free thousand left, Tesseract
+reads it on the device and nothing breaks. The key never reaches a browser, the
+switch is in Settings → Data & sync, and the privacy text says it. Nothing else
+is sent anywhere: "Photograph a document" and speech stay on the device.
+
 ## The rules that are never traded away
 
 1. **Simplicity first.** Nothing may be harder than the legacy app. Machinery
@@ -74,7 +82,8 @@ npm test            # money property tests + lifecycle tests (blocking)
 npm run build       # must stay green on every commit
 npm run verify      # all four, in the order CI runs them
 npm run test:browser # the BUILT site in a real browser: records survive, engines run
-npm run test:speed  # how long every screen, search, save and drop takes, a year of records in it
+npm run test:speed  # how long every screen, search, save and drop takes, a year of records in it,
+                    # and the first visit, a camera photo and a PDF
 npm run test:buttons # presses every control on every screen: no dead buttons
 npm run test:tail   # the suite, last 30 lines, EXIT CODE INTACT
 ```
@@ -95,6 +104,12 @@ are written to the record as they finish. A save re-reads what it changed and
 nothing else; pictures of enquiries are fetched when one is looked at. The
 budgets are in `tools/browser/speed.test.ts`: 200 ms to open or save, 100 ms
 to search. A new screen goes in its list.
+
+**And nothing is waited for for ever.** Whatever may never answer (a worker, a
+picture, a server) goes through `src/web/inTime`, and when it is given up on the
+person is told, the picture is kept, and they can try again or type it in.
+Pictures are opened and packed in `src/web/draw`, never on the page: there
+`toBlob` waits for an idle moment that a slow phone does not have.
 
 ### Guards
 
@@ -164,7 +179,8 @@ unavoidable, `set -o pipefail` first.
 * Invent tax/banking rules — §J field sets are product samples pending market
   validation.
 * Add cloud AI calls or silent online fallbacks — §N forbids them; the
-  consented carve-out is the only exception and is owner-disableable.
+  consented carve-out and the amendment above are the only exceptions, and both
+  are owner-disableable.
 * Write to `subscriptions`/`entitlements` from the client — service-role edge
   functions only.
 * Weaken RLS, log secrets, or commit keys. `.env` is gitignored; keys live in

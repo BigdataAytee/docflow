@@ -57,6 +57,9 @@ describe('Reading an RFQ off a screenshot (§N)', () => {
     expect(bare.buyerReference).toBeUndefined()
     expect(bare.deadlineAt).toBeUndefined()
     expect(bare.deliveryLocation).toBeUndefined()
+    // By hand there is no colon.
+    expect(readRfq('20 bags of cement\nDeliver to Apapa.\nThanks').deliveryLocation).toBe('Apapa')
+    expect(readRfq('Please deliver to us by Friday').deliveryLocation).toBeUndefined()
     expect(bare.lineItems).toEqual([])
   })
 

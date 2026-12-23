@@ -36,6 +36,7 @@
     "tools/browser/designs.sample.tsx",
     "supabase/functions/_shared/ratelimit.ts",
     "supabase/functions/public-link/rules.ts",
+    "supabase/functions/read-picture/rules.ts",
     "supabase/functions/payment-webhook/rules.ts",
     "supabase/functions/store-notifications/rules.ts"
   ],

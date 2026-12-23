@@ -178,7 +178,9 @@ export function deadlineFrom(
 }
 
 export const deliveryFrom = (text: string): string | undefined =>
-  labelled(text, ['delivery location', 'delivery address', 'delivery to', 'deliver to', 'ship to', 'destination'])
+  labelled(text, ['delivery location', 'delivery address', 'delivery to', 'deliver to', 'ship to', 'destination']) ??
+  // Written by hand there is seldom a colon. "Deliver to us" is not a place.
+  /^[ \t]*(?:please[ \t]+)?(?:deliver|ship) to[ \t]+(?!us\b|me\b|you\b|our\b|the following\b)(\S[^\n]{1,80}?)[ \t.]*$/im.exec(text)?.[1]
 
 export const buyerFrom = (text: string): string | undefined =>
   labelled(text, ['from', 'company', 'buyer', 'customer', 'client', 'requested by'])

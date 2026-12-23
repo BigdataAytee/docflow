@@ -67,6 +67,13 @@ export const STORE_PARK_BUCKET: RateBucket = {
   windowSeconds: 3600,
 }
 
+/** `read-picture`, per person: a stack of forty photos passes, a loop does not. */
+export const PICTURE_BUCKET: RateBucket = {
+  bucket: 'read_picture',
+  limit: 60,
+  windowSeconds: 60,
+}
+
 /** SHA-256, hex. The same routine the tokens use. */
 export async function hashKey(value: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))

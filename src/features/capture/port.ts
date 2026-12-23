@@ -22,6 +22,9 @@
  * 'needs internet'". The same sentence applies here with the sign flipped:
  * a device that would need internet is not quietly given it.
  *
+ * THE ONE EXCEPTION is named and lives in `online.ts`: the pictures of
+ * enquiries, which the owner decided on 23 Dec 2026 are read online first.
+ *
  * REASONS ARE CODES, NEVER SENTENCES (Rule #4, §S). The words belong to the
  * catalogue; a port that returned "Microphone permission denied" would be a
  * port that decided what language the app speaks.

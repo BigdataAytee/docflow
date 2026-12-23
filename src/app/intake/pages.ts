@@ -16,6 +16,7 @@ import type { AssetRecord } from '../../data/repositories'
 import { readingOf, type RequestPage, type RequestPatch, type RequestRecord } from '../../domain/requests/types'
 import { blobOf, dataUrlOf, pageCopy, type PageCopy } from '../../features/photos/resize'
 import { kindOf, lookAgain, readOther, readPicture } from '../../features/requests/files/land'
+import { willReadOnline } from '../../features/capture/online'
 import { openPdf, type PdfPage } from '../../features/requests/files/pdf'
 import { placeWords, type ReadPage } from '../../features/requests/ingest'
 import { TookTooLong, inTime } from '../../web/inTime'
@@ -70,7 +71,8 @@ function holdOpen(pageId: string, hold: boolean): void {
 export function pageWork(deps: PageWorkDeps): PageWork {
   const keeping = lane()
   const drawing = lane()
-  const reading = lane()
+  // One at a time on this device; a server does not mind several.
+  const reading = lane(() => (willReadOnline() ? 4 : 1))
 
   /** Null when the page is gone: its request was deleted while it was read. */
   const change = async (

@@ -156,7 +156,7 @@ describe('The company claim, as Supabase actually issues it (§P)', () => {
  * Tables nobody signs in to read.
  *
  * The rule below exists because a table added after 0006's blanket grant is
- * unusable in a way that looks perfect from here. Two tables are the
+ * unusable in a way that looks perfect from here. Three tables are the
  * deliberate opposite.
  *
  * `deleted_accounts` is the tombstone left after an account is purged, and no
@@ -167,12 +167,15 @@ describe('The company claim, as Supabase actually issues it (§P)', () => {
  * who can read them can plan around them, and a caller who can write them has
  * no limit at all.
  *
+ * `picture_reads` is the month's count of pictures Google was asked to read. A
+ * caller who can write it can spend the owner's money.
+ *
  * Named rather than skipped by a regex, and EARNED rather than declared: the
  * test below proves the exempt table really is closed to `authenticated`, has
- * RLS enabled and forced, and carries no policy that could open it. A second
+ * RLS enabled and forced, and carries no policy that could open it. A further
  * name on this list has to be argued for in this file.
  */
-const SERVICE_ROLE_ONLY = ['deleted_accounts', 'rate_limit_windows']
+const SERVICE_ROLE_ONLY = ['deleted_accounts', 'picture_reads', 'rate_limit_windows']
 
 describe('Every table is reachable at all (§P)', () => {
   /**

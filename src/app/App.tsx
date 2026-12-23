@@ -64,6 +64,7 @@ import { AccountGate } from './AccountGate'
 import { BackendBoundary } from './BackendBoundary'
 import { DemoBanner } from './DemoBanner'
 import type { Backend } from '../data/backend'
+import { connectReader } from '../features/capture/online'
 
 export interface AppProps {
   /**
@@ -96,6 +97,8 @@ export interface AppProps {
  * passed off as an account.
  */
 function mounted(backend: Backend) {
+  // An enquiry's pictures are read by whoever this says, before any arrive.
+  connectReader(backend.kind === 'account' ? (backend.pictureReader ?? null) : null)
   if (backend.kind === 'account') {
     return (
       <AccountGate session={backend.session}>

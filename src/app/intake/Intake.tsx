@@ -21,7 +21,7 @@ import { format } from '../../domain/locale/data/strings'
 import { duplicateVerdict } from '../../domain/requests/duplicates'
 import { fingerprintOf } from '../../domain/requests/fingerprint'
 import { reliedOn, type RequestPage, type RequestRecord } from '../../domain/requests/types'
-import { capturePorts } from '../../features/capture/ports'
+import { enquiryReader } from '../../features/capture/online'
 import { kindOf, nameOf } from '../../features/requests/files/land'
 import { withPage, withTyped } from '../../features/requests/ingest'
 import { readRfq, readTyped } from '../../features/requests/rfq'
@@ -204,7 +204,7 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
       setArriving(files.length)
       // Wakes while the record is written. Only for a picture: a PDF or a
       // document has its own words, and most of the time needs no reader.
-      if (files.some((file) => file.type.startsWith('image/'))) capturePorts().text.warm?.()
+      if (files.some((file) => file.type.startsWith('image/'))) enquiryReader.warm?.()
       return inTurn(async () => {
         const made: RequestRecord[] = []
         for (const file of files) {

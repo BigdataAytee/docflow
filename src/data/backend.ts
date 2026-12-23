@@ -37,6 +37,7 @@
  */
 
 import type { Repositories } from './repositories'
+import type { PictureReader } from './pictureReader'
 import type { SessionService } from './session'
 
 export type Backend =
@@ -44,6 +45,8 @@ export type Backend =
       readonly kind: 'account'
       readonly session: SessionService
       readonly repositories: Repositories
+      /** Reads a picture on the server, which needs somebody signed in. */
+      readonly pictureReader?: PictureReader
     }
   | {
       readonly kind: 'demo'
@@ -94,11 +97,12 @@ export async function createBackend(
 
   // One import, so the client, the repositories and the session land in a
   // single chunk rather than three that must arrive before anything renders.
-  const [{ createBrowserClient, readConfig }, { createSupabaseRepositories }, { createSupabaseSession }] =
+  const [{ createBrowserClient, readConfig }, { createSupabaseRepositories }, { createSupabaseSession }, { createPictureReader }] =
     await Promise.all([
       import('./supabase/client'),
       import('./supabase/repositories'),
       import('./supabase/session'),
+      import('./supabase/pictureReader'),
     ])
 
   // `readConfig` and `createBrowserClient` throw rather than returning
@@ -110,5 +114,6 @@ export async function createBackend(
     kind: 'account',
     session: createSupabaseSession(client, env),
     repositories: createSupabaseRepositories(client),
+    pictureReader: createPictureReader(client),
   }
 }
