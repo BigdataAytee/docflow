@@ -113,10 +113,11 @@ export default tseslint.config(
   // The backend factory is the one other place, and for the one other reason:
   // choosing between implementations means naming them. It hands back a
   // `Repositories` and a `SessionService` — two ports, no client — so nothing
-  // downstream inherits the exemption. Listed as a single FILE, not a
-  // directory, so a second file cannot quietly join it.
+  // downstream inherits the exemption. Listed as FILES, not a
+  // directory, so another cannot quietly join it. `boot.ts` starts the
+  // records' worker before the app has arrived, and does nothing else.
   {
-    files: ['src/data/backend.ts'],
+    files: ['src/data/backend.ts', 'src/boot.ts'],
     rules: { 'no-restricted-imports': 'off' },
   },
 
