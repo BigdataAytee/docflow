@@ -26,7 +26,7 @@ import { format } from '../../domain/locale/data/strings'
 import { StatusBadge } from '../../ui'
 import { liveQuotationFor, quotedAt, statusOf, urgencyOf } from '../../domain/requests/status'
 import type { LinkedQuotation } from '../../domain/requests/status'
-import type { PageFile, RequestLine, RequestPage, RequestPatch, RequestRecord } from '../../domain/requests/types'
+import { readingOf, type PageFile, type RequestLine, type RequestPage, type RequestPatch, type RequestRecord } from '../../domain/requests/types'
 import { Field } from './Field'
 import { matchRequest } from './match'
 import { ReadingNote } from './Reading'
@@ -54,19 +54,11 @@ export interface RequestDetailProps {
   readonly onAddPage: () => void
   /** Another try at a page nobody managed to read. */
   readonly onReadAgain: (page: RequestPage) => void
+  /** What a person says is on a page the reader could not make out. */
+  readonly onTypeIn: (page: RequestPage, text: string) => void
   /** Hands over the file a page came from. */
   readonly onOpenFile: (file: PageFile) => void
   readonly onDelete: () => void
-}
-
-function PageNote({
-  page,
-  onReadAgain,
-}: {
-  readonly page: RequestPage | undefined
-  readonly onReadAgain: (page: RequestPage) => void
-}) {
-  return page === undefined ? null : <ReadingNote page={page} onRetry={() => onReadAgain(page)} />
 }
 
 export function RequestDetail({
@@ -83,19 +75,22 @@ export function RequestDetail({
   onOpenQuotation,
   onAddPage,
   onReadAgain,
+  onTypeIn,
   onOpenFile,
   onDelete,
 }: RequestDetailProps) {
   const { showDate, strings, profile } = useCompany()
   const [zoomed, setZoomed] = useState<number | null>(null)
   const [sheet, setSheet] = useState(false)
+  /** The page whose words are being typed in. */
+  const [typing, setTyping] = useState<string | null>(null)
+  const typable = request.pages.find((page) => readingOf(page) !== 'waiting')
 
   /* A page whose picture is gone still says so: a row that quietly vanished is
      how a lost screenshot goes unnoticed for a month. */
   const alone = request.pages.length === 1
-  const pages = request.pages.map((page) =>
-    (alone ? fullPage : smallPage)(page, imageOf, strings.requests.pageMissing, strings.requests.fileUnnamed),
-  )
+  const previewOf = (page: RequestPage) =>
+    (alone ? fullPage : smallPage)(page, imageOf, strings.requests.pageMissing, strings.requests.fileUnnamed)
 
   /** Each original once, however many pages came out of it. */
   const files = [
@@ -184,17 +179,23 @@ export function RequestDetail({
       {/* THE PICTURE FIRST. It is what the enquiry is; the rest was read off it. */}
       <h2 className="sr-only">{strings.requests.pages}</h2>
       <ul className="mt-4 grid grid-cols-2 gap-2">
-        {pages.map((page, index) => (
-          <li key={request.pages[index]?.id} className={pages.length === 1 ? 'col-span-2' : ''}>
+        {request.pages.map((page, index) => (
+          <li key={page.id} className={alone ? 'col-span-2' : ''}>
             <button
               type="button"
               onClick={() => setZoomed(index)}
               aria-label={format(strings.requests.pageAlt, { n: String(index + 1) })}
               className="tap-scale block w-full rounded-lg"
             >
-              <Thumb preview={page} className={pages.length === 1 ? 'h-72 w-full' : 'h-60 w-full'} />
+              <Thumb preview={previewOf(page)} className={alone ? 'h-72 w-full' : 'h-60 w-full'} />
             </button>
-            <PageNote page={request.pages[index]} onReadAgain={onReadAgain} />
+            <ReadingNote
+              page={page}
+              onRetry={() => onReadAgain(page)}
+              onType={(text) => onTypeIn(page, text)}
+              typing={typing === page.id}
+              onTyping={(now) => setTyping(now ? page.id : null)}
+            />
           </li>
         ))}
       </ul>
@@ -353,6 +354,18 @@ export function RequestDetail({
       {sheet && (
         <Sheet label={strings.requests.actions} onDismiss={() => setSheet(false)}>
           <h2 className="text-sm font-semibold">{strings.requests.actions}</h2>
+          {typable !== undefined && (
+            <button
+              type="button"
+              onClick={() => {
+                setSheet(false)
+                setTyping(typable.id)
+              }}
+              className="mt-3 min-h-tap w-full rounded-full px-4 text-sm font-semibold"
+            >
+              {(typable.typed ?? '') === '' ? strings.requests.typeIn : strings.requests.typedChange}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {

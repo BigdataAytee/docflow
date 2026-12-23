@@ -40,12 +40,12 @@ describe.skipIf(!ENABLED)('the one-file demo', () => {
     await app.getByText('Requests', { exact: true }).first().click()
     await app.getByRole('button', { name: /New request/ }).click()
     await app.getByLabel('Add a PDF or file').setInputFiles(file)
-    await app.getByRole('heading', { name: 'REQ-0003' }).waitFor({ timeout: 60_000 })
+    await app.getByRole('heading', { name: 'REQ-0004' }).waitFor({ timeout: 60_000 })
     await app.getByRole('button', { name: 'Done' }).click()
     const box = app.getByRole('searchbox')
     for (const word of words) {
       await box.fill(word)
-      await app.getByRole('button', { name: /^Pages of REQ-0003/ }).waitFor({ timeout: 5_000 })
+      await app.getByRole('button', { name: /^Pages of REQ-0004/ }).waitFor({ timeout: 5_000 })
     }
     await box.fill('')
     await app.getByRole('button', { name: 'Home' }).or(app.getByRole('link', { name: 'Home' })).first().click()

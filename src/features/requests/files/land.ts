@@ -30,13 +30,14 @@ export async function readPicture(
   onProgress: (fraction: number) => void,
 ): Promise<ReadPage> {
   try {
-    const { text, unsure, words } = await inTime(
+    const { text, unsure, poor, words } = await inTime(
       capturePorts().text.readImage({ dataUrl, everything: true, onProgress, ...(from === undefined ? {} : { from }) }),
     )
     if (text.trim() === '') return { text: '', reading: 'blank' }
     return {
       text,
       ...(unsure === true ? { unsure } : {}),
+      ...(poor === true ? { reading: 'poor' as const } : {}),
       ...(words === undefined ? {} : { words: placeWords(text, words) }),
     }
   } catch (cause) {

@@ -120,10 +120,11 @@ export function RequestList({
       )
   }, [requests, quotations, filter, typed, nameOf])
 
-  const [missed, reading] = useMemo(() => {
+  const [missed, reading, poor] = useMemo(() => {
     const states = (requests ?? []).map(unreadOf)
     const waiting = states.filter((state) => state === 'waiting').length
-    return [states.filter((state) => (state ?? 'blank') !== 'blank').length - waiting, waiting]
+    const poor = states.filter((state) => state === 'poor').length
+    return [states.filter((state) => (state ?? 'blank') !== 'blank').length - waiting - poor, waiting, poor]
   }, [requests])
 
   const filters: readonly { id: RequestFilter; label: string }[] = [
@@ -237,6 +238,12 @@ export function RequestList({
       {query.trim() !== '' && reading > 0 && (
         <p role="status" className="mt-3 text-xs">
           {format(strings.requests.searchReading, { count: String(reading) })}
+        </p>
+      )}
+
+      {query.trim() !== '' && poor > 0 && (
+        <p role="status" className="mt-3 text-xs">
+          {format(strings.requests.searchPoor, { count: String(poor) })}
         </p>
       )}
 

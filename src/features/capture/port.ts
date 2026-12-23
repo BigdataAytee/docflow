@@ -93,6 +93,8 @@ export interface Captured {
   readonly partial: boolean
   /** Some of it is probably wrong: `readImage` again with `again`. */
   readonly unsure?: boolean
+  /** Most of it is probably wrong, as it is for writing by hand. */
+  readonly poor?: boolean
   /** Where each word sits on the picture, from a reader that says. */
   readonly words?: readonly SeenWord[]
 }

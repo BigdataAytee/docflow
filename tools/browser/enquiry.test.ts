@@ -118,6 +118,55 @@ describe.skipIf(!ENABLED)('dropping in an enquiry', () => {
     }
   }, 180_000)
 
+  /*
+   * Drawn here, each letter leaning its own way, because nobody's real writing
+   * is ours to put in a public repository. How real writing does is measured
+   * and written down beside `TRUSTED` in the reader.
+   */
+  const writtenByHand = (page: Page): Promise<string> =>
+    page.evaluate(() => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 500 })
+      const pen = canvas.getContext('2d') as CanvasRenderingContext2D
+      pen.fillStyle = '#f4efe2'
+      pen.fillRect(0, 0, 900, 500)
+      pen.fillStyle = '#33406b'
+      for (const [row, line] of ['20 bags of cement', '5 kg roofing nails', 'before Friday'].entries()) {
+        let across = 50
+        for (const [at, letter] of [...line].entries()) {
+          pen.save()
+          pen.translate(across, 120 + row * 130 + Math.sin(at * 1.7) * 14)
+          pen.rotate(Math.sin(at * 2.3 + row) * 0.45)
+          pen.transform(1, 0, -0.45, 1, 0, 0)
+          pen.font = `italic ${52 + Math.sin(at * 3.1) * 12}px serif`
+          pen.fillText(letter, 0, 0)
+          across += pen.measureText(letter).width * 0.86
+          pen.restore()
+        }
+      }
+      return canvas.toDataURL('image/png').split(',')[1] as string
+    })
+
+  it('keeps a note written by hand, says it could not be read, and takes it typed in', async () => {
+    const { page } = await open()
+    await add(page, { name: 'note.png', mimeType: 'image/png', buffer: Buffer.from(await writtenByHand(page), 'base64') })
+    await page.getByText(/handwriting usually cannot be/).waitFor()
+    if (process.env['KEEP_NOTE'] !== undefined) await page.screenshot({ path: process.env['KEEP_NOTE'] })
+    await page.getByRole('button', { name: 'Type the details in myself' }).click()
+    await page.keyboard.type('20 bags of cement\n5 kg of roofing nails')
+    await page.getByRole('button', { name: 'Save' }).click()
+    await page.getByText('Typed in by you').waitFor()
+    // It becomes a quotation like any other request, items and all.
+    const request = page.url()
+    await page.getByRole('button', { name: 'Create quotation' }).click()
+    await page.waitForURL(/edit/)
+    await page.getByRole('button', { name: 'Items' }).first().click()
+    await page.getByText('roofing nails').first().waitFor()
+    await page.goto(request)
+    await page.getByText('Typed in by you').waitFor()
+    await finds(page, ['roofing nails', '20 bags', 'cement'])
+    await page.context().close()
+  })
+
   it('says when a page was not read, and reads it when asked again', async () => {
     const { page, allow } = await open({ reader: false })
     await add(page, at('rfq-forklift.png'))

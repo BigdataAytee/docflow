@@ -29,7 +29,7 @@ import { SourceChooser } from '../../features/requests/SourceChooser'
 import { DuplicateReferencePrompt, WhoPrompt } from '../../features/requests/prompts'
 import { customerNamed, likelyNames, type NameOption } from '../../features/requests/ingest'
 import { quotationFromRequest } from '../../domain/requests/convert'
-import { readingOf, type RequestRecord } from '../../domain/requests/types'
+import { readingOf, reliedOn, type RequestRecord } from '../../domain/requests/types'
 import { blobOf } from '../../features/photos/resize'
 import { useDropped } from '../../features/requests/useDropped'
 import { saveFile } from '../../share/save'
@@ -164,8 +164,9 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
   const askWho = useMemo<readonly NameOption[]>(() => {
     if (request === undefined) return []
     if (request.customerId !== undefined || request.buyerName !== undefined) return []
-    if (request.pages.some((page) => readingOf(page) === 'waiting')) return []
-    return likelyNames(request.pages.map((page) => page.text).join('\n'), customers)
+    // Nor over a page asking to have its words typed in: that may well say.
+    if (request.pages.some((page) => ['waiting', 'poor', 'blank'].includes(readingOf(page)))) return []
+    return likelyNames(request.pages.map(reliedOn).join('\n'), customers)
   }, [request, customers])
 
   if (request === undefined) {
@@ -277,6 +278,7 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
           setAdding(true)
         }}
         onReadAgain={(page) => intake.readAgain(request.id, page)}
+        onTypeIn={(page, text) => void intake.typeIn(request.id, page.id, text)}
         onOpenFile={(file) => {
           if (file.assetId === undefined) return
           void repositories.assets.get(file.assetId).then(async (asset) => {

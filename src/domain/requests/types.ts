@@ -63,10 +63,12 @@ export interface RequestLine {
  *   over. On the RECORD, so an app closed half-way takes it up again.
  * - `failed`: the reader did not run, or stopped. Trying again may work.
  * - `blank`: it ran, and there was nothing written there.
+ * - `poor`: it ran, and what came back is mostly wrong, which is what it makes
+ *   of writing by hand. Kept and searched, and nothing is filled in from it.
  * - `unreadable`: a kind of file nothing here can take words from.
  * - `locked`: it wants a password.
  */
-export type PageReading = 'waiting' | 'failed' | 'blank' | 'unreadable' | 'locked'
+export type PageReading = 'waiting' | 'failed' | 'blank' | 'poor' | 'unreadable' | 'locked'
 
 /** The file a page came from, when that was not simply a picture. */
 export interface PageFile {
@@ -90,6 +92,8 @@ export interface RequestPage {
    */
   readonly thumb?: string
   readonly text: string
+  /** What a person says is on it, when the reader could not. Searched first. */
+  readonly typed?: string
   /** A second reading of a page the first was unsure of. Searched, never shown whole. */
   readonly also?: string
   /** The first look was doubtful and the second has not been taken yet. */
@@ -162,8 +166,14 @@ export type RequestStatus = 'not_quoted' | 'quoted'
  * as far as anybody can tell: that silence is what hid a reader that was off.
  */
 export function readingOf(page: RequestPage): PageReading | 'read' {
+  // Somebody has said what it says, and nobody reads it better than that.
+  if ((page.typed ?? '') !== '' && page.reading !== 'waiting') return 'read'
   return page.reading ?? (page.text.trim() === '' ? 'failed' : 'read')
 }
+
+/** The words of a page that can be relied on: a poor reading's cannot. */
+export const reliedOn = (page: RequestPage): string =>
+  [page.typed ?? '', page.reading === 'poor' ? '' : page.text].filter((text) => text !== '').join('\n')
 
 /** Everything in the asset store that goes when this page does. */
 export const assetsOf = (page: RequestPage): readonly string[] =>

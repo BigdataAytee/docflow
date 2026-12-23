@@ -26,7 +26,7 @@ interface Asked {
   readonly from?: Blob
   readonly again?: boolean
   readonly onProgress?: (fraction: number) => void
-  readonly answer: (seen: { text: string; unsure?: boolean }) => void
+  readonly answer: (seen: { text: string; unsure?: boolean; poor?: boolean }) => void
 }
 /** The copy of a picture, made at once unless a test holds it back. */
 const kept = vi.hoisted(() => ({ when: Promise.resolve('') }))
@@ -267,6 +267,112 @@ describe('Guard — everything else goes on while it reads', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     await user.keyboard('{Enter}')
     expect(await screen.findByRole('dialog', { name: 'Who is this from?' })).toBeInTheDocument()
+  })
+})
+
+/*
+ * A PHOTO OF HANDWRITING (the owner's prompt of 23 Dec 2026). "Never leave a
+ * handwritten note looking like a failed request": it is kept, it says plainly
+ * that writing by hand usually cannot be read, and typing it in is one tap.
+ */
+describe('Guard — a note written by hand', () => {
+  const note = async (seen: { text: string; poor?: boolean }) => {
+    // Somebody to offer, or there would be no question to hold back.
+    const held = open('/requests', (state) => {
+      state.customers.push({ id: 'cus_1', companyId: DEV_COMPANY_ID, kind: 'company', name: 'Okoro & Sons', labels: [] })
+    })
+    await screen.findByRole('searchbox')
+    drop(picture('note'))
+    await heading('REQ-0001')
+    await waitFor(() => expect(asked).toHaveLength(1))
+    asked[0]?.answer(seen)
+    await waitFor(() => expect(screen.queryByRole('progressbar')).toBeNull())
+    return held
+  }
+  const POOR = { text: '2O bogs af cernent\nFrom: Olcoro\n40 pcs ruds', poor: true }
+
+  it.each([
+    ['mostly wrong', POOR, /handwriting usually cannot be/],
+    ['nothing at all', { text: '' }, /If it is written by hand, type the lines that matter/],
+  ])('is saved and says so when the reader makes of it %s', async (_, seen, said) => {
+    const { saved } = await note(seen)
+    expect((await screen.findByText(said)).className).not.toMatch(/warn|bad/)
+    expect(screen.queryByRole('alert')).toBeNull()
+    // Nothing is made up from it, and no question comes up in front of the one thing to do.
+    await settle()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect((await saved())[0]).toMatchObject({ lineItems: [] })
+    expect((await saved())[0]?.buyerName).toBeUndefined()
+    expect(screen.getByRole('button', { name: 'Page 1 of this enquiry' }).querySelector('img')).not.toBeNull()
+  })
+
+  it('is typed in with one tap, turned into items, and found by it', async () => {
+    const user = userEvent.setup()
+    const { state, saved } = await note(POOR)
+    await user.click(await screen.findByRole('button', { name: 'Type the details in myself' }))
+    // Ready to type in, with nothing else to press first.
+    expect(screen.getByLabelText('What it says')).toHaveFocus()
+    await user.keyboard('20 bags of cement\nroofing nails 5 kg\nDeliver to: Agbara')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(async () =>
+      expect((await saved())[0]).toMatchObject({
+        deliveryLocation: 'Agbara',
+        lineItems: [
+          { description: 'cement', quantityMilli: 20_000, unit: 'bags' },
+          { description: 'roofing nails', quantityMilli: 5_000, unit: 'kg' },
+        ],
+      }),
+    )
+    expect(screen.getByText('Typed in by you')).toBeInTheDocument()
+    expect(screen.queryByText(/usually cannot be/)).toBeNull()
+
+    // Corrected: the item it made is corrected with it, not added to.
+    await user.click(screen.getByRole('button', { name: 'Change what I typed' }))
+    await user.clear(screen.getByLabelText('What it says'))
+    await user.keyboard('30 bags of cement')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(async () => expect((await saved())[0]?.lineItems).toEqual([{ description: 'cement', quantityMilli: 30_000, unit: 'bags' }]))
+    expect((await saved())[0]?.deliveryLocation).toBe('')
+
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    await user.type(await screen.findByRole('searchbox'), 'bags of cem')
+    expect(await screen.findByRole('button', { name: /^Pages of REQ-0001/ })).toBeInTheDocument()
+    expect(state.requests[0]?.pages[0]?.text).toBe(POOR.text)
+  })
+
+  it('keeps what was typed when somebody walks away from the box', async () => {
+    const user = userEvent.setup()
+    const { saved } = await note(POOR)
+    await user.click(await screen.findByRole('button', { name: 'Type the details in myself' }))
+    await user.keyboard('six wheelbarrows')
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    await waitFor(async () => expect((await saved())[0]?.pages[0]?.typed).toBe('six wheelbarrows'))
+    // No item came of it, so only the words themselves can be what is found.
+    await user.type(await screen.findByRole('searchbox'), 'wheelbar')
+    expect(await screen.findByRole('button', { name: /^Pages of REQ-0001/ })).toBeInTheDocument()
+  })
+
+  it('can be typed in on a page that was read well, too', async () => {
+    const user = userEvent.setup()
+    const { saved } = await note({ text: 'printed words' })
+    const later = screen.queryByRole('button', { name: 'Leave it blank for now' })
+    if (later !== null) await user.click(later)
+    await user.click(screen.getByRole('button', { name: 'Actions' }))
+    await user.click(await screen.findByRole('button', { name: 'Type the details in myself' }))
+    expect(screen.getByLabelText('What it says')).toHaveFocus()
+    await user.keyboard('and two spades')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(async () => expect((await saved())[0]?.pages[0]).toMatchObject({ text: 'printed words', typed: 'and two spades' }))
+  })
+
+  it('says in a search that a word on it may be missed', async () => {
+    const user = userEvent.setup()
+    await note(POOR)
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    expect(await screen.findByText('Photo saved')).toBeInTheDocument()
+    await user.type(screen.getByRole('searchbox'), 'cement')
+    expect(await screen.findByText(/^Hard to read, so a word on them may be missed: 1/)).toBeInTheDocument()
+    expect(screen.queryByText(/their words were never read/)).toBeNull()
   })
 })
 

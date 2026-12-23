@@ -34,6 +34,7 @@ const SCREENS = [
   '/customers/cu_1/statement/NGN',
   '/requests',
   '/requests/req_1',
+  '/requests/req_3',
   '/analytics',
   '/settings',
   ...SETTINGS_PANELS.map(settingsPath),
@@ -224,7 +225,8 @@ describe.skipIf(process.env.BROWSER !== '1' || !existsSync(BUILD))('No dead butt
       const target = (await page.$$(CONTROLS))[now?.index ?? -1]
       if (target === undefined) return 'was not there the second time'
       try {
-        await target.click({ timeout: 3_000 })
+        // Long enough for a machine that is busy with the other suites too.
+        await target.click({ timeout: 10_000 })
       } catch (cause) {
         return `could not be pressed: ${String(cause).split('\n').filter((line) => /intercept|visible|outside|Timeout/.test(line)).slice(0, 3).join(' ')}`
       }

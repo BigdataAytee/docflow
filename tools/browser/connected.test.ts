@@ -252,8 +252,8 @@ describe.skipIf(!ENABLED)('records and everywhere they show', () => {
       .setInputFiles({ name: 'enquiry.png', mimeType: 'image/png', buffer: DOT })
     await page.getByRole('heading', { name: 'REQ-0001' }).waitFor()
     const request = new URL(page.url()).pathname
-    // Asked once the picture has been read, because nothing on it says who.
-    await button('Leave it blank for now').click({ timeout: 30_000 })
+    // Nothing on it could be read, which it says; nobody is asked anything over that.
+    await page.getByText(/No words could be read on it/).waitFor({ timeout: 30_000 })
     await button('Create quotation').click()
     await page.waitForURL(/edit/)
     const quotation = new URL(page.url()).pathname.replace('/edit/', '/doc/')

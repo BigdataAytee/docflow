@@ -108,7 +108,8 @@ export function pageWork(deps: PageWorkDeps): PageWork {
         const text = [seen.text, printed].filter((part) => part !== '').join('\n')
         // A scanner's stamp is not the page having been read.
         const page = seen.reading === 'blank' && text !== '' ? { text } : { ...seen, text }
-        const updated = await change(requestId, new Map([[pageId, read(page)]]), text)
+        // Nothing is filled in from words that are mostly wrong.
+        const updated = await change(requestId, new Map([[pageId, read(page)]]), page.reading === 'poor' ? printed : text)
         if (updated !== null && page.unsure === true) second(requestId, pageId, dataUrl, from)
       } finally {
         setProgress(pageId, undefined)
@@ -139,7 +140,8 @@ export function pageWork(deps: PageWorkDeps): PageWork {
     const idOf = (index: number): string => held[index]?.id ?? `${first.id}_${index + 1}`
     const wordsOf = ({ text, words, scanned }: PdfPage) =>
       scanned ? { text, reading: 'waiting' as const } : read({ text, words: placeWords(text, words) })
-    const waiting = held.filter((page) => readingOf(page) !== 'read')
+    // One that has its picture is read from that, or has been.
+    const waiting = held.filter((page) => page.assetId === undefined && readingOf(page) !== 'read')
     const typed = open.pages.filter((page) => !page.scanned).map((page) => page.text)
     const found = await change(
       requestId,
@@ -255,7 +257,7 @@ export function pageWork(deps: PageWorkDeps): PageWork {
         try {
           const picture = page.assetId === undefined ? null : await deps.assetOf(page.assetId)
           if (picture !== null) {
-            if (readingOf(page) === 'read') second(requestId, page.id, picture.dataUrl)
+            if (page.reading !== 'waiting' && page.unsure === true) second(requestId, page.id, picture.dataUrl)
             else look(requestId, page.id, picture.dataUrl, undefined, page.text)
             return
           }

@@ -85,12 +85,12 @@ export function foldedPage(page: RequestPage): Folded {
   return made
 }
 
-const keptAlso = new WeakMap<RequestPage, Folded>()
-function foldedAlso(page: RequestPage): Folded {
-  const held = keptAlso.get(page)
+const keptAlso = { also: new WeakMap<RequestPage, Folded>(), typed: new WeakMap<RequestPage, Folded>() }
+function foldedOther(page: RequestPage, which: 'also' | 'typed'): Folded {
+  const held = keptAlso[which].get(page)
   if (held !== undefined) return held
-  const made = fold(page.also ?? '')
-  keptAlso.set(page, made)
+  const made = fold(page[which] ?? '')
+  keptAlso[which].set(page, made)
   return made
 }
 
@@ -108,7 +108,8 @@ function foldedDetails(request: RequestRecord, name: string | undefined): { text
 export function readyToSearch(request: RequestRecord, customerName: string | undefined): void {
   for (const page of request.pages) {
     foldedPage(page)
-    foldedAlso(page)
+    foldedOther(page, 'also')
+    foldedOther(page, 'typed')
   }
   foldedDetails(request, customerName)
 }
@@ -251,6 +252,12 @@ export function matchRequest(
   const query = queryOf(typed)
   if (query === null) return null
 
+  // What a person typed about a page, before what the reader made of it.
+  for (const [index, page] of request.pages.entries()) {
+    if (page.typed === undefined) continue
+    const range = phraseRanges(foldedOther(page, 'typed'), query)[0]
+    if (range !== undefined) return { page: index, excerpt: excerptOf(page.typed, range) }
+  }
   for (const [index, page] of request.pages.entries()) {
     const range = phraseRanges(foldedPage(page), query)[0]
     if (range !== undefined) return { page: index, excerpt: excerptOf(page.text, range) }
@@ -258,7 +265,7 @@ export function matchRequest(
   // The second look at a doubtful page: found there is found on that page.
   for (const [index, page] of request.pages.entries()) {
     if (page.also === undefined) continue
-    const range = phraseRanges(foldedAlso(page), query)[0]
+    const range = phraseRanges(foldedOther(page, 'also'), query)[0]
     if (range !== undefined) return { page: index, excerpt: excerptOf(page.also, range) }
   }
   const details = foldedDetails(request, customerName)
@@ -269,7 +276,7 @@ export function matchRequest(
 
   if (query.words.length < 2) return null
   const holds = (text: Folded, word: string): boolean => text.flat.includes(word)
-  const everywhere = [...request.pages.map(foldedPage), ...request.pages.map(foldedAlso), ...details.map((detail) => detail.folded)]
+  const everywhere = [...request.pages.map(foldedPage), ...request.pages.flatMap((page) => [foldedOther(page, 'also'), foldedOther(page, 'typed')]), ...details.map((detail) => detail.folded)]
   if (!query.words.every((word) => everywhere.some((text) => holds(text, word)))) return null
 
   let best = -1

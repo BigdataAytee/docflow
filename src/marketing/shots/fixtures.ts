@@ -235,6 +235,23 @@ const emailPicture = (lines: readonly string[]): string =>
       .join('')}</g></svg>`,
   )}`
 
+/** A page of a notebook, each letter leaning its own way. */
+const notePicture = (lines: readonly string[]): string =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="420"><rect width="360" height="420" fill="#fbf6e6"/>${[1, 2, 3, 4, 5]
+      .map((row) => `<path d="M0 ${row * 72}h360" stroke="#c9d6ea"/>`)
+      .join('')}<g font-family="cursive" font-style="italic" font-size="30" fill="#2b3a75">${lines
+      .map((line, row) =>
+        [...line]
+          .map((letter, at) => {
+            const [x, y] = [24 + at * 17, 64 + row * 72 + Math.round(Math.sin(at * 1.7) * 5)]
+            return `<text x="${x}" y="${y}" transform="rotate(${Math.round(Math.sin(at * 2.3 + row) * 16)} ${x} ${y})">${letter}</text>`
+          })
+          .join(''),
+      )
+      .join('')}</g></svg>`,
+  )}`
+
 /** The whole screenshot company, for one market. */
 export function shotState(region: string, companyId = SHOT_COMPANY_ID): MemoryState {
   const market = MARKETS[region]
@@ -276,7 +293,7 @@ export function shotState(region: string, companyId = SHOT_COMPANY_ID): MemorySt
     })),
     documents: documents(companyId, profile.currency, market),
     /*
-     * TWO ENQUIRIES, one a picture of two pages and one pasted, so the sweeps have something to measure.
+     * THREE ENQUIRIES, a picture of two pages, one pasted and a note written by hand, so the sweeps have something to measure.
      *
      * A screen with an empty state is a screen the contrast and large-text
      * sweeps cannot see: no row, no badge, no deadline chip. The text is a
@@ -336,8 +353,34 @@ export function shotState(region: string, companyId = SHOT_COMPANY_ID): MemorySt
           },
         ],
       },
+      {
+        // A photo of a note, which the reader made next to nothing of.
+        id: 'req_3',
+        companyId,
+        number: 'REQ-0003',
+        buyerName: '',
+        receivedAt: '2026-12-19',
+        changedAt: '2026-12-19T11:05:00.000Z',
+        lineItems: [],
+        pages: [
+          {
+            id: 'pg_4',
+            assetId: 'as_req_page_3',
+            text: '2O bogs af cernent',
+            reading: 'poor' as const,
+            addedAt: '2026-12-19T11:05:00.000Z',
+          },
+        ],
+      },
     ],
     assets: [
+      {
+        id: 'as_req_page_3',
+        companyId,
+        kind: 'request_page' as const,
+        dataUrl: notePicture(['20 bags of cement', '5 kg roofing nails', 'before Friday']),
+        createdAt: '2026-12-19T11:05:00.000Z',
+      },
       {
         id: 'as_req_page_1',
         companyId,

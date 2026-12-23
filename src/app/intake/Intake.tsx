@@ -20,11 +20,11 @@ import { todayIso } from '../../domain/dates/calendar'
 import { format } from '../../domain/locale/data/strings'
 import { duplicateVerdict } from '../../domain/requests/duplicates'
 import { fingerprintOf } from '../../domain/requests/fingerprint'
-import { readingOf, type RequestPage, type RequestRecord } from '../../domain/requests/types'
+import { reliedOn, type RequestPage, type RequestRecord } from '../../domain/requests/types'
 import { capturePorts } from '../../features/capture/ports'
 import { kindOf, nameOf } from '../../features/requests/files/land'
-import { withPage } from '../../features/requests/ingest'
-import { readRfq } from '../../features/requests/rfq'
+import { withPage, withTyped } from '../../features/requests/ingest'
+import { readRfq, readTyped } from '../../features/requests/rfq'
 import { useCompany } from '../context'
 import { useAppData } from '../store'
 import { showFile } from './live'
@@ -50,6 +50,8 @@ export interface Intake {
   take(files: readonly Blob[], into?: string): Promise<readonly RequestRecord[]>
   takeText(text: string, into?: string): Promise<readonly RequestRecord[]>
   readAgain(requestId: string, page: RequestPage): void
+  /** What a person says is on a page. Nothing takes it away again. */
+  typeIn(requestId: string, pageId: string, text: string): Promise<void>
   /** By the request that came second. */
   readonly repeated: ReadonlyMap<string, Repeated>
   answer(requestId: string, answer: 'add' | 'separate'): Promise<void>
@@ -65,7 +67,7 @@ export function useIntake(): Intake {
   return value
 }
 
-const wordsOf = (request: RequestRecord): string => request.pages.map((page) => page.text).join('\n')
+const wordsOf = (request: RequestRecord): string => request.pages.map(reliedOn).join('\n')
 
 export function IntakeProvider({ children }: { readonly children: ReactNode }) {
   const { profile, repositories, strings } = useCompany()
@@ -220,6 +222,13 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
           }))
           .then(() => work.resume(requestId, { ...page, reading: 'waiting' }))
       },
+      async typeIn(requestId, pageId, text) {
+        const { actions, profile } = here.current
+        const updated = await actions.updateRequest(requestId, (stored) =>
+          withTyped(stored, pageId, text.trim(), (words) => readTyped(words, profile), actions.now().customers),
+        )
+        if (updated !== null) ask(updated)
+      },
       clearNote: () => setNote(null),
       async answer(requestId, answer) {
         const found = repeatedNow.current.get(requestId)
@@ -253,7 +262,7 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
     for (const request of here.current.actions.now().requests) {
       const files = new Set<string>()
       for (const page of request.pages) {
-        const undrawn = page.assetId === undefined && page.file?.type === 'application/pdf' && readingOf(page) === 'read'
+        const undrawn = page.assetId === undefined && page.file?.type === 'application/pdf' && page.reading === undefined && page.text.trim() !== ''
         if (page.reading !== 'waiting' && page.unsure !== true && !undrawn) continue
         const file = page.assetId === undefined ? page.file?.assetId : undefined
         // One PDF is opened once, however many of its pages are wanted.

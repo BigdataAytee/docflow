@@ -188,3 +188,36 @@ export function withPage(
       : {}),
   }
 }
+
+/**
+ * WHAT A PERSON SAYS IS ON A PAGE, put in place of what they said before.
+ *
+ * Changing it changes what came of it: an item typed as 20 and corrected to 30
+ * is one item. Anything corrected in its own box since is theirs, and stays.
+ */
+export function withTyped(
+  request: RequestRecord,
+  pageId: string,
+  text: string,
+  read: (words: string) => RfqReading,
+  customers: readonly Customer[],
+): RequestPatch | null {
+  const page = request.pages.find((held) => held.id === pageId)
+  if (page === undefined || (page.typed ?? '') === text) return null
+  const before = read(page.typed ?? '')
+  const same = (key: 'buyerName' | 'buyerReference' | 'deadlineAt' | 'deliveryLocation'): boolean =>
+    before[key] !== undefined && request[key] === before[key]
+  const cleared: RequestPatch = {
+    ...(same('buyerName') ? { buyerName: '', customerId: undefined } : {}),
+    ...(same('buyerReference') ? { buyerReference: '' } : {}),
+    ...(same('deadlineAt') ? { deadlineAt: '' } : {}),
+    ...(same('deliveryLocation') ? { deliveryLocation: '' } : {}),
+    lineItems: request.lineItems.filter((line) => !before.lineItems.some((gone) => sameLine(gone, line))),
+  }
+  const { customerId, ...rest } = { ...request, ...cleared }
+  return {
+    ...cleared,
+    ...withPage({ ...rest, ...(customerId === undefined ? {} : { customerId }) }, [], read(text), customers),
+    pages: request.pages.map((held) => (held.id === pageId ? { ...held, typed: text } : held)),
+  }
+}

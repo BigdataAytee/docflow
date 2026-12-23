@@ -20,6 +20,12 @@ import { CaptureError, type Captured, type SeenWord, type TextRecognitionPort, a
 const IDLE_MS = 60_000
 /** Below this the "words" are the texture of a lorry, not writing. */
 const READABLE = 35
+/**
+ * Below this most of the words are wrong. Measured, 23 Dec 2026: fourteen
+ * samples of real handwriting scored 28 to 67 with about a quarter of their
+ * words right; the owner's printed enquiries scored 76 to 87 with nearly all.
+ */
+const TRUSTED = 70
 /** Below this some of the words are wrong, and a second look is worth its second. */
 const SURE = 88
 
@@ -152,7 +158,13 @@ async function read(picture: Blob, { everything, again, onProgress }: Look): Pro
    * lettering the pair find what neither finds alone. The caller asks for the
    * second: these words need not wait for it, and nor need the next picture.
    */
-  return { text, partial: false, words, ...(everything && data.confidence < SURE ? { unsure: true } : {}) }
+  return {
+    text,
+    partial: false,
+    words,
+    ...(everything && data.confidence < SURE ? { unsure: true } : {}),
+    ...(everything && data.confidence < TRUSTED ? { poor: true } : {}),
+  }
 }
 
 const rest = (): void => {

@@ -669,6 +669,16 @@ export interface UiStrings {
     readonly notReadBody: string
     readonly noWords: string
     readonly noWordsBody: string
+    /** Read, and mostly wrong: a photo of handwriting. Never called a failure. */
+    readonly poor: string
+    readonly poorBody: string
+    readonly typeIn: string
+    readonly typeInLabel: string
+    readonly typeInHint: string
+    readonly typeInSave: string
+    readonly typedIn: string
+    readonly typedChange: string
+    readonly searchPoor: string
     readonly fileLockedShort: string
     readonly fileLocked: string
     readonly fileUnreadableShort: string
@@ -1944,7 +1954,18 @@ const EN: UiStrings = {
     notRead: 'Words not read',
     notReadBody: 'The words on this could not be read, so a search will not find them.',
     noWords: 'No words found',
-    noWordsBody: 'No words were found on this page.',
+    noWordsBody:
+      'The page is saved. No words could be read on it. If it is written by hand, type the lines that matter and a search will find them.',
+    poor: 'Photo saved',
+    poorBody:
+      'The photo is saved. The writing could not be read reliably: handwriting usually cannot be. Type the lines that matter and a search will find them.',
+    typeIn: 'Type the details in myself',
+    typeInLabel: 'What it says',
+    typeInHint: '20 bags of cement',
+    typeInSave: 'Save',
+    typedIn: 'Typed in by you',
+    typedChange: 'Change what I typed',
+    searchPoor: 'Hard to read, so a word on them may be missed: {count}. Open one to type in what it says.',
     fileLockedShort: 'Needs a password',
     fileLocked: 'This file is kept, but it wants a password, so a search will not find what is in it.',
     fileUnreadableShort: 'File kept, not read',

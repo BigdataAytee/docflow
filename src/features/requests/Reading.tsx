@@ -7,13 +7,15 @@
  * nothing, so these are only ever seen when a search could miss something.
  */
 
+import { useEffect, useRef, useState } from 'react'
+
 import { useCompany } from '../../app/context'
 import { useProgress } from '../../app/intake/live'
 import { format } from '../../domain/locale/data/strings'
 import type { UiStrings } from '../../domain/locale/data/strings'
 import { readingOf, type PageReading, type RequestPage, type RequestRecord } from '../../domain/requests/types'
 
-const WORST: readonly PageReading[] = ['failed', 'locked', 'unreadable', 'waiting', 'blank']
+const WORST: readonly PageReading[] = ['failed', 'locked', 'unreadable', 'waiting', 'poor', 'blank']
 
 /** The one most worth knowing about, or undefined when every page was read. */
 export function unreadOf(request: RequestRecord): PageReading | undefined {
@@ -21,12 +23,16 @@ export function unreadOf(request: RequestRecord): PageReading | undefined {
   return WORST.find((state) => states.includes(state))
 }
 
+/** Kept, and nothing went wrong: said plainly, never in the colour of a fault. */
+const calm = (state: PageReading): boolean => state === 'blank' || state === 'poor'
+
 const shortOf = (strings: UiStrings, state: PageReading): string =>
   ({
     waiting: strings.requests.readingNext,
     failed: strings.requests.notRead,
     locked: strings.requests.fileLockedShort,
     unreadable: strings.requests.fileUnreadableShort,
+    poor: strings.requests.poor,
     blank: strings.requests.noWords,
   })[state]
 
@@ -79,7 +85,7 @@ export function UnreadBadge({ request }: { readonly request: RequestRecord }) {
   return (
     <span
       className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-        state === 'blank' ? 'border border-edge/10' : 'bg-status-warn-tint text-status-warn'
+        calm(state) ? 'border border-edge/10' : 'bg-status-warn-tint text-status-warn'
       }`}
     >
       {shortOf(strings, state)}
@@ -87,24 +93,101 @@ export function UnreadBadge({ request }: { readonly request: RequestRecord }) {
   )
 }
 
-/** Under a page: what happened, and the way to try again where there is one. */
-export function ReadingNote({
-  page,
-  onRetry,
-}: {
+/**
+ * WHAT THE PAGE SAYS, in somebody's own words.
+ *
+ * Saved when the box is left as well as when it is finished with, so a phone
+ * put down half-way through a note has kept what was typed.
+ */
+function TypeIn({ page, onType, onClose }: { readonly page: RequestPage; readonly onType: (text: string) => void; readonly onClose: () => void }) {
+  const { strings } = useCompany()
+  const s = strings.requests
+  const [text, setText] = useState(page.typed ?? '')
+  const saved = useRef(page.typed ?? '')
+  const box = useRef<HTMLTextAreaElement>(null)
+  // After whatever was open has closed and handed its own place back.
+  useEffect(() => box.current?.focus(), [])
+  const save = (): void => {
+    if (text.trim() === saved.current) return
+    saved.current = text.trim()
+    onType(text)
+  }
+  return (
+    <div className="mt-1">
+      <label className="block text-xs font-medium">
+        {s.typeInLabel}
+        <textarea
+          ref={box}
+          rows={4}
+          value={text}
+          placeholder={s.typeInHint}
+          onChange={(event) => setText(event.target.value)}
+          onBlur={save}
+          className="recessed mt-1 block w-full rounded-lg px-3 py-2 text-sm font-normal"
+        />
+      </label>
+      <button
+        type="button"
+        // The box keeps the cursor until this has been pressed: leaving it saves
+        // too, and what moved then would slide the button from under the finger.
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => {
+          save()
+          onClose()
+        }}
+        className={MAIN}
+      >
+        {s.typeInSave}
+      </button>
+    </div>
+  )
+}
+
+const MAIN =
+  'raised tap-scale mt-2 min-h-tap w-full rounded-full bg-gradient-to-b from-brand-light to-brand px-4 text-sm font-semibold text-white [overflow-wrap:anywhere]'
+
+export interface ReadingNoteProps {
   readonly page: RequestPage
   readonly onRetry: () => void
-}) {
+  readonly onType: (text: string) => void
+  /** Whether what it says is being typed in now. */
+  readonly typing: boolean
+  readonly onTyping: (typing: boolean) => void
+}
+
+/** Under a page: what happened, and what can be done about it. */
+export function ReadingNote({ page, onRetry, onType, typing, onTyping }: ReadingNoteProps) {
   const { strings } = useCompany()
   const s = strings.requests
   const state = readingOf(page)
-  if (state === 'read') return null
   if (state === 'waiting') return <ReadingBar pageId={page.id} />
-  const said = { failed: s.notReadBody, blank: s.noWordsBody, locked: s.fileLocked, unreadable: s.fileUnreadable }[state]
-  const again = (state === 'failed' || state === 'blank') && (page.assetId ?? page.file?.assetId) !== undefined
+  if (typing) return <TypeIn page={page} onType={onType} onClose={() => onTyping(false)} />
+  if ((page.typed ?? '') !== '') {
+    return (
+      <div className="mt-1 text-xs [overflow-wrap:anywhere]">
+        <p className="opacity-70">{s.typedIn}</p>
+        <p className="whitespace-pre-line text-sm">{page.typed}</p>
+        <button type="button" onClick={() => onTyping(true)} className="min-h-tap font-semibold text-brand-ink underline">
+          {s.typedChange}
+        </button>
+      </div>
+    )
+  }
+  if (state === 'read') return null
+  const said = {
+    failed: s.notReadBody,
+    blank: s.noWordsBody,
+    poor: s.poorBody,
+    locked: s.fileLocked,
+    unreadable: s.fileUnreadable,
+  }[state]
+  const again = (state === 'failed' || calm(state)) && (page.assetId ?? page.file?.assetId) !== undefined
   return (
     <div className="mt-1 text-xs [overflow-wrap:anywhere]">
-      <p className={state === 'blank' ? 'opacity-70' : 'font-medium text-status-warn'}>{said}</p>
+      <p className={calm(state) ? '' : 'font-medium text-status-warn'}>{said}</p>
+      <button type="button" onClick={() => onTyping(true)} className={MAIN}>
+        {s.typeIn}
+      </button>
       {again && (
         <button type="button" onClick={onRetry} className="min-h-tap font-semibold text-brand-ink underline">
           {s.readAgain}

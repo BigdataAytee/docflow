@@ -4725,7 +4725,7 @@ site's own tests passed throughout: they never opened the demo.
 * **The demo carries the readers**, about 11 MB in one file. Listening is not
   in it.
 
-Limits: `.doc` and `.xls` (the old formats) are kept but not read. English
+Limits: `.doc` (the old format) is kept but not read. English
 only. A picture of very small lettering can still lose words.
 
 Guards, each shown to go red: `tools/browser/enquiry.test.ts` (real files on
@@ -4733,6 +4733,38 @@ the finished site), `tools/browser/demo.test.ts` (the demo, from the disk and in
 a locked-down frame). The screenshot in `fixtures/` is a recreation; put a
 customer's real one in `fixtures/private/`, which git ignores, and it is held
 to the same words.
+
+## Pictures, saving, Sikky, handwriting (23 Dec 2026)
+
+* **A request's picture broke** because it was drawn from the file that had been
+  picked. A phone clears those. It is copied as it arrives and drawn from the
+  stored copy (`intake/pictures.ts`). Every other picture was already our own.
+  `tools/browser/pictures.test.ts` deletes the originals and looks after a
+  reload, a restart, in the PDF, and in another browser from a backup.
+* **Save always ends on the document** (§G), finished or not; an unfinished one
+  says what it wants. `tools/browser/landings.test.ts` drives each type. Still
+  opening the steps on purpose, each time for a NEW draft: converting, a changed
+  copy of a quotation, reissuing a receipt, billing a balance, a receipt from a
+  payment, a cash sale, and a quotation from a request.
+* **Sikky** headed the business's own address with the customer's label, had one
+  rule where §H says a box, and looked different in the picker.
+* **Handwriting is not read, and the app says so.** Fourteen real samples scored
+  28 to 67 for confidence with about a quarter of their words right; printed
+  enquiries scored 76 to 87. Under 70 a page is `poor`: kept, searched, nothing
+  filled in from it, and "Type the details in myself" is one tap. What is typed
+  is on the page (`typed`), searched first, and becomes the items.
+
+Seen when all sixteen designs were compared, and not changed:
+
+* All: neither date says which it is, and the signature's name does not line up
+  with its caption.
+* Compact leaves out the due date and the customer's address, cuts a long name,
+  and has an empty cell on a delivery.
+* Minimal prints the dates twice; Sidebar prints the phone and email twice.
+* Aurora's total is faint where the band is pale. Aurora's and Prism's bands stop
+  just short of the paper's edge.
+* Botanic's total sits in from the edge; Bloom's and Aria's label is not centred
+  over its amount; Executive's long name nearly meets the total.
 
 ## Backup (23 Dec 2026)
 

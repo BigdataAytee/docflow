@@ -23,6 +23,9 @@ StaticText: 2
 button: REQ-0001 Okoro & Sons T-4471 Came in 20 Dec 2026 They need it by 24 Dec 2026
 StaticText: Not quoted yet
 StaticText: Due soon
+button: Pages of REQ-0003 · Nobody named yet
+button: REQ-0003 Nobody named yet Came in 19 Dec 2026 Photo saved
+StaticText: Not quoted yet
 navigation: Sections
 link: Home
 link: Customers

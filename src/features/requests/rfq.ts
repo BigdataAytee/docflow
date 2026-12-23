@@ -310,3 +310,25 @@ export function readRfq(text: string, profile?: LocaleProfile): RfqReading {
     uncertain: deadline.uncertain === undefined ? [] : [deadline.uncertain],
   }
 }
+
+/** `cement 20 bags`, `iron rods x 40`: how people jot it, and too loose for a printed page. */
+const JOTTED = [
+  new RegExp(String.raw`^\s*(.*[^\d\s])\s+${QTY}${UNIT.replace(/\?$/, '')}\s*$`, 'i'),
+  new RegExp(String.raw`^\s*(.*[^\d\s])\s*[x×*]\s*${QTY}\s*$`, 'i'),
+]
+
+/** What somebody typed about a page themselves: everything above, and their own shorthand. */
+export function readTyped(text: string, profile?: LocaleProfile): RfqReading {
+  const lineItems = text.split('\n').flatMap((row) => {
+    const read = linesFrom(row)
+    if (read.length > 0) return read
+    for (const pattern of JOTTED) {
+      const found = pattern.exec(row)
+      const amount = asQuantity(found?.[2] ?? '')
+      if (found?.[1] === undefined || amount === null) continue
+      return [{ description: found[1].trim(), quantityMilli: amount, ...(found[3] === undefined ? {} : { unit: found[3].toLowerCase() }) }]
+    }
+    return []
+  })
+  return { ...readRfq(text, profile), lineItems }
+}
