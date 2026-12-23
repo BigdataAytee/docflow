@@ -849,7 +849,10 @@ export function DocumentPage({
           </>
         )}
 
-        <ContactStrip branding={model.branding} showsFooter={page.showsFooter} ink={template.ink} />
+        {/* Sidebar's column has these already, on every page. */}
+        {template.headerStyle !== 'sidebar' && (
+          <ContactStrip branding={model.branding} showsFooter={page.showsFooter} ink={template.ink} />
+        )}
 
         {totalPages > 1 && (
           <p className="mt-[8px] text-center text-[11.5px] tabular-nums opacity-50">

@@ -135,6 +135,12 @@ describe.each(TEMPLATES.map((t) => [t.name, t] as const))('%s', (_name, template
     expect(page.querySelector('.truncate')).toBeNull()
   })
 
+  it('gives the phone and the email once', () => {
+    const page = print(record('invoice'), template)
+    expect(count(page, '0803 555 0142')).toBe(1)
+    expect(count(page, 'sales@sola.example')).toBe(1)
+  })
+
   it('has no empty box on a delivery', () => {
     const boxes = [...print(record('waybill'), template).querySelectorAll('[style*="background-color"]')]
     for (const box of boxes.filter((one) => one.childElementCount > 0)) {

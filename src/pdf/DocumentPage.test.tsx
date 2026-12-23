@@ -64,6 +64,9 @@ function draw(
   }
 }
 
+/** The footer strip, or Sidebar's column, which has the same lines in it. */
+const CONTACT = '[data-contact-strip], [data-contact-column]'
+
 const invoice: ComposableDocument = {
   type: 'invoice',
   status: 'issued',
@@ -562,7 +565,7 @@ describe('Every design renders a COMPLETE document (§I)', () => {
     ).not.toBeNull()
 
     // How to reach them.
-    expect(container.querySelector('[data-contact-strip]'), `${id}: no footer strip`).not.toBeNull()
+    expect(container.querySelector(CONTACT), `${id}: no contact lines`).not.toBeNull()
 
     // The totals stack, with its words.
     for (const word of ['Subtotal', 'Payable']) {
@@ -585,7 +588,7 @@ describe('Every design renders a COMPLETE document (§I)', () => {
     cleanup()
     const { container } = draw(delivery, id, 20, full).render()
     expect(container.querySelector('[data-headline]'), `${id}: a delivery grew a total`).toBeNull()
-    expect(container.querySelector('[data-contact-strip]'), `${id}: no footer`).not.toBeNull()
+    expect(container.querySelector(CONTACT), `${id}: no contact lines`).not.toBeNull()
     expect(
       container.querySelector('[data-note-block]'),
       `${id}: a delivery printed payment terms`,

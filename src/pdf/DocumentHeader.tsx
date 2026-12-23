@@ -75,7 +75,7 @@ const Name = ({ model, className = '' }: { model: PageModel; className?: string 
 /**
  * How to reach the business, stacked — Sidebar's column only.
  *
- * The footer strip prints the same three on every design as one line. A
+ * Every other design prints the same three as one line at the foot. A
  * column is tall and narrow, so they stack, and each is optional on its own
  * (Rule #1): a business with a phone and no website prints a phone and no
  * blank row under it.
@@ -86,7 +86,7 @@ const SidebarContact = ({ model }: { model: PageModel }) => {
   )
   if (lines.length === 0) return null
   return (
-    <div className="mt-auto space-y-[3px] text-[11.5px] leading-snug opacity-75">
+    <div data-contact-column className="mt-auto space-y-[3px] text-[11.5px] leading-snug opacity-75">
       {lines.map((line) => (
         <p key={line} className="break-words">
           {line}
