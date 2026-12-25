@@ -502,9 +502,10 @@ gate:hosted" silently did nothing. One script now, with
 `--env-file-if-exists=.env`: exported shell variables and a gitignored `.env`
 both work, and `gate:hosted:local` is gone.
 
-**Thirty-six migrations** are written. `0036_document_terms` is the newest: what
-one document says under its totals. `0035_picture_reads` counts the pictures
-Google has read this month. None of the last three
+**Thirty-seven migrations** are written. `0037_assistant` is the newest: what the
+assistant has cost, its switch and its log. `0036_document_terms` is what one
+document says under its totals. `0035_picture_reads` counts the pictures
+Google has read this month. None of the last four
 has been applied anywhere. `0034_requests` creates the enquiry inbox the owner asked for
 on 22 Dec 2026, with its own RLS policy, the same cross-company link trigger
 `0021` uses, and the per-company numbering mark. `0021_recurrences` is applied on the
@@ -2890,7 +2891,7 @@ still unproven, which is a different thing from finished.
 
 | # | What | Which gate | What it is waiting for |
 | --- | --- | --- | --- |
-| S1 | The deploy: twenty migrations, four edge functions with `--no-verify-jwt` (except `read-picture`, which wants somebody signed in), both keys rotated | §Q Phase 5 | **Done 2026-09-15** for the first three. Still to push: the migrations after 0029, and `read-picture` |
+| S1 | The deploy: twenty migrations, five edge functions with `--no-verify-jwt` (except `read-picture` and `assistant`, which want somebody signed in), both keys rotated | §Q Phase 5 | **Done 2026-09-15** for the first three. Still to push: the migrations after 0029, `read-picture` and `assistant` |
 | S2 | Paystack test-mode credentials, and the webhook path end to end | §Q Phase 5 | A merchant account nobody here can open |
 | S3 | `npm run pentest` against a live instance | §Q Phase 7 | Written, proved adversarial against a permissive fake, never run for real. The secrets half does run today, in CI |
 | S4 | The two-company denial suite against the HOSTED project | §Q Phase 1 *(self-imposed)* | **Done 2026-09-15**, `gate:hosted:api`: two real users, A cannot read or write B, anonymous sees nothing, the client cannot upgrade its own plan. Real JWTs against the real project |

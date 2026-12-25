@@ -9,7 +9,7 @@
 import type { Plugin, Rollup } from 'vite'
 
 const LOCAL = ['src/data/sqlite/local.ts', 'src/data/sqlite/browser.ts', 'src/data/sqlite/repositories.ts']
-const ACCOUNT = ['src/data/supabase/client.ts', 'src/data/supabase/repositories.ts', 'src/data/supabase/session.ts', 'src/data/supabase/pictureReader.ts']
+const ACCOUNT = ['src/data/supabase/client.ts', 'src/data/supabase/repositories.ts', 'src/data/supabase/session.ts', 'src/data/supabase/pictureReader.ts', 'src/data/supabase/assistant.ts']
 
 export const ahead = (): Plugin => {
   let wanted: readonly string[] = []

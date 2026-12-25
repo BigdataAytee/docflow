@@ -22,6 +22,18 @@ reads it on the device and nothing breaks. The key never reaches a browser, the
 switch is in Settings → Data & sync, and the privacy text says it. Nothing else
 is sent anywhere: "Photograph a document" and speech stay on the device.
 
+**The third (owner, 25 Dec 2026): there is an assistant, and it is online.** A
+chat on Home that works the app through a fixed list of tools
+(`supabase/functions/assistant/tools.ts`). It asks a model through
+`supabase/functions/assistant`, which holds the key, the instructions and a hard
+monthly limit. The tools run in the browser over the records already there. None
+of them deletes, voids, issues, takes a payment or changes an issued document;
+the ones that write show a card, and only a person's tap saves, always as a
+draft. Totals come from `computeTotals`; a price is one somebody said, one in a
+file, or one quoted before, and otherwise blank. Everything it does is logged.
+The owner can switch it off for the business. Without it nothing else changes,
+and speech stays on the device.
+
 ## The rules that are never traded away
 
 1. **Simplicity first.** Nothing may be harder than the legacy app. Machinery
@@ -184,8 +196,8 @@ unavoidable, `set -o pipefail` first.
 * Invent tax/banking rules — §J field sets are product samples pending market
   validation.
 * Add cloud AI calls or silent online fallbacks — §N forbids them; the
-  consented carve-out and the amendment above are the only exceptions, and both
-  are owner-disableable.
+  consented carve-out and the amendments above are the only exceptions, and each
+  can be switched off.
 * Write to `subscriptions`/`entitlements` from the client — service-role edge
   functions only.
 * Weaken RLS, log secrets, or commit keys. `.env` is gitignored; keys live in

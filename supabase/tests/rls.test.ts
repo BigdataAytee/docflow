@@ -175,7 +175,7 @@ describe('The company claim, as Supabase actually issues it (§P)', () => {
  * RLS enabled and forced, and carries no policy that could open it. A further
  * name on this list has to be argued for in this file.
  */
-const SERVICE_ROLE_ONLY = ['deleted_accounts', 'picture_reads', 'rate_limit_windows']
+const SERVICE_ROLE_ONLY = ['assistant_spend', 'assistant_switch', 'deleted_accounts', 'picture_reads', 'rate_limit_windows']
 
 describe('Every table is reachable at all (§P)', () => {
   /**

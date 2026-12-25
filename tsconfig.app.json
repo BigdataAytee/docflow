@@ -18,7 +18,7 @@
     "isolatedModules": true,
     "useDefineForClassFields": true,
 
-    "allowImportingTsExtensions": false,
+    "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "noEmit": true,
@@ -37,6 +37,9 @@
     "supabase/functions/_shared/ratelimit.ts",
     "supabase/functions/public-link/rules.ts",
     "supabase/functions/read-picture/rules.ts",
+    "supabase/functions/assistant/prompt.ts",
+    "supabase/functions/assistant/rules.ts",
+    "supabase/functions/assistant/tools.ts",
     "supabase/functions/payment-webhook/rules.ts",
     "supabase/functions/store-notifications/rules.ts"
   ],

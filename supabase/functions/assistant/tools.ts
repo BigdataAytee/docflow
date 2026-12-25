@@ -1,0 +1,219 @@
+/**
+ * Everything the assistant can do. What is not on this list it cannot do.
+ *
+ * Each one runs in the person's own browser, over the records already there
+ * (`src/features/assistant`). Nothing here deletes, voids, issues, records a
+ * payment or changes an issued document, and there must never be one that does.
+ * The ones that would write show a card instead: only a person's tap saves.
+ */
+
+export interface Schema {
+  readonly type: 'object' | 'array' | 'string' | 'number' | 'integer' | 'boolean'
+  readonly description?: string
+  readonly properties?: Readonly<Record<string, Schema>>
+  readonly required?: readonly string[]
+  readonly additionalProperties?: false
+  readonly items?: Schema
+  readonly enum?: readonly string[]
+}
+export interface Tool {
+  readonly name: string
+  readonly description: string
+  readonly input_schema: Schema
+}
+
+const text = (description: string): Schema => ({ type: 'string', description })
+const list = (items: Schema, description: string): Schema => ({ type: 'array', items, description })
+const one = (values: readonly string[], description: string): Schema => ({ type: 'string', enum: values, description })
+const shape = (properties: Readonly<Record<string, Schema>>, required: readonly string[] = []): Schema => ({
+  type: 'object',
+  properties,
+  required,
+  additionalProperties: false,
+})
+
+export const DOCUMENT_TYPES = ['quotation', 'invoice', 'receipt', 'waybill'] as const
+export const TEMPLATES = [
+  'classic', 'modern', 'minimal', 'bold', 'elegant', 'sidebar', 'executive', 'wave',
+  'compact', 'sikky', 'aurora', 'ledger', 'botanic', 'prism', 'bloom', 'aria',
+] as const
+export const SCREENS = [
+  'document', 'edit_draft', 'customer', 'request', 'requests', 'quotations', 'invoices', 'receipts',
+  'waybills', 'customers', 'analytics', 'saved_items', 'business_details', 'payment_details', 'tax',
+] as const
+
+const DRAFT = text('The id of a card you have shown (card_…) or of a saved draft.')
+const DAY = 'as YYYY-MM-DD'
+
+const line = shape(
+  {
+    description: text('What it is, as the source has it. Leave the part number out of this.'),
+    part_number: text('Exactly as it is written in the source. Leave out when there is none.'),
+    quantity: { type: 'number', description: 'Leave out when the source does not say.' },
+    unit: text('Such as pcs, bags, m. Only when the source says.'),
+    unit_price: text(
+      'Plain digits in the document’s currency, such as 45000.00. ONLY a price the person said or that is in a file or request. It is checked against those, and left blank if it is in none of them. Never work one out, and never put the markup in it.',
+    ),
+    price_from_document: text('To use a price quoted before: document_id from find_past_prices.'),
+    price_from_line: text('And line_id from the same row.'),
+  },
+  ['description'],
+)
+
+const terms = {
+  buyer_reference: text('The buyer’s own reference for their enquiry.'),
+  delivery_place: text('Where the goods are to go.'),
+  delivery_time: text('Such as "3 weeks".'),
+  availability: text('Such as "Ex stock".'),
+  vat_note: text('How VAT stands, in words, such as "Prices exclude VAT".'),
+  other_terms: list(text('One short line.'), 'Anything else to print under the totals.'),
+  valid_days: { type: 'integer', description: 'How many days from today it stands for.' } satisfies Schema,
+  due_date: text(`When an invoice is to be paid, ${DAY}.`),
+}
+
+export const TOOLS: readonly Tool[] = [
+  // Reading.
+  {
+    name: 'search_records',
+    description:
+      'Search the business’s own documents, requests (enquiries, with every word read off their pages), customers and saved items, line items and part numbers included. Use it for "show me everything for…" and "find the one with…". Dates and types narrow it.',
+    input_schema: shape({
+      query: text('A name, number, part number, reference or words. Leave out to list by date or type alone.'),
+      kinds: list(one(['document', 'request', 'customer', 'item'], 'Kind of record.'), 'Only these kinds.'),
+      document_type: one(DOCUMENT_TYPES, 'Only this type of document.'),
+      from: text(`From this day, ${DAY}.`),
+      to: text(`Up to this day, ${DAY}.`),
+    }),
+  },
+  {
+    name: 'read_document',
+    description: 'One document in full: who it is for, its lines and prices, terms, totals, status and what is still owed on it.',
+    input_schema: shape({ document_id: text('Its id.') }, ['document_id']),
+  },
+  {
+    name: 'read_request',
+    description: 'One request in full: who asked, their reference, where it goes, the lines, every word on its pages, and its quotation if it has one.',
+    input_schema: shape({ request_id: text('Its id.') }, ['request_id']),
+  },
+  {
+    name: 'get_customer',
+    description: 'One customer: their details, their documents, what they have been billed, have paid and still owe.',
+    input_schema: shape({ customer_id: text('Their id, from search_records.') }, ['customer_id']),
+  },
+  {
+    name: 'get_money',
+    description: 'What is outstanding in total and by customer, and what was received between two days (this month when no days are given). Use it for "who owes me money?".',
+    input_schema: shape({ from: text(`${DAY}.`), to: text(`${DAY}.`) }),
+  },
+  {
+    name: 'list_saved_items',
+    description: 'The saved items, with the last price each was sold at.',
+    input_schema: shape({ query: text('Only those matching this.') }),
+  },
+  {
+    name: 'find_past_prices',
+    description:
+      'What parts were quoted or billed at before, newest first: price, customer, date, document_id and line_id. Ask for every part of an enquiry in one call, before quoting it.',
+    input_schema: shape(
+      {
+        parts: list(
+          shape({ part_number: text('When it has one.'), description: text('Otherwise, or as well.') }),
+          'The parts to look up.',
+        ),
+      },
+      ['parts'],
+    ),
+  },
+  // Creating. Every one shows a card, and saves nothing until it is confirmed.
+  {
+    name: 'create_document',
+    description:
+      'Show the person a new draft quotation, invoice, receipt or waybill, as it will look and with its totals worked out by the app. It is NOT saved until they press Create it, and then as a draft. For one enquiry, one call; for five, five.',
+    input_schema: shape(
+      {
+        type: one(DOCUMENT_TYPES, 'waybill is the delivery document, whatever the business calls it.'),
+        customer_id: text('A customer already in the book.'),
+        new_customer: shape(
+          { name: text('As written in the source.'), phone: text('If given.'), email: text('If given.'), address: text('If given.') },
+          ['name'],
+        ),
+        lines: list(line, 'In the order of the source, none left out.'),
+        markup_percent: { type: 'number', description: 'Added by the app to every price on it. Only one the person asked for.' },
+        discount_percent: { type: 'number', description: 'Off the whole document. Only one the person asked for.' },
+        template: one(TEMPLATES, 'The design. Leave out for the usual one.'),
+        ...terms,
+        file_ids: list(text('Such as f1.'), 'The files this answers. They are kept as a request linked to it, both ways.'),
+        request_id: text('Or the request already saved that this answers.'),
+        replaces_card: text('The card this one takes the place of, when they asked for a change.'),
+      },
+      ['type', 'lines'],
+    ),
+  },
+  {
+    name: 'create_request',
+    description: 'Offer to keep files as a request in the inbox. Saved only when they press Create it.',
+    input_schema: shape({ file_ids: list(text('Such as f1.'), 'Pages of the same enquiry together. One call for each enquiry.') }, ['file_ids']),
+  },
+  {
+    name: 'add_customer',
+    description: 'Offer to add somebody to the customers. Saved only when they press Create it. Not needed before create_document, which can take a new customer.',
+    input_schema: shape(
+      {
+        name: text('As written.'),
+        kind: one(['company', 'person'], 'What they are.'),
+        phone: text('If given.'),
+        email: text('If given.'),
+        address: text('If given.'),
+      },
+      ['name'],
+    ),
+  },
+  {
+    name: 'add_line_items',
+    description: 'Add lines to a card or a saved draft. Shows the changed card; saved only when they confirm.',
+    input_schema: shape({ draft_id: DRAFT, lines: list(line, 'The lines to add.') }, ['draft_id', 'lines']),
+  },
+  {
+    name: 'apply_markup_or_discount',
+    description:
+      'Put a markup on every price, or a discount off the whole, on a card or a saved draft. On a card the markup takes the place of the one before it; on a saved draft it goes on the prices as they stand. Shows the changed card.',
+    input_schema: shape(
+      {
+        draft_id: DRAFT,
+        markup_percent: { type: 'number', description: 'Only one the person asked for.' },
+        discount_percent: { type: 'number', description: 'Only one the person asked for. 0 takes it off.' },
+      },
+      ['draft_id'],
+    ),
+  },
+  {
+    name: 'set_terms',
+    description: 'Set validity, delivery time, availability, the VAT note or other terms on a card or a saved draft. What is left out stays as it is. Shows the changed card.',
+    input_schema: shape({ draft_id: DRAFT, ...terms, template: one(TEMPLATES, 'The design.') }, ['draft_id']),
+  },
+  // Acting.
+  {
+    name: 'make_pdf',
+    description: 'Make the PDF of a saved document, for the person to save or share.',
+    input_schema: shape({ document_id: text('Its id.') }, ['document_id']),
+  },
+  {
+    name: 'link_to_request',
+    description: 'Offer to attach a saved quotation to a request, which marks the request quoted. Saved only when they confirm.',
+    input_schema: shape({ document_id: text('The quotation.'), request_id: text('The request.') }, ['document_id', 'request_id']),
+  },
+  {
+    name: 'draft_reply_email',
+    description: 'Write the email a document goes with. The person sees it, changes it and sends it themselves. Nothing is sent by this.',
+    input_schema: shape(
+      { document_id: text('The document it carries.'), subject: text('Short.'), body: text('Plain text, in the business’s voice, signed with its name.') },
+      ['document_id', 'subject', 'body'],
+    ),
+  },
+  {
+    name: 'show_screen',
+    description:
+      'Give the person a button to the right screen. Use it for whatever you cannot do: deleting, voiding, issuing, recording a payment, changing an issued document.',
+    input_schema: shape({ screen: one(SCREENS, 'Which.'), id: text('Of the document, customer or request, for those screens.') }, ['screen']),
+  },
+]

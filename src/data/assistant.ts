@@ -1,0 +1,70 @@
+/**
+ * The assistant, as the app sees it: something that answers a conversation,
+ * says what it has cost, and keeps a list of what it did.
+ */
+
+/** A piece of a message. What the model said is handed back exactly as it came. */
+export interface AssistantBlock {
+  readonly type: string
+  readonly [key: string]: unknown
+}
+export interface AssistantMessage {
+  readonly role: 'user' | 'assistant'
+  readonly content: string | readonly AssistantBlock[]
+}
+
+export interface AssistantAnswer {
+  readonly content: readonly AssistantBlock[]
+  /** It asked for something to be looked up, and waits for it. */
+  readonly more: boolean
+  readonly spent: number
+  readonly limit: number
+}
+
+/** Money is whole millionths of a US dollar, this month. */
+export interface AssistantStanding {
+  /** There is a key on the server. Without one the app never mentions it. */
+  readonly ready: boolean
+  readonly on: boolean
+  /** Whether this person may switch it, for the whole business. */
+  readonly owner: boolean
+  readonly spent: number
+  readonly limit: number
+}
+
+export type AssistantDid =
+  | 'draft_created'
+  | 'draft_changed'
+  | 'request_created'
+  | 'customer_added'
+  | 'linked'
+  | 'pdf_made'
+  | 'email_drafted'
+
+export interface AssistantAction {
+  readonly did: AssistantDid
+  readonly subjectType: 'document' | 'request' | 'customer'
+  readonly subjectId: string
+  readonly label: string
+}
+export interface LoggedAction extends AssistantAction {
+  readonly id: string
+  readonly at: string
+}
+
+/** It did not answer, and which of the reasons it was. */
+export class NoAnswer extends Error {
+  constructor(readonly reason: string) {
+    super(`the assistant did not answer: ${reason}`)
+    this.name = 'NoAnswer'
+  }
+}
+
+export interface Assistant {
+  ask(messages: readonly AssistantMessage[], signal: AbortSignal): Promise<AssistantAnswer>
+  standing(): Promise<AssistantStanding>
+  /** For the whole business. The server refuses anybody but its owner. */
+  turn(on: boolean): Promise<AssistantStanding>
+  log(action: AssistantAction): Promise<void>
+  latest(): Promise<readonly LoggedAction[]>
+}

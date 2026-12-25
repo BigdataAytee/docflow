@@ -74,6 +74,13 @@ export const PICTURE_BUCKET: RateBucket = {
   windowSeconds: 60,
 }
 
+/** `assistant`, per person: a question can take a dozen steps, a loop takes hundreds. */
+export const ASSISTANT_BUCKET: RateBucket = {
+  bucket: 'assistant',
+  limit: 60,
+  windowSeconds: 60,
+}
+
 /** SHA-256, hex. The same routine the tokens use. */
 export async function hashKey(value: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))
