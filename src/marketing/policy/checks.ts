@@ -16,6 +16,7 @@
  * declaration that does not match what the binary does.
  */
 
+import { PROCESSORS } from '../../legal/inventory'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { ALL_PROVIDERS } from '../../domain/payments/providers'
@@ -328,7 +329,14 @@ export function checkLocalAi(sources = readAiSources()): CheckResult {
     check: 'local-ai',
     passed: findings.length === 0,
     findings,
-    declares: 'Voice, scan and extraction run on the device. No audio, image or text is uploaded.',
+    // The owner's amendments (CLAUDE.md): said from the privacy text's own list,
+    // so a form filled in from here cannot promise more than it does.
+    declares:
+      'Voice, and photographed documents, are read on the device: no audio is uploaded. Sent out, each with its own switch: ' +
+      PROCESSORS.filter(({ switchedOff }) => switchedOff === true)
+        .map(({ name, role, sees }) => `${name} (${role}): ${sees}`)
+        .join('; ') +
+      '.',
   }
 }
 

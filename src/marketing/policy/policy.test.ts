@@ -362,6 +362,12 @@ describe('What the code says is checked, not remembered', () => {
     expect(dirty.findings[0]?.detail).toContain('§N')
   })
 
+  it('names everybody who reads what a person gives it, for the store forms', () => {
+    const { declares } = checkLocalAi()
+    for (const name of ['Google Cloud Vision', 'Anthropic']) expect(declares).toContain(name)
+    expect(declares).not.toMatch(/no (audio, )?image or text/i)
+  })
+
   it('fails on an analytics or attribution SDK', () => {
     expect(checkNoTrackers(['react', 'clsx']).passed).toBe(true)
     expect(checkNoTrackers(['react', '@sentry/browser']).passed).toBe(false)
