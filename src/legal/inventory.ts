@@ -146,6 +146,12 @@ export const PROCESSORS: readonly Processor[] = [
     where: 'Per Google Cloud’s own terms',
   },
   {
+    name: 'Anthropic',
+    role: 'Answering what you ask the assistant',
+    sees: 'What you type to the assistant, the words read off files you give it, and the records it looks up to answer: names and contact details of your customers, their documents, requests and what they owe. Only when you ask it something, only when you are signed in, and never while the assistant is switched off in Settings → Data & sync. What you say aloud is turned into words on your device, and only the words are sent',
+    where: 'Per Anthropic’s own terms, which can include keeping what is sent for up to 30 days',
+  },
+  {
     name: 'Paystack',
     role: 'Payment notifications',
     sees: 'Only the payment events it sends us for payments its own customers make. It receives no customer list and no documents from DocFlow',
@@ -270,6 +276,18 @@ export const STORAGE_KEYS: readonly StorageKey[] = [
     purpose: 'Remembers that you switched off reading pictures online',
     essential: true,
     lifetime: 'Until you switch it on again',
+  },
+  {
+    key: 'docflow.assistant',
+    purpose: 'Remembers that your business has the assistant, so its button is there at once',
+    essential: true,
+    lifetime: 'Until the assistant is switched off',
+  },
+  {
+    key: 'docflow.assistantLog',
+    purpose: 'Holds what the assistant did until it can be written to your account’s list of it',
+    essential: true,
+    lifetime: 'Until it is written there',
   },
   {
     key: 'docflow.requestsView',

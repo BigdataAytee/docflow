@@ -173,6 +173,14 @@ describe('A delivery document carries no money, under any design (§I, §V)', ()
   })
 })
 
+describe('A line with no price yet', () => {
+  it('prints blank, and a price of nothing prints as one', () => {
+    const line = { id: 'a', description: 'ALTERNATOR', quantityMilli: 1000, taxable: true }
+    const { rows } = composeDocument(doc('quotation', { lineItems: [line, { ...line, id: 'b', unitPriceMinor: 0 }] }), options())
+    expect(rows.map((row) => row.amount?.minor)).toEqual([undefined, 0])
+  })
+})
+
 describe('The payment box (§I, §J)', () => {
   it('prints NGN as exactly bank / account number / account name', () => {
     const page = composeDocument(doc('invoice'), options())

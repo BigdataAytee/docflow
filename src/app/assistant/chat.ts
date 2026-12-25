@@ -1,0 +1,436 @@
+/**
+ * One conversation. It lives as long as the app is open and outlasts the
+ * screen, so an answer still comes when somebody has gone to look at
+ * something. Nothing in it is a record: only `saveCard` writes one.
+ */
+import type { AssistantAnswer, AssistantBlock, AssistantMessage } from '../../data/assistant'
+import { NoAnswer, type Assistant } from '../../data/assistant'
+import type { DocumentRecord } from '../../data/repositories'
+import type { IsoDay } from '../../domain/dates/calendar'
+import { DOCUMENT_TYPES } from '../../../supabase/functions/assistant/tools'
+import type { UiStrings } from '../../domain/locale/data/strings'
+import { displayLabels, label } from '../../domain/locale/profile'
+import type { LocaleProfile } from '../../domain/locale/profile'
+import type { Card, DocumentCard } from '../../features/assistant/cards'
+import { Said } from '../../features/assistant/said'
+import { shownReference } from '../../features/documents/draftReference'
+import { readRfq } from '../../features/requests/rfq'
+import type { SharedFile } from '../../share/port'
+import { TookTooLong, whileMoving } from '../../web/inTime'
+import { deviceId } from '../device'
+import type { Intake } from '../intake/Intake'
+import { lane } from '../intake/lane'
+import { pageOf, pdfOf } from '../page'
+import type { AppActions } from '../store'
+import type { GivenFile } from './bench'
+import { logAction, sendKept, spentNow } from './connect'
+import { wordsOf } from './read'
+import { CannotSave, type Desk, type Saved, keepFiles, saveCard } from './save'
+import { benchTools } from './tools'
+
+export interface Around {
+  readonly assistant: Assistant
+  readonly actions: AppActions
+  readonly take: Intake['take']
+  readonly profile: LocaleProfile
+  readonly strings: UiStrings
+  readonly today: () => IsoDay
+}
+
+export interface Given extends GivenFile {
+  readonly state: 'reading' | 'read' | 'unread'
+  /** It reads like somebody asking for prices. */
+  readonly enquiry: boolean
+}
+
+export type Entry =
+  | { readonly kind: 'said'; readonly id: string; readonly text: string; readonly names: readonly string[] }
+  | { readonly kind: 'answer'; readonly id: string; readonly text: string }
+  | { readonly kind: 'card'; readonly id: string; readonly state: 'shown' | 'replaced' | 'saving' | 'saved'; readonly saved?: Saved; readonly problem?: string }
+  | { readonly kind: 'kept'; readonly id: string; readonly saved: Saved }
+  | { readonly kind: 'problem'; readonly id: string; readonly reason: string; readonly again: boolean }
+
+export interface Talk {
+  readonly entries: readonly Entry[]
+  readonly cards: ReadonlyMap<string, Card>
+  /** Given and not yet sent with a message. */
+  readonly files: readonly Given[]
+  readonly request: { readonly id: string; readonly number: string } | null
+  readonly busy: boolean
+  /** The card the next message is about. */
+  readonly changing: string | null
+}
+
+const QUIET_MS = 150_000
+/** A quotation takes four or five. Past this it is going round in circles. */
+const ROUNDS = 12
+const NOTHING: Talk = { entries: [], cards: new Map(), files: [], request: null, busy: false, changing: null }
+
+const ENQUIRY = /\b(rfq|rfi|quot(e|ation)|enquiry|inquiry|unit price|kindly (quote|supply))\b/i
+const likeAnEnquiry = (text: string): boolean => ENQUIRY.test(text) || readRfq(text).lineItems.length > 0
+
+/** Nothing in a file can close the block it is in and speak outside it. */
+const inside = (text: string): string => text.replace(/<(?=\/?\s*(file|note|request|context)\b)/gi, '‹')
+
+/** Given up on, or stopped by hand. */
+function either(...signals: readonly AbortSignal[]): AbortSignal {
+  const both = new AbortController()
+  for (const signal of signals) signal.addEventListener('abort', () => both.abort(), { once: true })
+  return both.signal
+}
+
+export class Chat {
+  private talk: Talk = NOTHING
+  private readonly watching = new Set<() => void>()
+  private messages: AssistantMessage[] = []
+  private notes: string[] = []
+  private said = new Said()
+  private run: ReturnType<typeof benchTools> | null = null
+  private readonly files = new Map<string, Given>()
+  private readonly saved = new Map<string, string>()
+  private readonly requestOfFile = new Map<string, string>()
+  private readonly reading = lane()
+  private saving: Promise<void> = Promise.resolve()
+  private conversation: string = crypto.randomUUID()
+  private asking: AbortController | null = null
+  private counted = 0
+  private readonly madePdf = new Set<string>()
+  private readonly pdfs = new Map<string, { readonly record: DocumentRecord; readonly file: Promise<SharedFile> }>()
+
+  constructor(
+    readonly companyId: string,
+    /** The app as it is now. Set again each time a screen draws. */
+    public around: Around,
+  ) {
+    void sendKept(companyId)
+  }
+
+  readonly watch = (tell: () => void): (() => void) => {
+    this.watching.add(tell)
+    return () => this.watching.delete(tell)
+  }
+  readonly now = (): Talk => this.talk
+
+  private change(next: Partial<Talk>): void {
+    this.talk = { ...this.talk, ...next }
+    for (const tell of this.watching) tell()
+  }
+  private id(kind: string): string {
+    this.counted += 1
+    return `${kind}_${this.counted}`
+  }
+  private add(entry: Entry): void {
+    this.change({ entries: [...this.talk.entries, entry] })
+  }
+  private entry(id: string, next: object): void {
+    this.change({ entries: this.talk.entries.map((entry) => (entry.id === id ? ({ ...entry, ...next } as Entry) : entry)) })
+  }
+
+  clear(): void {
+    this.stop()
+    this.messages = []
+    this.notes = []
+    this.said = new Said()
+    this.run = null
+    this.files.clear()
+    this.saved.clear()
+    this.requestOfFile.clear()
+    this.conversation = crypto.randomUUID()
+    this.change(NOTHING)
+  }
+
+  // --- What is given to it ---------------------------------------------------
+
+  give(files: readonly File[]): void {
+    const { conversation } = this
+    for (const file of files) {
+      const id = `f${this.files.size + 1}`
+      const given: Given = { id, name: file.name === '' ? id : file.name, file, text: '', state: 'reading', enquiry: false }
+      this.files.set(id, given)
+      this.change({ files: [...this.talk.files, given] })
+      this.reading.add(async () => {
+        const text = await wordsOf(file)
+        if (this.conversation !== conversation) return
+        const read: Given = { ...given, text, state: text === '' ? 'unread' : 'read', enquiry: likeAnEnquiry(text) }
+        this.files.set(id, read)
+        this.change({ files: this.talk.files.map((each) => (each.id === id ? read : each)) })
+      })
+    }
+  }
+  takeOff(id: string): void {
+    this.change({ files: this.talk.files.filter((file) => file.id !== id) })
+  }
+  about(id: string): void {
+    const request = this.around.actions.now().requests.find((each) => each.id === id)
+    if (request !== undefined) this.change({ request: { id, number: request.number } })
+  }
+  notAbout(): void {
+    this.change({ request: null })
+  }
+  changeCard(id: string | null): void {
+    this.change({ changing: id })
+  }
+
+  fileNames(ids: readonly string[]): string[] {
+    return ids.map((id) => this.files.get(id)?.name ?? id)
+  }
+
+  private async allRead(): Promise<void> {
+    await new Promise<void>((done) => this.reading.add(() => Promise.resolve(done())))
+  }
+
+  // --- Asking ----------------------------------------------------------------
+
+  async send(text: string): Promise<void> {
+    if (this.talk.busy || text.trim() === '') return
+    const { files, request, changing } = this.talk
+    this.asking = new AbortController()
+    const { signal } = this.asking
+    this.add({ kind: 'said', id: this.id('said'), text: text.trim(), names: [...files.map((file) => file.name), ...(request === null ? [] : [request.number])] })
+    this.change({ busy: true, files: [], request: null, changing: null })
+    const { conversation } = this
+    await this.allRead()
+    if (this.conversation !== conversation) return
+    if (signal.aborted) {
+      // Nothing was asked yet, so what came with it is still there to send.
+      this.change({ files: files.map((file) => this.files.get(file.id) ?? file), request })
+      return
+    }
+
+    const blocks: string[] = this.messages.length === 0 ? [this.context()] : []
+    for (const note of this.notes) blocks.push(`<note>${inside(note)}</note>`)
+    this.notes = []
+    if (changing !== null) blocks.push(`<note>This is about ${changing}.</note>`)
+    for (const { id } of files) {
+      const file = this.files.get(id)
+      if (file === undefined) continue
+      this.said.add(file.text)
+      this.said.add(file.name)
+      blocks.push(`<file id="${id}" name="${inside(file.name).replaceAll('"', '')}">\n${file.text === '' ? '(Nothing could be read in it.)' : inside(file.text)}\n</file>`)
+    }
+    if (request !== null) blocks.push(`<request>\n${inside(this.tools()('read_request', { request_id: request.id }).text)}\n</request>`)
+    this.said.add(text)
+    this.say([...blocks, text.trim()].map((each) => ({ type: 'text', text: each })))
+    await this.answer(signal)
+  }
+
+  /** The same question once more, after it went unanswered. */
+  async again(): Promise<void> {
+    if (this.talk.busy || this.messages.at(-1)?.role !== 'user') return
+    this.asking = new AbortController()
+    this.change({ busy: true, entries: this.talk.entries.filter((entry) => entry.kind !== 'problem') })
+    await this.answer(this.asking.signal)
+  }
+  stop(): void {
+    this.asking?.abort()
+    this.asking = null
+    this.change({ busy: false })
+  }
+
+  private context(): string {
+    const { profile, today, actions } = this.around
+    const { company } = actions.now()
+    const names = DOCUMENT_TYPES.map((type) => `${type} = ${label(profile, type)}`).join(', ')
+    return `<context>Today is ${today()}. The business is ${inside(company?.name || 'not named yet')}, and its money is ${company?.currency ?? ''}. What it calls its documents: ${names}.</context>`
+  }
+
+  /** Only ever added to. Two in a row from a person are one message in two parts. */
+  private say(blocks: readonly AssistantBlock[]): void {
+    const last = this.messages.at(-1)
+    if (last?.role === 'user' && Array.isArray(last.content))
+      this.messages = [...this.messages.slice(0, -1), { role: 'user', content: [...(last.content as readonly AssistantBlock[]), ...blocks] }]
+    else this.messages = [...this.messages, { role: 'user', content: blocks }]
+  }
+
+  private tools(): NonNullable<typeof this.run> {
+    this.run ??= benchTools({
+      now: () => this.around.actions.now(),
+      profile: this.around.profile,
+      strings: this.around.strings,
+      today: () => this.around.today(),
+      said: this.said,
+      files: this.files,
+      cards: { get: (id: string) => this.talk.cards.get(id) },
+      saved: this.saved,
+      nextId: () => this.id('card'),
+      show: (card, instead) => {
+        this.change({ cards: new Map([...this.talk.cards, [card.id, card]]) })
+        if (instead !== undefined) this.entry(instead, { state: 'replaced' })
+        this.add({ kind: 'card', id: card.id, state: 'shown' })
+        if (card.kind === 'pdf') this.pdf(card.documentId)
+        if (card.kind === 'email') this.log({ did: 'email_drafted', subjectType: 'document', subjectId: card.documentId, label: this.nameOf(card.documentId) })
+      },
+    })
+    return this.run
+  }
+
+  private async answer(signal: AbortSignal): Promise<void> {
+    const before = this.messages.length
+    let reason = 'rounds'
+    try {
+      for (let round = 0; round < ROUNDS; round += 1) {
+        const answer = await whileMoving<AssistantAnswer>(
+          (late) => this.around.assistant.ask(this.messages, either(late, signal)),
+          { quiet: QUIET_MS, most: QUIET_MS },
+        )
+        if (signal.aborted) return
+        spentNow(answer.spent, answer.limit)
+        this.messages = [...this.messages, { role: 'assistant', content: answer.content }]
+        for (const block of answer.content)
+          if (block.type === 'text' && typeof block['text'] === 'string' && block['text'].trim() !== '')
+            this.add({ kind: 'answer', id: this.id('answer'), text: block['text'].trim() })
+        if (!answer.more) return this.change({ busy: false })
+        const asked = answer.content.filter((block) => block.type === 'tool_use')
+        // All of the answers in one message, or it learns to ask for one at a time.
+        this.say(
+          asked.map((block) => {
+            const { text, failed } = this.tools()(String(block['name']), block['input'])
+            return { type: 'tool_result', tool_use_id: block['id'], content: text, ...(failed === true ? { is_error: true } : {}) }
+          }),
+        )
+      }
+    } catch (cause) {
+      if (signal.aborted) return
+      reason = cause instanceof NoAnswer ? cause.reason : cause instanceof TookTooLong ? 'slow' : 'failed'
+      if (!(cause instanceof NoAnswer)) console.warn('The assistant did not answer:', cause)
+    }
+    // What it will not answer is taken back, or it would refuse everything after it too.
+    if (reason === 'refused') this.messages = this.messages.slice(0, before - 1)
+    this.change({ busy: false })
+    this.add({ kind: 'problem', id: this.id('problem'), reason, again: ['unreachable', 'slow', 'failed', 'too_often'].includes(reason) })
+  }
+
+  // --- What a person does with a card ------------------------------------------
+
+  /** The price it went at before, put in by a tap and by nothing else (Rule #3). */
+  usePrice(cardId: string, lineId: string): void {
+    const card = this.talk.cards.get(cardId)
+    if (card?.kind !== 'document') return
+    const lines = card.lines.map((line) => {
+      if (line.id !== lineId || line.offer === undefined) return line
+      const { offer, ...rest } = line
+      this.notes.push(`On ${cardId} the person put in the last price of "${line.description}": document_id ${offer.documentId}, line_id ${offer.lineId}.`)
+      return { ...rest, baseMinor: offer.unitPriceMinor, from: offer }
+    })
+    const changed: DocumentCard = { ...card, lines }
+    this.change({ cards: new Map([...this.talk.cards, [cardId, changed]]) })
+  }
+
+  async confirm(cardId: string): Promise<void> {
+    const card = this.talk.cards.get(cardId)
+    const entry = this.talk.entries.find((each) => each.id === cardId)
+    if (card === undefined || entry?.kind !== 'card' || entry.state !== 'shown') return
+    this.entry(cardId, { state: 'saving', problem: undefined })
+    // One after another: five cards for one new buyer add that buyer once.
+    const before = this.saving
+    let done: () => void = () => undefined
+    this.saving = new Promise((next) => {
+      done = next
+    })
+    await before
+    try {
+      const saved = await saveCard(this.desk(), card)
+      if (saved === null) throw new CannotSave('gone')
+      this.saved.set(cardId, saved.id)
+      this.entry(cardId, { state: 'saved', saved })
+      this.notes.push(`The person pressed the button on ${cardId}. It is saved: ${saved.kind}_id ${saved.id}, ${saved.name}${saved.kind === 'document' ? ', a draft' : ''}.`)
+      // Behind it, so that it is there when they want it.
+      if (saved.kind === 'document') this.pdf(saved.id)
+    } catch (cause) {
+      this.entry(cardId, { state: 'shown', problem: this.whyNot(cause) })
+    } finally {
+      done()
+    }
+  }
+
+  /** Files put in the inbox as they are, each a request, with nothing asked of the model. */
+  async keepAll(): Promise<void> {
+    const { files } = this.talk
+    this.change({ files: [] })
+    for (const file of files) {
+      try {
+        const request = await keepFiles(this.desk(), [file.id])
+        if (request === undefined) throw new CannotSave('gone')
+        this.notes.push(`The person kept the file ${file.name} (${file.id}) as a request: request_id ${request.id}, ${request.number}.`)
+        this.add({ kind: 'kept', id: this.id('kept'), saved: { kind: 'request', id: request.id, name: request.number } })
+      } catch (cause) {
+        this.change({ files: [...this.talk.files, this.files.get(file.id) ?? file] })
+        this.add({ kind: 'answer', id: this.id('answer'), text: this.whyNot(cause) })
+      }
+    }
+  }
+
+  private whyNot(cause: unknown): string {
+    const { assistant: words } = this.around.strings
+    if (cause instanceof CannotSave) return cause.why === 'gone' ? words.gone : words.movedOn
+    return words.failedToSave.replace('{reason}', cause instanceof Error ? cause.message : String(cause))
+  }
+
+  private desk(): Desk {
+    const { actions, take } = this.around
+    return {
+      actions,
+      take,
+      fileOf: (id) => this.files.get(id)?.file,
+      requestOfFile: this.requestOfFile,
+      conversation: this.conversation,
+      referenceOf: (document) => this.reference(document),
+      log: (action) => this.log(action),
+    }
+  }
+
+  private log(action: Parameters<typeof logAction>[1]): void {
+    logAction(this.companyId, action)
+  }
+  private reference(document: DocumentRecord): string {
+    const { profile, actions } = this.around
+    const { documents, company } = actions.now()
+    return shownReference({ documents, prefixes: company?.numberingPrefixes, profile, deviceId: deviceId() }, document).text
+  }
+  private nameOf(documentId: string): string {
+    const document = this.around.actions.now().documents.find(({ id }) => id === documentId)
+    return document === undefined ? documentId : this.reference(document)
+  }
+
+  /** Its PDF as the document stands now; made once until the document changes. */
+  pdf(documentId: string): Promise<SharedFile> {
+    const { actions, profile, strings, today } = this.around
+    const data = actions.now()
+    const record = data.documents.find(({ id }) => id === documentId)
+    if (record === undefined) return Promise.reject(new CannotSave('gone'))
+    const held = this.pdfs.get(documentId)
+    if (held?.record === record) return held.file
+    const context = { profile, strings, today: today() }
+    const title = `${displayLabels(profile, record.type, record.frozenLabels).printedTitle} ${this.reference(record)}`
+    const file = pdfOf(pageOf(data, record, context), record, title, context)
+    this.pdfs.set(documentId, { record, file })
+    file.then(
+      () => {
+        // One line for each document, however often it is drawn again.
+        if (this.madePdf.has(documentId)) return
+        this.madePdf.add(documentId)
+        this.log({ did: 'pdf_made', subjectType: 'document', subjectId: documentId, label: this.reference(record) })
+      },
+      // Tried afresh the next time it is wanted.
+      () => this.pdfs.delete(documentId),
+    )
+    return file
+  }
+}
+
+let chat: Chat | null = null
+
+/** The one conversation there is, for this business and no other. */
+export function chatFor(companyId: string, around: Around): Chat {
+  if (chat?.companyId !== companyId) {
+    chat?.stop()
+    chat = new Chat(companyId, around)
+  }
+  chat.around = around
+  return chat
+}
+/** Somebody has signed out: what was said is not for whoever is next. */
+export function forgetChat(): void {
+  chat?.stop()
+  chat = null
+}

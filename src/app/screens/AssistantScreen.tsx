@@ -1,0 +1,298 @@
+/**
+ * The assistant: what was said, what it offers, and one box to say more in.
+ *
+ * Nothing here writes a record but the button on a card, and "Save as a
+ * request", which puts files in the inbox as dropping them there would.
+ */
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+
+import { format } from '../../domain/locale/data/strings'
+import { HoldToTalk } from '../../features/assistant/HoldToTalk'
+import { capturePorts } from '../../features/capture/ports'
+import { useDropped } from '../../features/requests/useDropped'
+import { Icon, PageHeader } from '../../ui'
+import { CardEntry, pathOf } from '../assistant/Cards'
+import type { Chat, Entry, Talk } from '../assistant/chat'
+import { useAssistant } from '../assistant/connect'
+import { useChat } from '../assistant/useChat'
+import { useCompany } from '../context'
+import { HOME } from '../paths'
+import { useAppData } from '../store'
+
+const { speech } = capturePorts()
+const CHIP = 'raised tap-scale min-h-tap rounded-full bg-surface px-4 text-start text-sm font-semibold'
+
+export function AssistantScreen() {
+  const known = useAssistant(true)
+  const held = useChat()
+  // Nobody comes here where there is none; a link kept from before leads home.
+  if (held === null || (!known.shown && known.asked === 'answered')) return <Navigate to={HOME} replace />
+  return <Conversation {...held} />
+}
+
+function Conversation({ chat, talk }: { chat: Chat; talk: Talk }) {
+  const { strings } = useCompany()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const s = strings.assistant
+  const [text, setText] = useState('')
+  const box = useRef<HTMLTextAreaElement>(null)
+  const end = useRef<HTMLDivElement>(null)
+  const over = useDropped((files) => chat.give(files))
+  const { entries, files, request, busy, changing } = talk
+
+  // "Ask the assistant" on a request brings it along, once.
+  const brought = (location.state as { request?: string } | null)?.request
+  useEffect(() => {
+    if (brought === undefined) return
+    chat.about(brought)
+    navigate(location.pathname, { replace: true, state: null })
+  }, [brought, chat, navigate, location.pathname])
+
+  // The newest thing in sight, however it came.
+  useLayoutEffect(() => {
+    // In braces: a new Chrome answers with a promise, and an effect may not.
+    end.current?.scrollIntoView?.({ block: 'end' })
+  }, [entries.length, busy, files.length])
+  // As tall as what is in it, up to a third of a phone.
+  useLayoutEffect(() => {
+    if (box.current === null) return
+    box.current.style.height = 'auto'
+    box.current.style.height = `${Math.min(box.current.scrollHeight, 220)}px`
+  }, [text])
+
+  const send = (what: string): void => {
+    if (busy || what.trim() === '') return
+    setText('')
+    void chat.send(what)
+  }
+  const reading = files.filter((file) => file.state === 'reading')
+  const enquiries = files.filter((file) => file.enquiry)
+  const offered = files.length > 0 && reading.length === 0 && !busy
+
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <PageHeader
+        title={s.title}
+        onBack={() => navigate(-1)}
+        backLabel={strings.common.back}
+        trailing={
+          entries.length === 0 ? null : (
+            <button type="button" onClick={() => chat.clear()} className="tap-scale min-h-tap rounded-full bg-white/15 px-4 text-[13px] font-semibold text-white">
+              {s.newChat}
+            </button>
+          )
+        }
+      />
+      {over && (
+        <div className="scrim pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-8">
+          <p className="rounded-2xl border-2 border-dashed border-brand bg-surface px-8 py-10 text-lg font-semibold">{s.drop}</p>
+        </div>
+      )}
+
+      <div role="log" aria-label={s.title} className="mx-auto w-full max-w-2xl flex-1 space-y-4 px-4 py-5">
+        {entries.length === 0 && (
+          <div className="space-y-4">
+            <p className="text-[15px] leading-relaxed">{s.intro}</p>
+            <ul className="flex flex-wrap gap-2">
+              {s.examples.map((example) => (
+                <li key={example}>
+                  {/* Into the box, not sent: it costs, and the last one wants finishing. */}
+                  <button
+                    type="button"
+                    className={CHIP}
+                    onClick={() => {
+                      setText(example)
+                      box.current?.focus()
+                    }}
+                  >
+                    {example.trim()}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs opacity-70">{s.warning}</p>
+          </div>
+        )}
+        {entries.map((entry) => (
+          <Row key={entry.id} entry={entry} chat={chat} talk={talk} onChange={() => {
+            chat.changeCard(entry.id)
+            box.current?.focus()
+          }} />
+        ))}
+        {busy && (
+          <p role="status" className="text-sm opacity-70 motion-safe:animate-pulse">
+            {s.working}
+          </p>
+        )}
+        {/* Clear of the box it would otherwise stop behind. */}
+        <div ref={end} className="scroll-mb-52" />
+      </div>
+
+      <div className="glass-solid sticky bottom-0 z-10 border-t border-edge/5 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="mx-auto max-w-2xl space-y-2">
+          {(files.length > 0 || request !== null || changing !== null) && (
+            <ul className="flex flex-wrap gap-2">
+              {files.map((file) => (
+                <Chip
+                  key={file.id}
+                  name={file.state === 'reading' ? format(s.reading, { name: file.name }) : file.name}
+                  remove={format(s.remove, { name: file.name })}
+                  onRemove={() => chat.takeOff(file.id)}
+                />
+              ))}
+              {request !== null && <Chip name={request.number} remove={format(s.remove, { name: request.number })} onRemove={() => chat.notAbout()} />}
+              {changing !== null && <Chip name={s.changing} remove={strings.common.cancel} onRemove={() => chat.changeCard(null)} />}
+            </ul>
+          )}
+          {files.filter((file) => file.state === 'unread').map((file) => (
+            <p key={file.id} role="status" className="px-1 text-[13px]">
+              {format(s.unread, { name: file.name })}
+            </p>
+          ))}
+          {(offered || (request !== null && !busy)) && (
+            <div className="space-y-2 px-1">
+              {offered && (
+                <p className="text-[13px] font-medium">
+                  {enquiries.length === 0 ? s.whatNow : enquiries.length === 1 ? s.enquiry : format(s.enquiries, { count: enquiries.length })}
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {(request !== null || enquiries.length > 0) && (
+                  <button type="button" className={CHIP} onClick={() => send(enquiries.length > 1 ? s.quoteEachSaid : s.quoteSaid)}>
+                    {enquiries.length > 1 ? s.quoteEach : s.quoteNow}
+                  </button>
+                )}
+                {offered && (
+                  <button type="button" className={CHIP} onClick={() => void chat.keepAll()}>
+                    {files.length > 1 ? format(s.saveRequests, { count: files.length }) : s.saveRequest}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+          <form
+            className="flex flex-wrap items-end gap-2"
+            onSubmit={(event) => {
+              event.preventDefault()
+              send(text)
+            }}
+          >
+            <label className="tap-scale grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-ink/5 focus-within:ring-2" title={s.attach}>
+              <input
+                type="file"
+                multiple
+                aria-label={s.attach}
+                className="sr-only"
+                onChange={(event) => {
+                  const picked = [...(event.target.files ?? [])]
+                  event.target.value = ''
+                  if (picked.length > 0) chat.give(picked)
+                }}
+              />
+              <Icon name="plus" size={1.15} />
+            </label>
+            <textarea
+              ref={box}
+              value={text}
+              rows={1}
+              aria-label={s.placeholder}
+              placeholder={changing === null ? s.placeholder : s.changing}
+              onChange={(event) => setText(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+                event.preventDefault()
+                send(text)
+              }}
+              onPaste={(event) => {
+                const pasted = [...event.clipboardData.files]
+                if (pasted.length === 0) return
+                event.preventDefault()
+                chat.give(pasted)
+              }}
+              className="recessed min-h-11 min-w-0 flex-1 resize-none rounded-2xl px-4 py-2.5 text-[15px]"
+            />
+            <HoldToTalk
+              speech={speech}
+              disabled={busy}
+              onHeard={(heard) => {
+                setText((before) => (before.trim() === '' ? heard : `${before.trimEnd()} ${heard}`))
+                box.current?.focus()
+              }}
+            />
+            {busy ? (
+              <button type="button" onClick={() => chat.stop()} className="tap-scale min-h-tap rounded-full bg-ink/10 px-4 text-sm font-semibold">
+                {s.stop}
+              </button>
+            ) : (
+              <button
+                type="submit"
+                aria-label={s.send}
+                title={s.send}
+                disabled={text.trim() === ''}
+                className="raised tap-scale grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-b from-brand-light to-brand text-white disabled:opacity-40"
+              >
+                <Icon name="send" size={1.15} />
+              </button>
+            )}
+          </form>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Chip({ name, remove, onRemove }: { name: string; remove: string; onRemove: () => void }) {
+  return (
+    <li className="flex max-w-full items-center rounded-full bg-ink/5 ps-3 text-[13px] font-medium">
+      <span className="min-w-0 truncate">{name}</span>
+      <button type="button" aria-label={remove} onClick={onRemove} className="tap-scale grid size-11 shrink-0 place-items-center">
+        <Icon name="x" size={0.9} />
+      </button>
+    </li>
+  )
+}
+
+function Row({ entry, chat, talk, onChange }: { entry: Entry; chat: Chat; talk: Talk; onChange: () => void }) {
+  const { strings } = useCompany()
+  const { documents } = useAppData()
+  const navigate = useNavigate()
+  const s = strings.assistant
+  switch (entry.kind) {
+    case 'said':
+      return (
+        <div className="ms-10 rounded-2xl rounded-ee-md bg-brand-tint px-4 py-3 text-[15px]">
+          <span className="sr-only">{s.you}: </span>
+          {entry.names.length > 0 && <p className="mb-1 text-xs font-medium opacity-70 [overflow-wrap:anywhere]">{entry.names.join(', ')}</p>}
+          <p className="whitespace-pre-line [overflow-wrap:anywhere]">{entry.text}</p>
+        </div>
+      )
+    case 'answer':
+      return <p className="whitespace-pre-line text-[15px] leading-relaxed [overflow-wrap:anywhere]">{entry.text}</p>
+    case 'kept':
+      return (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-medium">{format(s.requestKept, { number: entry.saved.name })}</p>
+          <button type="button" className={CHIP} onClick={() => navigate(pathOf(entry.saved, documents))}>
+            {s.open}
+          </button>
+        </div>
+      )
+    case 'problem':
+      return (
+        <div role="alert" className="space-y-2">
+          <p className="text-sm font-medium">{s.problems[entry.reason] ?? s.problems['failed']}</p>
+          {entry.again && !talk.busy && (
+            <button type="button" className={CHIP} onClick={() => void chat.again()}>
+              {s.again}
+            </button>
+          )}
+        </div>
+      )
+    case 'card': {
+      const card = talk.cards.get(entry.id)
+      return card === undefined ? null : <CardEntry chat={chat} card={card} entry={entry} onChange={onChange} />
+    }
+  }
+}

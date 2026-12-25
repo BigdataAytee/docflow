@@ -632,6 +632,7 @@ export interface UiStrings {
     readonly keepIt: string
     readonly failedToSave: string
     readonly gone: string
+    readonly movedOn: string
     readonly created: string
     readonly changed: string
     readonly open: string
@@ -674,6 +675,7 @@ export interface UiStrings {
     readonly costUnknown: string
     readonly done: string
     readonly doneNothing: string
+    readonly seeAll: string
     readonly terms: { readonly reference: string; readonly place: string; readonly time: string; readonly availability: string }
     readonly problems: Readonly<Record<string, string>>
     readonly did: Readonly<Record<string, string>>
@@ -1976,7 +1978,7 @@ const EN: UiStrings = {
     intro: 'Ask about your records, or drop in an enquiry and say how to quote it.',
     warning: 'What you send here, and the records it looks up, go to Anthropic to be answered. Check what it makes before you use it.',
     examples: ['Who owes me money?', 'What came in this month?', 'Find the request with part number '],
-    placeholder: 'Ask, or say what to make',
+    placeholder: 'Ask anything',
     send: 'Send',
     stop: 'Stop',
     again: 'Try again',
@@ -2004,13 +2006,14 @@ const EN: UiStrings = {
     create: 'Create it',
     save: 'Save the change',
     change: 'Change something',
-    changing: 'Say what to change about it',
+    changing: 'Say what to change',
     saving: 'Saving',
     addIt: 'Add them',
     attachIt: 'Attach it',
     keepIt: 'Keep it',
     failedToSave: 'It was not saved. {reason}',
     gone: 'What this was about is no longer there.',
+    movedOn: 'It has been changed or issued since this was shown. Ask again.',
     created: '{type} {number} is saved as a draft',
     changed: '{type} {number} is changed. It is still a draft',
     open: 'Open it',
@@ -2053,6 +2056,7 @@ const EN: UiStrings = {
     costUnknown: 'What it has cost this month shows here when you are connected.',
     done: 'What it has done',
     doneNothing: 'Nothing yet.',
+    seeAll: 'See all of it',
     terms: {
       reference: 'Your reference',
       place: 'Delivery to',

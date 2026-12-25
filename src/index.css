@@ -1005,6 +1005,27 @@
     will-change: transform;
   }
 
+  /* The way to the assistant: three slow breaths on arriving, and then still. */
+  .assistant-glow {
+    box-shadow: 0 10px 24px -10px rgb(var(--brand-ink) / 0.55);
+    animation: assistant-glow 2.4s ease-in-out 3;
+  }
+
+  @keyframes assistant-glow {
+    50% {
+      box-shadow:
+        0 10px 24px -10px rgb(var(--brand-ink) / 0.55),
+        0 0 0 10px rgb(var(--brand-ink) / 0.16),
+        0 0 36px 6px rgb(var(--brand-ink) / 0.4);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .assistant-glow {
+      animation: none;
+    }
+  }
+
   @keyframes orb-drift {
     from {
       transform: translate3d(0, 0, 0);

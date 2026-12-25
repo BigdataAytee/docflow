@@ -20,7 +20,10 @@ import { useNavigate } from 'react-router-dom'
 
 import { useCompany } from '../context'
 import { useAppData } from '../store'
+import { useAssistant } from '../assistant/connect'
+import { AssistantButton } from '../../features/assistant/AssistantButton'
 import {
+  ASSISTANT,
   REQUESTS,
   customerPath,
   documentPath,
@@ -105,6 +108,7 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
   const [ports] = useState(capturePorts)
   /** No microphone button in a browser that could not use one. */
   const [canHear, setCanHear] = useState(false)
+  const assistant = useAssistant()
   useEffect(() => {
     void ports.speech.availability().then((answer) => setCanHear(answer.ok))
   }, [ports])
@@ -384,6 +388,8 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
           }}
         />
       )}
+
+      {assistant.shown && <AssistantButton onOpen={() => navigate(ASSISTANT)} />}
 
       {signingOut && session !== null && (
         <SignOutSheet

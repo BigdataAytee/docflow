@@ -18,9 +18,10 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useCompany } from '../context'
 import { useAppData } from '../store'
 import { useIntake } from '../intake/Intake'
+import { useAssistant } from '../assistant/connect'
 import { usePictures } from '../intake/pictures'
 import { useTyping } from '../intake/useTyping'
-import { REQUESTS, documentPath, editDocumentPath, requestPath } from '../paths'
+import { ASSISTANT, REQUESTS, documentPath, editDocumentPath, requestPath } from '../paths'
 import { PageHeader } from '../../ui'
 import { format } from '../../domain/locale/data/strings'
 import { RequestList } from '../../features/requests/RequestList'
@@ -138,6 +139,7 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
   const { repositories, strings } = useCompany()
   const { company, requests, documents, customers, actions } = useAppData()
   const intake = useIntake()
+  const assistant = useAssistant()
   const navigate = useNavigate()
   const [adding, setAdding] = useState(false)
   const imageOf = usePictures()
@@ -272,6 +274,7 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
         }
         onDone={() => navigate(REQUESTS)}
         onCreateQuotation={() => void createQuotation()}
+        {...(assistant.shown ? { onAsk: () => navigate(ASSISTANT, { state: { request: request.id } }) } : {})}
         onOpenQuotation={(quotationId) => navigate(documentPath(quotationId))}
         onAddPage={() => {
           intake.clearNote()

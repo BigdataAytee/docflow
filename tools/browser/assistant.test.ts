@@ -1,0 +1,169 @@
+/**
+ * THE OWNER'S OWN FLOW, in a real browser: an enquiry as a PDF, "use the Sikky
+ * template, add 50%, quote this", and out comes a draft and its PDF.
+ *
+ * The model is scripted; the PDF is really read, the page really drawn, the
+ * account's rows really written, and the policy the host sends really in force.
+ */
+import { readFileSync } from 'node:fs'
+
+import type { BrowserContext, Page } from 'playwright'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFailed } from 'vitest'
+
+import { COMPANY, type Tables, buildForAccount, dropFile, signedIn } from './account'
+import { serveSite } from './site'
+import { ENABLED, browserProfile, openPage } from './walk'
+
+const SHOTS = process.env['KEEP_SHOTS']
+const LINES = [
+  ['32A66-10101', 'STARTER ASSY 24V', 2],
+  ['32A68-00401', 'ALTERNATOR 24V 50A', 1],
+  ['MD-332-1', 'FUEL PIPE NO 1', 6],
+] as const
+const RFQ = `<body style="font:14px sans-serif"><h2>FLOUR MILLS PLC</h2><p>REQUEST FOR QUOTATION</p><p>REF: PR 0099231</p><p>Delivery location: Apapa, Lagos</p>
+<table cellpadding="6">${LINES.map(([number, name, many], at) => `<tr><td>${at + 1}</td><td>${number}</td><td>${name}</td><td>${many} PCS</td></tr>`).join('')}</table>
+<p>Kindly quote your best price.</p></body>`
+
+const document = (id: string, over: object) => ({
+  id, company_id: COMPANY, type: 'quotation', status: 'issued', currency: 'NGN', total_minor: 0, version: 1, created_at: '2026-02-01T00:00:00Z', issue_date: '2026-02-01', ...over,
+})
+const item = (id: string, description: string, unitPriceMinor: number) => ({ id, description, quantityMilli: 1000, unitPriceMinor, taxable: true })
+
+describe.skipIf(!ENABLED)('the assistant', () => {
+  const profile = browserProfile()
+  let context: BrowserContext
+  let page: Page
+  let stop: () => Promise<void>
+  let complaints: string[]
+  let origin: string
+  const asked: { messages: { role: string; content: { type: string; text?: string; content?: string }[] }[] }[] = []
+  const tables: Tables = {
+    companies: [{ id: COMPANY, name: 'Sikky Ventures', locale_region: 'NG', locale_language: 'en', currency: 'NGN', address: '12 Creek Road, Apapa', phone: '0803 000 0000' }],
+    customers: [{ id: 'c0000000-0000-4000-8000-00000000f001', company_id: COMPANY, kind: 'company', name: 'Flour Mills Plc', labels: [] }],
+    documents: [
+      document('c0000000-0000-4000-8000-00000000d001', { issued_reference: 'QUO-0001', customer_id: 'c0000000-0000-4000-8000-00000000f001', line_items: [item('a', '32A66-10101 – STARTER ASSY 24V', 4_000_000), item('b', 'MD-332-1 – FUEL PIPE NO 1', 700_000)] }),
+    ],
+  }
+  const tool = (name: string, input: object) => ({ type: 'tool_use', id: `t${asked.length}${name}`, name, input })
+  const script = [
+    () => [tool('search_records', { query: 'Flour Mills', kinds: ['customer'] }), tool('find_past_prices', { parts: LINES.map(([part_number]) => ({ part_number })) })],
+    () => [
+      tool('create_document', {
+        type: 'quotation', customer_id: 'c0000000-0000-4000-8000-00000000f001', template: 'sikky', markup_percent: 50, file_ids: ['f1'],
+        buyer_reference: 'PR 0099231', delivery_place: 'Apapa, Lagos', delivery_time: '3 weeks', vat_note: 'Not included', valid_days: 30,
+        lines: LINES.map(([part_number, description, quantity]) => ({
+          part_number, description, quantity, unit: 'PCS',
+          ...(part_number === '32A66-10101' ? { price_from_document: 'c0000000-0000-4000-8000-00000000d001', price_from_line: 'a' } : {}),
+        })),
+      }),
+    ],
+    () => [{ type: 'text', text: 'Two of these you have quoted before. The alternator you have never priced, so it is blank.' }],
+  ]
+  const button = (name: string | RegExp) => page.getByRole('button', { name })
+  const shot = async (name: string): Promise<void> => void (SHOTS === undefined || (await page.screenshot({ path: `${SHOTS}/${name}.png` })))
+
+  beforeAll(async () => {
+    const site = await serveSite({ site: buildForAccount() })
+    origin = site.origin
+    stop = site.stop
+    context = await profile.start()
+    await signedIn(context, tables, {
+      'read-picture': () => ({ ok: true, ready: false, used: 0, limit: 0 }),
+      assistant: (body, method) => {
+        const standing = { ok: true, ready: true, on: true, owner: true, spent: 180_000, limit: 10_000_000 }
+        if (method === 'GET') return standing
+        asked.push(body as (typeof asked)[number])
+        const content = (script[asked.length - 1] ?? (() => [{ type: 'text', text: 'Done.' }]))()
+        return { ok: true, content, more: content.some((block) => block.type === 'tool_use'), spent: 180_000 + asked.length * 30_000, limit: 10_000_000 }
+      },
+    })
+    ;({ page, complaints } = await openPage(context, origin))
+  }, 120_000)
+  // Once one step is lost the rest only wait: the first failure is the one to read.
+  let lost = false
+  beforeEach((test) => {
+    if (lost) test.skip()
+    onTestFailed(async () => {
+      lost = true
+      await shot('failed')
+      console.log(page.url(), complaints, (await page.locator('body').innerText()).slice(0, 1500))
+    })
+  })
+  afterAll(async () => {
+    await context.close()
+    await stop()
+    profile.forget()
+  })
+
+  it('quotes an enquiry from its PDF, and saves only when told to', async () => {
+    const paper = await context.newPage()
+    await paper.setContent(RFQ)
+    const rfq = await paper.pdf({ format: 'A4' })
+    await paper.close()
+
+    await button('Assistant').waitFor()
+    await shot('home')
+    await button('Assistant').click()
+    await page.getByText('Ask about your records').waitFor()
+    await shot('empty')
+    await dropFile(page, 'RFQ PR 0099231.pdf', 'application/pdf', rfq)
+    await page.getByText('This looks like an enquiry.').waitFor()
+    await shot('dropped')
+    await page.getByRole('textbox').fill('use the Sikky template, add 50% to the prices, delivery 3 weeks, VAT not included, valid 30 days, quote this')
+    await page.keyboard.press('Enter')
+    await button('Create it').waitFor()
+    await page.getByText('so it is blank').waitFor()
+    await shot('card')
+    // Answered where it can be read, not behind the box.
+    const [said, box] = [await page.getByText('so it is blank').boundingBox(), await page.locator('form').boundingBox()]
+    expect((said?.y ?? 0) + (said?.height ?? 0)).toBeLessThan(box?.y ?? 0)
+
+    // The PDF's own words went, with every part number whole.
+    const [first] = asked
+    for (const [number, name] of LINES) expect(first?.messages[0]?.content.map((block) => block.text).join('\n')).toMatch(new RegExp(`${number}[\\s\\S]*${name}`))
+    // What it was told: the past prices, off the account's own rows.
+    expect(asked[1]?.messages.at(-1)?.content.map((block) => block.content).join('\n')).toContain('₦40,000.00')
+    expect(tables['documents']).toHaveLength(1)
+    expect(tables['requests'] ?? []).toHaveLength(0)
+
+    const card = page.locator('[data-card]')
+    expect(await card.innerText()).toMatch(/₦120,000\.00[\s\S]*50% added to every price[\s\S]*2 with no price/)
+    await button('Use ₦10,500.00').click()
+    await card.getByText('1 with no price').waitFor()
+    expect(await card.innerText()).toContain('₦183,000.00')
+    expect(await card.innerText(), 'no price is blank, not nothing').not.toContain('₦0.00')
+    await button('Create it').click()
+    await page.getByText(/is saved as a draft/).waitFor()
+    await shot('saved')
+
+    const made = tables['documents']?.[1]
+    expect(made).toMatchObject({ status: 'draft', type: 'quotation', customer_id: 'c0000000-0000-4000-8000-00000000f001' })
+    expect(made?.['terms']).toBe('Your reference: PR 0099231\nDelivery to: Apapa, Lagos\nDelivery time: 3 weeks\nVAT: Not included')
+    expect(tables['requests']?.[0]).toMatchObject({ quotation_id: made?.['id'] })
+  }, 60_000)
+
+  it('hands over the PDF, and has it all written down', async () => {
+    await button('Save or share the PDF').click()
+    const coming = page.waitForEvent('download')
+    await button('Save the PDF').click()
+    const bytes = readFileSync((await (await coming).path()) as string)
+    expect(bytes.subarray(0, 5).toString()).toBe('%PDF-')
+    expect(bytes.length).toBeGreaterThan(10_000)
+    if (SHOTS !== undefined) await (await coming).saveAs(`${SHOTS}/made.pdf`)
+    await expect.poll(() => (tables['assistant_log'] ?? []).map((row) => row['did'])).toEqual(['request_created', 'draft_created', 'linked', 'pdf_made'])
+  })
+
+  it('is still there after looking at something else, and shows what it cost', async () => {
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: 'Open it' }).click()
+    await page.waitForURL(/edit/)
+    await page.goBack()
+    await page.getByText(/is saved as a draft/).waitFor()
+    await page.goto(`${origin}/settings/data`)
+    await page.getByText('$0.18 of $10.00 used this month').waitFor()
+    await page.getByText(/^Saved .* as a draft/).waitFor()
+    await page.getByRole('switch', { name: 'Assistant' }).scrollIntoViewIfNeeded()
+    await shot('settings')
+    expect(complaints).toEqual([])
+  })
+})

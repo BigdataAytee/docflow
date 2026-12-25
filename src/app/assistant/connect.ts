@@ -1,0 +1,130 @@
+/**
+ * Whether there is an assistant to show at all, known at once from last time
+ * and asked again behind the screen. Without a server, a key or the owner's
+ * leave there is no button anywhere: what does not work is not shown.
+ */
+import { useEffect, useSyncExternalStore } from 'react'
+
+import type { Assistant, AssistantAction, AssistantStanding } from '../../data/assistant'
+
+const KEY = 'docflow.assistant'
+const KEPT = 'docflow.assistantLog'
+const ASK_AGAIN_MS = 5 * 60_000
+
+export interface Known {
+  readonly assistant: Assistant | null
+  /** From last time until it has answered. */
+  readonly shown: boolean
+  /** Null until it has answered, or when it did not. */
+  readonly standing: AssistantStanding | null
+  readonly asked: 'not yet' | 'asking' | 'answered' | 'unreachable'
+}
+
+const stored = (key: string): string | null => {
+  try {
+    return globalThis.localStorage?.getItem(key) ?? null
+  } catch {
+    return null
+  }
+}
+const store = (key: string, value: string | null): void => {
+  try {
+    if (value === null) globalThis.localStorage?.removeItem(key)
+    else globalThis.localStorage?.setItem(key, value)
+  } catch {
+    // Private browsing: it is asked again next time.
+  }
+}
+
+let known: Known = { assistant: null, shown: false, standing: null, asked: 'not yet' }
+let askedAt = 0
+const watching = new Set<() => void>()
+const change = (next: Partial<Known>): void => {
+  known = { ...known, ...next }
+  for (const tell of watching) tell()
+}
+
+export function connectAssistant(assistant: Assistant | null): void {
+  if (known.assistant === assistant) return
+  askedAt = 0
+  known = { assistant, shown: assistant !== null && stored(KEY) === 'on', standing: null, asked: 'not yet' }
+}
+
+export function stands(standing: AssistantStanding): void {
+  const shown = standing.ready && standing.on
+  store(KEY, shown ? 'on' : null)
+  change({ standing, shown, asked: 'answered' })
+}
+
+/** Asked at most every few minutes, unless somebody is looking at the answer. */
+export async function askStanding(now = false): Promise<void> {
+  const { assistant } = known
+  if (assistant === null || known.asked === 'asking' || (!now && Date.now() - askedAt < ASK_AGAIN_MS)) return
+  askedAt = Date.now()
+  change({ asked: 'asking' })
+  try {
+    stands(await assistant.standing())
+  } catch {
+    // No connection says nothing about whether there is one.
+    change({ asked: 'unreachable' })
+  }
+}
+
+/** What an answer cost is known as it arrives. */
+export const spentNow = (spent: number, limit: number): void => {
+  if (known.standing !== null) change({ standing: { ...known.standing, spent, limit } })
+}
+
+const watch = (tell: () => void): (() => void) => {
+  watching.add(tell)
+  return () => watching.delete(tell)
+}
+
+export function useAssistant(now = false): Known {
+  useEffect(() => void askStanding(now), [now])
+  return useSyncExternalStore(watch, () => known)
+}
+
+// --- What it did -------------------------------------------------------------
+
+interface KeptAction extends AssistantAction {
+  readonly companyId: string
+}
+const kept = (): KeptAction[] => {
+  try {
+    return JSON.parse(stored(KEPT) ?? '[]') as KeptAction[]
+  } catch {
+    return []
+  }
+}
+const keep = (rows: readonly KeptAction[]): void => store(KEPT, rows.length === 0 ? null : JSON.stringify(rows))
+
+let sending = false
+/** What could not be written down before is, before anything newer. */
+export async function sendKept(companyId: string): Promise<void> {
+  const { assistant } = known
+  if (assistant === null || sending) return
+  sending = true
+  try {
+    for (;;) {
+      // Only this business's own: another account may have left some here.
+      const next = kept().find((row) => row.companyId === companyId)
+      if (next === undefined) return
+      const { companyId: _mine, ...action } = next
+      await assistant.log(action)
+      const rows = kept()
+      const at = rows.findIndex((row) => JSON.stringify(row) === JSON.stringify(next))
+      keep(rows.filter((_row, index) => index !== at))
+    }
+  } catch (cause) {
+    console.warn('Kept to be written down later:', cause)
+  } finally {
+    sending = false
+  }
+}
+
+/** Written down on this device first, so that no lost connection loses one. */
+export function logAction(companyId: string, action: AssistantAction): void {
+  keep([...kept(), { ...action, companyId }])
+  void sendKept(companyId)
+}

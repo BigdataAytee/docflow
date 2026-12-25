@@ -23,7 +23,7 @@ import { useState } from 'react'
 import { useCompany } from '../../app/context'
 import { labelInSentence } from '../../domain/locale/profile'
 import { format } from '../../domain/locale/data/strings'
-import { StatusBadge } from '../../ui'
+import { Icon, StatusBadge } from '../../ui'
 import { liveQuotationFor, quotedAt, statusOf, urgencyOf } from '../../domain/requests/status'
 import type { LinkedQuotation } from '../../domain/requests/status'
 import { readingOf, type PageFile, type RequestLine, type RequestPage, type RequestPatch, type RequestRecord } from '../../domain/requests/types'
@@ -50,6 +50,8 @@ export interface RequestDetailProps {
   /** Back to the box. It saves nothing, because it is all saved already. */
   readonly onDone: () => void
   readonly onCreateQuotation: () => void
+  /** Only where there is an assistant to ask. */
+  readonly onAsk?: () => void
   readonly onOpenQuotation: (quotationId: string) => void
   readonly onAddPage: () => void
   /** Another try at a page nobody managed to read. */
@@ -72,6 +74,7 @@ export function RequestDetail({
   onPatch,
   onDone,
   onCreateQuotation,
+  onAsk,
   onOpenQuotation,
   onAddPage,
   onReadAgain,
@@ -311,6 +314,12 @@ export function RequestDetail({
       </dl>
 
       {/* THE TWO OPTIONS. §G: the last control is not under the system bar. */}
+      {onAsk !== undefined && (
+        <button type="button" onClick={onAsk} className="raised tap-scale mt-5 flex min-h-tap items-center gap-2 rounded-full bg-surface px-4 text-sm font-semibold">
+          <Icon name="sparkles" size={1.1} />
+          {strings.assistant.askAbout}
+        </button>
+      )}
       <div className="glass-solid sticky bottom-0 z-10 -mx-4 mt-6 flex flex-wrap gap-2 border-t border-edge/5 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {live === undefined && (
           <button

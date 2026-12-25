@@ -21,6 +21,7 @@ import { type ReactNode, useState } from 'react'
 import { useCompany } from '../../app/context'
 import type { UiStrings } from '../../domain/locale/data/strings'
 import { ReadOnline } from './ReadOnline'
+import { AssistantSettings } from './AssistantSettings'
 import { formatBytes } from './storage'
 import { localDay } from '../../domain/dates/calendar'
 import { format } from '../../domain/locale/data/strings'
@@ -171,6 +172,7 @@ export function DataAndSync({
       )}
 
       <ReadOnline />
+      <AssistantSettings />
 
       <div className="glass rounded-2xl p-4">
         <button

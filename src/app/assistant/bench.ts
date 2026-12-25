@@ -30,7 +30,7 @@ export interface Bench {
   /** The person's own words, their files, and the requests looked at. */
   readonly said: Said
   readonly files: ReadonlyMap<string, GivenFile>
-  readonly cards: ReadonlyMap<string, Card>
+  readonly cards: Pick<ReadonlyMap<string, Card>, 'get'>
   /** Cards somebody has said yes to, and what each one became. */
   readonly saved: ReadonlyMap<string, string>
   readonly nextId: () => string

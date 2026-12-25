@@ -38,7 +38,7 @@ export class CannotSave extends Error {
   }
 }
 
-async function keepFiles(desk: Desk, fileIds: readonly string[]): Promise<RequestRecord | undefined> {
+export async function keepFiles(desk: Desk, fileIds: readonly string[]): Promise<RequestRecord | undefined> {
   const held = fileIds.map((id) => desk.requestOfFile.get(id)).find((id) => id !== undefined)
   let request = desk.actions.now().requests.find(({ id }) => id === held)
   for (const id of fileIds) {

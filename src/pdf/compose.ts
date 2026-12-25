@@ -688,7 +688,8 @@ export function composeDocument(
     options.assetUrls?.[line.imageAssetId] === undefined
       ? {}
       : { imageUrl: options.assetUrls[line.imageAssetId] }),
-    ...(showsMoney ? { amount: lineTotal(document.currency, line) } : {}),
+    // No price yet is blank, never ₦0.00: a customer would read that as free.
+    ...(showsMoney && line.unitPriceMinor !== undefined ? { amount: lineTotal(document.currency, line) } : {}),
   }))
 
   /*

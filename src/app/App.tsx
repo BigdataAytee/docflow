@@ -30,7 +30,7 @@ import { AccountNotice } from './AccountNotice'
 import { ReviewProvider } from './ReviewHost'
 import { Shell } from './Shell'
 import {
-  ANALYTICS,
+  ANALYTICS, ASSISTANT,
   CUSTOMERS,
   HOME,
   ONBOARDING,
@@ -58,6 +58,7 @@ import { BackendBoundary } from './BackendBoundary'
 import { DemoBanner } from './DemoBanner'
 import type { Backend } from '../data/backend'
 import { connectReader } from '../features/capture/online'
+import { connectAssistant } from './assistant/connect'
 import { fetchTheRest, later } from './later'
 
 // Home, the lists and the first questions come with the app; these follow it.
@@ -76,6 +77,7 @@ const AnalyticsScreen = later(() => import('./screens/AnalyticsScreen'))('Analyt
 const settings = later(() => import('./screens/SettingsScreen'))
 const SettingsIndexScreen = settings('SettingsIndexScreen')
 const SettingsPanelScreen = settings('SettingsPanelScreen')
+const AssistantScreen = later(() => import('./screens/AssistantScreen'))('AssistantScreen')
 const WelcomeScreen = later(() => import('./screens/WelcomeScreen'))('WelcomeScreen')
 
 export interface AppProps {
@@ -111,6 +113,7 @@ export interface AppProps {
 function mounted(backend: Backend) {
   // An enquiry's pictures are read by whoever this says, before any arrive.
   connectReader(backend.kind === 'account' ? (backend.pictureReader ?? null) : null)
+  connectAssistant(backend.kind === 'account' ? (backend.assistant ?? null) : null)
   if (backend.kind === 'account') {
     return (
       <AccountGate session={backend.session}>
@@ -336,7 +339,11 @@ function FirstRunGate({ children }: { children: ReactNode }) {
 }
 
 export function AppRoutes() {
-  useEffect(() => void fetchTheRest(), [])
+  useEffect(() => {
+    void fetchTheRest()
+    // What was said to the assistant is not for whoever signs in next.
+    return () => void import('./assistant/chat').then(({ forgetChat }) => forgetChat())
+  }, [])
   return (
     <IntakeProvider>
       {/*
@@ -391,6 +398,7 @@ export function AppRoutes() {
         }
       >
         <Route path="/doc/:id" element={<DocumentScreen />} />
+        <Route path={ASSISTANT} element={<AssistantScreen />} />
         <Route path="/requests/:id" element={<RequestScreen />} />
         <Route path="/customers/:customerId" element={<ContactScreen />} />
         <Route path="/customers/:customerId/statement/:currency" element={<StatementScreen />} />

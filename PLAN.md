@@ -4798,3 +4798,25 @@ backup was made, its number may be used again afterwards.
   database (about 460 kB). Something is on the screen at 0.2 and 0.5 s.
 * **A photo on a slow phone** (6x): words 4.7 s to 1.2, longest freeze 430 ms
   to 70. It was being turned to text and back on the page.
+
+## The assistant (25 Dec 2026)
+
+The owner's third amendment, in `CLAUDE.md`. Seventeen tools, listed in
+`supabase/functions/assistant/tools.ts`; setting it up is in
+`docs/deploy/assistant.md`.
+
+* **Where things are.** The conversation is `src/app/assistant/chat.ts`; what a
+  tool does, `reading.ts` and `making.ts`; what a tap saves, `save.ts`. The key,
+  the instructions and the limit are on the server.
+* **Nothing is saved without a tap**, and then as a draft. The page on the card
+  is the one the document prints, and its total is `computeTotals`'. A last
+  price is offered and never put in; a part number or a price nobody said is
+  refused. A line with no price prints blank now, on any draft, not as nought.
+* **What it costs** is held back before each question and settled after it, so
+  the month's limit cannot be passed. The running cost, the switch and
+  everything it did are in Settings → Data & sync.
+* **The conversation is not kept** after the app is closed.
+* **Checked** by `assistant.test.tsx` and `tools/browser/assistant.test.ts`, an
+  enquiry's PDF to a saved draft and its own PDF in a real browser against a
+  stand-in account. Not tried against a real model: that needs a key and a
+  deployed project.

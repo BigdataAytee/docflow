@@ -238,7 +238,7 @@ export function makingTools(bench: Bench, looking: Looking): Tools {
       for (const id of files) if (!bench.files.has(id)) throw new NotLikeThat(`There is no file ${id}.`)
       const request = request_id ?? (before?.kind === 'document' ? before.requestId : undefined)
       if (request !== undefined && find(requests, request, 'request').quotationId !== undefined)
-        notes.push('That request has a quotation already. This one would take its place on it; the other stays in the list.')
+        notes.push(`That request has a ${label(profile, 'quotation')} already. This one would take its place on it; the other stays in the list.`)
       return showDocument(
         {
           kind: 'document',
