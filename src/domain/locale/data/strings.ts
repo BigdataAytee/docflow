@@ -2858,7 +2858,7 @@ const EN: UiStrings = {
     uploadState: 'Upload state',
     readOnline: 'Read pictures online',
     readOnlineWhat:
-      'Pictures added to Requests go to Google to be read, handwriting too. Switched off, they are read on this device, which is slower and cannot read handwriting.',
+      'Pictures added to Requests or given to the assistant go to Google to be read, handwriting too. Switched off, they are read on this device, which is slower and cannot read handwriting.',
     readOnlineCount: '{used} of {limit} free readings used this month',
     readOnlineSpent: 'All {limit} free readings are used. Until next month, pictures are read on this device.',
     readOnlineUnknown: 'How many are used this month shows here when you are connected.',

@@ -15,12 +15,13 @@ is encryption at rest, because a browser has nowhere to keep a key the page
 could not also read.
 
 **The second (owner, 23 Dec 2026): pictures of enquiries are read by Google
-first.** Signed in, with a key on the server, a picture added to Requests goes
-to Cloud Vision through `supabase/functions/read-picture`; without a key, a
+first.** Signed in, with a key on the server, a picture added to Requests, or
+given to the assistant, goes to Cloud Vision through `supabase/functions/read-picture`; without a key, a
 connection, an account or any of the month's free thousand left, Tesseract
 reads it on the device and nothing breaks. The key never reaches a browser, the
-switch is in Settings → Data & sync, and the privacy text says it. Nothing else
-is sent anywhere: "Photograph a document" and speech stay on the device.
+switch is in Settings → Data & sync, and the privacy text says it. This sends
+those pictures and nothing more: "Photograph a document" and speech stay on the
+device. What the assistant sends is in the third amendment.
 
 **The third (owner, 25 Dec 2026): there is an assistant, and it is online.** A
 chat on Home that works the app through a fixed list of tools
@@ -31,8 +32,14 @@ of them deletes, voids, issues, takes a payment or changes an issued document;
 the ones that write show a card, and only a person's tap saves, always as a
 draft. Totals come from `computeTotals`; a price is one somebody said, one in a
 file, or one quoted before, and otherwise blank. Everything it does is logged.
-The owner can switch it off for the business. Without it nothing else changes,
-and speech stays on the device.
+**What is sent, to Anthropic:** what somebody types to it, the words read off the
+files they give it, and whatever its tools look up to answer, which includes
+customers' names, contact details, documents, prices and what they owe. They may
+keep it for up to 30 days. The privacy text names them and says so
+(`src/legal/inventory.ts`); a tool that returns something new to the
+conversation means looking at that text again. The owner can switch it off for
+the business. Without it nothing else changes, and speech stays on the device:
+only the words it was turned into are sent.
 
 ## The rules that are never traded away
 
