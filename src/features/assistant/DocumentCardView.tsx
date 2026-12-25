@@ -75,7 +75,7 @@ export function DocumentCardView({
         <h3 className="text-sm font-semibold">{displayLabels(profile, card.type, null).printedTitle}</h3>
         {total !== null && <p className="text-lg font-bold tabular-nums">{formatMoney(total)}</p>}
       </div>
-      <div className="mt-2 overflow-hidden rounded-xl border border-edge/10 bg-white">
+      <div className="mt-2 overflow-hidden rounded-xl border border-edge/10">
         <LivePreview document={document} templateId={design.templateId} composeOptions={composeOptions} brandColour={design.brandColour} />
       </div>
       {facts.length > 0 && <ul className="mt-3 space-y-1.5 text-[13px] [overflow-wrap:anywhere]">{facts}</ul>}

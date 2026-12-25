@@ -12,7 +12,7 @@ import { createMemoryRepositories } from '../../data/repositories'
 import { App } from '../App'
 import { DEV_COMPANY_ID, devState } from '../seed'
 import { forgetChat } from './chat'
-import { connectAssistant } from './connect'
+import { connectAssistant, sendKept } from './connect'
 
 const makePdf = vi.hoisted(() => vi.fn())
 vi.mock('../../pdf/file/paper', () => ({ makePdf }))
@@ -301,6 +301,20 @@ describe('when it cannot answer', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Save as a request' }))
     await screen.findByText(/^Kept as /)
     expect(localStorage.getItem('docflow.assistantLog')).toContain('request_created')
+  })
+  it('writes a thing down once, even where storage will not let go of it', async () => {
+    const row = { companyId: 'c', did: 'linked', subjectType: 'request', subjectId: 'r', label: 'x' }
+    localStorage.setItem('docflow.assistantLog', JSON.stringify([row]))
+    const stuck = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new Error('refused')
+    })
+    // Gives up on its own, so that a fault here fails and does not hang.
+    log.mockImplementation(async () => {
+      if (log.mock.calls.length > 3) throw new Error('for ever')
+    })
+    await sendKept('c')
+    stuck.mockRestore()
+    expect(log).toHaveBeenCalledTimes(1)
   })
 })
 

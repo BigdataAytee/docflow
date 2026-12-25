@@ -79,7 +79,7 @@ function Conversation({ chat, talk }: { chat: Chat; talk: Talk }) {
         backLabel={strings.common.back}
         trailing={
           entries.length === 0 ? null : (
-            <button type="button" onClick={() => chat.clear()} className="tap-scale min-h-tap rounded-full bg-white/15 px-4 text-[13px] font-semibold text-white">
+            <button type="button" onClick={() => chat.clear()} className="tap-scale min-h-tap rounded-full border border-current px-4 text-[13px] font-semibold text-white">
               {s.newChat}
             </button>
           )

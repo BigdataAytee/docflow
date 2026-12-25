@@ -115,6 +115,8 @@ export async function sendKept(companyId: string): Promise<void> {
       const rows = kept()
       const at = rows.findIndex((row) => JSON.stringify(row) === JSON.stringify(next))
       keep(rows.filter((_row, index) => index !== at))
+      // Storage that will not let go of it would have it written down for ever.
+      if (kept().length >= rows.length) return
     }
   } catch (cause) {
     console.warn('Kept to be written down later:', cause)
