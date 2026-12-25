@@ -1,0 +1,95 @@
+/**
+ * A record as the page it prints on: the one composition behind a document's
+ * own screen, the assistant's cards and every PDF, so they cannot disagree.
+ */
+import type { Payment } from '../data/repositories'
+import type { DocumentRecord } from '../data/repositories/types'
+import type { IsoDay } from '../domain/dates/calendar'
+import type { UiStrings } from '../domain/locale/data/strings'
+import type { LocaleProfile } from '../domain/locale/profile'
+import { composableOf, composeOptionsOf, designOf, draftOf, replacesOf, type Design } from '../features/documents/composition'
+import { offeredReference } from '../features/documents/draftReference'
+import type { ComposableDocument, ComposeOptions } from '../pdf/compose'
+import { shareFileName } from '../share/text'
+import type { SharedFile } from '../share/port'
+import { deviceId } from './device'
+import type { AppData } from './store'
+
+export interface PageContext {
+  readonly profile: LocaleProfile
+  readonly strings: UiStrings
+  /** Only reached by a draft with no day of its own: an issued one froze its day (§M). */
+  readonly today: IsoDay
+}
+
+export interface Page {
+  readonly document: ComposableDocument
+  readonly design: Design
+  readonly composeOptions: Omit<ComposeOptions, 'profile'>
+}
+
+/**
+ * The payment a receipt is evidence of (§E, §I). READ from the ledger, never
+ * worked out (Rule #3): one with no payment behind it prints no evidence.
+ */
+function evidenceOf(record: DocumentRecord, payments: readonly Payment[]) {
+  if (record.type !== 'receipt' || record.paymentId === undefined) return undefined
+  const paid = payments.find((payment) => payment.id === record.paymentId)
+  if (paid === undefined) return undefined
+  return { amount: paid.amount, at: paid.paidAt, ...(paid.method === undefined ? {} : { method: paid.method }) }
+}
+
+export function pageOf(
+  data: Pick<AppData, 'company' | 'customers' | 'documents' | 'payments' | 'assets'>,
+  record: DocumentRecord,
+  { profile, strings, today }: PageContext,
+): Page {
+  const { company, customers, documents, payments, assets } = data
+  const design = designOf(record, company)
+  const payment = evidenceOf(record, payments)
+  const againstReference =
+    record.type === 'receipt' && record.linkedInvoiceId !== undefined
+      ? (documents.find((row) => row.id === record.linkedInvoiceId)?.issuedReference ?? undefined)
+      : undefined
+  return {
+    design,
+    composeOptions: composeOptionsOf({ company, design, strings, assets }),
+    document: composableOf({
+      draft: draftOf(record),
+      design,
+      company,
+      customer: customers.find((row) => row.id === record.customerId),
+      profile,
+      reference: record.issuedReference,
+      // The number a draft would get, the same one the builder shows (§M).
+      suggestedReference: offeredReference(
+        { documents, prefixes: company?.numberingPrefixes, profile, deviceId: deviceId() },
+        record.type,
+      ),
+      status: record.status,
+      frozenLabels: record.frozenLabels,
+      replaces: replacesOf(documents, record),
+      today,
+      ...(payment === undefined ? {} : { payment }),
+      ...(againstReference === undefined ? {} : { againstReference }),
+    }),
+  }
+}
+
+/** Its PDF, drawn on this device. */
+export async function pdfOf(page: Page, record: DocumentRecord, title: string, { profile, strings }: PageContext): Promise<SharedFile> {
+  const [{ makePdf }, { documentSheets }] = await Promise.all([import('../pdf/file/paper'), import('../features/documents/LivePreview')])
+  const { document, design, composeOptions } = page
+  return {
+    name: shareFileName(record.issuedReference, 'document'),
+    mimeType: 'application/pdf',
+    bytes: await makePdf({
+      title,
+      sheets: documentSheets(
+        { document, templateId: design.templateId, composeOptions, brandColour: design.brandColour },
+        profile,
+        strings.common.next,
+      ),
+    }),
+  }
+}

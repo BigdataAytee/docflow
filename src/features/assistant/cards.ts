@@ -1,0 +1,119 @@
+/**
+ * What the assistant offers. A card is a proposal and nothing else: it is in
+ * no list, on no other device, and gone with the conversation unless somebody
+ * presses the button on it.
+ */
+import type { Customer, DocumentRecord } from '../../data/repositories'
+import type { DocumentType, LineItem } from '../../domain/documents/types'
+import { PPM, mulDivRoundHalfUp } from '../../domain/money/money'
+
+/** A price a part went at before, and where it is written down. */
+export interface PastPrice {
+  readonly unitPriceMinor: number
+  readonly documentId: string
+  readonly lineId: string
+  readonly reference: string
+  readonly description: string
+  readonly customer?: string
+  readonly on?: string
+}
+
+export interface CardLine {
+  readonly id: string
+  readonly description: string
+  readonly quantityMilli: number
+  /** Nobody said how many, or not that many: the card says to check it. */
+  readonly quantityUnsure?: boolean
+  readonly unit?: string
+  /** Before any markup. Absent is blank, and is never nought. */
+  readonly baseMinor?: number
+  /** The document the price is from, when it is one quoted before. */
+  readonly from?: PastPrice
+  /** What it went at before, offered when nothing else priced it. */
+  readonly offer?: PastPrice
+  /** What a saved draft's line holds besides, handed back untouched. */
+  readonly kept?: LineItem
+}
+
+export type NewCustomer = Pick<Customer, 'name' | 'kind'> & Partial<Pick<Customer, 'phone' | 'email' | 'address'>>
+
+export interface DocumentCard {
+  readonly kind: 'document'
+  readonly id: string
+  readonly type: DocumentType
+  readonly currency: string
+  readonly lines: readonly CardLine[]
+  readonly markupPpm: number
+  readonly customerId?: string
+  readonly newCustomer?: NewCustomer
+  readonly issueDate: string
+  readonly validUntil?: string
+  readonly dueDate?: string
+  readonly deliveryAddress?: string
+  readonly terms?: string
+  readonly templateId?: string
+  readonly discountRatePpm?: number
+  /** What it answers, kept as a request beside it. */
+  readonly fileIds: readonly string[]
+  readonly requestId?: string
+  /** The saved draft this changes, rather than a new one. */
+  readonly changes?: DocumentRecord
+}
+
+export type Card =
+  | DocumentCard
+  | { readonly kind: 'request'; readonly id: string; readonly fileIds: readonly string[] }
+  | { readonly kind: 'customer'; readonly id: string; readonly customer: NewCustomer }
+  | { readonly kind: 'link'; readonly id: string; readonly documentId: string; readonly requestId: string }
+  | { readonly kind: 'pdf'; readonly id: string; readonly documentId: string }
+  | { readonly kind: 'email'; readonly id: string; readonly documentId: string; readonly subject: string; readonly body: string }
+  | { readonly kind: 'screen'; readonly id: string; readonly path: string; readonly screen: string }
+
+/** The markup is put on here and nowhere else, in whole minor units (§V). */
+export const priceOf = (line: CardLine, markupPpm: number): number | undefined =>
+  line.baseMinor === undefined ? undefined : mulDivRoundHalfUp(line.baseMinor, PPM + markupPpm, PPM)
+
+export const linesOf = (card: DocumentCard): LineItem[] =>
+  card.lines.map((line) => {
+    const price = card.type === 'waybill' ? undefined : priceOf(line, card.markupPpm)
+    const { unitPriceMinor: _replaced, ...kept } = line.kept ?? { taxable: true }
+    return {
+      ...kept,
+      id: line.id,
+      description: line.description,
+      quantityMilli: line.quantityMilli,
+      ...(line.unit === undefined ? {} : { unit: line.unit }),
+      ...(price === undefined ? {} : { unitPriceMinor: price }),
+    }
+  })
+
+/** Somebody who is not in the book yet, so that a card can show their name. */
+export const NEW_CUSTOMER = 'new-customer'
+
+/** The card as the draft it would be, which is what the preview draws and the save writes. */
+export function draftFrom(card: DocumentCard, companyId: string, signatureAssetId?: string | null): DocumentRecord {
+  const { changes } = card
+  return {
+    ...(changes ?? {
+      id: card.id,
+      companyId,
+      status: 'draft',
+      issuedReference: null,
+      frozenLabels: null,
+      totalMinor: 0,
+      // What every other new document starts with.
+      ...(signatureAssetId ? { signatureAssetId } : {}),
+    }),
+    type: card.type,
+    currency: card.currency,
+    lineItems: linesOf(card),
+    issueDate: card.issueDate,
+    ...(card.customerId === undefined ? (card.newCustomer === undefined ? {} : { customerId: NEW_CUSTOMER }) : { customerId: card.customerId }),
+    ...(card.validUntil === undefined ? {} : { validUntil: card.validUntil }),
+    ...(card.dueDate === undefined ? {} : { dueDate: card.dueDate }),
+    ...(card.deliveryAddress === undefined ? {} : { deliveryAddress: card.deliveryAddress }),
+    ...(card.terms === undefined ? {} : { terms: card.terms }),
+    ...(card.templateId === undefined ? {} : { templateId: card.templateId }),
+    ...(card.discountRatePpm === undefined ? {} : { discountRatePpm: card.discountRatePpm }),
+  }
+}

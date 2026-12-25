@@ -61,6 +61,7 @@ export function shownTotalOf(document: DocumentRecord): Money | null {
     type: document.type,
     currency: document.currency,
     lines: document.lineItems,
+    ...(document.discountRatePpm === undefined ? {} : { discountRate: document.discountRatePpm }),
     ...(document.taxRatePpm === undefined ? {} : { taxRate: document.taxRatePpm }),
     ...(document.whtRatePpm === undefined ? {} : { whtRate: document.whtRatePpm }),
   }).payable

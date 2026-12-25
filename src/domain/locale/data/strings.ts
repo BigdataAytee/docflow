@@ -591,6 +591,94 @@ export interface UiStrings {
     readonly openInSettings: string
   }
   /** The enquiry inbox (the owner's decision of 22 Dec 2026). Not a document type. */
+  /** The assistant: a chat that works the app, and saves nothing by itself. */
+  readonly assistant: {
+    readonly title: string
+    readonly intro: string
+    readonly warning: string
+    readonly examples: readonly string[]
+    readonly placeholder: string
+    readonly send: string
+    readonly stop: string
+    readonly again: string
+    readonly newChat: string
+    readonly attach: string
+    readonly remove: string
+    readonly drop: string
+    readonly talk: string
+    readonly listening: string
+    readonly hearing: string
+    readonly working: string
+    readonly you: string
+    readonly reading: string
+    readonly unread: string
+    readonly enquiry: string
+    readonly enquiries: string
+    readonly whatNow: string
+    readonly saveRequest: string
+    readonly saveRequests: string
+    readonly quoteNow: string
+    readonly quoteEach: string
+    readonly quoteSaid: string
+    readonly quoteEachSaid: string
+    readonly askAbout: string
+    readonly create: string
+    readonly save: string
+    readonly change: string
+    readonly changing: string
+    readonly saving: string
+    readonly addIt: string
+    readonly attachIt: string
+    readonly keepIt: string
+    readonly failedToSave: string
+    readonly gone: string
+    readonly created: string
+    readonly changed: string
+    readonly open: string
+    readonly replaced: string
+    readonly markup: string
+    readonly blank: string
+    readonly lastTime: string
+    readonly lastSaved: string
+    readonly use: string
+    readonly pricedFrom: string
+    readonly pricedFromSaved: string
+    readonly checkQuantity: string
+    readonly newCustomer: string
+    readonly noCustomer: string
+    readonly keepsFiles: string
+    readonly answers: string
+    readonly keepRequest: string
+    readonly requestKept: string
+    readonly addCustomer: string
+    readonly customerAdded: string
+    readonly link: string
+    readonly linked: string
+    readonly pdfMaking: string
+    readonly pdfReady: string
+    readonly pdfFailed: string
+    readonly pdfShare: string
+    readonly subject: string
+    readonly message: string
+    readonly emailOpen: string
+    readonly emailShare: string
+    readonly emailAttach: string
+    readonly emailDraft: string
+    readonly openToIssue: string
+    readonly goTo: string
+    readonly switch: string
+    readonly switchWhat: string
+    readonly switchOwner: string
+    readonly cost: string
+    readonly costSpent: string
+    readonly costUnknown: string
+    readonly done: string
+    readonly doneNothing: string
+    readonly terms: { readonly reference: string; readonly place: string; readonly time: string; readonly availability: string }
+    readonly problems: Readonly<Record<string, string>>
+    readonly did: Readonly<Record<string, string>>
+    readonly screens: Readonly<Record<string, string>>
+  }
   readonly requests: {
     readonly title: string
     readonly tile: string
@@ -1883,6 +1971,131 @@ const EN: UiStrings = {
    * holds for every word: one place, one language, and a translator who can
    * see them together.
    */
+  assistant: {
+    title: 'Assistant',
+    intro: 'Ask about your records, or drop in an enquiry and say how to quote it.',
+    warning: 'What you send here, and the records it looks up, go to Anthropic to be answered. Check what it makes before you use it.',
+    examples: ['Who owes me money?', 'What came in this month?', 'Find the request with part number '],
+    placeholder: 'Ask, or say what to make',
+    send: 'Send',
+    stop: 'Stop',
+    again: 'Try again',
+    newChat: 'New chat',
+    attach: 'Add files',
+    remove: 'Take {name} off',
+    drop: 'Drop the files here',
+    talk: 'Hold to talk',
+    listening: 'Listening. Let go when you are done.',
+    hearing: 'Writing down what you said',
+    working: 'Working on it',
+    you: 'You',
+    reading: 'Reading {name}',
+    unread: 'Nothing could be read in {name}. Tell me what it says and I can go on.',
+    enquiry: 'This looks like an enquiry.',
+    enquiries: 'These look like {count} enquiries.',
+    whatNow: 'What should I do with this?',
+    saveRequest: 'Save as a request',
+    saveRequests: 'Save as {count} requests',
+    quoteNow: 'Quote it now',
+    quoteEach: 'Quote each one',
+    quoteSaid: 'Quote this enquiry.',
+    quoteEachSaid: 'Quote each of these enquiries, one for each.',
+    askAbout: 'Ask the assistant',
+    create: 'Create it',
+    save: 'Save the change',
+    change: 'Change something',
+    changing: 'Say what to change about it',
+    saving: 'Saving',
+    addIt: 'Add them',
+    attachIt: 'Attach it',
+    keepIt: 'Keep it',
+    failedToSave: 'It was not saved. {reason}',
+    gone: 'What this was about is no longer there.',
+    created: '{type} {number} is saved as a draft',
+    changed: '{type} {number} is changed. It is still a draft',
+    open: 'Open it',
+    replaced: 'Changed: see the newer one below',
+    markup: '{percent}% added to every price',
+    blank: '{count} with no price',
+    lastTime: '{line}: {price} last time, in {document}, {date}',
+    lastSaved: '{line}: {price} is its last price',
+    use: 'Use {price}',
+    pricedFrom: '{line}: price from {document}, {date}',
+    pricedFromSaved: '{line}: its last price',
+    checkQuantity: 'Check the quantity: {line}',
+    newCustomer: '{name} is new, and is added to your customers with this',
+    noCustomer: 'No customer on it yet',
+    keepsFiles: 'The enquiry is kept as a request, and the two are linked',
+    answers: 'Linked to {number}, which is marked quoted',
+    keepRequest: 'Keep this as a request?',
+    requestKept: 'Kept as {number}',
+    addCustomer: 'Add {name} to your customers?',
+    customerAdded: '{name} is in your customers',
+    link: 'Attach {document} to {request}? The request is then marked quoted.',
+    linked: '{document} is attached to {request}',
+    pdfMaking: 'Making the PDF',
+    pdfReady: 'The PDF is ready',
+    pdfFailed: 'The PDF could not be made.',
+    pdfShare: 'Save or share the PDF',
+    subject: 'Subject',
+    message: 'Message',
+    emailOpen: 'Open in your email',
+    emailShare: 'Send with the PDF',
+    emailAttach: 'The PDF is not added by itself here. Save it first, then attach it.',
+    emailDraft: 'This is still a draft. Issue it before it goes to anybody.',
+    openToIssue: 'Open it to issue it',
+    goTo: 'Go there',
+    switch: 'Assistant',
+    switchWhat: 'Answers questions about your records and prepares drafts, on Home. What you ask it, the files you give it and the records it looks up go to Anthropic. This turns it on or off for everybody in your business.',
+    switchOwner: 'Only the owner of the business can switch it.',
+    cost: '{spent} of {limit} used this month',
+    costSpent: 'This month’s {limit} is used up. It is back next month. Everything else works as always.',
+    costUnknown: 'What it has cost this month shows here when you are connected.',
+    done: 'What it has done',
+    doneNothing: 'Nothing yet.',
+    terms: {
+      reference: 'Your reference',
+      place: 'Delivery to',
+      time: 'Delivery time',
+      availability: 'Availability',
+    },
+    problems: {
+      signed_out: 'Sign in again to use the assistant.',
+      no_key: 'The assistant is not set up yet.',
+      off: 'The assistant is switched off for your business. The owner can turn it on in Settings.',
+      spent: 'This month’s limit for the assistant is used up, so it is resting until next month. Everything else works as always.',
+      too_often: 'That is a lot of questions at once. Try again in a minute.',
+      too_long: 'This conversation has grown too long. Start a new chat.',
+      refused: 'The assistant would not answer that. Say it another way.',
+      cut_short: 'The answer was too long to finish. Ask for less at once.',
+      unreachable: 'The assistant cannot be reached. Check your connection. Everything else works as always.',
+      slow: 'The assistant is taking too long. Try again.',
+      failed: 'The assistant did not answer. Try again.',
+      rounds: 'This took too many steps, so I stopped. Try asking for part of it.',
+    },
+    did: {
+      draft_created: 'Saved {label} as a draft',
+      draft_changed: 'Changed {label}',
+      request_created: 'Kept {label}',
+      customer_added: 'Added {label}',
+      linked: 'Linked {label}',
+      pdf_made: 'Made the PDF of {label}',
+      email_drafted: 'Wrote an email for {label}',
+    },
+    screens: {
+      document: 'Open it',
+      edit_draft: 'Open the draft',
+      customer: 'Open the customer',
+      request: 'Open the request',
+      requests: 'Go to requests',
+      customers: 'Go to customers',
+      analytics: 'Go to analytics',
+      saved_items: 'Go to saved items',
+      business_details: 'Go to business details',
+      payment_details: 'Go to payment details',
+      tax: 'Go to tax',
+    },
+  },
   requests: {
     title: 'Requests',
     tile: 'Requests',

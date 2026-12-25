@@ -34,16 +34,10 @@ import { canBillBalance, liveFollowUpFor } from '../../domain/payments/supersess
 import { nextSequence } from '../../features/documents/reference'
 import { PageHeader, Sheet, SheetHead, SkeletonList, StatusBadge } from '../../ui'
 import { BuilderCard } from '../../features/documents/BuilderCard'
-import { LivePreview, documentSheets } from '../../features/documents/LivePreview'
+import { LivePreview } from '../../features/documents/LivePreview'
 import { ActionBar } from '../../features/documents/ActionBar'
 import { documentActions, type ActionId } from '../../features/documents/actions'
-import {
-  composableOf,
-  composeOptionsOf,
-  designOf,
-  draftOf,
-  replacesOf,
-} from '../../features/documents/composition'
+import { draftOf } from '../../features/documents/composition'
 import { templateById } from '../../pdf/templates'
 import { PaidSoFarBar } from '../../features/payments/PaidSoFarBar'
 import { PaymentList, RecordPaymentSheet } from '../../features/payments/PaymentList'
@@ -97,6 +91,7 @@ import { formatMoney } from '../../features/customers/formatMoney'
 import { money } from '../../domain/money/money'
 import { format } from '../../domain/locale/data/strings'
 import { ShareSheet } from '../../share/ShareSheet'
+import { pageOf, pdfOf } from '../page'
 import { SigningLinkSheet } from '../../features/links/SigningLinkSheet'
 import type { SharePort } from '../../share/port'
 import { useReview } from '../ReviewHost'
@@ -105,7 +100,7 @@ import { todayIso } from '../../domain/dates/calendar'
 import { lastShared, shareCount, shareEventFor } from '../../share/events'
 import { SendText } from '../../share/SendText'
 import { internationalDigits } from '../../domain/locale/data/dial-codes'
-import { shareFileName, shareTextFor } from '../../share/text'
+import { shareTextFor } from '../../share/text'
 import { deviceId } from '../device'
 import { buildReference } from '../../features/documents/reference'
 import { freezeLabels, numberingPrefix } from '../../domain/locale/profile'
@@ -114,7 +109,6 @@ import { planSettlement } from '../../features/payments/settleAndBill'
 import type { DocumentRecord } from '../../data/repositories'
 import type { DocumentType } from '../../domain/documents/types'
 import { requestBehind } from '../../domain/requests/convert'
-import { offeredReference } from '../../features/documents/draftReference'
 import { displayStatus, issueContextOf, totalOf } from '../derive'
 import { settingsPath } from '../paths'
 import { validateForIssue } from '../../features/documents/builder'
@@ -309,72 +303,10 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
   if (record === undefined || id === undefined) return <Navigate to={HOME} replace />
 
   const labels = displayLabels(profile, record.type, record.frozenLabels)
-  const design = designOf(record, company)
+  const context = { profile, strings, today }
+  const page = pageOf({ company, customers, documents, payments, assets }, record, context)
+  const { document: composable, design, composeOptions } = page
   const template = templateById(design.templateId)
-  /* The ledger row this receipt stands for, and the invoice behind it. */
-  const receiptPayment = (() => {
-    if (record.type !== 'receipt' || record.paymentId === undefined) return undefined
-    const paid = payments.find((payment) => payment.id === record.paymentId)
-    if (paid === undefined) return undefined
-    return {
-      amount: paid.amount,
-      at: paid.paidAt,
-      ...(paid.method === undefined ? {} : { method: paid.method }),
-    }
-  })()
-
-  const againstReference =
-    record.type === 'receipt' && record.linkedInvoiceId !== undefined
-      ? documents.find((row) => row.id === record.linkedInvoiceId)?.issuedReference ?? undefined
-      : undefined
-
-  const composable = composableOf({
-    draft: draftOf(record),
-    design,
-    company,
-    customer,
-    profile,
-    reference: record.issuedReference,
-    /*
-     * THE NUMBER A DRAFT WOULD GET, on the page that shows the draft (§M).
-     *
-     * This page fell through to `INV-…` while the builder one tap away
-     * showed `INV-0005-0P`. Same document, two answers, and the ellipsis is
-     * not a number anybody can read back over a phone. An issued document is
-     * untouched: `reference` above outranks this (Rule #5).
-     */
-    suggestedReference: offeredReference(
-      { documents, prefixes: company?.numberingPrefixes, profile, deviceId: deviceId() },
-      record.type,
-    ),
-    status: record.status,
-    frozenLabels: record.frozenLabels,
-    replaces: replacesOf(documents, record),
-    // The screen's own `today`, not a fresh clock read — the prop exists so
-    // a test can pin the day. Only ever reached by a draft with no issue date
-    // of its own; an issued document froze its date at issue (§M).
-    today,
-    /*
-     * THE PAYMENT A RECEIPT IS EVIDENCE OF (§E line 190, §I).
-     *
-     * Resolved here because this is where the ledger is. Nothing supplied it
-     * before, so `buildReceiptEvidence` returned null on every receipt and the
-     * evidence block never drew — a receipt printed the goods with no amount
-     * paid, no date paid and no method on it.
-     *
-     * Rule #3 holds: this READS the payment, it never derives one. A receipt
-     * with no payment behind it prints no evidence rather than an invented
-     * figure, which is the same answer §K gives when it refuses to issue one.
-     */
-    ...(receiptPayment === undefined ? {} : { payment: receiptPayment }),
-    ...(againstReference === undefined ? {} : { againstReference }),
-  })
-  const composeOptions = composeOptionsOf({
-    company,
-    design,
-    strings,
-    assets,
-  })
   const total = totalOf(record)
   const isInvoice = record.type === 'invoice'
   // Real credit notes, not an empty list: a credited invoice owes less, and
@@ -1728,26 +1660,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
           <ShareSheet
             port={port}
             text={shareText}
-            makeFile={async () => {
-              const { makePdf } = await import('../../pdf/file/paper')
-              return {
-                name: shareFileName(record.issuedReference, 'document'),
-                mimeType: 'application/pdf',
-                bytes: await makePdf({
-                  title: shareText.title,
-                  sheets: documentSheets(
-                    {
-                      document: composable,
-                      templateId: design.templateId,
-                      composeOptions,
-                      ...(design.brandColour === undefined ? {} : { brandColour: design.brandColour }),
-                    },
-                    profile,
-                    strings.common.next,
-                  ),
-                }),
-              }
-            }}
+            makeFile={() => pdfOf(page, record, shareText.title, context)}
             sharedCount={timesShared}
             {...(latestShare === null ? {} : { lastSharedAt: showDate(localDay(latestShare.at)) })}
             onClose={() => setSharing(false)}

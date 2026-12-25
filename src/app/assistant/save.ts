@@ -1,0 +1,135 @@
+/**
+ * What happens when a person presses the button on a card, and only then.
+ * A document is always saved as a draft, by the same actions the app's own
+ * screens use; its total is worked out when it is issued, like any other's.
+ */
+import type { AssistantAction } from '../../data/assistant'
+import type { DocumentRecord } from '../../data/repositories'
+import type { RequestRecord } from '../../domain/requests/types'
+import { type Card, type DocumentCard, draftFrom, linesOf } from '../../features/assistant/cards'
+import { customerNamed } from '../../features/requests/ingest'
+import type { Intake } from '../intake/Intake'
+import type { AppActions } from '../store'
+
+export interface Desk {
+  readonly actions: AppActions
+  readonly take: Intake['take']
+  readonly fileOf: (id: string) => File | undefined
+  /** Which request a file was kept as. The same file is never kept twice. */
+  readonly requestOfFile: Map<string, string>
+  /** One conversation, so that a button pressed twice makes one document. */
+  readonly conversation: string
+  readonly referenceOf: (document: DocumentRecord) => string
+  readonly log: (action: AssistantAction) => void
+}
+
+/** The record a card became. */
+export interface Saved {
+  readonly kind: 'document' | 'request' | 'customer'
+  readonly id: string
+  readonly name: string
+}
+
+/** It cannot be saved as it stands, and waiting will not help: said in plain words. */
+export class CannotSave extends Error {
+  constructor(readonly why: 'gone' | 'moved_on') {
+    super(why)
+    this.name = 'CannotSave'
+  }
+}
+
+async function keepFiles(desk: Desk, fileIds: readonly string[]): Promise<RequestRecord | undefined> {
+  const held = fileIds.map((id) => desk.requestOfFile.get(id)).find((id) => id !== undefined)
+  let request = desk.actions.now().requests.find(({ id }) => id === held)
+  for (const id of fileIds) {
+    const file = desk.fileOf(id)
+    if (file === undefined || (request !== undefined && desk.requestOfFile.get(id) === request.id)) continue
+    // The pages of one enquiry stay together: the first makes it, the rest join it.
+    const [made] = await desk.take([file], request?.id)
+    if (made === undefined) throw new CannotSave('gone')
+    request = made
+    desk.requestOfFile.set(id, made.id)
+    desk.log({ did: 'request_created', subjectType: 'request', subjectId: made.id, label: made.number })
+  }
+  return request
+}
+
+async function addCustomer(desk: Desk, customer: NonNullable<DocumentCard['newCustomer']>): Promise<Saved> {
+  // Added by hand since the card was shown, or by a press that got only this far.
+  const held = customerNamed(customer.name, desk.actions.now().customers)
+  if (held !== undefined) return { kind: 'customer', id: held.id, name: held.name }
+  const made = await desk.actions.addCustomer({ ...customer, labels: [] })
+  desk.log({ did: 'customer_added', subjectType: 'customer', subjectId: made.id, label: made.name })
+  return { kind: 'customer', id: made.id, name: made.name }
+}
+
+async function link(desk: Desk, document: DocumentRecord, requestId: string, customerId = document.customerId): Promise<void> {
+  const linked = await desk.actions.updateRequest(requestId, (stored) => ({
+    quotationId: document.id,
+    ...(stored.customerId === undefined && customerId !== undefined ? { customerId } : {}),
+    changedAt: new Date().toISOString(),
+  }))
+  if (linked === null) throw new CannotSave('gone')
+  desk.log({ did: 'linked', subjectType: 'request', subjectId: requestId, label: `${desk.referenceOf(document)} – ${linked.number}` })
+}
+
+/** The fields a card can change, as the draft has them. */
+const changeable = ({ lineItems, terms, validUntil, dueDate, templateId, discountRatePpm, deliveryAddress }: DocumentRecord) => ({
+  lineItems, terms, validUntil, dueDate, templateId, discountRatePpm, deliveryAddress,
+})
+
+async function saveDocument(desk: Desk, card: DocumentCard): Promise<Saved> {
+  const { company, documents, requests } = desk.actions.now()
+  if (company === null) throw new CannotSave('gone')
+  const named = (document: DocumentRecord): Saved => ({ kind: 'document', id: document.id, name: desk.referenceOf(document) })
+
+  if (card.changes !== undefined) {
+    const now = documents.find(({ id }) => id === card.changes?.id)
+    // Issued, voided, thrown away or worked on since: the card is about one that is no more.
+    if (now?.status !== 'draft' || JSON.stringify(changeable(now)) !== JSON.stringify(changeable(card.changes))) throw new CannotSave('moved_on')
+    const draft = draftFrom(card, company.id)
+    await desk.actions.updateDraft(now.id, { ...changeable(draft), lineItems: linesOf(card) } as Partial<DocumentRecord>)
+    desk.log({ did: 'draft_changed', subjectType: 'document', subjectId: now.id, label: desk.referenceOf(now) })
+    return named(now)
+  }
+
+  if (card.requestId !== undefined && !requests.some(({ id }) => id === card.requestId)) throw new CannotSave('gone')
+  const customerId = card.newCustomer === undefined ? card.customerId : (await addCustomer(desk, card.newCustomer)).id
+  if (customerId !== undefined && !desk.actions.now().customers.some(({ id }) => id === customerId)) throw new CannotSave('gone')
+  const request = card.requestId ?? (await keepFiles(desk, card.fileIds))?.id
+
+  const { id: _card, companyId: _company, issuedReference: _none, frozenLabels: _yet, customerId: _shown, ...draft } = draftFrom(card, company.id, company.defaultSignatureAssetId)
+  const made = await desk.actions.createDraftWithKey(
+    { ...draft, status: 'draft', ...(customerId === undefined ? {} : { customerId }) },
+    `assistant:${desk.conversation}:${card.id}`,
+  )
+  desk.log({ did: 'draft_created', subjectType: 'document', subjectId: made.id, label: desk.referenceOf(made) })
+  // Only a quotation answers an enquiry; an invoice made from one is not its quotation.
+  if (request !== undefined && card.type === 'quotation') await link(desk, made, request)
+  return named(made)
+}
+
+export async function saveCard(desk: Desk, card: Card): Promise<Saved | null> {
+  switch (card.kind) {
+    case 'document':
+      return saveDocument(desk, card)
+    case 'customer':
+      return addCustomer(desk, card.customer)
+    case 'request': {
+      const request = await keepFiles(desk, card.fileIds)
+      return request === undefined ? null : { kind: 'request', id: request.id, name: request.number }
+    }
+    case 'link': {
+      const document = desk.actions.now().documents.find(({ id }) => id === card.documentId)
+      if (document === undefined || document.status === 'void') throw new CannotSave('gone')
+      await link(desk, document, card.requestId)
+      const request = desk.actions.now().requests.find(({ id }) => id === card.requestId)
+      return { kind: 'request', id: card.requestId, name: request?.number ?? '' }
+    }
+    // Nothing to save: they are made, read or opened where they stand.
+    case 'pdf':
+    case 'email':
+    case 'screen':
+      return null
+  }
+}

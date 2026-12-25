@@ -1,0 +1,211 @@
+/** The tools that look. They answer from the records and change nothing. */
+import { addDays, localDay, monthStart,  } from '../../domain/dates/calendar'
+import { QUANTITY_SCALE, carriesMoney } from '../../domain/documents/types'
+import { isPositive, money,  } from '../../domain/money/money'
+import { receivedByCurrency } from '../../domain/payments/ledger'
+import { reliedOn } from '../../domain/requests/types'
+import { type PastPrice,  } from '../../features/assistant/cards'
+import { formatMoney } from '../../features/customers/formatMoney'
+import { outstandingByCurrency } from '../../features/home/stats'
+import { fold, matchRequest } from '../../features/requests/match'
+import { search } from '../../features/search'
+import { billedInvoices, customerNames, statDocuments,  } from '../derive'
+import { searchIndexOf } from '../useSearchIndex'
+import { type Part, pastPrices,  } from './past'
+
+import { type Bench, type Looking, type Tools, MOST } from './bench'
+
+const MOST_PRICES = 5
+
+export function readingTools(bench: Bench, looking: Looking): Tools {
+  const { profile } = bench
+  const { known, referenceOf, find, documentRow, owedOn, balancesOf, currency, day } = looking
+  const priceRow = (price: PastPrice) => ({
+    document_id: price.documentId,
+    line_id: price.lineId,
+    unit_price: formatMoney(money(currency(), price.unitPriceMinor)),
+    line: price.description,
+    document: price.reference === '' ? 'last price of a saved item' : price.reference,
+    customer: price.customer,
+    date: price.on,
+  })
+
+  return {
+    search_records: ({ query = '', kinds, document_type, from, to }: { query?: string; kinds?: string[]; document_type?: string; from?: string; to?: string }) => {
+      const data = bench.now()
+      const names = customerNames(data.customers)
+      const asked = query.trim()
+      const [first, last] = [day(from), day(to)]
+      const wanted = new Set<string>(document_type === undefined ? (kinds ?? ['document', 'request', 'customer', 'item']) : ['document'])
+      const entries = searchIndexOf(data, names, profile).filter((entry) => wanted.has(entry.kind))
+      const lines = new Map(data.documents.map((document) => [document.id, fold(document.lineItems.map((line) => line.description).join('\n')).tight]))
+      const matching = (text: string) => {
+        const { tight } = fold(text)
+        const hits = new Set(search(entries, text, entries.length).map((entry) => `${entry.kind}:${entry.id}`))
+        return entries.filter(
+          (entry) => hits.has(`${entry.kind}:${entry.id}`) || (tight.length > 2 && entry.kind === 'document' && (lines.get(entry.id) ?? '').includes(tight)),
+        )
+      }
+      let hits = asked === '' ? entries : matching(asked)
+      // The words together first; then every one of them, wherever each is.
+      if (hits.length === 0 && /\s/.test(asked)) {
+        const each = asked.split(/\s+/).map((word) => new Set(matching(word)))
+        hits = entries.filter((entry) => each.every((found) => found.has(entry)))
+      }
+      const within = (date: string | undefined): boolean =>
+        first === undefined && last === undefined ? true : date !== undefined && (first === undefined || date >= first) && (last === undefined || date <= last)
+      const rows = hits.flatMap((entry): { date?: string | undefined }[] => {
+        if (entry.kind === 'document') {
+          const document = data.documents.find(({ id }) => id === entry.id)
+          return document === undefined || (document_type !== undefined && document.type !== document_type) || !within(document.issueDate) ? [] : [documentRow(document)]
+        }
+        if (entry.kind === 'request') {
+          const request = data.requests.find(({ id }) => id === entry.id)
+          if (request === undefined || !within(localDay(request.receivedAt))) return []
+          const who = names.get(request.customerId ?? '') ?? request.buyerName
+          const hit = asked === '' ? null : matchRequest(request, asked, who)
+          return [
+            {
+              request_id: request.id,
+              number: request.number,
+              date: localDay(request.receivedAt),
+              from: who,
+              their_reference: request.buyerReference,
+              quoted: request.quotationId !== undefined,
+              ...(hit === null ? {} : { found: `${hit.excerpt.before}${hit.excerpt.match}${hit.excerpt.after}` }),
+            } as never,
+          ]
+        }
+        // Neither is of any day.
+        if (first !== undefined || last !== undefined) return []
+        if (entry.kind === 'customer') {
+          const customer = data.customers.find(({ id }) => id === entry.id)
+          return [{ customer_id: entry.id, customer: entry.label, phone: customer?.phone, email: customer?.email } as never]
+        }
+        return [{ item: entry.label } as never]
+      })
+      rows.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
+      return { found: rows.length, ...(rows.length > MOST ? { shown: MOST } : {}), rows: rows.slice(0, MOST) }
+    },
+
+    read_document: ({ document_id }: { document_id: string }) => {
+      const { documents, requests } = bench.now()
+      const document = find(documents, document_id, 'document')
+      const priced = carriesMoney(document.type)
+      const owed = owedOn(document)
+      for (const line of document.lineItems) known.add(line.description)
+      return {
+        ...documentRow(document),
+        lines: document.lineItems.map((line) => ({
+          line_id: line.id,
+          description: line.description,
+          quantity: line.quantityMilli / QUANTITY_SCALE,
+          unit: line.unit,
+          unit_price: !priced || line.unitPriceMinor === undefined ? undefined : formatMoney(money(document.currency, line.unitPriceMinor)),
+        })),
+        terms: document.terms,
+        valid_until: document.validUntil,
+        due: document.dueDate,
+        still_owed: owed === null ? undefined : formatMoney(owed),
+        request: requests.find((request) => request.quotationId === document.id)?.number,
+      }
+    },
+
+    read_request: ({ request_id }: { request_id: string }) => {
+      const { requests, customers } = bench.now()
+      const request = find(requests, request_id, 'request')
+      const words = request.pages.map(reliedOn).join('\n\n')
+      const details = [request.buyerName, request.buyerReference, request.deliveryLocation]
+      for (const text of [words, ...details]) if (text !== undefined) bench.said.add(text)
+      for (const line of request.lineItems) bench.said.add(`${line.itemNumber ?? ''} ${line.description} ${line.quantityMilli / QUANTITY_SCALE}`)
+      return {
+        request_id: request.id,
+        number: request.number,
+        received: localDay(request.receivedAt),
+        deadline: request.deadlineAt,
+        from: request.buyerName,
+        customer_id: request.customerId,
+        customer: customerNames(customers).get(request.customerId ?? ''),
+        their_reference: request.buyerReference,
+        deliver_to: request.deliveryLocation,
+        lines: request.lineItems.map((line) => ({
+          part_number: line.itemNumber,
+          description: line.description,
+          quantity: line.quantityMilli / QUANTITY_SCALE,
+          unit: line.unit,
+        })),
+        quotation_id: request.quotationId,
+        ...(request.pages.some((page) => page.reading === 'waiting') ? { still_being_read: true } : {}),
+        ...(request.pages.some((page) => page.unsure || page.reading === 'poor') ? { some_words_doubtful: true } : {}),
+        words,
+      }
+    },
+
+    get_customer: ({ customer_id }: { customer_id: string }) => {
+      const { customers, documents } = bench.now()
+      const customer = find(customers, customer_id, 'customer')
+      const theirs = documents.filter((document) => document.customerId === customer.id).sort((a, b) => (b.issueDate ?? '').localeCompare(a.issueDate ?? ''))
+      return {
+        customer_id: customer.id,
+        name: customer.name,
+        phone: customer.phone,
+        email: customer.email,
+        address: customer.address,
+        balances: balancesOf(customer.id).map((row) => ({ billed: formatMoney(row.billed), paid: formatMoney(row.paid), owes: formatMoney(row.owing) })),
+        documents: theirs.slice(0, MOST).map(documentRow),
+        ...(theirs.length > MOST ? { documents_in_all: theirs.length } : {}),
+      }
+    },
+
+    get_money: ({ from, to }: { from?: string; to?: string }) => {
+      const { documents, payments, creditNotes, customers } = bench.now()
+      const first = day(from) ?? monthStart(bench.today())
+      const last = day(to) ?? bench.today()
+      const superseded = new Set(billedInvoices(documents).flatMap((invoice) => (invoice.balanceSuperseded === true ? [invoice.id] : [])))
+      const owed = documents
+        .filter((document) => !superseded.has(document.id))
+        .flatMap((document) => {
+          const left = owedOn(document)
+          return left === null || !isPositive(left) ? [] : [{ document, left }]
+        })
+        .sort((a, b) => b.left.minor - a.left.minor)
+      const received = receivedByCurrency(
+        payments.map((payment) => ({ ...payment, paidAt: localDay(payment.paidAt) })),
+        first,
+        addDays(last, 1),
+      )
+      return {
+        outstanding: [...outstandingByCurrency(statDocuments(documents), payments, creditNotes).values()].map((each) => formatMoney(each)),
+        by_customer: customers
+          .map((customer) => ({ customer, owing: balancesOf(customer.id).filter((row) => isPositive(row.owing)) }))
+          .filter(({ owing }) => owing.length > 0)
+          .sort((a, b) => (b.owing[0]?.owing.minor ?? 0) - (a.owing[0]?.owing.minor ?? 0))
+          .slice(0, MOST)
+          .map(({ customer, owing }) => ({ customer_id: customer.id, customer: customer.name, owes: owing.map((row) => formatMoney(row.owing)) })),
+        by_document: owed.slice(0, MOST).map(({ document, left }) => ({ ...documentRow(document), due: document.dueDate, still_owed: formatMoney(left) })),
+        ...(owed.length > MOST ? { documents_in_all: owed.length } : {}),
+        received: { from: first, to: last, amounts: [...received.values()].map((each) => formatMoney(each)) },
+      }
+    },
+
+    list_saved_items: ({ query = '' }: { query?: string }) => {
+      const { tight } = fold(query)
+      const items = bench.now().items.filter((item) => fold(item.name).tight.includes(tight))
+      for (const item of items) known.add(item.name)
+      return {
+        found: items.length,
+        items: [...items]
+          .sort((a, b) => b.timesUsed - a.timesUsed)
+          .slice(0, MOST)
+          .map((item) => ({ item: item.name, unit: item.unit, last_price: item.lastPrice === undefined ? undefined : formatMoney(item.lastPrice) })),
+      }
+    },
+
+    find_past_prices: ({ parts }: { parts: Part[] }) =>
+      parts.map((part) => {
+        const prices = pastPrices(bench.now(), currency(), part, referenceOf).slice(0, MOST_PRICES)
+        for (const price of prices) known.add(price.description)
+        return { ...part, prices: prices.length === 0 ? 'never priced before' : prices.map(priceRow) }
+      }),
+  }
+}

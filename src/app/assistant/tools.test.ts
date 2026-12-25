@@ -1,0 +1,262 @@
+/** The tools over real shapes of record: what they find, what they refuse, and that they write nothing. */
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import { TOOLS } from '../../../supabase/functions/assistant/tools'
+import type { DocumentRecord } from '../../data/repositories'
+import { stringsFor } from '../../domain/locale/data/strings'
+import { defaultProfile } from '../../domain/locale/profile'
+import { money } from '../../domain/money/money'
+import type { Card, DocumentCard } from '../../features/assistant/cards'
+import { draftFrom } from '../../features/assistant/cards'
+import { Said } from '../../features/assistant/said'
+import { shownTotalOf } from '../derive'
+import type { AppData } from '../store'
+import type { GivenFile } from './bench'
+import { type Ran, benchTools } from './tools'
+
+const RFQ = `FLOUR MILLS PLC  procurement@fmn.example
+REF: PR 0099231   Delivery location: Apapa, Lagos
+1  32A66-10101  STARTER ASSY 24V   2 PCS
+2  32A68-00401  ALTERNATOR   1 PCS
+3  MD-332-1  FUEL PIPE   6 PCS`
+
+const document = (over: Partial<DocumentRecord>): DocumentRecord => ({
+  id: 'd', companyId: 'c', type: 'quotation', status: 'issued', currency: 'NGN', issuedReference: 'QUO-0001', frozenLabels: null,
+  totalMinor: 0, lineItems: [], issueDate: '2026-03-01', ...over,
+})
+const line = (id: string, description: string, unitPriceMinor?: number) => ({
+  id, description, quantityMilli: 1000, taxable: true, ...(unitPriceMinor === undefined ? {} : { unitPriceMinor }),
+})
+
+let data: AppData
+let said: Said
+let cards: Map<string, Card>
+let saved: Map<string, string>
+let files: Map<string, GivenFile>
+let run: (name: string, input: unknown) => Ran
+const ask = (name: string, input: unknown) => {
+  const ran = run(name, input)
+  expect(ran.failed, ran.text).toBeUndefined()
+  return JSON.parse(ran.text)
+}
+const last = (): DocumentCard => [...cards.values()].at(-1) as DocumentCard
+const hear = (text: string): void => said.add(text)
+const give = (id: string, text: string): void => {
+  files.set(id, { id, name: `${id}.pdf`, file: new File([text], id), text })
+  said.add(text)
+}
+
+beforeEach(() => {
+  data = {
+    company: { id: 'c', name: 'Sikky Ventures', localeRegion: 'NG', localeLanguage: 'en', currency: 'NGN' },
+    customers: [
+      { id: 'fmn', companyId: 'c', kind: 'company', name: 'Flour Mills Plc', labels: [] },
+      { id: 'gs', companyId: 'c', kind: 'company', name: 'Golden Sugar', labels: [] },
+    ],
+    documents: [
+      document({ id: 'old', customerId: 'fmn', issuedReference: 'QUO-0001', issueDate: '2026-02-01', lineItems: [line('a', '32A66-10101 – STARTER ASSY 24V', 4_000_000)] }),
+      document({ id: 'new', customerId: 'gs', issuedReference: 'QUO-0002', issueDate: '2026-09-01', lineItems: [line('b', 'STARTER 32A66 10101', 4_500_000)] }),
+      document({ id: 'thought', status: 'draft', issuedReference: null, issueDate: '2026-12-01', lineItems: [line('c', '32A66-10101', 1)] }),
+      document({ id: 'taken-back', status: 'void', issuedReference: 'QUO-0003', issueDate: '2026-12-02', lineItems: [line('d', '32A66-10101', 2)] }),
+      document({ id: 'dollars', currency: 'USD', issuedReference: 'QUO-0004', issueDate: '2026-12-03', lineItems: [line('e', '32A66-10101', 3)] }),
+      document({ id: 'owed', type: 'invoice', customerId: 'gs', issuedReference: 'INV-0001', issueDate: '2026-10-05', totalMinor: 10_000_000, lineItems: [line('f', 'Pump', 10_000_000)] }),
+    ],
+    payments: [{ id: 'p', customerId: 'gs', amount: money('NGN', 4_000_000), paidAt: '2026-12-10T10:00:00Z', source: 'manual', allocations: [{ invoiceId: 'owed', amount: money('NGN', 4_000_000) }] }],
+    items: [{ id: 'i', companyId: 'c', name: 'FUEL PIPE MD-332-1', lastPrice: money('NGN', 700_000), timesUsed: 3 }],
+    expenses: [], shares: [], creditNotes: [], assets: [], recurrences: [],
+    requests: [
+      {
+        id: 'r1', companyId: 'c', number: 'REQ-0001', buyerName: 'Golden Sugar', receivedAt: '2026-12-01T09:00:00Z', changedAt: '2026-12-01T09:00:00Z',
+        lineItems: [{ description: 'OIL FILTER', itemNumber: '37540-02100', quantityMilli: 4000 }],
+        pages: [{ id: 'pg', text: 'Kindly quote 4 PCS 37540-02100 OIL FILTER, unit price 12,500', addedAt: '2026-12-01T09:00:00Z' }],
+      },
+    ],
+  } as unknown as AppData
+  said = new Said()
+  cards = new Map()
+  saved = new Map()
+  files = new Map()
+  let next = 0
+  run = benchTools({
+    now: () => data, profile: defaultProfile(), strings: stringsFor('en'), today: () => '2026-12-25', said, files, cards, saved,
+    nextId: () => `card_${++next}`,
+    show: (card) => void cards.set(card.id, card),
+  })
+})
+
+describe('the owner’s own flow', () => {
+  it('reads the enquiry, matches the customer, uses the last price, adds the markup, and only shows it', () => {
+    give('f1', RFQ)
+    hear('use the Sikky template, add 50% to the prices, quote this')
+    const before = JSON.stringify(data)
+
+    expect(ask('search_records', { query: 'flour mills', kinds: ['customer'] }).rows).toEqual([{ customer_id: 'fmn', customer: 'Flour Mills Plc' }])
+    const [starter, alternator, pipe] = ask('find_past_prices', {
+      parts: [{ part_number: '32A66-10101' }, { part_number: '32A68-00401' }, { part_number: 'MD-332-1', description: 'FUEL PIPE' }],
+    })
+    // Newest first; no draft, no void one, and no other currency.
+    expect(starter.prices).toEqual([
+      { document_id: 'new', line_id: 'b', unit_price: '₦45,000.00', line: 'STARTER 32A66 10101', document: 'QUO-0002', customer: 'Golden Sugar', date: '2026-09-01' },
+      { document_id: 'old', line_id: 'a', unit_price: '₦40,000.00', line: '32A66-10101 – STARTER ASSY 24V', document: 'QUO-0001', customer: 'Flour Mills Plc', date: '2026-02-01' },
+    ])
+    expect(alternator.prices).toBe('never priced before')
+    expect(pipe.prices).toMatchObject([{ document_id: 'saved_items', line_id: 'i', unit_price: '₦7,000.00' }])
+
+    const made = ask('create_document', {
+      type: 'quotation', customer_id: 'fmn', template: 'sikky', markup_percent: 50, file_ids: ['f1'],
+      buyer_reference: 'PR 0099231', delivery_place: 'Apapa, Lagos',
+      lines: [
+        { part_number: '32A66-10101', description: 'STARTER ASSY 24V', quantity: 2, unit: 'PCS', price_from_document: 'old', price_from_line: 'a' },
+        { part_number: '32A68-00401', description: 'ALTERNATOR', quantity: 1, unit: 'PCS' },
+        { part_number: 'MD-332-1', description: 'FUEL PIPE', quantity: 6, unit: 'PCS', price_from_document: 'saved_items', price_from_line: 'i' },
+      ],
+    })
+    // 2 × 60,000 and 6 × 10,500, by the app's own arithmetic.
+    expect(made.total).toBe('₦183,000.00')
+    expect(made.status).toContain('NOT saved')
+    expect(made.notes).toEqual(['32A68-00401 – ALTERNATOR: no price, and none quoted before.'])
+    const draft = draftFrom(last(), 'c')
+    expect(draft).toMatchObject({ status: 'draft', issuedReference: null, customerId: 'fmn', templateId: 'sikky', terms: 'Your reference: PR 0099231\nDelivery to: Apapa, Lagos' })
+    expect(draft.lineItems.map((each) => [each.description, each.quantityMilli, each.unitPriceMinor])).toEqual([
+      ['32A66-10101 – STARTER ASSY 24V', 2000, 6_000_000],
+      ['32A68-00401 – ALTERNATOR', 1000, undefined],
+      ['MD-332-1 – FUEL PIPE', 6000, 1_050_000],
+    ])
+    expect(JSON.stringify(data)).toBe(before)
+  })
+})
+
+describe('nothing is made up (Rule #3)', () => {
+  const quote = (over: object = {}, lines: object[] = [{ description: 'ALTERNATOR', quantity: 1 }]) => run('create_document', { type: 'quotation', lines, ...over })
+  beforeEach(() => give('f1', RFQ))
+
+  it('leaves a price blank that nobody gave, and says so', () => {
+    const ran = quote({}, [{ description: 'ALTERNATOR', quantity: 1, unit_price: '95000' }])
+    expect(last().lines[0]?.baseMinor).toBeUndefined()
+    expect(ran.text).toContain('nobody gave the price 95000')
+    expect(shownTotalOf(draftFrom(last(), 'c'))).toBeNull()
+  })
+  it('takes one the person said, however they said it', () => {
+    hear('the alternator is 95k')
+    quote({}, [{ description: 'ALTERNATOR', quantity: 1, unit_price: '95000.00' }])
+    expect(last().lines[0]?.baseMinor).toBe(9_500_000)
+  })
+  it('is not taken in by a pointer to a price that is not there', () => {
+    for (const [document_id, line_id] of [['old', 'b'], ['nowhere', 'a'], ['thought', 'c'], ['taken-back', 'd'], ['dollars', 'e'], ['saved_items', 'x']]) {
+      quote({}, [{ description: 'STARTER', quantity: 1, price_from_document: document_id, price_from_line: line_id }])
+      expect(last().lines[0]?.baseMinor, document_id).toBeUndefined()
+    }
+  })
+  it('offers the last price of a part quoted before, without using it', () => {
+    quote({}, [{ part_number: '32A66-10101', description: 'STARTER ASSY', quantity: 2 }])
+    expect(last().lines[0]).toMatchObject({ offer: { unitPriceMinor: 4_500_000, reference: 'QUO-0002' } })
+    expect(last().lines[0]?.baseMinor).toBeUndefined()
+  })
+  it.each([
+    ['a part number', {}, [{ part_number: '32A66-10109', description: 'STARTER' }], '32A66-10109'],
+    ['one hidden in the words', {}, [{ description: 'STARTER 32A66-10109' }], '32A66-10109'],
+    ['a markup', { markup_percent: 35 }, undefined, '35%'],
+    ['a discount', { discount_percent: 15 }, undefined, '15%'],
+    ['a customer', { new_customer: { name: 'Dangote Ltd' } }, undefined, 'Dangote'],
+    ['a telephone', { new_customer: { name: 'FLOUR MILLS PLC (Apapa)', phone: '0803' } }, undefined, 'not in anything'],
+    ['their reference', { buyer_reference: 'PR 77' }, undefined, 'PR 77'],
+    ['a delivery time', { delivery_time: '9 weeks' }, undefined, '9'],
+    ['how long it stands', { valid_days: 45 }, undefined, '45'],
+    ['a file', { file_ids: ['f9'] }, undefined, 'f9'],
+    ['a customer id', { customer_id: 'nobody' }, undefined, 'nobody'],
+  ])('sends back %s nobody gave', (_what, over, lines, said) => {
+    const ran = quote(over, lines)
+    expect(ran.failed).toBe(true)
+    expect(ran.text).toContain(said)
+    expect(cards.size).toBe(0)
+  })
+  it('asks for a quantity to be checked when nobody gave it', () => {
+    quote({}, [{ description: 'ALTERNATOR' }, { description: 'FUEL PIPE', quantity: 17 }, { description: 'STARTER', quantity: 2 }])
+    expect(last().lines.map((each) => each.quantityUnsure ?? false)).toEqual([true, true, false])
+  })
+  it('keeps a price in an email to what is on the document', () => {
+    expect(run('draft_reply_email', { document_id: 'owed', subject: 'Yours', body: 'It is ₦90,000.00.' }).failed).toBe(true)
+    expect(run('draft_reply_email', { document_id: 'owed', subject: 'INV-0001', body: 'It is ₦100,000.00.' }).failed).toBeUndefined()
+  })
+  it('knows somebody already in the book from a new name', () => {
+    quote({ new_customer: { name: 'flour mills plc' } })
+    expect(last()).toMatchObject({ customerId: 'fmn' })
+    expect(last().newCustomer).toBeUndefined()
+  })
+})
+
+describe('changing what was shown', () => {
+  beforeEach(() => {
+    give('f1', RFQ)
+    hear('add 50%, no make it 20%, and 10% off. Delivery 3 weeks, then 2 weeks. The pump is 1000')
+    ask('create_document', { type: 'quotation', markup_percent: 50, file_ids: ['f1'], delivery_time: '3 weeks', lines: [{ description: 'STARTER', quantity: 1, price_from_document: 'old', price_from_line: 'a' }] })
+  })
+  it('puts a new markup in place of the old one, not on top of it', () => {
+    expect(ask('apply_markup_or_discount', { draft_id: 'card_1', markup_percent: 20 }).total).toBe('₦48,000.00')
+    expect(ask('apply_markup_or_discount', { draft_id: 'card_2', discount_percent: 10 }).total).toBe('₦43,200.00')
+    expect(ask('apply_markup_or_discount', { draft_id: 'card_3', discount_percent: 0 }).total).toBe('₦48,000.00')
+  })
+  it('puts a term said again in place of the one before', () => {
+    ask('set_terms', { draft_id: 'card_1', delivery_time: '2 weeks', vat_note: 'Not included' })
+    expect(last().terms).toBe('Delivery time: 2 weeks\nVAT: Not included')
+    expect(last().fileIds).toEqual(['f1'])
+  })
+  it('changes a saved draft, keeping what else its lines hold', () => {
+    data = { ...data, documents: [...data.documents, document({ id: 'mine', status: 'draft', issuedReference: null, lineItems: [{ ...line('z', 'Hose', 1000), taxable: false, imageAssetId: 'pic' }] })] }
+    ask('add_line_items', { draft_id: 'mine', lines: [{ description: 'Pump', quantity: 1, unit_price: '1000' }] })
+    ask('apply_markup_or_discount', { draft_id: last().id, markup_percent: 50 })
+    expect(draftFrom(last(), 'c')).toMatchObject({ id: 'mine', lineItems: [{ id: 'z', unitPriceMinor: 1500, taxable: false, imageAssetId: 'pic' }, { unitPriceMinor: 150_000 }] })
+  })
+  it('never changes one that has been issued', () => {
+    for (const [name, input] of [['add_line_items', { lines: [{ description: 'Pump' }] }], ['apply_markup_or_discount', { markup_percent: 50 }], ['set_terms', { delivery_time: '3 weeks' }]] as const) {
+      const ran = run(name, { draft_id: 'old', ...input })
+      expect(ran.failed, name).toBe(true)
+      expect(ran.text).toContain('issued')
+    }
+  })
+})
+
+describe('questions about the business', () => {
+  it('finds a part on every kind of record, however it is typed', () => {
+    const { rows } = ask('search_records', { query: '32a66 10101' })
+    expect(rows.map((row: { document_id: string }) => row.document_id)).toEqual(['dollars', 'taken-back', 'thought', 'new', 'old'])
+    expect(ask('search_records', { query: '37540-02100' }).rows).toMatchObject([{ request_id: 'r1', number: 'REQ-0001', from: 'Golden Sugar' }])
+  })
+  it('finds everything for somebody, in a year, and words that are not together', () => {
+    const { rows } = ask('search_records', { query: 'Golden Sugar', from: '2026-01-01', to: '2026-12-31' })
+    expect(rows.map((row: { number: string }) => row.number)).toEqual(['REQ-0001', 'INV-0001', 'QUO-0002'])
+    expect(ask('search_records', { query: 'golden starter' }).rows).toMatchObject([{ number: 'QUO-0002' }])
+    expect(ask('search_records', { query: 'golden sugar', from: '2027-01-01' }).found).toBe(0)
+  })
+  it('says who owes, and what came in', () => {
+    const answer = ask('get_money', {})
+    expect(answer).toMatchObject({
+      outstanding: ['₦60,000.00'],
+      by_customer: [{ customer: 'Golden Sugar', owes: ['₦60,000.00'] }],
+      by_document: [{ number: 'INV-0001', still_owed: '₦60,000.00' }],
+      received: { from: '2026-12-01', to: '2026-12-25', amounts: ['₦40,000.00'] },
+    })
+    expect(ask('get_money', { from: '2026-11-01', to: '2026-11-30' }).received.amounts).toEqual([])
+    expect(ask('get_customer', { customer_id: 'gs' }).balances).toEqual([{ billed: '₦100,000.00', paid: '₦40,000.00', owes: '₦60,000.00' }])
+  })
+  it('may use a price in a request once it has read it', () => {
+    const quote = () => run('create_document', { type: 'quotation', request_id: 'r1', lines: [{ part_number: '37540-02100', description: 'OIL FILTER', quantity: 4, unit_price: '12500' }] })
+    expect(quote().failed).toBe(true)
+    ask('read_request', { request_id: 'r1' })
+    quote()
+    expect(last().lines[0]?.baseMinor).toBe(1_250_000)
+  })
+})
+
+describe('what it is sent', () => {
+  it('has something behind every tool, and nothing more', () => {
+    for (const { name } of TOOLS) expect(run(name, { nonsense: 1 }).text, name).toContain('input.')
+    expect(run('delete_document', { document_id: 'old' })).toEqual({ text: 'There is no tool called delete_document.', failed: true })
+    expect(run('toString', {}).failed).toBe(true)
+  })
+  it('is checked before anything is run', () => {
+    expect(run('create_document', { type: 'poem', lines: [] }).text).toContain('must be one of')
+    expect(run('create_document', { type: 'quotation', lines: [{ description: 'x', quantity: '4' }] }).text).toBe('input.lines[0].quantity must be a number')
+    expect(run('create_document', { type: 'quotation', lines: [{ description: 'x', total: 4 }] }).text).toContain('not something this takes')
+  })
+})
