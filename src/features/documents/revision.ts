@@ -57,6 +57,7 @@ export interface RevisableDocument {
   readonly issuedReference?: string | null
   readonly signatureAssetId?: string
   readonly deliveryAddress?: string
+  readonly terms?: string | undefined
   /** The document this one revises, when it is itself a revision. */
   readonly supersedesId?: string
 }
@@ -196,6 +197,8 @@ export function reviseDocument(
       ...(source.deliveryAddress === undefined
         ? {}
         : { deliveryAddress: source.deliveryAddress }),
+      // The same offer again, on the same terms.
+      ...(source.terms === undefined ? {} : { terms: source.terms }),
       // The signature comes across: it is the same business making the same
       // offer again, and asking for it a second time would be a new required
       // field on a duplicate (Rule #1).

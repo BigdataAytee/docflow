@@ -502,9 +502,10 @@ gate:hosted" silently did nothing. One script now, with
 `--env-file-if-exists=.env`: exported shell variables and a gitignored `.env`
 both work, and `gate:hosted:local` is gone.
 
-**Thirty-five migrations** are written. `0035_picture_reads` is the newest: it
-counts the pictures Google has read this month. Neither it nor `0034_requests`
-has been applied anywhere. `0034` creates the enquiry inbox the owner asked for
+**Thirty-six migrations** are written. `0036_document_terms` is the newest: what
+one document says under its totals. `0035_picture_reads` counts the pictures
+Google has read this month. None of the last three
+has been applied anywhere. `0034_requests` creates the enquiry inbox the owner asked for
 on 22 Dec 2026, with its own RLS policy, the same cross-company link trigger
 `0021` uses, and the per-company numbering mark. `0021_recurrences` is applied on the
 remote (`migration list` shows `local 0021 -> remote 0021`) and its RLS suite

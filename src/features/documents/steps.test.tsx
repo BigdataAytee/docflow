@@ -970,3 +970,26 @@ describe('Which steps a receipt actually runs (§G)', () => {
     expect(primaryAction(2, 4)).toBe('next')
   })
 })
+
+describe('What this one says under its totals', () => {
+  it('is typed on the documents that ask for money, and emptying it clears it', async () => {
+    const said: unknown[] = []
+    const step = (type: DocumentType) => (
+      <TotalsStep
+        draft={draftFor(type, { terms: 'x' })}
+        discountPercent={0}
+        taxPercent={0}
+        whtPercent={0}
+        taxLabel="VAT"
+        onChange={(patch) => said.push(patch)}
+        onRates={() => {}}
+      />
+    )
+    const { unmount } = wrap(step('quotation'))
+    await userEvent.clear(screen.getByRole('textbox', { name: /terms/i }))
+    expect(said).toEqual([{ terms: undefined }])
+    unmount()
+    wrap(step('waybill'))
+    expect(screen.queryByRole('textbox', { name: /terms/i })).toBeNull()
+  })
+})

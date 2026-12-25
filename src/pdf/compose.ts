@@ -82,6 +82,8 @@ export interface ComposableDocument {
   readonly validUntil?: string
   readonly dispatchDate?: string
   readonly expectedDate?: string
+  /** This document's own terms. They print above the business's note. */
+  readonly terms?: string
   /**
    * What this document replaces, already worked out by the feature that made
    * it: §G's Rev 2 on a quotation, or a reissued receipt.
@@ -531,6 +533,13 @@ export interface ComposeOptions {
  *
  * Not `carriesMoney`: a receipt carries an amount and asks for nothing.
  */
+/** What this document says for itself, then what the business says on them all. */
+function noteFor(document: ComposableDocument, options: ComposeOptions): PageModel['note'] {
+  if (!asksForPayment(document.type)) return null
+  const body = [document.terms, options.note].map((part) => part?.trim() ?? '').filter((part) => part !== '').join('\n')
+  return body === '' ? null : { label: options.noteLabel ?? 'NOTE TO CUSTOMER', body }
+}
+
 const asksForPayment = (type: DocumentType): boolean =>
   type === 'invoice' || type === 'quotation'
 
@@ -817,12 +826,7 @@ export function composeDocument(
      * be a new required field (Rule #1) to solve a problem the document type
      * already answers.
      */
-    note:
-      !asksForPayment(document.type) ||
-      options.note === undefined ||
-      options.note.trim() === ''
-        ? null
-        : { label: options.noteLabel ?? 'NOTE TO CUSTOMER', body: options.note.trim() },
+    note: noteFor(document, options),
     subtotalLabel: options.totalsLabels?.subtotal ?? 'Subtotal',
     discountLabel:
       totals === null || totals.discount.minor === 0

@@ -275,13 +275,38 @@ export function TotalsStep({
    * somebody to read it as another adjustment to the price — and the price is
    * exactly what it must not touch.
    */
-  if (draft.type !== 'receipt' || draft.linkedInvoiceId !== undefined) return block
+  if (draft.type !== 'receipt') {
+    return (
+      <>
+        {block}
+        <Terms draft={draft} onChange={onChange} />
+      </>
+    )
+  }
+  if (draft.linkedInvoiceId !== undefined) return block
 
   return (
     <>
       {block}
       <PaidNow draft={draft} total={totals.payable} onChange={onChange} />
     </>
+  )
+}
+
+/** What this one says under its totals, one thing to a line. */
+function Terms({ draft, onChange }: Pick<TotalsStepProps, 'draft' | 'onChange'>) {
+  const { strings } = useCompany()
+  return (
+    <BuilderCard title={strings.totals.terms} icon="pencil" ink={TYPE_PALETTE[draft.type].ink}>
+      <textarea
+        rows={3}
+        aria-label={strings.totals.terms}
+        placeholder={strings.totals.termsHint}
+        value={draft.terms ?? ''}
+        onChange={(event) => onChange({ terms: event.target.value === '' ? undefined : event.target.value })}
+        className="sunken w-full rounded-[10px] px-2.5 py-2 text-[12.5px] leading-relaxed"
+      />
+    </BuilderCard>
   )
 }
 

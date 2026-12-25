@@ -251,6 +251,7 @@ export function toDocument(row: Row): DocumentRecord {
     ...(text(row['reference_override']) === undefined
       ? {}
       : { referenceOverride: text(row['reference_override']) as string }),
+    ...(text(row['terms']) === undefined ? {} : { terms: text(row['terms']) }),
     ...(row['payment_links'] === null || row['payment_links'] === undefined
       ? {}
       : { paymentLinks: json<SavedPaymentLink[]>(row['payment_links'], []) }),
@@ -337,6 +338,7 @@ export function fromDocument(patch: Partial<DocumentRecord>): Row {
    * and the next device down the sync still had the old number.
    */
   if ('referenceOverride' in patch) row['reference_override'] = patch.referenceOverride ?? null
+  if ('terms' in patch) row['terms'] = patch.terms ?? null
   if ('paymentLinks' in patch) row['payment_links'] = patch.paymentLinks ?? null
   /*
    * `'deductions' in patch`, not `!== undefined`, for the same reason the two

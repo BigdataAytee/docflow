@@ -242,6 +242,14 @@ describe('The payment box (§I, §J)', () => {
     expect(page.note?.body, `${type} lost its note`).toBe(terms)
   })
 
+  it('prints its own terms above the note, each on its own line, and nowhere money is not asked for', () => {
+    const own = 'Delivery: 3 weeks\nPrices exclude VAT'
+    const page = composeDocument({ ...doc('quotation'), terms: own }, options({ note: 'Pay in 14 days.' }))
+    expect(page.note?.body).toBe(`${own}\nPay in 14 days.`)
+    expect(composeDocument({ ...doc('quotation'), terms: own }, options()).note?.body).toBe(own)
+    expect(composeDocument({ ...doc('waybill'), terms: own }, options()).note).toBeNull()
+  })
+
   /**
    * WHAT IS STILL OWED, on the paper (§I, Rule #5).
    *

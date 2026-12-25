@@ -194,6 +194,7 @@ export const toDocument = (row: SqlRow): DocumentRecord => ({
   // these are never omitted — a missing key would read as "not yet loaded".
   issuedReference: text(row['issued_reference']) ?? null,
   ...optional('referenceOverride', text(row['reference_override'])),
+  ...optional('terms', text(row['terms'])),
   ...optional(
     'paymentLinks',
     parseJson<SavedPaymentLink[] | undefined>(row['payment_links'], undefined),
@@ -298,6 +299,7 @@ export const documentColumns = (document: DocumentRecord): Record<string, SqlVal
   recurrence_key: document.recurrenceKey ?? null,
   issued_reference: document.issuedReference,
   reference_override: document.referenceOverride ?? null,
+  terms: document.terms ?? null,
   payment_links: document.paymentLinks === undefined ? null : json(document.paymentLinks),
   tax_rate_ppm: document.taxRatePpm ?? null,
   wht_rate_ppm: document.whtRatePpm ?? null,

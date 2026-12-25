@@ -67,6 +67,15 @@ afterEach(async () => {
   await dispose()
 })
 
+describe('What one document says under its totals', () => {
+  it('is kept on the draft, and can be cleared', async () => {
+    const { id } = await repos.documents.createDraft({ ...draft(), terms: 'Delivery: 3 weeks' }, ctx('t1'))
+    expect((await repos.documents.get(ACME, id))?.terms).toBe('Delivery: 3 weeks')
+    await repos.documents.updateDraft(id, { terms: undefined }, ctx('t2'))
+    expect((await repos.documents.get(ACME, id))?.terms).toBeUndefined()
+  })
+})
+
 describe('Every mutation is idempotent (§M)', () => {
   it('returns the same record when a create is replayed', async () => {
     const first = await repos.customers.create(

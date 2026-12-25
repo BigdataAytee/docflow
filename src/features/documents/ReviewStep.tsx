@@ -12,7 +12,7 @@
 import { useCompany } from '../../app/context'
 import { format } from '../../domain/locale/data/strings'
 import { composeDocument, type ComposableDocument, type ComposeOptions } from '../../pdf/compose'
-import { FOOTER_ROW_COST, ROWS_PER_PAGE, paginate } from '../../pdf/paginate'
+import { footerCostOf, ROWS_PER_PAGE, paginate } from '../../pdf/paginate'
 import { DocumentPage } from '../../pdf/DocumentPage'
 import { templateById, type TemplateId } from '../../pdf/templates'
 import { TYPE_PALETTE } from '../../ui'
@@ -45,7 +45,7 @@ export function ReviewStep({
   const { profile, strings } = useCompany()
 
   const model = composeDocument(document, { ...composeOptions, profile })
-  const pages = paginate(model, { rowsPerPage: ROWS_PER_PAGE, footerRowCost: FOOTER_ROW_COST })
+  const pages = paginate(model, { rowsPerPage: ROWS_PER_PAGE, footerRowCost: footerCostOf(model) })
   const template = templateById(templateId)
   const accent = brandColour ?? TYPE_PALETTE[document.type].accent
 

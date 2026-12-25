@@ -85,6 +85,13 @@ export const ROWS_PER_PAGE = 16
  */
 export const FOOTER_ROW_COST = 5
 
+/**
+ * A quotation can carry five lines of terms, and each takes a little under a
+ * row. Never so many that the block could not share a page.
+ */
+export const footerCostOf = (model: Pick<PageModel, 'note'>): number =>
+  Math.min(ROWS_PER_PAGE - 4, FOOTER_ROW_COST + Math.max(0, (model.note?.body.split('\n').length ?? 0) - 1))
+
 export const PHOTO_ROW_COST = 6
 
 /** A row with a picture of the goods is taller than one without (§I). */

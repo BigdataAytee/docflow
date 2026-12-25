@@ -1291,6 +1291,7 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
          * opposite sign.
          */
         referenceOverride: draft.referenceOverride,
+        terms: draft.terms,
         /*
          * The same rule, and for the same reason: a list this document once
          * had and no longer has must be able to go back to "whatever the

@@ -110,6 +110,10 @@ describe('The revision number counts the chain (§G)', () => {
     expect(reviseDocument(rev2, { documents: all, on: '2026-09-12' }).revisionNumber).toBe(4)
   })
 
+  it('makes the same offer again on the same terms', () => {
+    expect(revise(quote({ terms: 'Delivery: 3 weeks' })).draft.terms).toBe('Delivery: 3 weeks')
+  })
+
   it('finds the first offer from anywhere in the chain', () => {
     for (const document of all) expect(rootOf(all, document).id).toBe('doc_1')
   })

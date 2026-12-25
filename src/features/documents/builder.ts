@@ -117,6 +117,8 @@ export interface DocumentDraft {
    * "unchanged".
    */
   readonly referenceOverride?: string | undefined
+  /** What this document says under its totals. Empty is cleared. */
+  readonly terms?: string | undefined
   /**
    * The payment links THIS document prints, when it has its own (§J).
    *

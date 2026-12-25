@@ -533,7 +533,7 @@ export function DocumentPage({
                 >
                   {model.note.label}
                 </p>
-                <p className="mt-[3px] text-[13.5px] leading-relaxed opacity-75">
+                <p className="mt-[3px] whitespace-pre-line text-[13.5px] leading-relaxed opacity-75">
                   {model.note.body}
                 </p>
               </section>

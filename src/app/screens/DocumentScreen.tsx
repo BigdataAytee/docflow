@@ -692,6 +692,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
         lineItems: revised.draft.lineItems,
         totalMinor: 0,
         supersedesId: revised.supersedesId,
+        ...(revised.draft.terms === undefined ? {} : { terms: revised.draft.terms }),
         ...(revised.draft.customerId === undefined
           ? {}
           : { customerId: revised.draft.customerId }),

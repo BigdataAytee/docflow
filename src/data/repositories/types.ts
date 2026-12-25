@@ -335,6 +335,12 @@ export interface DocumentRecord {
    * Absent on every document a person made themselves, which is most of them.
    */
   readonly recurrenceKey?: string
+  /**
+   * What THIS document says under its totals: delivery time, availability, how
+   * VAT stands. The business's own note for every document prints after it.
+   * `undefined` in a patch clears it.
+   */
+  readonly terms?: string | undefined
   /** Both null until issue, then frozen forever (§M). */
   /**
    * §G's pencil, kept on the draft until issue consumes it.

@@ -1209,6 +1209,8 @@ export interface UiStrings {
      */
     /** §I's block heading for the owner's payment terms. */
     readonly noteToCustomer: string
+    readonly terms: string
+    readonly termsHint: string
     readonly fromSettings: string
     readonly onThisOne: string
     readonly driver: string
@@ -2520,6 +2522,8 @@ const EN: UiStrings = {
     balanceDue: 'Balance due',
     atRate: '{label} {rate}%',
     noteToCustomer: 'NOTE TO CUSTOMER',
+    terms: 'Terms on this one',
+    termsHint: 'Delivery time, availability, how VAT stands. One to a line.',
     fromSettings: 'From Settings',
     onThisOne: 'Set on this one',
     ratesFromSettings: 'Tax rates come from Settings → Tax, and are saved onto the document when you issue it.',

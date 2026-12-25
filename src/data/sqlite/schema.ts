@@ -39,7 +39,7 @@
  * it fails with "no such column". That is exactly what happened when the four
  * contact and reference columns were added and this still read 6.
  */
-export const SCHEMA_VERSION = 20
+export const SCHEMA_VERSION = 21
 
 /**
  * Applied in order, inside one transaction, by `migrate`.
@@ -520,6 +520,12 @@ export const MIGRATIONS: readonly string[] = [
   -- The list sorts by these two, and the badge counts over the third.
   create index if not exists requests_received_idx on requests (company_id, received_at);
   create index if not exists requests_deadline_idx on requests (company_id, deadline_at);
+  `,
+  `
+  -- What one document says under its totals: delivery time, availability, how
+  -- VAT stands. companies.document_note says the same thing on every document,
+  -- which is no use for "delivery in 3 weeks".
+  alter table documents add column terms text;
   `,
 ]
 

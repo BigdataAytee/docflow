@@ -155,6 +155,7 @@ export function draftOf(record: DocumentRecord): DocumentDraft {
     ...(record.referenceOverride === undefined
       ? {}
       : { referenceOverride: record.referenceOverride }),
+    ...(record.terms === undefined ? {} : { terms: record.terms }),
     ...(record.paymentLinks === undefined ? {} : { paymentLinks: record.paymentLinks }),
   }
 }
@@ -334,6 +335,7 @@ export function composableOf(input: ComposableInput): ComposableDocument {
     ...((draft.whtRatePpm ?? company?.whtRatePpm) === undefined || draft.type !== 'invoice'
       ? {}
       : { whtRate: (draft.whtRatePpm ?? company?.whtRatePpm) as number }),
+    ...(draft.terms === undefined ? {} : { terms: draft.terms }),
     ...(draft.driverName === undefined ? {} : { driverName: draft.driverName }),
     ...(draft.vehicleNumber === undefined ? {} : { vehicleNumber: draft.vehicleNumber }),
     // So the preview shows the page as it will print, signature and all.
