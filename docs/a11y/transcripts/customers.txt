@@ -6,6 +6,7 @@ main
 searchbox: Search customers…
 button: Add a customer
 StaticText: +
+button: Add from a spreadsheet
 button: Okoro & Sons Ifo, Ogun State
 StaticText: Owes ₦185,000.00
 button: Adeyemi Hardware Ikeja, Lagos

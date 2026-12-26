@@ -534,6 +534,7 @@ export function DocumentPage({
             {model.note !== null && (
               <section className="mt-[14px]" data-note-block>
                 <p
+                  data-note-label
                   className="text-[11.5px] font-bold uppercase tracking-[0.14em] opacity-55"
                   style={{ color: ink }}
                 >

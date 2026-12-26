@@ -14,6 +14,7 @@ button: Say why: Hardwood panels
 StaticText: 2 × Fixings and fittings
 button: Say why: Fixings and fittings
 button: Make waybill
+button: Nothing to deliver: Invoice INV-001
 button: Invoice INV-002
 StaticText: Adeyemi Hardware
 StaticText: Invoice INV-002 · Ordered 13 Apr 2026 · Not delivered
@@ -22,6 +23,7 @@ button: Say why: Hardwood panels
 StaticText: 2 × Fixings and fittings
 button: Say why: Fixings and fittings
 button: Make waybill
+button: Nothing to deliver: Invoice INV-002
 button: Invoice INV-003
 StaticText: Chukwu Building Supplies
 StaticText: Invoice INV-003 · Ordered 14 May 2026 · Not delivered
@@ -30,3 +32,4 @@ button: Say why: Hardwood panels
 StaticText: 2 × Fixings and fittings
 button: Say why: Fixings and fittings
 button: Make waybill
+button: Nothing to deliver: Invoice INV-003

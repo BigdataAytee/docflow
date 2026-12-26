@@ -33,6 +33,7 @@ button: Say why: Hardwood panels
 StaticText: 2 × Fixings and fittings
 button: Say why: Fixings and fittings
 button: Make waybill
+button: Nothing to deliver: Invoice INV-001
 region: History
 heading: History
 button: WAY-001 12 Mar 2026

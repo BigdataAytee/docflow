@@ -87,6 +87,8 @@ const WALK = [
   '      const role =',
   "        el.closest('[data-total-figure]') !== null",
   "          ? 'total'",
+  "          : el.hasAttribute('data-note-label')",
+  "            ? 'secondary'",
   "          : el.closest('td') !== null || el.closest('[data-note-block]') !== null",
   "            ? 'body'",
   "            : el.closest('th') !== null || el.tagName === 'DT'",

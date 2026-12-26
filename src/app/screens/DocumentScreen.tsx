@@ -796,7 +796,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
       // In place of this page: Save brings it back, and Back from it should
       // go where this was opened from, not to this page again.
       case 'continue_editing':
-        return navigate(editDocumentPath(record.id), { replace: true })
+        return void navigate(editDocumentPath(record.id), { replace: true })
       case 'delete_draft':
         return setDiscarding(true)
       case 'share_pdf':
@@ -826,7 +826,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
       // The receipt flow does the whole act: it bills the quotation, issues
       // that invoice, and opens where the money is recorded.
       case 'they_paid':
-        return navigate(newDocumentPath('receipt'), { state: { quotationId: record.id } })
+        return void navigate(newDocumentPath('receipt'), { state: { quotationId: record.id } })
       case 'open_invoice':
         if (record.linkedInvoiceId !== undefined) navigate(documentPath(record.linkedInvoiceId))
         return
@@ -1018,7 +1018,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
       */}
       <section className="px-4 pt-4">
         {/* `opacity`, not a colour: the ink token is what inverts in dark. */}
-        <p className="mb-2 text-[10.5px] opacity-70">
+        <p className="mb-2 text-[10.5px] opacity-80">
           {format(strings.design.caption, {
             // The printed title, so an issued document uses its FROZEN word
             // (§D.2) and the design its own un-localised name (§H).

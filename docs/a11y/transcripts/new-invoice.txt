@@ -15,7 +15,7 @@ button: Review
 main
 heading: NUMBER & DATES
 StaticText: Number
-StaticText: INV-0004-DZ
+StaticText: INV-0004-TP
 button: Edit reference
 StaticText: Date
 button: Date: 26 Dec 2026

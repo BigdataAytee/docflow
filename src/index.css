@@ -511,7 +511,7 @@
     --ob-step-pending: rgb(231 236 255 / 0.18);
     --glass-tint: #333d69;
     --money-in: #5fc8a3;
-    --money-owed: #8ba0ff;
+    --money-owed: #c4ceff; /* 4.8:1 on the lightest part of the card; #8ba0ff was 3 */
 
     --step-pending-ink: rgb(255 255 255 / 0.62);
     --step-pending-bar: rgb(255 255 255 / 0.14);
