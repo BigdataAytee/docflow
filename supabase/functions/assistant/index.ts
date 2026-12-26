@@ -61,7 +61,11 @@ Deno.serve?.(async (request: Request): Promise<Response> => {
       // The token says one thing for an hour after somebody was let go.
       return row === null ? null : { user: user.id as string, company: company as string, owner: row.role === 'owner' }
     },
-    ready: key !== '' && model !== '' && prices !== null,
+    missing: [
+      ...(key === '' ? ['ANTHROPIC_API_KEY'] : []),
+      ...(model === '' ? ['ASSISTANT_MODEL'] : []),
+      ...(prices === null ? ['ASSISTANT_PRICES'] : []),
+    ],
     model,
     prices: prices ?? { read: 0, written: 0, kept: 0, reread: 0 },
     limit,

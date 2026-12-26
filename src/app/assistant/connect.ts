@@ -1,10 +1,12 @@
 /**
- * Whether there is an assistant to show at all, known at once from last time
- * and asked again behind the screen. Without a server, a key or the owner's
- * leave there is no button anywhere: what does not work is not shown.
+ * How the assistant stands, known at once from last time and asked again
+ * behind the screen. Its button is on Home even before it is set up, and then
+ * says what is missing (owner, 26 Dec 2026): something built and hidden is
+ * something nobody knows to turn on. Only the owner's switch hides it.
  */
 import { useEffect, useSyncExternalStore } from 'react'
 
+import { inTime } from '../../web/inTime'
 import type { Assistant, AssistantAction, AssistantStanding } from '../../data/assistant'
 
 const KEY = 'docflow.assistant'
@@ -13,8 +15,10 @@ const ASK_AGAIN_MS = 5 * 60_000
 
 export interface Known {
   readonly assistant: Assistant | null
-  /** From last time until it has answered. */
+  /** Its button: always, unless the business has switched it off. */
   readonly shown: boolean
+  /** It can be talked to. Both are from last time until it has answered. */
+  readonly usable: boolean
   /** Null until it has answered, or when it did not. */
   readonly standing: AssistantStanding | null
   readonly asked: 'not yet' | 'asking' | 'answered' | 'unreachable'
@@ -36,7 +40,7 @@ const store = (key: string, value: string | null): void => {
   }
 }
 
-let known: Known = { assistant: null, shown: false, standing: null, asked: 'not yet' }
+let known: Known = { assistant: null, shown: true, usable: false, standing: null, asked: 'not yet' }
 let askedAt = 0
 const watching = new Set<() => void>()
 const change = (next: Partial<Known>): void => {
@@ -47,13 +51,14 @@ const change = (next: Partial<Known>): void => {
 export function connectAssistant(assistant: Assistant | null): void {
   if (known.assistant === assistant) return
   askedAt = 0
-  known = { assistant, shown: assistant !== null && stored(KEY) === 'on', standing: null, asked: 'not yet' }
+  const last = assistant === null ? null : stored(KEY)
+  known = { assistant, shown: last !== 'off', usable: last === 'on', standing: null, asked: 'not yet' }
 }
 
 export function stands(standing: AssistantStanding): void {
-  const shown = standing.ready && standing.on
-  store(KEY, shown ? 'on' : null)
-  change({ standing, shown, asked: 'answered' })
+  const usable = standing.ready && standing.on
+  store(KEY, usable ? 'on' : standing.ready ? 'off' : null)
+  change({ standing, usable, shown: usable || !standing.ready, asked: 'answered' })
 }
 
 /** Asked at most every few minutes, unless somebody is looking at the answer. */
@@ -63,7 +68,7 @@ export async function askStanding(now = false): Promise<void> {
   askedAt = Date.now()
   change({ asked: 'asking' })
   try {
-    stands(await assistant.standing())
+    stands(await inTime(assistant.standing(), 20_000))
   } catch {
     // No connection says nothing about whether there is one.
     change({ asked: 'unreachable' })

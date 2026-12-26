@@ -275,7 +275,7 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
         }
         onDone={() => navigate(REQUESTS)}
         onCreateQuotation={() => void createQuotation()}
-        {...(assistant.shown ? { onAsk: () => navigate(ASSISTANT, { state: { request: request.id } }) } : {})}
+        {...(assistant.usable ? { onAsk: () => navigate(ASSISTANT, { state: { request: request.id } }) } : {})}
         onOpenQuotation={(quotationId) => navigate(documentPath(quotationId))}
         onAddPage={() => {
           intake.clearNote()

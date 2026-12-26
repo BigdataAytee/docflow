@@ -23,8 +23,10 @@ export interface AssistantAnswer {
 
 /** Money is whole millionths of a US dollar, this month. */
 export interface AssistantStanding {
-  /** There is a key on the server. Without one the app never mentions it. */
+  /** The server has all it needs. */
   readonly ready: boolean
+  /** What it does not have, by the name each is set under. Only the owner is told. */
+  readonly missing?: readonly string[]
   readonly on: boolean
   /** Whether this person may switch it, for the whole business. */
   readonly owner: boolean

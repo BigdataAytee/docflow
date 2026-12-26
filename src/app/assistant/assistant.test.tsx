@@ -333,26 +333,46 @@ describe('where it is shown', () => {
     await box()
     expect(localStorage.getItem('docflow.assistant')).toBe('on')
   })
-  it.each([
-    ['with no key', { ...READY, ready: false }],
-    ['switched off', { ...READY, on: false }],
-  ])('is nowhere %s', async (_what, now) => {
-    localStorage.setItem('docflow.assistant', 'on')
+  const again = (now: Parameters<typeof standing.mockResolvedValue>[0]): void => {
     connectAssistant(null)
     standing.mockResolvedValue(now)
     connectAssistant({ ask, log, standing, turn, latest: async () => [] })
+  }
+  it('is nowhere when the owner has switched it off, and stays so the next time', async () => {
+    again({ ...READY, on: false })
     open('/')
-    // Drawn, and asked: before that there is no button either way.
     await screen.findByRole('searchbox')
-    await waitFor(() => expect(localStorage.getItem('docflow.assistant')).toBeNull())
-    expect(standing).toHaveBeenCalled()
+    await waitFor(() => expect(localStorage.getItem('docflow.assistant')).toBe('off'))
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Assistant' })).toBeNull())
   })
-  it('is not there at all without an account', async () => {
+  it('is on Home with no key, and tells the owner which one is missing', async () => {
+    again({ ...READY, ready: false, missing: ['ANTHROPIC_API_KEY'] })
+    open('/')
+    fireEvent.click(await screen.findByRole('button', { name: 'Assistant' }))
+    expect(await screen.findByText('The assistant is not set up yet')).toBeInTheDocument()
+    expect(screen.getByText('ANTHROPIC_API_KEY')).toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('Ask anything')).toBeNull()
+  })
+  it('sends anybody else to the owner, with no names of anything', async () => {
+    again({ ...READY, ready: false, owner: false })
+    open('/assistant')
+    expect(await screen.findByText(/Ask the owner of your business/)).toBeInTheDocument()
+    expect(screen.queryByText('ANTHROPIC_API_KEY')).toBeNull()
+  })
+  it('says so when its half of the server is not there, and asks again when told to', async () => {
+    connectAssistant(null)
+    standing.mockRejectedValueOnce(new Error('404')).mockResolvedValue(READY)
+    connectAssistant({ ask, log, standing, turn, latest: async () => [] })
+    open('/assistant')
+    expect(await screen.findByText(/It did not answer/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await box()
+  })
+  it('is there without an account too, and says why it cannot answer', async () => {
     connectAssistant(null)
     open('/')
-    await screen.findByRole('searchbox')
-    expect(screen.queryByRole('button', { name: 'Assistant' })).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Assistant' }))
+    expect(await screen.findByText(/people signed in to an account/)).toBeInTheDocument()
   })
   it('comes from a request with the request already in it', async () => {
     open('/assistant')

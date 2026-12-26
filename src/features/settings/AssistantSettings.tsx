@@ -1,6 +1,6 @@
 /**
  * Settings → Data & sync: the assistant's switch, what it has cost this month
- * and everything it did. Not there at all without a server that has one.
+ * and everything it did, or what it still needs before there is any of that.
  */
 import { useEffect, useState } from 'react'
 
@@ -8,6 +8,7 @@ import { sendKept, spentNow, stands, useAssistant } from '../../app/assistant/co
 import { useCompany } from '../../app/context'
 import type { LoggedAction } from '../../data/assistant'
 import { format } from '../../domain/locale/data/strings'
+import { WhatIsMissing } from '../assistant/NotSetUp'
 import { formatMoney } from '../customers/formatMoney'
 import { money } from '../../domain/money/money'
 import { localDay } from '../../domain/dates/calendar'
@@ -18,7 +19,8 @@ const FIRST = 5
 
 export function AssistantSettings() {
   const { strings, showDate, companyId } = useCompany()
-  const { assistant, standing, asked } = useAssistant(true)
+  const known = useAssistant(true)
+  const { assistant, standing, asked } = known
   const [done, setDone] = useState<readonly LoggedAction[] | null>(null)
   const [all, setAll] = useState(false)
   const [changing, setChanging] = useState(false)
@@ -39,9 +41,17 @@ export function AssistantSettings() {
   }, [there, assistant, companyId])
 
   const s = strings.assistant
-  if (assistant === null) return null
-  if (standing === null) return asked === 'unreachable' && done === null ? <p className="glass rounded-2xl p-4 text-xs">{s.costUnknown}</p> : null
-  if (!standing.ready) return null
+  // It has worked here before, so what is wrong is the connection.
+  if (known.usable && standing === null) return asked === 'unreachable' && done === null ? <p className="glass rounded-2xl p-4 text-xs">{s.costUnknown}</p> : null
+  if (assistant === null || standing === null || !standing.ready) {
+    if (assistant !== null && standing === null && asked !== 'unreachable') return null
+    return (
+      <div className="glass space-y-2 rounded-2xl p-4 text-xs">
+        <h3 className="text-sm font-semibold">{s.setup.title}</h3>
+        <WhatIsMissing known={known} />
+      </div>
+    )
+  }
   const { on, owner, spent, limit } = standing
   const share = limit === 0 ? 1 : Math.min(1, spent / limit)
   const turn = (): void => {

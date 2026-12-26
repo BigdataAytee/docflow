@@ -59,8 +59,8 @@ export interface Person {
 export interface Deps {
   /** Who holds this token, when they belong to a business. The anon key does not. */
   readonly personOf: (token: string) => Promise<Person | null>
-  /** The key, the model and its prices: missing any, there is no assistant. */
-  readonly ready: boolean
+  /** Of the key, the model and its prices, what is not set: any, and there is no assistant. */
+  readonly missing: readonly string[]
   readonly model: string
   readonly prices: Prices
   /** Millionths of a dollar a month. */
@@ -76,7 +76,7 @@ export interface Deps {
 }
 
 export type Reply =
-  | { readonly ok: true; readonly ready: boolean; readonly on: boolean; readonly owner: boolean; readonly spent: number; readonly limit: number }
+  | { readonly ok: true; readonly ready: boolean; readonly missing?: readonly string[]; readonly on: boolean; readonly owner: boolean; readonly spent: number; readonly limit: number }
   | { readonly ok: true; readonly content: readonly Block[]; readonly more: boolean; readonly spent: number; readonly limit: number }
   | { readonly ok: false; readonly reason: Why }
 
@@ -141,10 +141,11 @@ export async function answer(request: Request, deps: Deps): Promise<Reply> {
   const person = token === '' ? null : await deps.personOf(token)
   if (person === null) return no('signed_out')
   const { company } = person
-  const { ready, limit, prices } = deps
+  const { missing, limit, prices } = deps
+  const ready = missing.length === 0
 
   if (request.method === 'GET') {
-    return { ok: true, ready, on: await deps.isOn(company), owner: person.owner, spent: await deps.spent(company), limit }
+    return { ok: true, ready, ...(person.owner && !ready ? { missing } : {}), on: await deps.isOn(company), owner: person.owner, spent: await deps.spent(company), limit }
   }
 
   if (Number(request.headers.get('content-length') ?? '0') > MAX_BYTES) return no('too_long')

@@ -9,6 +9,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 
 import { format } from '../../domain/locale/data/strings'
 import { HoldToTalk } from '../../features/assistant/HoldToTalk'
+import { NotSetUp } from '../../features/assistant/NotSetUp'
 import { capturePorts } from '../../features/capture/ports'
 import { useDropped } from '../../features/requests/useDropped'
 import { Icon, PageHeader } from '../../ui'
@@ -26,9 +27,10 @@ const CHIP = 'raised tap-scale min-h-tap rounded-full bg-surface px-4 text-start
 export function AssistantScreen() {
   const known = useAssistant(true)
   const held = useChat()
-  // Nobody comes here where there is none; a link kept from before leads home.
-  if (held === null || (!known.shown && known.asked === 'answered')) return <Navigate to={HOME} replace />
-  return <Conversation {...held} />
+  // The owner switched it off; a link kept from before leads home.
+  if (!known.shown) return <Navigate to={HOME} replace />
+  if (held !== null && known.usable) return <Conversation {...held} />
+  return <NotSetUp known={known} />
 }
 
 function Conversation({ chat, talk }: { chat: Chat; talk: Talk }) {

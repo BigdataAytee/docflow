@@ -23,7 +23,7 @@ let on = true
 let ask: ReturnType<typeof vi.fn>
 const deps = (over: Partial<Deps> = {}): Deps => ({
   personOf: async (token) => (token === 'anon' ? null : { user: 'u', company: 'c', owner: token === 'owner' }),
-  ready: true,
+  missing: [],
   model: 'the-model',
   prices: PRICES,
   limit: 10_000_000,
@@ -100,7 +100,7 @@ describe('asking', () => {
   it('turns away whoever is not in a business, is asking too often, or has no key or no switch', async () => {
     expect(await answer(post({ messages: HELLO }, 'anon'), deps())).toEqual({ ok: false, reason: 'signed_out' })
     expect(await answer(post({ messages: HELLO }), deps({ tooOften: async () => true }))).toEqual({ ok: false, reason: 'too_often' })
-    expect(await answer(post({ messages: HELLO }), deps({ ready: false }))).toEqual({ ok: false, reason: 'no_key' })
+    expect(await answer(post({ messages: HELLO }), deps({ missing: ['ANTHROPIC_API_KEY'] }))).toEqual({ ok: false, reason: 'no_key' })
     on = false
     expect(await answer(post({ messages: HELLO }), deps())).toEqual({ ok: false, reason: 'off' })
     expect(ask).not.toHaveBeenCalled()
@@ -137,6 +137,14 @@ describe('the switch', () => {
     expect(await answer(new Request('https://x', { headers: { authorization: 'Bearer staff' } }), deps())).toEqual({
       ok: true, ready: true, on: false, owner: false, spent: 0, limit: 10_000_000,
     })
+  })
+  it('tells the owner, and nobody else, what is still to be set', async () => {
+    const asked = (token: string) => new Request('https://x', { headers: { authorization: `Bearer ${token}` } })
+    const short = deps({ missing: ['ANTHROPIC_API_KEY'] })
+    expect(await answer(asked('owner'), short)).toMatchObject({ ready: false, missing: ['ANTHROPIC_API_KEY'] })
+    const staff = await answer(asked('staff'), short)
+    expect(staff).toMatchObject({ ready: false })
+    expect(staff).not.toHaveProperty('missing')
   })
 })
 

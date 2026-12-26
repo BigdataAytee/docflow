@@ -641,6 +641,15 @@ export interface UiStrings {
   /** The assistant: a chat that works the app, and saves nothing by itself. */
   readonly assistant: {
     readonly title: string
+    readonly setup: {
+      readonly title: string
+      readonly what: string
+      readonly account: string
+      readonly keys: string
+      readonly staff: string
+      readonly unreachable: string
+      readonly rest: string
+    }
     readonly intro: string
     readonly warning: string
     readonly examples: readonly string[]
@@ -2113,6 +2122,15 @@ const EN: UiStrings = {
    */
   assistant: {
     title: 'Assistant',
+    setup: {
+      title: 'The assistant is not set up yet',
+      what: 'Once it is, it answers questions about your records and prepares quotations from enquiries.',
+      account: 'It works for people signed in to an account. This copy of DocFlow has no accounts: everything is kept on this device.',
+      keys: 'These are missing. Whoever looks after DocFlow adds them in Supabase, under Edge Functions, Secrets:',
+      staff: 'Ask the owner of your business to finish setting it up.',
+      unreachable: 'It did not answer. Either there is no connection, or its part on the server, the function called “assistant”, has not been put there yet.',
+      rest: 'Everything else works without it.',
+    },
     intro: 'Ask about your records, or drop in an enquiry and say how to quote it.',
     warning: 'What you send here, and the records it looks up, go to Anthropic to be answered. Check what it makes before you use it.',
     examples: ['Who owes me money?', 'What came in this month?', 'Find the request with part number '],
