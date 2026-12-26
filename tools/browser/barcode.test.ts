@@ -82,20 +82,27 @@ describe.skipIf(!ENABLED)('scanning a barcode, in the browser', () => {
     await page.getByRole('button', { name: 'Add', exact: true }).click()
     await page.getByRole('button', { name: /Bag of cement/ }).first().waitFor()
 
-    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
+    // The reader is kept for offline use a while after the first visit.
+    const kept = () => page.evaluate(async () => (await (await caches.open('docflow-engines')).keys()).some(({ url }) => url.endsWith('zxing_reader.wasm')))
+    for (let second = 0; second < 40 && !(await kept()); second += 1) await page.waitForTimeout(1000)
+    expect(await kept()).toBe(true)
     await context.setOffline(true)
     await items(page)
     await scan(page).click()
     await page.waitForFunction(() => document.querySelector<HTMLInputElement>('input[aria-label="Description"]')?.value === 'Bag of cement', null, { timeout: 20_000 })
     expect(await page.getByLabel(/price/i).first().inputValue()).toMatch(/9,?500/)
     expect(complaints).toEqual([])
-  }, 60_000)
+  }, 90_000)
 
   it('says so when the camera is refused, and shows no button where there is none', async () => {
     const { page } = await start(['--use-fake-device-for-media-stream'])
-    // Not a flag: one browser build refused and another went on asking.
-    const browser = await context.newCDPSession(page)
-    await browser.send('Browser.setPermission', { permission: { name: 'camera' }, setting: 'denied', origin: site.origin })
+    // What a browser answers when somebody says no. The one CI runs has nobody
+    // to ask, and says "not supported" instead.
+    await page.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        throw new DOMException('Permission denied', 'NotAllowedError')
+      }
+    })
     await items(page)
     await scan(page).click()
     await page.getByText(/The camera is not allowed/).waitFor()
