@@ -20,16 +20,25 @@ export interface Word {
   readonly h: number
 }
 
-export type Why = 'signed_out' | 'no_key' | 'spent' | 'too_often' | 'too_big' | 'failed'
+export type Why = 'signed_out' | 'no_key' | 'spent' | 'too_often' | 'too_big' | 'off' | 'not_yours' | 'failed'
 
 export type Reply =
   | { readonly ok: true; readonly text: string; readonly words: readonly Word[]; readonly sure: number; readonly used: number; readonly limit: number }
-  | { readonly ok: true; readonly ready: boolean; readonly used: number; readonly limit: number }
+  | { readonly ok: true; readonly ready: boolean; readonly on: boolean; readonly owner: boolean; readonly used: number; readonly limit: number }
   | { readonly ok: false; readonly reason: Why }
+
+export interface Person {
+  readonly user: string
+  readonly company: string
+  readonly owner: boolean
+}
 
 export interface Deps {
   /** Who holds this token, when they belong to a business. The anon key does not. */
-  readonly userOf: (token: string) => Promise<string | null>
+  readonly personOf: (token: string) => Promise<Person | null>
+  /** The owner's one switch for the whole business. */
+  readonly isOn: (company: string) => Promise<boolean>
+  readonly turn: (person: Person, on: boolean) => Promise<void>
   /** Google's key. Never sent back, never logged. */
   readonly key: string | undefined
   readonly limit: number
@@ -117,21 +126,30 @@ async function askGoogle(picture: Uint8Array, key: string, deps: Deps): Promise<
   }
 }
 
-/** GET says how many have been used. POST, with a picture for a body, reads it. */
+/** GET says how it stands. POST reads the picture it is given, or, given `{ on }`, turns the switch. */
 export async function answer(request: Request, deps: Deps): Promise<Reply> {
   const token = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '')
-  const user = token === '' ? null : await deps.userOf(token)
-  if (user === null) return { ok: false, reason: 'signed_out' }
+  const person = token === '' ? null : await deps.personOf(token)
+  if (person === null) return { ok: false, reason: 'signed_out' }
 
   const { key, limit } = deps
   const ready = key !== undefined && key !== ''
-  if (request.method === 'GET') return { ok: true, ready, used: await deps.used(), limit }
+  if (request.method === 'GET') return { ok: true, ready, on: await deps.isOn(person.company), owner: person.owner, used: await deps.used(), limit }
+  if ((request.headers.get('content-type') ?? '').startsWith('application/json')) {
+    if (!person.owner) return { ok: false, reason: 'not_yours' }
+    const said = (await request.json().catch(() => null)) as { readonly on?: unknown } | null
+    if (typeof said?.on !== 'boolean') return { ok: false, reason: 'failed' }
+    await deps.turn(person, said.on)
+    return { ok: true, ready, on: said.on, owner: true, used: await deps.used(), limit }
+  }
   if (!ready) return { ok: false, reason: 'no_key' }
+  // Asked here and not only on the phone: an old tab does not know it was switched off.
+  if (!(await deps.isOn(person.company))) return { ok: false, reason: 'off' }
 
   if (Number(request.headers.get('content-length') ?? '0') > MAX_PICTURE_BYTES) return { ok: false, reason: 'too_big' }
   const picture = new Uint8Array(await request.arrayBuffer())
   if (picture.length > MAX_PICTURE_BYTES || picture.length === 0) return { ok: false, reason: 'too_big' }
-  if (await deps.tooOften(user)) return { ok: false, reason: 'too_often' }
+  if (await deps.tooOften(person.user)) return { ok: false, reason: 'too_often' }
 
   const used = await deps.take(limit)
   if (used === null) return { ok: false, reason: 'spent' }

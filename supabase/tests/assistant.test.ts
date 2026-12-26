@@ -83,6 +83,7 @@ describe('the monthly limit', () => {
       `select public.take_assistant_spend('${A}', 1, 1000000)`,
       `select public.settle_assistant_spend('${A}', '2026-12-01', 1000, 0)`,
       `insert into public.assistant_switch (company_id, enabled) values ('${A}', true)`,
+      `insert into public.picture_switch (company_id, enabled) values ('${A}', true)`,
     ])
       await expect(db.query(ask), ask).rejects.toThrow(/permission denied/)
   })

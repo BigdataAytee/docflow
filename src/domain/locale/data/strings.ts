@@ -1462,6 +1462,9 @@ export interface UiStrings {
     readonly uploadState: string
     readonly readOnline: string
     readonly readOnlineWhat: string
+    readonly readOnlineAll: string
+    readonly readOnlineAllWhat: string
+    readonly readOnlineOff: string
     readonly readOnlineCount: string
     readonly readOnlineSpent: string
     readonly readOnlineUnknown: string
@@ -2940,6 +2943,9 @@ const EN: UiStrings = {
     readOnline: 'Read pictures online',
     readOnlineWhat:
       'Pictures added to Requests or given to the assistant go to Google to be read, handwriting too. Switched off, they are read on this device, which is slower and cannot read handwriting.',
+    readOnlineAll: 'For everyone in the business',
+    readOnlineAllWhat: 'Switched off, nobody’s pictures go to Google, whatever their own device says.',
+    readOnlineOff: 'The owner has switched this off for the whole business, so pictures are read on this device.',
     readOnlineCount: '{used} of {limit} free readings used this month',
     readOnlineSpent: 'All {limit} free readings are used. Until next month, pictures are read on this device.',
     readOnlineUnknown: 'How many are used this month shows here when you are connected.',

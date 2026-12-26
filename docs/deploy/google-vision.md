@@ -33,7 +33,7 @@ email. It should never go off.
 2. From the project folder:
 
    ```bash
-   supabase db push                         # adds the monthly count (0035)
+   supabase db push                         # adds the monthly count (0035) and the owner's switch (0041)
    supabase functions deploy read-picture   # not --no-verify-jwt: it is for people signed in
    ```
 
@@ -51,7 +51,8 @@ deployed.
 ## Turning it off
 
 - For one device: the switch in Settings.
-- For everybody: delete `GOOGLE_VISION_KEY` at Supabase.
+- For everybody in one business: its owner, with **For everyone in the business** under it.
+- For everybody there is: delete `GOOGLE_VISION_KEY` at Supabase.
 
 ## Good to know
 

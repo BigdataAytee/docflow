@@ -19,9 +19,13 @@ const HANDWRITTEN = {
 }
 
 let used = 0
+let on = true
 let google: ReturnType<typeof vi.fn>
 const deps = (over: Partial<Deps> = {}): Deps => ({
-  userOf: async (token) => (token === 'theirs' ? 'user_1' : null),
+  personOf: async (token) =>
+    token === 'theirs' || token === 'staff' ? { user: 'user_1', company: 'acme', owner: token === 'theirs' } : null,
+  isOn: async () => on,
+  turn: async (_person, next) => void (on = next),
   key: 'a-secret-key',
   limit: FREE_READS,
   take: async (limit) => (used >= limit ? null : (used += 1)),
@@ -36,6 +40,7 @@ const post = (body: BodyInit = 'picture', token = 'theirs'): Request =>
 
 beforeEach(() => {
   used = 0
+  on = true
   google = vi.fn(async () => new Response(JSON.stringify(HANDWRITTEN)))
 })
 
@@ -80,6 +85,22 @@ describe('reading a picture on the server', () => {
     expect(used).toBe(1)
   })
 
+  it('asks Google nothing once the owner has switched it off for the business', async () => {
+    const turn = (next: unknown, token: string) =>
+      answer(new Request('https://x/', { method: 'POST', body: JSON.stringify({ on: next }), headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' } }), deps())
+    expect(await turn(false, 'staff')).toEqual({ ok: false, reason: 'not_yours' })
+    expect(await turn('no', 'theirs')).toEqual({ ok: false, reason: 'failed' })
+    expect(on).toBe(true)
+    expect(await turn(false, 'theirs')).toMatchObject({ ok: true, on: false })
+    expect(await answer(post(), deps())).toEqual({ ok: false, reason: 'off' })
+    expect(await answer(post('picture', 'staff'), deps())).toEqual({ ok: false, reason: 'off' })
+    expect(google).not.toHaveBeenCalled()
+    expect(used).toBe(0)
+    // Whether it is on could not be found out: nothing is sent on a guess.
+    await expect(answer(post(), deps({ isOn: async () => { throw new Error('down') } }))).rejects.toThrow('down')
+    expect(google).not.toHaveBeenCalled()
+  })
+
   it('says there is no key, too much, or too often', async () => {
     expect(await answer(post(), deps({ key: undefined }))).toEqual({ ok: false, reason: 'no_key' })
     expect(await answer(post(new Uint8Array(MAX_PICTURE_BYTES + 1)), deps())).toEqual({ ok: false, reason: 'too_big' })
@@ -90,7 +111,7 @@ describe('reading a picture on the server', () => {
   it('tells Settings how many are used, and whether it can read at all', async () => {
     used = 132
     const get = () => new Request('https://x/', { headers: { authorization: 'Bearer theirs' } })
-    expect(await answer(get(), deps())).toEqual({ ok: true, ready: true, used: 132, limit: 1000 })
+    expect(await answer(get(), deps())).toEqual({ ok: true, ready: true, on: true, owner: true, used: 132, limit: 1000 })
     expect(await answer(get(), deps({ key: '' }))).toMatchObject({ ready: false })
     expect(readAnswer({ responses: [{}] })).toEqual({ text: '', words: [], sure: 1 })
   })

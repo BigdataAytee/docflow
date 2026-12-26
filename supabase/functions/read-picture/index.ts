@@ -45,10 +45,25 @@ const count = async (name: string, args: Record<string, unknown> = {}): Promise<
 Deno.serve?.(async (request: Request): Promise<Response> => {
   if (request.method === 'OPTIONS') return new Response(null, { headers: HEADERS })
   const said = await answer(request, {
-    userOf: async (token) => {
+    personOf: async (token) => {
       const { data } = await admin.auth.getUser(token)
       const user = data?.user
-      return user?.app_metadata?.company_id === undefined ? null : (user.id as string)
+      const company = user?.app_metadata?.company_id
+      if (company === undefined) return null
+      const { data: row } = await admin.from('users').select('role').eq('id', user.id).eq('company_id', company).maybeSingle()
+      // The token says one thing for an hour after somebody was let go.
+      return row === null ? null : { user: user.id as string, company: company as string, owner: row.role === 'owner' }
+    },
+    isOn: async (company) => {
+      const { data, error } = await admin.from('picture_switch').select('enabled').eq('company_id', company).maybeSingle()
+      if (error !== null) throw new Error('the switch could not be reached')
+      return data?.enabled !== false
+    },
+    turn: async ({ company, user }, on) => {
+      const { error } = await admin
+        .from('picture_switch')
+        .upsert({ company_id: company, enabled: on, changed_by: user, changed_at: new Date().toISOString() })
+      if (error !== null) throw new Error('the switch could not be reached')
     },
     key: Deno.env.get('GOOGLE_VISION_KEY'),
     limit: Number.isFinite(limit) ? limit : FREE_READS,

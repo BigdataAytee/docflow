@@ -5,7 +5,7 @@
  * in, which of them is asked, and what is on the request afterwards.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 import { App } from '../../app/App'
 import { DEV_COMPANY_ID, devState } from '../../app/seed'
@@ -33,6 +33,7 @@ vi.mock('../capture/ports', () => ({
 
 const read = vi.fn<PictureReader['read']>()
 const used = vi.fn<PictureReader['used']>()
+const turn = vi.fn<PictureReader['turn']>()
 
 function open(path: string) {
   const state = devState()
@@ -55,7 +56,7 @@ beforeEach(() => {
   device.read.mockReset().mockResolvedValue({ text: 'read on this device', partial: false })
   device.warm.mockReset()
   connectReader(null)
-  connectReader({ read, used })
+  connectReader({ read, used, turn })
 })
 afterEach(() => {
   setReadsOnline(true)
@@ -159,6 +160,25 @@ describe('Settings shows how many are used', () => {
     expect(screen.getByRole('switch', { name: 'Read pictures online' })).toHaveAttribute('aria-checked', 'false')
     expect((await enquiryReader.readImage({ dataUrl: PIXEL })).text).toBe('read on this device')
     expect(read).not.toHaveBeenCalled()
+  })
+
+  it('lets the owner answer for everybody, and leaves the rest nothing to switch', async () => {
+    used.mockResolvedValue({ ready: true, on: true, owner: true, used: 3, limit: 1000 })
+    turn.mockResolvedValue({ ready: true, on: false, owner: true, used: 3, limit: 1000 })
+    open('/settings/data')
+    const all = await screen.findByRole('switch', { name: 'For everyone in the business' })
+    fireEvent.click(all)
+    await waitFor(() => expect(all).toHaveAttribute('aria-checked', 'false'))
+    expect(turn).toHaveBeenCalledWith(false)
+    expect(screen.queryByRole('switch', { name: 'Read pictures online' })).toBeNull()
+    // And this phone knows at once, without a picture being refused first.
+    await enquiryReader.readImage({ dataUrl: PIXEL })
+    expect(read).not.toHaveBeenCalled()
+    cleanup()
+    used.mockResolvedValue({ ready: true, on: false, owner: false, used: 3, limit: 1000 })
+    open('/settings/data')
+    expect(await screen.findByText(/The owner has switched this off/)).toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: /pictures online|everyone/ })).toBeNull()
   })
 
   it('says so when they are gone, and is not there with nothing to switch', async () => {

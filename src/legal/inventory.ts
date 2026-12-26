@@ -145,7 +145,7 @@ export const PROCESSORS: readonly Processor[] = [
     name: 'Google Cloud Vision',
     switchedOff: true,
     role: 'Reading the words on pictures of customers’ requests, and on pictures given to the assistant',
-    sees: 'The pictures you add to Requests or give to the assistant, scanned pages included, and nothing else about you or your customers, only when you are signed in and only while “Read pictures online” is on in Settings → Data & sync. With it off, or without an account, pictures are read on your device',
+    sees: 'The pictures you add to Requests or give to the assistant, scanned pages included, and nothing else about you or your customers, only when you are signed in and only while “Read pictures online” is on in Settings → Data & sync. The owner can switch it off there for everyone in the business. With it off, or without an account, pictures are read on your device',
     where: 'Per Google Cloud’s own terms',
   },
   {

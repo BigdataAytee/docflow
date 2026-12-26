@@ -46,6 +46,10 @@ export function connectReader(online: PictureReader | null): void {
   reader = online
   refusedUntil = 0
 }
+/** The owner has just answered for everybody: no waiting out what was refused before. */
+export const businessReads = (on: boolean): void => {
+  refusedUntil = on ? 0 : Date.now() + NOT_SOON_MS
+}
 export const onlineReader = (): PictureReader | null => reader
 
 /** How long a phone waits for Google before reading it itself. */
@@ -113,7 +117,7 @@ export const enquiryReader: TextRecognitionPort = {
       } catch (cause) {
         // It looked and there was nothing: that is an answer.
         if (cause instanceof CaptureError || options.signal?.aborted === true) throw cause
-        const lasting = cause instanceof NotReadOnline && ['no_key', 'spent', 'signed_out'].includes(cause.reason)
+        const lasting = cause instanceof NotReadOnline && ['no_key', 'spent', 'signed_out', 'off'].includes(cause.reason)
         refusedUntil = Date.now() + (lasting ? NOT_SOON_MS : AFTER_A_FAILURE_MS)
         console.warn('Read on this device instead:', cause)
       }

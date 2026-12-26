@@ -6,7 +6,7 @@ import { NotReadOnline, type PictureReader, type ReadOnline, type ReadsUsed } fr
 type Said<T> = ({ readonly ok: true } & T) | { readonly ok: false; readonly reason: string }
 
 export function createPictureReader(client: SupabaseClient): PictureReader {
-  const call = async <T,>(options: { method: 'GET' | 'POST'; body?: Blob; signal?: AbortSignal }): Promise<T> => {
+  const call = async <T,>(options: { method: 'GET' | 'POST'; body?: Blob | { on: boolean }; signal?: AbortSignal }): Promise<T> => {
     const { data, error } = await client.functions.invoke<Said<T>>('read-picture', options)
     // Not deployed, no connection, or a sign-in that has run out.
     if (error !== null || data === null) throw new NotReadOnline('unreachable')
@@ -16,5 +16,6 @@ export function createPictureReader(client: SupabaseClient): PictureReader {
   return {
     read: (body, signal) => call<ReadOnline>({ method: 'POST', body, signal }),
     used: () => call<ReadsUsed>({ method: 'GET' }),
+    turn: (on) => call<ReadsUsed>({ method: 'POST', body: { on } }),
   }
 }
