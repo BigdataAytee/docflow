@@ -68,8 +68,11 @@ function over(line: Line): (response: ServerResponse, body: Buffer) => Promise<v
   }
 }
 
-export async function serveSite({ pack = false, line, site = BUILT }: { pack?: boolean; line?: Line; site?: string } = {}): Promise<{ origin: string; stop: () => Promise<void> }> {
+export async function serveSite({ pack = false, line, site = BUILT }: { pack?: boolean; line?: Line; site?: string } = {}): Promise<{ origin: string; stop: () => Promise<void>; served: ReadonlyMap<string, number> }> {
   const sent = headers(site)
+  /** Every byte that went out, whoever asked: a page cannot see what its workers fetch. */
+  const served = new Map<string, number>()
+  const count = (path: string, size: number): void => void served.set(path, (served.get(path) ?? 0) + size)
   const send = line === undefined ? undefined : over(line)
   const server = createServer((request, response) => {
     const path = decodeURIComponent(new URL(request.url ?? '/', 'http://x').pathname)
@@ -78,11 +81,19 @@ export async function serveSite({ pack = false, line, site = BUILT }: { pack?: b
       path !== '/' && asset.startsWith(site) && existsSync(asset) && statSync(asset).isFile()
         ? asset
         : join(site, 'index.html')
-    const type = { ...sent, 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }
+    // As Cloudflare does it: kept, and asked about each time by its fingerprint.
+    const etag = `"${statSync(file).size}-${Math.round(statSync(file).mtimeMs)}"`
+    const type = { ...sent, 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', etag, 'cache-control': 'public, max-age=0, must-revalidate' }
+    if (request.headers['if-none-match'] === etag) {
+      response.writeHead(304, type)
+      return void response.end()
+    }
     if (pack && /\.(html|js|mjs|css|wasm|json|svg|webmanifest)$/.test(file)) {
+      count(path, small(file).length)
       response.writeHead(200, { ...type, 'content-encoding': 'br' })
       return void (send?.(response, small(file)) ?? response.end(small(file)))
     }
+    count(path, statSync(file).size)
     response.writeHead(200, type)
     if (send !== undefined) return void send(response, readFileSync(file))
     createReadStream(file).pipe(response)
@@ -92,6 +103,7 @@ export async function serveSite({ pack = false, line, site = BUILT }: { pack?: b
   const port = typeof address === 'object' && address !== null ? address.port : 0
   return {
     origin: `http://localhost:${port}`,
+    served,
     stop: () =>
       new Promise((done) => {
         server.closeAllConnections()

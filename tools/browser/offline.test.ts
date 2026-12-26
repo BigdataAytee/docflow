@@ -1,5 +1,5 @@
 /**
- * THE APP WITH NO CONNECTION AT ALL (Rule 2, "offline is the product").
+ * THE APP WITH NO CONNECTION AT ALL, once it has been used with one.
  *
  * The server is stopped, not throttled: anything still asked of it fails.
  */
@@ -34,14 +34,15 @@ describe.skipIf(!ENABLED)('with no connection', () => {
     context = await profile.start()
     const { page, complaints } = await openPage(context, origin)
     await setUp(page)
-    // The app itself, then the reader, which follows once things are quiet.
     await page.evaluate('navigator.serviceWorker.ready.then(() => true)')
-    const kept = () =>
-      page.evaluate("caches.open('docflow-engines').then((c) => c.keys()).then((k) => k.length)")
-    for (let second = 0; second < 40 && (await kept()) !== 11; second += 1) await page.waitForTimeout(1000)
-    // Three to read a picture, four to open a PDF, three for an iPhone's photo,
-    // one for a barcode where the browser has no reader of its own.
-    expect(await kept(), 'the readers were never fetched ahead').toBe(11)
+    const kept = () => page.evaluate("caches.open('docflow-engines').then((c) => c.keys()).then((k) => k.length)")
+    expect(await kept(), 'an engine nobody has used was fetched').toBe(0)
+    // Used once with a connection, and kept from then on.
+    await page.getByRole('button', { name: 'Photograph a document' }).click()
+    await page.getByRole('button', { name: 'Take a photo' }).waitFor()
+    await page.locator('input[capture]').setInputFiles({ name: 'o.png', mimeType: 'image/png', buffer: picture })
+    await page.getByRole('button', { name: 'Create the draft' }).waitFor({ timeout: 30_000 })
+    expect(await kept()).toBe(3)
     expect(complaints).toEqual([])
     await context.close()
     await site.stop()

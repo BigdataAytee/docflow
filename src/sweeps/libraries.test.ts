@@ -17,7 +17,6 @@ const HOMES: Readonly<Record<string, readonly string[]>> = {
   'tesseract.js': ['src/features/capture/ocr.ts', 'src/web/engines.ts', 'src/web/engines.demo.ts'],
   'pdfjs-dist': ['src/features/requests/files/pdf.ts'],
   'zxing-wasm': ['src/web/barcode.ts'],
-  'wasm-feature-detect': ['src/web/offline.ts'],
 }
 /** What the screens are written in. Changing one of these is rewriting them. */
 const WRITTEN_IN = ['react', 'react-dom', 'react-router-dom']

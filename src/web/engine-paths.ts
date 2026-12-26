@@ -11,7 +11,7 @@ export const READ_PATH = `/read/${READ_VERSION}/`
 /** What opens a PDF. */
 export const PDF_VERSION = '6.5.438'
 export const PDF_PATH = `/pdf/${PDF_VERSION}/`
-/** Needed for any PDF, so kept ahead. Fonts and alphabets come when one asks. */
+/** What any PDF may need. Fonts and alphabets come when one asks. */
 export const PDF_FILES: readonly string[] = [
   'pdf.worker.min.mjs',
   'wasm/jbig2.wasm',
@@ -22,7 +22,6 @@ export const PDF_FILES: readonly string[] = [
 /** What turns an iPhone's photo into one this browser can open. */
 export const HEIC_VERSION = '1.23.7'
 export const HEIC_PATH = `/heic/${HEIC_VERSION}/`
-export const HEIC_FILES: readonly string[] = ['worker.js', 'libheif.js', 'libheif.wasm']
 
 /** What reads a barcode, where the browser cannot do it itself. */
 export const CODE_VERSION = '3.1.9'

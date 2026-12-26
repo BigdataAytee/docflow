@@ -1,8 +1,8 @@
 /**
  * DocFlow without a connection (Rule 2).
  *
- * Everything the app is made of is kept at install, so the next visit opens
- * from this device whatever the network is doing. The names in capitals below
+ * What everybody needs is kept at install, so the next visit opens from this
+ * device whatever the network is doing. The rest is kept once it is asked for. The names in capitals below
  * are filled in by the build (`tools/offline.ts`).
  *
  * WHOLE OR NOT AT ALL. A half-kept version is a screen that opens and a button
@@ -91,10 +91,14 @@ self.addEventListener('fetch', (event) => {
   } else {
     const wanted = request.mode === 'navigate' ? '/' : request
     event.respondWith(
-      caches
-        .open(APP)
-        .then((cache) => cache.match(wanted))
-        .then((held) => held ?? fetch(request)),
+      caches.open(APP).then(async (cache) => {
+        const held = await cache.match(wanted)
+        if (held !== undefined) return held
+        const response = await fetch(request)
+        // Named by its contents, so it is right for as long as it is kept.
+        if (pathname.startsWith('/assets/') && isTheFile(pathname, response)) await cache.put(request, response.clone())
+        return response
+      }),
     )
   }
 })

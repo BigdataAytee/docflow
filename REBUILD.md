@@ -87,7 +87,6 @@ stops being exact.
 | `pdfjs-dist` | opens PDFs that arrive | `src/features/requests/files/pdf.ts` | the file is still kept |
 | `libheif-js` | opens iPhone photos | `tools/heic-worker.js` | send a JPEG |
 | `zxing-wasm` | reads barcodes | `src/web/barcode.ts` | type the item |
-| `wasm-feature-detect` | picks the engine a phone can run | `src/web/offline.ts` | fetch all three |
 
 Speech is the browser's own service (`src/features/capture/speech.ts`): where
 there is none, there is no microphone button.

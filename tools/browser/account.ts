@@ -18,7 +18,8 @@ export type Tables = Record<string, Row[]>
 export function buildForAccount(): string {
   const out = join(process.cwd(), 'node_modules', '.cache', 'site-account')
   execFileSync('npx', ['vite', 'build', '--outDir', out, '--emptyOutDir', '--logLevel', 'error'], {
-    env: { ...process.env, VITE_SUPABASE_URL: PROJECT, VITE_SUPABASE_ANON_KEY: 'anon' },
+    // The test runner's own NODE_ENV would make this a build nobody is given.
+    env: { ...process.env, NODE_ENV: 'production', VITE_SUPABASE_URL: PROJECT, VITE_SUPABASE_ANON_KEY: 'anon' },
     stdio: 'pipe',
   })
   return out

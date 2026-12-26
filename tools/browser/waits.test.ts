@@ -9,6 +9,7 @@
 import type { BrowserContext, Page } from 'playwright'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import { buildForAccount } from './account'
 import { cameraPhoto } from './photo'
 import { serveSite } from './site'
 import { ENABLED, browserProfile, openPage, setUp } from './walk'
@@ -125,6 +126,26 @@ describe.skipIf(!ENABLED)('the long waits', () => {
         expect(blank, 'a blank page').toBeLessThan(1_000)
       }
     }
+  }, 120_000)
+
+  it.each(['nothing', 'account'])('fetches under two megabytes on a first visit, with %s set', async (kind) => {
+    const built = kind === 'account' ? await serveSite({ pack: true, site: process.env.SITE_ACCOUNT ?? buildForAccount() }) : await serveSite({ pack: true })
+    const mine = browserProfile()
+    const fresh = await mine.start()
+    const first = await fresh.newPage()
+    await first.goto(built.origin)
+    await first.getByRole('button').first().waitFor()
+    const total = (): number => [...built.served.values()].reduce((sum, size) => sum + size, 0)
+    const shown = total()
+    // Left open: what is fetched behind the screen is on somebody's bill too.
+    await first.waitForTimeout(20_000)
+    found.push(`first visit, ${kind} set: ${Math.round(shown / 1000)} kB to the first screen, ${Math.round(total() / 1000)} kB once it is quiet`)
+    const largest = [...built.served].sort((a, b) => b[1] - a[1]).slice(0, REPORT ? 25 : 5)
+    if (REPORT) for (const [path, size] of largest) found.push(`  ${path} ${Math.round(size / 1000)} kB`)
+    await fresh.close()
+    mine.forget()
+    await built.stop()
+    if (!REPORT) expect(total(), largest.map(([path, size]) => `${path} ${size}`).join('\n')).toBeLessThan(2_000_000)
   }, 120_000)
 
   it('shows a camera photo has landed at once, and reads it', async () => {
