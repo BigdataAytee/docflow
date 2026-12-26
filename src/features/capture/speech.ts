@@ -1,187 +1,151 @@
 /**
- * Listening, in this browser (§N).
+ * Listening, by the browser's own speech service (owner, 26 Dec 2026).
  *
- * The browser's own dictation sends the recording to its maker, so it is not
- * used. The sound is recorded here, turned into words here by a model kept on
- * this device, and dropped. It is never written down and never sent.
+ * Chrome sends the sound to Google and Safari to Apple, so it needs a
+ * connection, and the sheet and the privacy text both say where it goes. It
+ * replaced a listening model of our own, which was fifty-eight megabytes.
+ *
+ * NOTHING IS WAITED FOR FOR EVER. Some browsers have the service and never
+ * answer from it: a start and a finish are each given up on.
  */
+import { CaptureError, type CaptureRefusal, type Captured, type SpeechPort, available, unavailable } from './port'
 
-import { ENGINE_CACHE, HEAR_BYTES, HEAR_FILES, HEAR_PATH } from '../../web/engine-paths'
-import { CaptureError, type Captured, type SpeechPort, available, unavailable } from './port'
+interface Heard {
+  readonly results: ArrayLike<ArrayLike<{ readonly transcript: string }> & { readonly isFinal: boolean }>
+}
+export interface Recogniser {
+  lang: string
+  continuous: boolean
+  interimResults: boolean
+  onstart: (() => void) | null
+  onresult: ((event: Heard) => void) | null
+  onerror: ((event: { readonly error: string }) => void) | null
+  onend: (() => void) | null
+  start(): void
+  stop(): void
+  abort(): void
+}
+type Make = new () => Recogniser
 
-/** The model hears thirty seconds at a time; past that it would drop the start. */
-const LONGEST_MS = 28_000
-const RATE = 16_000
-/** Quieter than this throughout is a microphone nobody spoke into. */
-const SILENCE = 0.01
-const IDLE_MS = 60_000
-
-let worker: Worker | null = null
-let idle: ReturnType<typeof setTimeout> | undefined
-let finish: ((why: 'done' | 'cancelled') => void) | null = null
-
-function wake(): Worker {
-  clearTimeout(idle)
-  if (worker === null) {
-    worker = new Worker(new URL('./hear.worker.ts', import.meta.url), { type: 'module' })
-    worker.postMessage(null)
-  }
-  return worker
+const service = (): Make | undefined => {
+  const has = globalThis as { SpeechRecognition?: Make; webkitSpeechRecognition?: Make }
+  return has.SpeechRecognition ?? has.webkitSpeechRecognition
 }
 
-/** Some hundred megabytes a cheap phone needs back. */
-const rest = (): void => {
-  clearTimeout(idle)
-  idle = setTimeout(() => {
-    worker?.terminate()
-    worker = null
-  }, IDLE_MS)
+/** Long enough to answer the browser's question about the microphone. */
+const START_MS = 45_000
+/** When there is no question to answer. */
+const START_ALLOWED_MS = 10_000
+/** From "I have finished" to the last words. */
+const FINISH_MS = 8_000
+const LONGEST_MS = 90_000
+
+const WHY: Readonly<Record<string, CaptureRefusal>> = {
+  'not-allowed': 'no_permission',
+  'service-not-allowed': 'no_service',
+  'language-not-supported': 'no_service',
+  'audio-capture': 'no_microphone',
+  network: 'no_connection',
+  'no-speech': 'nothing_captured',
+  aborted: 'cancelled',
 }
 
-const open = (): Promise<Cache> | undefined => globalThis.caches?.open(ENGINE_CACHE)
-const urls = (): string[] =>
-  Object.keys(HEAR_FILES).map((name) => new URL(HEAR_PATH + name, location.origin).href)
-
-async function record(onListening?: () => void): Promise<Blob> {
-  let stream: MediaStream
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      // What cleans a call for a person's ear blurs the words for the model:
-      // with the filters on, "bags of cement" came back "bags have cemented".
-      audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: true },
-    })
-  } catch (cause) {
-    const name = cause instanceof Error ? cause.name : ''
-    throw new CaptureError(name === 'NotAllowedError' ? 'no_permission' : 'no_microphone', String(cause))
+/**
+ * Everything heard so far, as one line. Chrome on Android repeats itself: each
+ * piece holds all the ones before it, and joining them says it all twice.
+ */
+export function joined(pieces: readonly string[]): string {
+  const same = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  const kept: string[] = []
+  for (const piece of pieces.map((each) => each.trim()).filter((each) => each !== '')) {
+    const before = kept.at(-1)
+    if (before !== undefined && `${same(piece)} `.startsWith(`${same(before)} `)) kept.pop()
+    kept.push(piece)
   }
-  try {
-    const recorder = new MediaRecorder(stream)
-    const parts: Blob[] = []
-    return await new Promise<Blob>((resolve, reject) => {
-      let why: 'done' | 'cancelled' = 'done'
-      const limit = setTimeout(() => recorder.stop(), LONGEST_MS)
-      finish = (reason) => {
-        why = reason
-        if (recorder.state !== 'inactive') recorder.stop()
-      }
-      recorder.ondataavailable = ({ data }) => parts.push(data)
-      recorder.onerror = () => reject(new CaptureError('engine_failed', 'recorder'))
-      recorder.onstop = () => {
-        clearTimeout(limit)
-        if (why === 'cancelled') reject(new CaptureError('cancelled'))
-        else resolve(new Blob(parts, { type: recorder.mimeType }))
-      }
-      recorder.start()
-      onListening?.()
-    })
-  } finally {
-    finish = null
-    // The browser's red dot goes out the moment they have finished.
-    for (const track of stream.getTracks()) track.stop()
-  }
+  return kept.join(' ')
 }
 
-/** Whatever the browser recorded, as the plain samples the model takes. */
-async function samplesOf(recording: Blob): Promise<Float32Array> {
-  const context = new OfflineAudioContext(1, 1, RATE)
-  const sound = await context.decodeAudioData(await recording.arrayBuffer())
-  const samples = new Float32Array(sound.length)
-  for (let channel = 0; channel < sound.numberOfChannels; channel += 1) {
-    sound.getChannelData(channel).forEach((level, index) => {
-      samples[index] = (samples[index] ?? 0) + level / sound.numberOfChannels
-    })
-  }
-  return samples
-}
-
-const wordsIn = (samples: Float32Array, names: readonly string[]): Promise<string> =>
-  new Promise((resolve, reject) => {
-    const engine = wake()
-    engine.onmessage = ({ data }: MessageEvent<{ text?: string; error?: string }>) => {
-      if (data.text === undefined) reject(new CaptureError('engine_failed', data.error))
-      else resolve(data.text.trim())
-    }
-    engine.onerror = (event) => reject(new CaptureError('engine_failed', event.message))
-    engine.postMessage({ samples, names }, [samples.buffer])
-  })
+let running: { readonly engine: Recogniser; readonly give: () => void; readonly drop: () => void } | null = null
 
 export const browserListener: SpeechPort = {
-  availability: () =>
-    Promise.resolve(
-      typeof Worker === 'undefined' ||
-        typeof WebAssembly === 'undefined' ||
-        typeof MediaRecorder === 'undefined' ||
-        typeof OfflineAudioContext === 'undefined' ||
-        typeof navigator.mediaDevices?.getUserMedia !== 'function'
-        ? unavailable('no_engine')
-        : available(),
-    ),
+  availability: () => Promise.resolve(service() === undefined ? unavailable('no_engine') : available()),
 
-  download: {
-    bytes: HEAR_BYTES,
-    async held() {
-      const cache = await open()
-      if (cache === undefined) return false
-      return (await Promise.all(urls().map((url) => cache.match(url)))).every((file) => file !== undefined)
-    },
-    async fetch(onProgress) {
-      const cache = await open()
-      let got = 0
-      for (const url of urls()) {
-        // What came before a lost connection is not paid for twice.
-        const held = await cache?.match(url)
-        if (held !== undefined) {
-          got += (await held.blob()).size
-          onProgress(got / HEAR_BYTES)
-          continue
-        }
-        const answer = await fetch(url).catch(() => undefined)
-        const isPage = answer?.headers.get('content-type')?.includes('text/html') ?? true
-        if (answer?.body == null || !answer.ok || isPage) throw new CaptureError('no_connection')
-        const parts: Uint8Array<ArrayBuffer>[] = []
-        const reader = answer.body.getReader()
-        try {
-          for (let part = await reader.read(); !part.done; part = await reader.read()) {
-            parts.push(part.value)
-            got += part.value.length
-            onProgress(Math.min(1, got / HEAR_BYTES))
-          }
-        } catch {
-          throw new CaptureError('no_connection')
-        }
-        await cache?.put(
-          url,
-          new Response(new Blob(parts), {
-            headers: { 'content-type': answer.headers.get('content-type') ?? 'application/octet-stream' },
-          }),
-        )
+  listen: ({ locale, onListening, onWords }) =>
+    new Promise<Captured>((resolve, reject) => {
+      const Service = service()
+      if (Service === undefined) return reject(new CaptureError('no_engine'))
+      running?.drop()
+      const engine = new Service()
+      const [language = 'en', region] = locale.split('-')
+      engine.lang = region === undefined ? language.toLowerCase() : `${language.toLowerCase()}-${region.toUpperCase()}`
+      engine.continuous = true
+      engine.interimResults = true
+
+      let text = ''
+      let wrong: CaptureRefusal | null = null
+      let settled = false
+      let late: ReturnType<typeof setTimeout>
+      const longest = setTimeout(() => give(), LONGEST_MS)
+      const end = (why?: CaptureRefusal): void => {
+        if (settled) return
+        settled = true
+        clearTimeout(late)
+        clearTimeout(longest)
+        if (running?.engine === engine) running = null
+        // Words that did arrive are worth more than the reason they stopped.
+        if (why !== 'cancelled' && text !== '') resolve({ text, partial: why !== undefined })
+        else reject(new CaptureError(why ?? 'nothing_captured'))
       }
-    },
-  },
+      const drop = (): void => {
+        end('cancelled')
+        engine.abort()
+      }
+      function give(): void {
+        clearTimeout(late)
+        late = setTimeout(() => {
+          end(text === '' ? 'nothing_captured' : undefined)
+          engine.abort()
+        }, FINISH_MS)
+        engine.stop()
+      }
+      let started = false
+      const never = (): void => {
+        if (started) return
+        end('no_service')
+        engine.abort()
+      }
+      late = setTimeout(never, START_MS)
+      void globalThis.navigator.permissions?.query({ name: 'microphone' as PermissionName }).then(
+        ({ state }) => state === 'granted' && setTimeout(never, START_ALLOWED_MS),
+        () => undefined,
+      )
 
-  async listen({ words = [], onListening, onHeard }): Promise<Captured> {
-    // Woken while they speak, so the wait afterwards is only the listening.
-    wake()
-    try {
-      const recording = await record(onListening)
-      onHeard?.()
-      const samples = await samplesOf(recording)
-      if (!samples.some((level) => Math.abs(level) > SILENCE)) throw new CaptureError('nothing_captured')
-      const text = await wordsIn(samples, words)
-      // "[BLANK_AUDIO]", "(engine revving)": it says so when it hears no words.
-      if (text.replace(/\[[^\]]*\]|\([^)]*\)/g, '').trim() === '') throw new CaptureError('nothing_captured')
-      return { text, partial: false }
-    } catch (cause) {
-      if (cause instanceof CaptureError) throw cause
-      throw new CaptureError('engine_failed', String(cause))
-    } finally {
-      rest()
-    }
-  },
+      engine.onstart = () => {
+        started = true
+        clearTimeout(late)
+        if (!settled) onListening?.()
+      }
+      engine.onresult = ({ results }) => {
+        text = joined(Array.from(results, (result) => result[0]?.transcript ?? ''))
+        onWords?.(text)
+      }
+      engine.onerror = ({ error }) => {
+        wrong = WHY[error] ?? 'engine_failed'
+      }
+      // Always last, whether it went well or not.
+      engine.onend = () => end(wrong ?? undefined)
+      running = { engine, give, drop }
+      try {
+        engine.start()
+      } catch (cause) {
+        console.warn('The speech service would not start:', cause)
+        end('engine_failed')
+      }
+    }),
 
   stop: () => {
-    finish?.('done')
+    running?.give()
     return Promise.resolve()
   },
-  cancel: () => finish?.('cancelled'),
+  cancel: () => running?.drop(),
 }

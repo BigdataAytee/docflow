@@ -83,9 +83,9 @@ export const QUESTIONS: readonly PolicyQuestion[] = [
     id: 'apple-privacy-label',
     store: 'apple',
     whatWeDo:
-      'Data leaves the device only to the company’s own Supabase project. There is no ' +
-      'analytics, attribution or advertising SDK, and §N keeps voice, scan and extraction ' +
-      'on the device — all three checked against the code in `checks.ts`.',
+      'Records leave the device only to the company’s own Supabase project. There is no ' +
+      'analytics, attribution or advertising SDK. Photographed documents are read on the device; ' +
+      'pictures of enquiries, voice and the assistant are not, and `checks.ts` lists where each goes.',
     question:
       'Do the current privacy-label categories describe that accurately, and does anything ' +
       'in the declaration need to change for the way the questions are now worded?',

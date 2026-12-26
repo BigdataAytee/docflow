@@ -42,12 +42,12 @@ import { createPortal } from 'react-dom'
 import { useCompany } from '../../app/context'
 import type { DocumentType } from '../../domain/documents/types'
 import { format } from '../../domain/locale/data/strings'
-import { tableFor } from '../../domain/locale/profile'
 import { type ExtractedItem, extract } from '../ai/extract'
 import { type ReviewState, confirm, reviewOf } from '../ai/review'
 import { ACCEPTED, PhotoError, shrinkItemPhoto, shrinkPage } from '../photos/resize'
 import { type CapturePorts, CaptureError, type CaptureRefusal } from './port'
 import { Icon, useFocusOnOpen } from '../../ui'
+import { inTime, whileMoving } from '../../web/inTime'
 
 export type CaptureKind = 'speak' | 'scan'
 
@@ -100,7 +100,6 @@ const PICTURE_STILL_OFFERED: readonly CaptureRefusal[] = [
 
 type Phase =
   | { readonly at: 'working'; readonly on: 'starting' | 'listening' | 'hearing' | 'reading' }
-  | { readonly at: 'download'; readonly fraction?: number }
   | {
       readonly at: 'review'
       readonly state: ReviewState
@@ -127,6 +126,7 @@ const AGAIN: readonly CaptureRefusal[] = [
   'no_permission',
   'no_microphone',
   'no_connection',
+  'no_service',
   'nothing_captured',
   'engine_failed',
 ]
@@ -137,6 +137,9 @@ export function CaptureSheet({ kind, ports, currency, customers = [], onClose, o
   const [phase, setPhase] = useState<Phase>({ at: 'working', on: kind === 'speak' ? 'starting' : 'reading' })
   const [items, setItems] = useState<ExtractedItem[]>([])
   const [customerName, setCustomerName] = useState('')
+  /** What has been heard so far, and how much of a picture has been read. */
+  const [said, setSaid] = useState('')
+  const [far, setFar] = useState(0)
   /*
    * THE SHARED HOOK, not a local `focus()` call.
    *
@@ -177,13 +180,13 @@ export function CaptureSheet({ kind, ports, currency, customers = [], onClose, o
   }
 
   const hear = async (): Promise<void> => {
+    setSaid('')
     setPhase({ at: 'working', on: 'starting' })
     try {
       const captured = await ports.speech.listen({
         locale: profile.locale,
-        words: Object.values(tableFor(profile).types).map((type) => type.label),
         onListening: () => setPhase({ at: 'working', on: 'listening' }),
-        onHeard: () => setPhase({ at: 'working', on: 'hearing' }),
+        onWords: setSaid,
       })
       const extraction = { ...extract(asTyped(captured.text), { profile, currency }), originalText: captured.text }
       setItems([...extraction.items])
@@ -192,19 +195,6 @@ export function CaptureSheet({ kind, ports, currency, customers = [], onClose, o
     } catch (thrown) {
       refuse(thrown)
     }
-  }
-
-  const download = (): void => {
-    const started = Date.now()
-    setPhase({ at: 'download', fraction: 0 })
-    void ports.speech.download
-      ?.fetch((fraction) => setPhase({ at: 'download', fraction }))
-      .then(hear)
-      .catch((thrown: unknown) => {
-        // With no signal it fails at once, and the same words come straight
-        // back: "Try again" looked like a button that did nothing.
-        setTimeout(() => refuse(thrown), Math.max(0, 500 - (Date.now() - started)))
-      })
   }
 
   /** However it is left, the microphone does not stay on behind it. */
@@ -244,7 +234,6 @@ export function CaptureSheet({ kind, ports, currency, customers = [], onClose, o
         if (!availability.ok) throw new CaptureError(availability.why)
         // A camera opens from somebody's own tap or not at all.
         if (kind === 'scan') return setPhase({ at: 'pick' })
-        if ((await ports.speech.download?.held()) === false) return setPhase({ at: 'download' })
         return hear()
       })
       .catch(refuse)
@@ -339,10 +328,22 @@ export function CaptureSheet({ kind, ports, currency, customers = [], onClose, o
    * is then worth exactly what it was before anybody tried.
    */
   const readIt = async (picked: File): Promise<boolean> => {
-    const dataUrl = await shrinkPage(picked)
+    setFar(0)
     setPhase({ at: 'working', on: 'reading' })
+    const dataUrl = await inTime(shrinkPage(picked))
     try {
-      const captured = await ports.text.readImage({ dataUrl })
+      const captured = await whileMoving(
+        (signal, moved) =>
+          ports.text.readImage({
+            dataUrl,
+            signal,
+            onProgress: (fraction) => {
+              moved()
+              setFar(fraction)
+            },
+          }),
+        { quiet: 30_000, most: 90_000 },
+      )
       const extraction = extract(captured.text, { profile, currency })
       if (extraction.items.length === 0) return false
       setItems([...extraction.items])
@@ -444,42 +445,21 @@ export function CaptureSheet({ kind, ports, currency, customers = [], onClose, o
             </p>
             {phase.on === 'listening' && (
               <>
-                <p className="text-[12.5px] opacity-70">{s.speakHint}</p>
+                <p className="text-[12.5px]">{said === '' ? s.speakHint : said}</p>
                 <button
                   type="button"
-                  onClick={() => void ports.speech.stop()}
+                  onClick={() => {
+                    setPhase({ at: 'working', on: 'hearing' })
+                    void ports.speech.stop()
+                  }}
                   className="raised tap-scale min-h-tap w-full rounded-full bg-gradient-to-b from-brand-light to-brand px-5 text-[13px] font-semibold text-white"
                 >
                   {s.stop}
                 </button>
               </>
             )}
-          </div>
-        )}
-
-        {/* Asked for, with its size: it is somebody's data allowance (§N). */}
-        {phase.at === 'download' && (
-          <div className="space-y-3 py-4">
-            <h3 className="text-[14px] font-semibold">{s.getTitle}</h3>
-            <p className="text-[13.5px] leading-relaxed">
-              {format(s.getWhy, { size: Math.ceil((ports.speech.download?.bytes ?? 0) / 1_000_000) })}
-            </p>
-            {phase.fraction === undefined ? (
-              <button
-                type="button"
-                onClick={download}
-                className="raised tap-scale min-h-tap w-full rounded-full bg-gradient-to-b from-brand-light to-brand px-5 text-[13px] font-semibold text-white"
-              >
-                {s.getIt}
-              </button>
-            ) : (
-              <>
-                <progress className="h-2 w-full" max={1} value={phase.fraction} aria-label={s.getTitle} />
-                <p className="text-[12.5px] tabular-nums opacity-70">
-                  {format(s.gettingIt, { percent: Math.floor(phase.fraction * 100) })}
-                </p>
-              </>
-            )}
+            {kind === 'speak' && <p className="text-[11.5px] opacity-70">{s.speakWhere}</p>}
+            {phase.on === 'reading' && <progress className="h-2 w-full" max={1} value={far} aria-label={s.reading} />}
           </div>
         )}
 
@@ -581,7 +561,7 @@ export function CaptureSheet({ kind, ports, currency, customers = [], onClose, o
             {kind === 'speak' && AGAIN.includes(phase.why) && (
               <button
                 type="button"
-                onClick={phase.why === 'no_connection' ? download : () => void hear()}
+                onClick={() => void hear()}
                 className="glass-pill min-h-tap w-full rounded-full text-[13.5px] font-semibold text-brand-ink"
               >
                 {s.tryAgain}

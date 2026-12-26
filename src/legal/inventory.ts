@@ -152,8 +152,14 @@ export const PROCESSORS: readonly Processor[] = [
     name: 'Anthropic',
     switchedOff: true,
     role: 'Answering what you ask the assistant',
-    sees: 'What you type to the assistant, the words read off files you give it, and the records it looks up to answer: names and contact details of your customers, their documents and requests, what they owe, and what has and has not been delivered to them, with your notes on why. Only when you ask it something, only when you are signed in, and never while the assistant is switched off in Settings → Data & sync. What you say aloud is turned into words on your device, and only the words are sent',
+    sees: 'What you type to the assistant, the words read off files you give it, and the records it looks up to answer: names and contact details of your customers, their documents and requests, what they owe, and what has and has not been delivered to them, with your notes on why. Only when you ask it something, only when you are signed in, and never while the assistant is switched off in Settings → Data & sync. What you say aloud is turned into words by your browser’s own service, below, and only the words are sent to Anthropic',
     where: 'Per Anthropic’s own terms, which can include keeping what is sent for up to 30 days',
+  },
+  {
+    name: 'The maker of your browser (Google for Chrome, Apple for Safari, Microsoft for Edge)',
+    role: 'Turning what you say into words, when you tap a microphone in DocFlow',
+    sees: 'The sound from your microphone, from when you tap it until you finish, and nothing from your records. Never unless you tap it. DocFlow keeps no recording and does not receive one, only the words. To stop it, refuse your browser the microphone for this page',
+    where: 'Per the terms of whoever makes your browser',
   },
   {
     name: 'Paystack',
@@ -339,6 +345,6 @@ export const NOT_COLLECTED: readonly string[] = [
   'No advertising, and no advertising identifier',
   'No location, and no background location',
   'No card numbers — Apple, Google and your customers’ payment providers handle those, never DocFlow',
-  'No microphone recording leaves the device',
+  'No recording of your voice, by us. Your browser’s own service hears it while you hold or tap the microphone, and we receive only the words',
   'No selling or sharing of personal information to anybody, for any purpose',
 ]

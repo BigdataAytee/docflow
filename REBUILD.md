@@ -7,9 +7,7 @@ below was done from a clean copy on 26 December 2026.
 
 * This repository, whole. `package-lock.json` matters as much as the code.
 * Node 22 (`.nvmrc`). It was built with 22.24.0 and npm 10.9.9.
-* A connection, the first time. `npm ci` fetches the libraries, and
-  `npm run build` fetches the listening model (about 40 MB from Hugging Face,
-  checked against a hash in `tools/hearing.ts`, kept in `.cache/`).
+* A connection, the first time: `npm ci` fetches the libraries.
 
 ```bash
 npm ci
@@ -21,9 +19,8 @@ npm run preview    # the built app, on this machine
 HTTPS and answers an unknown address with `index.html` will do.
 `docs/deploy/cloudflare.md` is the one in use.
 
-**Keep a copy of what the internet may lose.** Once a year, put `node_modules`,
-`.cache` and `dist` in an archive beside the backups. With those three nothing
-has to be fetched, and `dist` alone is a working app.
+**Keep a copy of what the internet may lose.** Once a year, put `node_modules`
+and `dist` in an archive beside the backups. With those two nothing has to be fetched, and `dist` alone is a working app.
 
 ## The two ways it runs
 
@@ -91,7 +88,9 @@ stops being exact.
 | `libheif-js` | opens iPhone photos | `tools/heic-worker.js` | send a JPEG |
 | `zxing-wasm` | reads barcodes | `src/web/barcode.ts` | type the item |
 | `wasm-feature-detect` | picks the engine a phone can run | `src/web/offline.ts` | fetch all three |
-| `@huggingface/transformers` | hears speech | `src/features/capture/hear.worker.ts` | type it |
+
+Speech is the browser's own service (`src/features/capture/speech.ts`): where
+there is none, there is no microphone button.
 
 Making a PDF uses no library: the browser draws and prints it (`src/pdf`,
 `src/share`). Google and Anthropic are each called from one function on the

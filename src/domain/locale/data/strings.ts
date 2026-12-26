@@ -1145,10 +1145,7 @@ export interface UiStrings {
     readonly listening: string
     readonly working: string
     readonly getting: string
-    readonly getTitle: string
-    readonly getWhy: string
-    readonly getIt: string
-    readonly gettingIt: string
+    readonly speakWhere: string
     readonly didYouMean: string
     readonly sayAgain: string
     readonly missed: string
@@ -2132,7 +2129,7 @@ const EN: UiStrings = {
       rest: 'Everything else works without it.',
     },
     intro: 'Ask about your records, or drop in an enquiry and say how to quote it.',
-    warning: 'What you send here, and the records it looks up, go to Anthropic to be answered. Check what it makes before you use it.',
+    warning: 'What you send here, and the records it looks up, go to Anthropic to be answered. If you talk, your browser’s own service writes it down first. Check what it makes before you use it.',
     examples: ['Who owes me money?', 'What came in this month?', 'Find the request with part number '],
     placeholder: 'Ask anything',
     send: 'Send',
@@ -2733,10 +2730,7 @@ const EN: UiStrings = {
     listening: 'Listening…',
     working: 'Working out what you said…',
     getting: 'Getting ready…',
-    getTitle: 'One download first',
-    getWhy: 'To turn speech into words on this device, DocFlow needs a {size} MB file once. After that it works with no signal, and what you say never leaves this device. It understands English.',
-    getIt: 'Download it',
-    gettingIt: 'Downloading: {percent}%',
+    speakWhere: 'Your browser turns this into words using its maker’s service, so what you say is sent to them. It needs a connection.',
     didYouMean: 'Did you mean',
     sayAgain: 'Say it again',
     missed: 'A price was found here, but not a full line. Add it in the next step: “{text}”',
@@ -2764,7 +2758,8 @@ const EN: UiStrings = {
       not_native: 'This browser cannot do this. Type it instead.',
       no_permission: 'Permission was declined. You can turn it on in this browser’s settings for this page, or type it instead.',
       no_microphone: 'No microphone could be used. Type it instead.',
-      no_connection: 'The download did not finish. Connect and try again: it carries on from where it stopped.',
+      no_connection: 'Speaking needs an internet connection. Connect and try again, or type it instead.',
+      no_service: 'This browser’s speech service is switched off or did not answer. Try again, or type it instead.',
       not_on_device:
         'This device can only do this by sending the recording away, so DocFlow will not use it. Type it instead.',
       no_engine: 'This browser cannot do this. Type it instead.',

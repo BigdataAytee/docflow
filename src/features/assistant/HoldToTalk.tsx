@@ -1,14 +1,10 @@
 /**
  * Hold to talk, or tap once to start and once to stop. The words land in the
- * box, to be put right before anything is sent. They are worked out on this
- * device, like everywhere else in the app: the recording goes nowhere.
+ * box, to be put right before anything is sent.
  */
 import { useEffect, useRef, useState } from 'react'
 
 import { useCompany } from '../../app/context'
-import { DOCUMENT_TYPES } from '../../../supabase/functions/assistant/tools'
-import { format } from '../../domain/locale/data/strings'
-import { label } from '../../domain/locale/profile'
 import { Icon } from '../../ui'
 import { CaptureError, type CaptureRefusal, type SpeechPort } from '../capture/port'
 
@@ -22,7 +18,7 @@ export function HoldToTalk({ speech, onHeard, disabled }: { speech: SpeechPort; 
   const [can, setCan] = useState(false)
   const [at, setAt] = useState<At>('quiet')
   const [why, setWhy] = useState<CaptureRefusal | null>(null)
-  const [getting, setGetting] = useState<number | 'offered' | null>(null)
+  const [words, setWords] = useState('')
   const pressed = useRef(0)
   const letGo = useRef(false)
 
@@ -46,20 +42,15 @@ export function HoldToTalk({ speech, onHeard, disabled }: { speech: SpeechPort; 
   }
   const listen = async (): Promise<void> => {
     setWhy(null)
+    setWords('')
     letGo.current = false
     setAt('starting')
     try {
-      if ((await speech.download?.held()) === false) {
-        setGetting('offered')
-        setAt('quiet')
-        return
-      }
       const { text } = await speech.listen({
         locale: profile.locale,
-        words: DOCUMENT_TYPES.map((type) => label(profile, type)),
         // Let go while the browser was still asking about the microphone.
-        onListening: () => (letGo.current ? void speech.stop() : setAt('listening')),
-        onHeard: () => setAt('hearing'),
+        onListening: () => (letGo.current ? finish() : setAt('listening')),
+        onWords: setWords,
       })
       onHeard(text)
       setAt('quiet')
@@ -68,7 +59,7 @@ export function HoldToTalk({ speech, onHeard, disabled }: { speech: SpeechPort; 
     }
   }
   const press = (): void => {
-    if (at === 'listening') return void speech.stop()
+    if (at === 'listening') return finish()
     if (at !== 'quiet') return
     pressed.current = Date.now()
     void listen()
@@ -79,17 +70,11 @@ export function HoldToTalk({ speech, onHeard, disabled }: { speech: SpeechPort; 
     pressed.current = 0
     if (held < A_TAP_MS) return
     letGo.current = true
-    if (at === 'listening') void speech.stop()
+    if (at === 'listening') finish()
   }
-  const download = (): void => {
-    setGetting(0)
-    speech.download?.fetch(setGetting).then(
-      () => setGetting(null),
-      (cause: unknown) => {
-        setGetting('offered')
-        refuse(cause)
-      },
-    )
+  const finish = (): void => {
+    setAt('hearing')
+    void speech.stop()
   }
 
   const c = strings.capture
@@ -119,22 +104,11 @@ export function HoldToTalk({ speech, onHeard, disabled }: { speech: SpeechPort; 
       >
         <Icon name="microphone" size={1.15} />
       </button>
-      {(say !== null || why !== null || getting !== null) && (
+      {(say !== null || why !== null) && (
         <div role="status" className="order-first w-full px-2 text-xs">
           {say !== null && <p className="font-medium">{say}</p>}
           {why !== null && <p>{c.why[why] ?? c.why['engine_failed']}</p>}
-          {getting !== null && (
-            <div className="space-y-2 py-1">
-              <p>{format(c.getWhy, { size: Math.ceil((speech.download?.bytes ?? 0) / 1_000_000) })}</p>
-              {getting === 'offered' ? (
-                <button type="button" onClick={download} className="raised tap-scale min-h-tap rounded-full bg-surface px-4 font-semibold">
-                  {c.getIt}
-                </button>
-              ) : (
-                <progress className="h-2 w-full" max={1} value={getting} aria-label={c.getTitle} />
-              )}
-            </div>
-          )}
+          {say !== null && words !== '' && <p className="opacity-70">{words}</p>}
         </div>
       )}
     </>

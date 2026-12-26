@@ -1,4 +1,4 @@
-/** Which capture ports this build gets (§N). Everything runs on this device. */
+/** Which capture ports this build gets (§N). */
 
 import { browserReader } from './ocr'
 import type { CapturePorts } from './port'

@@ -12,8 +12,7 @@ import { dirname, join } from 'node:path'
 
 import type { Plugin } from 'vite'
 
-import { CODE_FILE, CODE_PATH, CODE_VERSION, HEAR_PATH, HEIC_PATH, HEIC_VERSION, PDF_FILES, PDF_PATH, PDF_VERSION, READ_PATH, READ_VERSION } from '../src/web/engine-paths'
-import { hearingFiles } from './hearing'
+import { CODE_FILE, CODE_PATH, CODE_VERSION, HEIC_PATH, HEIC_VERSION, PDF_FILES, PDF_PATH, PDF_VERSION, READ_PATH, READ_VERSION } from '../src/web/engine-paths'
 
 const require = createRequire(import.meta.url)
 const packageDir = (name: string): string => dirname(require.resolve(`${name}/package.json`))
@@ -84,18 +83,8 @@ export const engines = (): Plugin => ({
   name: 'docflow-engines',
   configureServer(server) {
     const files = { ...engineFiles(), ...pdfFiles(), ...heicFiles(), ...codeFiles() }
-    let hearing: ReturnType<typeof hearingFiles> | undefined
     server.middlewares.use((request, response, next) => {
       const path = (request.url ?? '').split('?')[0] ?? ''
-      if (path.startsWith(HEAR_PATH)) {
-        // Fetched the first time somebody speaks, not every time dev starts.
-        hearing ??= hearingFiles()
-        const body = hearing[path.slice(1)]
-        if (body === undefined) return next()
-        if (path.endsWith('.mjs')) response.setHeader('content-type', 'text/javascript')
-        if (path.endsWith('.wasm')) response.setHeader('content-type', 'application/wasm')
-        return response.end(body)
-      }
       const file = files[path.replace(/^\//, '')]
       if (file === undefined) return next()
       if (/\.m?js$/.test(file)) response.setHeader('content-type', 'text/javascript')
@@ -105,9 +94,6 @@ export const engines = (): Plugin => ({
   generateBundle() {
     for (const [fileName, file] of Object.entries({ ...engineFiles(), ...pdfFiles(), ...heicFiles(), ...codeFiles() })) {
       this.emitFile({ type: 'asset', fileName, source: readFileSync(file) })
-    }
-    for (const [fileName, source] of Object.entries(hearingFiles())) {
-      this.emitFile({ type: 'asset', fileName, source })
     }
   },
 })

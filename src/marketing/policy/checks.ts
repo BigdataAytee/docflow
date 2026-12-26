@@ -332,7 +332,7 @@ export function checkLocalAi(sources = readAiSources()): CheckResult {
     // The owner's amendments (CLAUDE.md): said from the privacy text's own list,
     // so a form filled in from here cannot promise more than it does.
     declares:
-      'Voice, and photographed documents, are read on the device: no audio is uploaded. Sent out, each with its own switch: ' +
+      'Photographed documents are read on the device. Voice is turned into words by the browser’s own speech service, which sends the sound to the browser’s maker, only after a tap on the microphone. Sent out, each with its own switch: ' +
       PROCESSORS.filter(({ switchedOff }) => switchedOff === true)
         .map(({ name, role, sees }) => `${name} (${role}): ${sees}`)
         .join('; ') +

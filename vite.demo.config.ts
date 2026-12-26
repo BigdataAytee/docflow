@@ -32,8 +32,9 @@ import { resolve } from 'node:path'
  *
  * They used to be switched off here, in silence: a screenshot added to the
  * demo was kept, never read, and never found. `tools/browser/demo.test.ts`
- * now adds one and searches for it. Listening is forty megabytes more, so
- * that alone is left out, and its button with it.
+ * now adds one and searches for it. A page shown inside
+ * another may not have the microphone, so that alone is left out, and its button
+ * with it.
  */
 const packed: Plugin = {
   name: 'docflow-demo-engines',

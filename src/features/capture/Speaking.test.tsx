@@ -1,5 +1,5 @@
 /** What the sheet does around the listener; the real one is in `tools/browser/listening.test.ts`. */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { CompanyProvider } from '../../app/context'
@@ -58,15 +58,25 @@ describe('speaking', () => {
     expect(onConfirmed.mock.calls[0]?.[0]).toMatchObject({ customerName: 'Okoro & Sons' })
   })
 
-  it('downloads nothing until it is told to, and carries on after a lost connection', async () => {
-    const fetch = vi.fn().mockRejectedValueOnce(new CaptureError('no_connection')).mockResolvedValue(undefined)
-    const listen = vi.fn(() => Promise.resolve({ text: 'Three rolls of wire at 1200', partial: false }))
-    speak(listener({ listen, download: { bytes: 57_825_593, held: () => Promise.resolve(false), fetch } }))
-    await screen.findByText(/58 MB file once/)
-    expect(fetch).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Download it' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
-    await waitFor(() => expect(listen).toHaveBeenCalledOnce())
+  it('says where the sound goes, shows the words as they come, and can be tried again', async () => {
+    let hear: ((text: string) => void) | undefined
+    const listen = vi
+      .fn<SpeechPort['listen']>()
+      .mockImplementationOnce(({ onListening, onWords }) => {
+        onListening?.()
+        hear = onWords
+        return new Promise(() => undefined)
+      })
+    speak(listener({ listen }))
+    await screen.findByText(/sent to them/)
+    act(() => hear?.('three rolls of'))
+    expect(await screen.findByText('three rolls of')).toBeInTheDocument()
+    cleanup()
+    const again = vi.fn<SpeechPort['listen']>().mockRejectedValueOnce(new CaptureError('no_connection')).mockResolvedValue({ text: 'Three rolls of wire at 1200', partial: false })
+    speak(listener({ listen: again }))
+    await screen.findByText(/Speaking needs an internet connection/)
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(again).toHaveBeenCalledTimes(2))
   })
 })
 

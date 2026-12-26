@@ -1,29 +1,14 @@
 /**
- * Getting words off a phone without them leaving it (§N).
+ * Getting words from a voice or a picture (§N).
  *
- * Two ways in — speaking and photographing — and one rule over both: the
- * recognition happens ON THE DEVICE or it does not happen. §N is explicit
- * that there is no cloud carve-out here and no silent fallback, and this is
- * the boundary where that either holds or quietly stops holding.
+ * WHERE EACH IS DONE. A photographed document is read on this device and
+ * nowhere else. Pictures of enquiries go to Google first (`online.ts`), and
+ * speech goes to the browser's own service (`speech.ts`): both are the owner's
+ * decisions, written in CLAUDE.md, and the privacy text says both.
  *
- * WHY A PORT AND NOT A PLUGIN CALL. The platform engines are the part that
- * cannot be tested here: Android's recogniser and ML Kit need a phone. What
- * CAN be tested is everything this project actually promises — that a refusal
- * is reported as a refusal, that an engine which can only work online is
- * treated as unavailable rather than used, that nothing reaches a draft
- * without confirmation. Those are decisions about results, so they live
- * behind an interface and the phone supplies the results.
- *
- * THE DANGEROUS CASE, named so it cannot be forgotten: Android's
- * `SpeechRecognizer` will happily transcribe by sending audio to a server,
- * and it is the DEFAULT. A phone that cannot do it on-device must report
- * `not_on_device` — never fall through, never "try online just this once".
- * §N: "an unsupported device is described as unsupported, never relabelled
- * 'needs internet'". The same sentence applies here with the sign flipped:
- * a device that would need internet is not quietly given it.
- *
- * THE ONE EXCEPTION is named and lives in `online.ts`: the pictures of
- * enquiries, which the owner decided on 23 Dec 2026 are read online first.
+ * WHY A PORT. The engines are the part that cannot be tested here. What can be
+ * is everything this project promises about them: that a refusal is reported
+ * as a refusal, and that nothing reaches a draft without being confirmed.
  *
  * REASONS ARE CODES, NEVER SENTENCES (Rule #4, §S). The words belong to the
  * catalogue; a port that returned "Microphone permission denied" would be a
@@ -41,8 +26,10 @@ export type CaptureRefusal =
   | 'no_permission'
   /** There is no microphone, or something else is using it. */
   | 'no_microphone'
-  /** The one-time download did not finish. */
+  /** Speech needs one, and there was none. */
   | 'no_connection'
+  /** The browser has a speech service, and it is switched off or not answering. */
+  | 'no_service'
   /**
    * The phone can only do this by sending audio or an image away.
    *
@@ -113,32 +100,15 @@ export interface SeenWord {
 
 /** Speaking. */
 export interface SpeechPort {
-  /**
-   * ON-DEVICE ONLY, checked rather than hoped for.
-   *
-   * Asked before the button is offered, so a phone that cannot do this shows
-   * a plain explanation instead of a control that fails when pressed — §N's
-   * "never a dead button".
-   */
+  /** Asked before the button is offered: no dead buttons. */
   availability(): Promise<Availability>
-  /**
-   * What has to be fetched before the first time, once. Absent when nothing
-   * does. Never fetched without being asked: it is somebody's data allowance.
-   */
-  readonly download?: {
-    readonly bytes: number
-    held(): Promise<boolean>
-    fetch(onProgress: (fraction: number) => void): Promise<void>
-  }
   /** Listens once. Rejects with `CaptureError`; never resolves to an error. */
   listen(options: {
     readonly locale: string
-    /** What this business calls its documents, so they are heard as that. */
-    readonly words?: readonly string[]
     /** The microphone is on: speaking before this is speaking to nobody. */
     readonly onListening?: () => void
-    /** It is off again, and the words are being worked out. */
-    readonly onHeard?: () => void
+    /** Everything heard so far, as it is heard. */
+    readonly onWords?: (text: string) => void
   }): Promise<Captured>
   /** "I have finished." Safe to call when nothing is listening. */
   stop(): Promise<void>
