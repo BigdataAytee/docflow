@@ -1622,7 +1622,7 @@ const EN: UiStrings = {
     continueWithGoogle: 'Continue with Google',
     // §R: "Initial auth needs a connection." Said plainly, before the
     // attempt, rather than as an error afterwards (§N).
-    needsConnection: 'Signing in needs an internet connection. Everything after this works offline.',
+    needsConnection: 'Signing in needs an internet connection, and so does using DocFlow with an account.',
     signOut: 'Sign out',
     signOutTitle: 'Sign out of DocFlow?',
     signOutBody:

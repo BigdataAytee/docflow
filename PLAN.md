@@ -4883,11 +4883,16 @@ nothing can switch it.
   next scan fills in its name and last price. The browser's own reader where it
   has one, zxing in the page where it has not, offline either way. No list of
   everybody's goods is asked, so a code nobody here has named is not known.
-* **With an account, the app needs a connection.** Signed in, records are read
-  and written at the server: `src/sync` holds the rules for an outbox and is not
-  joined up, and records made without an account do not move into one. The
-  version with no account is the one that works offline. **This is the largest
-  thing left** and has to be settled before accounts are offered to anybody.
+* **OPEN DEFECT: with an account, Rule 2 is broken.** Signed in, every read and
+  write goes straight to the server (`src/data/backend.ts` hands the app
+  `createSupabaseRepositories`). Nothing is kept on the device and no outbox is
+  filled, so with no signal a record cannot be opened, made, shared or paid.
+  This is not "the upload is missing". It breaks v6's Rule 3 and §M's "local
+  work is the primary experience", and has done since accounts were first
+  joined up; it is not one of the owner's amendments and nobody decided it.
+  The version with no account keeps the rule, and is the only one to offer
+  until this is mended. The mend: signed in, use the same SQLite store, with
+  `src/sync` sending its outbox and pulling the rest.
 * **Built to be built again** (`REBUILD.md`): every version exact, here and on
   the server; each library named from one place, which
   `src/sweeps/libraries.test.ts` holds; two that nothing used removed.

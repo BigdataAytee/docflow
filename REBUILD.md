@@ -30,7 +30,7 @@ has to be fetched, and `dist` alone is a working app.
 | | Nothing set | With an account server |
 | --- | --- | --- |
 | Records are | in the browser (SQLite) | in Postgres |
-| Works offline | yes | no |
+| Works offline | yes | no, and it should: see OPEN DEFECT in `PLAN.md` |
 | Needs | a file host | that, and a Supabase project |
 | Set at build | nothing | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` |
 
@@ -42,6 +42,10 @@ Postgres, with sign-in and five functions. It is Supabase, which can also be
 run on a machine of your own.
 
 1. Run every file in `supabase/migrations`, in order. They are plain SQL.
+   **On a throwaway project first.** On 26 December 2026, `0034` to `0043` had
+   run only on the empty databases the tests make, never on a hosted one or
+   over real records. Go on to the real project when all of them have run and
+   step 4 passes, and take a backup of it before you start.
 2. Deploy `supabase/functions/*`.
 3. Give the functions their keys, as secrets and never in this repository:
 

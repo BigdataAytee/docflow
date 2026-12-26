@@ -48,7 +48,7 @@ import { dismissOnboarding, keepOnboarding, onboardingPartWay } from '../../feat
 const STEP_ICONS: readonly IconName[] = ['settings', 'file-invoice', 'file-check']
 
 export function OnboardingScreen() {
-  const { profile, strings, companyId, repositories } = useCompany()
+  const { profile, strings, companyId, repositories, isDemo } = useCompany()
   const { company, actions } = useAppData()
   const { putBack } = repositories
   const navigate = useNavigate()
@@ -153,10 +153,8 @@ export function OnboardingScreen() {
             />
           )}
 
-          {/* Rule #2, said before anything is asked for. */}
-          <p className="mt-4 text-center text-[10.5px] leading-relaxed opacity-70">
-            {w.offlineNote}
-          </p>
+          {/* Not with an account: its records are at the server (PLAN.md, OPEN DEFECT). */}
+          {isDemo && <p className="mt-4 text-center text-[10.5px] leading-relaxed opacity-70">{w.offlineNote}</p>}
         </div>
       </div>
     )

@@ -1989,6 +1989,17 @@ describe('A first run is sent to the welcome (§R)', () => {
     expect(await screen.findByText('Your paperwork. One clear place.')).toBeInTheDocument()
   })
 
+  it('promises to work with no signal only where that is true', async () => {
+    const { repositories } = seeded(freshInstall)
+    const { unmount } = render(<App loadBackend={async () => ({ kind: 'demo', companyId: DEV_COMPANY_ID, repositories, durable: true })} router="memory" initialPath="/" />)
+    expect(await screen.findByText(/Everything works without a signal/)).toBeInTheDocument()
+    unmount()
+    // Signed in: the records are at the server.
+    renderAt('/', freshInstall)
+    await screen.findByText('Your paperwork. One clear place.')
+    expect(screen.queryByText(/without a signal/)).toBeNull()
+  })
+
   it('offers a way past it without naming anything (Rule #1)', async () => {
     renderAt('/', freshInstall)
     const user = userEvent.setup()
