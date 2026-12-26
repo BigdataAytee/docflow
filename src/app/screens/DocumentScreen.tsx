@@ -72,7 +72,6 @@ import {
 import { CreditNoteError, issueCreditNote } from '../../features/credits/issue'
 import {
   ConvertError,
-  type ConvertibleDocument,
   convertDocument,
   convertedFrom,
   conversionsOf,
@@ -112,6 +111,10 @@ import { requestBehind } from '../../domain/requests/convert'
 import { displayStatus, issueContextOf, totalOf } from '../derive'
 import { settingsPath } from '../paths'
 import { validateForIssue } from '../../features/documents/builder'
+import { goodsOf, orderOf } from '../../domain/deliveries/ledger'
+import { GoodsBar } from '../../features/deliveries/GoodsBar'
+import { startedFor } from '../../features/deliveries/next'
+import { useDeliver } from '../useDeliver'
 import { rememberStep } from '../../features/documents/builderStep'
 import { ReviewBand } from '../../features/documents/ReviewBand'
 import { localDay } from '../../domain/dates/calendar'
@@ -161,6 +164,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
     actions,
   } = useAppData()
   const navigate = useNavigate()
+  const deliver = useDeliver()
 
   const [tone, setTone] = useState<'softer' | 'firmer' | null>(null)
   const [sharing, setSharing] = useState(false)
@@ -689,20 +693,19 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
     fill: format,
   })
 
-  const convertible: ConvertibleDocument = {
-    id: record.id,
-    type: record.type,
-    status: record.status,
-    currency: record.currency,
-    lineItems: record.lineItems,
-    ...(record.customerId === undefined ? {} : { customerId: record.customerId }),
-    ...(record.issueDate === undefined ? {} : { issueDate: record.issueDate }),
-  }
+  const order = orderOf(documents, record)
+  const goods = goodsOf(documents, record)
+  /*
+   * Billing a delivery that went out on an offer bills the offer: that is where
+   * the prices are, and the rest of what was ordered.
+   */
+  const billFrom = record.type === 'waybill' && order?.type === 'quotation' ? order : record
 
   // §G's "links persist", read rather than written: the original is immutable,
   // so what came from it is found by the link on the new document.
   const madeFromThis: Partial<Record<typeof record.type, string>> = {}
-  for (const made of conversionsOf(documents, record.id)) madeFromThis[made.type] = made.id
+  for (const made of conversionsOf(documents, billFrom.id)) if (made.status !== 'void') madeFromThis[made.type] = made.id
+  if (record.type === 'waybill' && order?.type === 'invoice') madeFromThis.invoice = order.id
   const source = convertedFrom(documents, record)
   const enquiry = requestBehind(record.id, requests)
 
@@ -788,7 +791,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
   /** What a draft still wants before it can be issued (§G step 5). */
   const missing =
     record.status === 'draft'
-      ? validateForIssue(draftOf(record), issueContextOf(company, record, payments))
+      ? validateForIssue(draftOf(record), issueContextOf(company, record, payments, { documents, record, lines: record.lineItems }))
       : []
 
   /** Each opens the one place that does the job; none does it here twice. */
@@ -988,6 +991,17 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
       <div className="px-4 pt-4">
         <ActionBar actions={offered} labels={actionLabels} strings={strings} onAction={act} />
       </div>
+
+      {goods !== null && order !== null && (order.type === 'invoice' ? record.type !== 'quotation' && record.type !== 'receipt' : goods.deliveries.length > 0) && (
+        <div className="px-4 pt-4">
+          <GoodsBar goods={goods} started={startedFor(documents, order.id) !== undefined && record.status !== 'draft'} onDeliver={() => void deliver(order).catch((cause: unknown) => setConvertProblem(format(strings.deliveries.failed, { reason: String(cause) })))} />
+          {convertProblem !== null && !converting && (
+            <p role="alert" className="mt-2 text-xs text-status-bad">
+              {convertProblem}
+            </p>
+          )}
+        </div>
+      )}
 
       {/*
         The document itself (§4): what it is, which design, on what paper —
@@ -1424,8 +1438,11 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
 
         {converting && (
           <ConvertSheet
-            document={convertible}
-            existing={madeFromThis}
+            document={record}
+            // One quotation can go out on many trips, so there is always a next one.
+            existing={madeFromThis.invoice === undefined ? {} : { invoice: madeFromThis.invoice }}
+            without={goods?.outstandingMilli === 0 ? ['waybill'] : []}
+            priced={billFrom !== record}
             onClose={() => setConverting(false)}
             onOpen={(documentId) => {
               setConverting(false)
@@ -1433,9 +1450,17 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
             }}
             {...(convertProblem === null ? {} : { error: convertProblem })}
             onConvert={(to) => {
+              if (to === 'waybill') {
+                void deliver(record).catch((cause: unknown) => setConvertProblem(format(strings.deliveries.failed, { reason: String(cause) })))
+                return
+              }
               let converted
               try {
-                converted = convertDocument(convertible, { to, on: today })
+                converted = convertDocument(billFrom, {
+                  to,
+                  on: today,
+                  cancelled: conversionsOf(documents, billFrom.id).filter((made) => made.type === to && made.status === 'void').length,
+                })
               } catch (cause) {
                 setConvertProblem(
                   format(strings.convert.failed, {

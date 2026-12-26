@@ -6,6 +6,7 @@
  * `stepNames` does, through the locale layer.
  */
 
+import type { AgainstOrder } from '../../features/deliveries/GoodsRows'
 import type { ReactNode } from 'react'
 
 import type { Company, Customer } from '../../data/repositories'
@@ -29,6 +30,8 @@ export const percentOf = (ppm: number | undefined): number =>
   ppm === undefined ? 0 : (ppm / PPM) * 100
 
 export interface StepBodyProps {
+  /** The order a waybill answers. */
+  readonly against?: AgainstOrder
   readonly step: StepIndex
   readonly draft: DocumentDraft
   readonly company: Company | null
@@ -114,6 +117,7 @@ export function StepBody(props: StepBodyProps) {
     case 'items':
       return (
         <ItemsStep
+          {...(props.against === undefined ? {} : { against: props.against })}
           draft={props.draft}
           onChange={props.onChange}
           onRemember={props.onRememberItem}

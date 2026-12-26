@@ -44,6 +44,7 @@ import type {
   AssetRecord,
   RequestPatch,
   RequestRecord,
+  FollowingLine,
 } from '../data/repositories'
 import { DOCUMENT_TYPES, type DocumentType } from '../domain/documents/types'
 import { type CaughtUp, runCatchUp } from '../features/recurring/run'
@@ -139,8 +140,10 @@ export interface AppActions {
   updateDraft(id: string, patch: Partial<DocumentRecord>): Promise<void>
   issue(
     id: string,
-    issued: { reference: string; frozenLabels: FrozenLabels; totalMinor: number },
+    issued: { reference: string; frozenLabels: FrozenLabels; totalMinor: number; stillToFollow?: readonly FollowingLine[] },
   ): Promise<void>
+  /** Why one line of an order has not gone yet. */
+  noteDelivery(id: string, lineId: string, note: string): Promise<void>
   transition(id: string, to: string): Promise<void>
   /**
    * §P: "atomic delivered + timestamp". One repository write, so a delivery
@@ -520,6 +523,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       },
       async issue(id, issued) {
         await repositories.documents.issue(id, issued, key('document.issue'))
+        await read(['documents'])
+      },
+      async noteDelivery(id, lineId, note) {
+        await repositories.documents.noteDelivery(id, lineId, note, key('document.note'))
         await read(['documents'])
       },
       async transition(id, to) {

@@ -14,6 +14,8 @@
  *    reference or a label on its own.
  */
 
+import { leftAfter, orderOf } from '../../domain/deliveries/ledger'
+import type { AgainstOrder } from '../../features/deliveries/GoodsRows'
 import { rememberStep, takeStep } from '../../features/documents/builderStep'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -1397,8 +1399,14 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
 
   // One answer for the band on Review, for Save, and for the draft's own page.
   const context = useMemo(
-    () => issueContextOf(company, state?.draft, payments),
-    [company, state, payments],
+    () =>
+      issueContextOf(
+        company,
+        state?.draft,
+        payments,
+        record === undefined || state === null ? undefined : { documents, record, lines: state.draft.lineItems },
+      ),
+    [company, state, payments, documents, record],
   )
   const problems = useMemo(
     () => (state === null ? [] : validateForIssue(state.draft, context)),
@@ -1809,7 +1817,21 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
     return { invoice, split }
   }
 
+  // Its order, when it answers one: what may go out, and what stays behind.
+  const following = state.draft.type === 'waybill' ? leftAfter(documents, record, state.draft.lineItems) : null
+  const against: AgainstOrder | undefined =
+    following === null
+      ? undefined
+      : { reference: orderOf(documents, record)?.issuedReference ?? '', going: context.goingOut ?? new Map(), left: following }
+
   const save = () => {
+    // Refused where it can be put right: each line says how many are left.
+    const tooMuch = problems.find((one) => one.field === 'over_delivered' || one.field === 'not_ordered')
+    if (tooMuch !== undefined) {
+      setIssueProblem(strings.problems[tooMuch.field] ?? tooMuch.field)
+      setState(goToStep(state, tooMuch.step))
+      return
+    }
     /*
      * SAVE ALWAYS SAVES, and always ends on the document (§G: "draft saving is
      * always allowed").
@@ -1890,6 +1912,8 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
           reference: issued.reference,
           frozenLabels: issued.frozenLabels,
           totalMinor: issued.totals?.payable.minor ?? 0,
+          // What the paper says is still to come, fixed with the rest of it.
+          ...(following === null ? {} : { stillToFollow: following.map((one) => ({ description: one.description, quantityMilli: one.outstandingMilli })) }),
           /*
            * THE RATE FREEZES WITH THEM (Rule #5).
            *
@@ -1951,6 +1975,7 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
       dirty={state.dirty}
       lastSavedAt={state.lastSavedAt}
       problems={problems}
+      saveAnywhere={against !== undefined}
       onClose={close}
       onSave={save}
       onStep={(target) => {
@@ -1989,8 +2014,12 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
         problems={problems}
         composable={composable}
         composeOptions={composeOptions}
+        {...(against === undefined ? {} : { against })}
         {...(heardCustomerName === undefined ? {} : { heardCustomerName })}
-        onChange={(patch) => setState((latest) => (latest === null ? latest : edit(latest, patch)))}
+        onChange={(patch) => {
+          setIssueProblem(null)
+          setState((latest) => (latest === null ? latest : edit(latest, patch)))
+        }}
         onAddCustomer={(fresh) => {
           // One write path: the store creates it and reloads, and the draft
           // points at the new id — so the name typed into the search becomes

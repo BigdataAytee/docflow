@@ -931,6 +931,23 @@ export interface UiStrings {
     readonly preview: string
   }
   /** §G's convert action. `{label}` is the target type's own name (§D). */
+  /** Goods owed, beside money owed. */
+  readonly deliveries: {
+    readonly title: string
+    readonly make: string
+    readonly finish: string
+    readonly progress: string
+    readonly states: { readonly not_delivered: string; readonly partly_delivered: string; readonly delivered: string }
+    readonly stillOwed: string
+    readonly tooMany: string
+    readonly notOrdered: string
+    readonly notOnThis: string
+    readonly putOn: string
+    readonly quantityOf: string
+    readonly failed: string
+    readonly stillToFollow: string
+    readonly orderComplete: string
+  }
   readonly convert: {
     readonly title: string
     readonly turnInto: string
@@ -2360,6 +2377,22 @@ const EN: UiStrings = {
     lastSharedOn: 'Last sent {date}',
     preview: 'What goes out',
   },
+  deliveries: {
+    title: 'Awaiting delivery',
+    make: 'Make {label}',
+    finish: 'Finish the {label}',
+    progress: '{done} of {all} items delivered · {left} still to go',
+    states: { not_delivered: 'Not delivered', partly_delivered: 'Partly delivered', delivered: 'Delivered' },
+    stillOwed: '{left} of {all} still owed',
+    tooMany: 'Only {left} left to deliver. {all} ordered, {gone} already gone.',
+    notOrdered: 'This is not on {reference}, so it cannot go out against it.',
+    notOnThis: 'Not on this one',
+    putOn: 'Add {name}',
+    quantityOf: 'Quantity: {name}',
+    failed: 'That could not be made: {reason}',
+    stillToFollow: 'Still to follow',
+    orderComplete: 'Order complete',
+  },
   convert: {
     title: 'Turn this into something else',
     // No article before {label}: the word comes from the region's own table,
@@ -2934,6 +2967,8 @@ const EN: UiStrings = {
     payment_details: 'Finish your bank details — the method is on, but the account is empty.',
     recorded_payment: 'Record the payment first.',
     delivery_address: 'Add the delivery address.',
+    over_delivered: 'More is going out than was ordered.',
+    not_ordered: 'Something going out was never ordered.',
     dispatch_date: 'Add the dispatch date.',
     signature: 'Add your signature.',
   },

@@ -11,7 +11,8 @@
  */
 
 import type { Company, DocumentRecord, Customer, Payment } from '../data/repositories'
-import { type DocumentType, QUANTITY_SCALE, carriesMoney } from '../domain/documents/types'
+import { type DocumentType, type LineItem, QUANTITY_SCALE, carriesMoney } from '../domain/documents/types'
+import { goingOut } from '../domain/deliveries/ledger'
 import { deriveInvoiceState, deriveQuotationState } from '../domain/documents/lifecycle'
 import { type CurrencyCode, type Money, money } from '../domain/money/money'
 import { computeTotals } from '../domain/money/totals'
@@ -444,6 +445,8 @@ export function issueContextOf(
   company: Company | null,
   draft: Pick<DocumentDraft, 'currency' | 'paymentId'> | undefined,
   payments: readonly Payment[],
+  /** The draft as it is kept, and as it is typed, among the documents it answers to. */
+  delivery?: { readonly documents: readonly DocumentRecord[]; readonly record: DocumentRecord; readonly lines: readonly LineItem[] },
 ): IssueContext {
   const enabled = company?.enabledPaymentMethods ?? []
   // Only what is switched on, the same list the page prints: a link the bill
@@ -460,5 +463,6 @@ export function issueContextOf(
     paymentIsRecorded:
       draft?.paymentId !== undefined && payments.some((payment) => payment.id === draft.paymentId),
     signatureRequired: company?.signatureRequired === true,
+    ...(delivery?.record.type !== 'waybill' ? {} : { goingOut: goingOut(delivery.documents, delivery.record, delivery.lines) }),
   }
 }

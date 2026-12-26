@@ -96,6 +96,12 @@ describe('which order a delivery answers', () => {
     expect(orderOf([alone], alone)).toBeNull()
     expect(owed([alone, invoice(lines, { convertedFromId: 'w1' })])?.state).toBe('delivered')
   })
+  it('delivered on an offer, and billed from that delivery', () => {
+    const offer = quotation('quo', lines)
+    const gone = waybill('w1', [line('a', 2)], { convertedFromId: 'quo' })
+    const billed = invoice(lines, { convertedFromId: 'w1' })
+    expect(awaitingDelivery([offer, gone, billed]).map(({ order, outstandingMilli }) => [order.id, outstandingMilli])).toEqual([['inv', 3000]])
+  })
   it('a bill for the rest of the money is the same goods, not more of them', () => {
     const rest = invoice(lines, { id: 'rest', billsBalanceOfId: 'inv' })
     const order = invoice(lines)

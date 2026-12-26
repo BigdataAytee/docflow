@@ -69,7 +69,8 @@ export interface DocumentActions {
 /** §G's convert list: a receipt is evidence, and evidence turns into nothing. */
 const CONVERTS: Readonly<Record<DocumentType, boolean>> = {
   quotation: true,
-  invoice: true,
+  // Its deliveries are made from the goods line above it, one for every trip.
+  invoice: false,
   waybill: true,
   receipt: false,
 }
@@ -96,7 +97,6 @@ export function documentActions(input: ActionInput): DocumentActions {
       ['record_payment', live && input.owes],
       ['share_pdf', true],
       ['chase', live && input.owes],
-      ['convert', convert],
       ['bill_balance', live && input.billable],
       ['repeat', live && input.repeatable],
     ],

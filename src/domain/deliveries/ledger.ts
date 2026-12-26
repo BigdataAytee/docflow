@@ -113,9 +113,14 @@ function bookOf<T extends GoodsDocument>(documents: readonly T[]): Book<T> {
   const offerOf = new Map<string, T>()
   for (const document of documents) {
     if (isInvoice(document) && document.convertedFromId !== undefined) {
-      const from = byId.get(document.convertedFromId)
-      const key = from?.type === 'quotation' ? rootOf(byId, from) : document.convertedFromId
-      if (!invoiceOf.has(key)) invoiceOf.set(key, document)
+      // Billed from a delivery that went out on an offer: it bills that offer too.
+      for (let from = byId.get(document.convertedFromId), hops = 0; hops < 2; hops += 1) {
+        const key = from === undefined ? document.convertedFromId : rootOf(byId, from)
+        if (!invoiceOf.has(key)) invoiceOf.set(key, document)
+        if (from?.type !== 'waybill' || from.convertedFromId === undefined) break
+        from = byId.get(from.convertedFromId)
+        if (from?.type !== 'quotation') break
+      }
     }
     // The newest revision of an offer is the one that stands.
     if (document.type === 'quotation' && live(document)) {

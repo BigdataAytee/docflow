@@ -671,6 +671,43 @@ describe('What can be changed or deleted, and what cannot', () => {
     expect(await repos.requests.get(ACME, request.id)).not.toHaveProperty('quotationId')
   })
 
+  it('makes one again that was thrown away, under the same key', async () => {
+    const first = await repos.documents.createDraft(draft(), ctx('conv:quo:invoice'))
+    await repos.documents.discardDraft(first.id, ctx('gone'))
+    const again = await repos.documents.createDraft(draft(), ctx('conv:quo:invoice'))
+    expect(await repos.documents.get(ACME, again.id)).toMatchObject({ id: again.id, status: 'draft' })
+  })
+
+  it('keeps why something has not gone on the issued order, and changes nothing else', async () => {
+    const made = await repos.documents.createDraft(draft(), ctx('d'))
+    await expect(repos.documents.noteDelivery(made.id, 'l1', 'Out of stock', ctx('n0'))).rejects.toThrow(/not been issued/)
+    const issued = await repos.documents.issue(
+      made.id,
+      { reference: 'INV-1', frozenLabels: freezeLabels({ locale: 'EN-NG' }, 'invoice'), totalMinor: 1 },
+      ctx('i'),
+    )
+    await repos.documents.noteDelivery(made.id, 'l1', ' Out of stock ', ctx('n1'))
+    expect(await repos.documents.get(ACME, made.id)).toEqual({ ...issued, deliveryNotes: { l1: 'Out of stock' } })
+    await repos.documents.noteDelivery(made.id, 'l1', '', ctx('n2'))
+    expect((await repos.documents.get(ACME, made.id))?.deliveryNotes).toEqual({})
+  })
+
+  it('keeps what a waybill said was still to follow', async () => {
+    const issue = async (key: string, stillToFollow?: { description: string; quantityMilli: number }[]) => {
+      const made = await repos.documents.createDraft({ ...draft(), type: 'waybill', totalMinor: 0 }, ctx(key))
+      await repos.documents.issue(
+        made.id,
+        { reference: key, frozenLabels: freezeLabels({ locale: 'EN-NG' }, 'waybill'), totalMinor: 0, ...(stillToFollow === undefined ? {} : { stillToFollow }) },
+        ctx(`${key}-i`),
+      )
+      return (await repos.documents.get(ACME, made.id))?.stillToFollow
+    }
+    expect(await issue('W1', [{ description: 'Cement', quantityMilli: 1000 }])).toEqual([{ description: 'Cement', quantityMilli: 1000 }])
+    // Nothing left is something it said. Saying nothing is not.
+    expect(await issue('W2', [])).toEqual([])
+    expect(await issue('W3')).toBeUndefined()
+  })
+
   it('never deletes an issued document (Rule #5)', async () => {
     const made = await repos.documents.createDraft(draft(), ctx('d'))
     await repos.documents.issue(

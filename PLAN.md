@@ -502,12 +502,14 @@ gate:hosted" silently did nothing. One script now, with
 `--env-file-if-exists=.env`: exported shell variables and a gitignored `.env`
 both work, and `gate:hosted:local` is gone.
 
-**Thirty-eight migrations** are written. `0038_document_whole` is the newest: a
-receipt's payment, the discount and the design, which an account used to lose.
-Before it, `0037_assistant`: what the
+**Thirty-nine migrations** are written. `0039_deliveries` is the newest: what a
+waybill said was still to follow, and why something ordered has not gone.
+Before it, `0038_document_whole`: a receipt's
+payment, the discount and the design, which an account used to lose; and
+`0037_assistant`: what the
 assistant has cost, its switch and its log. `0036_document_terms` is what one
 document says under its totals. `0035_picture_reads` counts the pictures
-Google has read this month. None of the last five
+Google has read this month. None of the last six
 has been applied anywhere. `0034_requests` creates the enquiry inbox the owner asked for
 on 22 Dec 2026, with its own RLS policy, the same cross-company link trigger
 `0021` uses, and the per-company numbering mark. `0021_recurrences` is applied on the
@@ -665,7 +667,7 @@ not start until they are.
 | §Q clause | Result |
 | --- | --- |
 | Two seeded companies cannot read or write each other | ✅ verified, local Postgres — 21 tests in `supabase/tests/rls.test.ts`, blocking in CI |
-| Money and transition property tests pass | ✅ verified — 132 tests across `src/domain/{money,documents,payments}`, blocking in CI |
+| Money and transition property tests pass | ✅ verified — 134 tests across `src/domain/{money,documents,payments}`, blocking in CI |
 | Label resolution passes its own property test; no hardcoded type name survives the lint rule | ✅ verified, both halves — 67 tests in `src/domain/locale`, plus the lint rule |
 | Encrypted SQLite opens on device | ⏸ **deferred to Phase 4** — needs the native shell and a physical device |
 | Login / register / Google / reset in ≤ legacy tap counts | ⛔ **unverified** — code complete, no reachable instance (S6; the tap count itself is D2) |

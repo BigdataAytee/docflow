@@ -84,8 +84,9 @@ export const canConvert = (document: ConvertibleDocument, to: DocumentType): boo
  * upload, two devices, a double tap — yields the same key, so §M's "retried
  * conversions never duplicate" holds by arithmetic rather than by luck.
  */
-export const conversionKeyFor = (sourceId: string, to: DocumentType): string =>
-  `conv:${sourceId}:${to}`
+export const conversionKeyFor = (sourceId: string, to: DocumentType, cancelled = 0): string =>
+  // After one that was cancelled, asking again is a new act and not a retry.
+  `conv:${sourceId}:${to}${cancelled === 0 ? '' : `:${cancelled}`}`
 
 export interface ConvertedDraft {
   readonly draft: DocumentDraft
@@ -103,6 +104,8 @@ export interface ConvertOptions {
   readonly to: DocumentType
   /** Today, for the new document's own date. Never the original's. */
   readonly on: string
+  /** How many made from it before were cancelled. */
+  readonly cancelled?: number
 }
 
 export function convertDocument(
@@ -163,7 +166,7 @@ export function convertDocument(
   return {
     draft,
     convertedFromId: source.id,
-    idempotencyKey: conversionKeyFor(source.id, to),
+    idempotencyKey: conversionKeyFor(source.id, to, options.cancelled),
     needsPrices:
       targetCarriesMoney && lineItems.some((line) => line.unitPriceMinor === undefined),
   }

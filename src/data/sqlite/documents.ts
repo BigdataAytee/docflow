@@ -22,6 +22,7 @@ import {
   type DocumentRepository,
   type MutationContext,
   RepositoryError,
+  withDeliveryNote,
 } from '../repositories/types'
 import { assertTransition, isDraft, isEvidenceSealed } from '../../domain/documents/lifecycle'
 import type { SqlDriver, SqlTransaction } from './driver'
@@ -73,6 +74,17 @@ export function createDocumentRepository(
       readBack,
     )
 
+  /**
+   * What was thrown away was never made, so asking for it again makes it. The
+   * key it had stays used, in the log and on its way out: this takes the next.
+   */
+  const afresh = async (ctx: MutationContext): Promise<MutationContext> => {
+    const seen = await driver.get('select record_id from mutation_log where idempotency_key = ?', [ctx.idempotencyKey])
+    if (seen === null) return ctx
+    const there = await driver.get('select id from documents where id = ?', [String(seen['record_id'])])
+    return there === null ? afresh({ ...ctx, idempotencyKey: `${ctx.idempotencyKey}:again` }) : ctx
+  }
+
   return {
     async listByType(companyId, type) {
       return scoped(companyId, 'and type = ?', [type])
@@ -111,7 +123,7 @@ export function createDocumentRepository(
     async createDraft(draft, ctx) {
       return mutate<DocumentRecord>(
         { ...deps, driver },
-        ctx,
+        await afresh(ctx),
         {
           entity: 'document',
           kind: 'create',
@@ -161,8 +173,13 @@ export function createDocumentRepository(
           issuedReference: issued.reference,
           frozenLabels: issued.frozenLabels,
           totalMinor: issued.totalMinor,
+          ...(issued.stillToFollow === undefined ? {} : { stillToFollow: issued.stillToFollow }),
         }
       })
+    },
+
+    async noteDelivery(id, lineId, note, ctx) {
+      return change(id, ctx, 'update', (current) => withDeliveryNote(current, lineId, note))
     },
 
     async transition(id, to, ctx) {

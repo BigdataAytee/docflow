@@ -238,6 +238,8 @@ export const toDocument = (row: SqlRow): DocumentRecord => ({
   ...optional('brandColour', text(row['brand_colour'])),
   ...optional('discountRatePpm', int(row['discount_rate_ppm'])),
   ...optional('recurrenceKey', text(row['recurrence_key'])),
+  ...optional('stillToFollow', parseJson<DocumentRecord['stillToFollow']>(row['still_to_follow'], undefined)),
+  ...optional('deliveryNotes', parseJson<DocumentRecord['deliveryNotes']>(row['delivery_notes'], undefined)),
 })
 
 /* ------------------------------------------------------------ recurrences */
@@ -300,6 +302,8 @@ export const documentColumns = (document: DocumentRecord): Record<string, SqlVal
   issued_reference: document.issuedReference,
   reference_override: document.referenceOverride ?? null,
   terms: document.terms ?? null,
+  still_to_follow: document.stillToFollow === undefined ? null : json(document.stillToFollow),
+  delivery_notes: document.deliveryNotes === undefined ? null : json(document.deliveryNotes),
   payment_links: document.paymentLinks === undefined ? null : json(document.paymentLinks),
   tax_rate_ppm: document.taxRatePpm ?? null,
   wht_rate_ppm: document.whtRatePpm ?? null,

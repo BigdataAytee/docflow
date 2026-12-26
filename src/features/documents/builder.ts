@@ -13,6 +13,7 @@
  *    the step it belongs to so it can link back (§G step 5).
  */
 
+import type { GoingOut } from '../../domain/deliveries/ledger'
 import type { DocumentType, LineItem } from '../../domain/documents/types'
 import type { SavedPaymentLink } from '../../domain/payments/links'
 import { carriesMoney } from '../../domain/documents/types'
@@ -240,6 +241,8 @@ export interface IssueContext {
   readonly paymentIsRecorded: boolean
   /** Company setting; §G validates "the signature requirement" at issue. */
   readonly signatureRequired: boolean
+  /** Waybills: each line against its order. Absent or empty when it answers none. */
+  readonly goingOut?: ReadonlyMap<string, GoingOut>
 }
 
 /** A token, not a sentence. The UI resolves the words (Rule #5). */
@@ -336,6 +339,12 @@ export function validateForIssue(
       }
       if (draft.dispatchDate === undefined || draft.dispatchDate === '') {
         problems.push(problem(0, 'dispatch_date'))
+      }
+      // Never more than was ordered, across every waybill of the order.
+      for (const line of draft.lineItems) {
+        const going = context.goingOut?.get(line.id)?.problem
+        if (going === 'too_many') problems.push(problem(1, 'over_delivered'))
+        if (going === 'not_ordered') problems.push(problem(1, 'not_ordered'))
       }
       break
 

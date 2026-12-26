@@ -52,6 +52,8 @@ export interface BuilderShellProps {
   readonly onStep: (step: number) => void
   readonly onClose: () => void
   readonly onSave: () => void
+  /** Save from any step: there may be nothing left to decide after this one. */
+  readonly saveAnywhere?: boolean
   readonly children: ReactNode
 }
 
@@ -66,6 +68,7 @@ export function BuilderShell({
   onClose,
   onSave,
   draft,
+  saveAnywhere = false,
   children,
 }: BuilderShellProps) {
   const { profile, strings } = useCompany()
@@ -82,6 +85,9 @@ export function BuilderShell({
       : reference === ''
         ? label
         : reference
+
+  /** Next stands back where Save is already offered beside it. */
+  const quiet = saveAnywhere && !isLastStep(step, names.length)
 
   return (
     <div className="flex min-h-dvh flex-col bg-page">
@@ -197,8 +203,8 @@ export function BuilderShell({
         <button
           type="button"
           onClick={() => (isLastStep(step, names.length) ? onSave() : onStep(step + 1))}
-          className="tap-scale min-h-tap flex-[2] rounded-full text-[11.5px] font-semibold text-white"
-          style={{
+          className={`tap-scale min-h-tap rounded-full text-[11.5px] font-semibold ${quiet ? 'glass-pill flex-1 text-ink/60' : 'flex-[2] text-white'}`}
+          style={quiet ? undefined : {
             // A CONTROL, not a band: its whole surface carries a white
             // label, so the accent's light end must never arrive on it.
             backgroundImage: typeFill(palette, 160),
@@ -209,6 +215,16 @@ export function BuilderShell({
             ? format(strings.builder.saveDocument, { label: inSentence })
             : strings.common.next}
         </button>
+        {quiet && (
+          <button
+            type="button"
+            onClick={onSave}
+            className="tap-scale min-h-tap flex-[2] rounded-full text-[11.5px] font-semibold text-white"
+            style={{ backgroundImage: typeFill(palette, 160) }}
+          >
+            {format(strings.builder.saveDocument, { label: inSentence })}
+          </button>
+        )}
       </footer>
       {/* The amber band lives on the review step, rendered by ReviewBand. */}
       <span className="sr-only" role="status">

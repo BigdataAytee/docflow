@@ -341,6 +341,15 @@ export interface DocumentRecord {
    * `undefined` in a patch clears it.
    */
   readonly terms?: string | undefined
+  /**
+   * What this waybill said was still to come, fixed when it was issued so the
+   * paper never changes (Rule #5). Empty means it said the order was complete;
+   * absent, that it answered no order. Only ever printed: what is really owed
+   * is worked out from the waybills (`domain/deliveries`).
+   */
+  readonly stillToFollow?: readonly FollowingLine[]
+  /** Why something on this order has not gone yet, by line. For the owner, never printed. */
+  readonly deliveryNotes?: Readonly<Record<string, string>>
   /** Both null until issue, then frozen forever (§M). */
   /**
    * §G's pencil, kept on the draft until issue consumes it.
@@ -368,6 +377,19 @@ export interface DocumentRecord {
   readonly issuedReference: string | null
   readonly frozenLabels: FrozenLabels | null
   readonly totalMinor: number
+}
+
+/** `notes` with this line's changed, and no key left behind by a cleared one. */
+export function withDeliveryNote(document: DocumentRecord, lineId: string, note: string): DocumentRecord {
+  if (document.status === 'draft') throw new RepositoryError(`${document.type} ${document.id} has not been issued; nothing is owed on it yet.`)
+  const { [lineId]: _before, ...rest } = document.deliveryNotes ?? {}
+  const said = note.trim()
+  return { ...document, deliveryNotes: said === '' ? rest : { ...rest, [lineId]: said } }
+}
+
+export interface FollowingLine {
+  readonly description: string
+  readonly quantityMilli: number
 }
 
 /**
@@ -491,9 +513,15 @@ export interface DocumentRepository {
       /** Frozen with the rest (Rule #5) — see `DocumentRecord`. */
       taxRatePpm?: number
       whtRatePpm?: number
+      stillToFollow?: readonly FollowingLine[]
     },
     ctx: MutationContext,
   ): Promise<DocumentRecord>
+  /**
+   * Why one line of an issued order has not gone yet; empty takes it away. It is
+   * about the order and not part of it, so nothing that was issued changes.
+   */
+  noteDelivery(id: string, lineId: string, note: string, ctx: MutationContext): Promise<DocumentRecord>
   transition(id: string, to: string, ctx: MutationContext): Promise<DocumentRecord>
   /**
    * §E's "delivery photo asset", on an issued delivery.

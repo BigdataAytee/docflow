@@ -301,6 +301,8 @@ export function toDocument(row: Row): DocumentRecord {
       paidBeforeMinor: maybeMinor(row['paid_before_minor']),
       signedAt: stamp(row['signed_at']),
       deliveryPhotoAssetId: text(row['delivery_photo_asset_id']),
+      stillToFollow: json<DocumentRecord['stillToFollow']>(row['still_to_follow'], undefined),
+      deliveryNotes: json<DocumentRecord['deliveryNotes']>(row['delivery_notes'], undefined),
     }),
   }
 }
@@ -338,6 +340,8 @@ export function fromDocument(patch: Partial<DocumentRecord>): Row {
     paid_before_minor: patch.paidBeforeMinor,
     signed_at: patch.signedAt,
     delivery_photo_asset_id: patch.deliveryPhotoAssetId,
+    still_to_follow: patch.stillToFollow,
+    delivery_notes: patch.deliveryNotes,
   })
   // These two are nullable on purpose: a draft HAS no reference, and writing
   // null is how it is created (§M).

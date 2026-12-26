@@ -115,8 +115,8 @@ describe('Only what can be done', () => {
     expect(arrived).not.toContain('add_photo')
   })
 
-  it('turns a receipt into nothing, and everything else into something', () => {
-    for (const type of DOCUMENT_TYPES) expect(all({ type }).includes('convert')).toBe(type !== 'receipt')
+  it('turns a receipt into nothing; an invoice’s deliveries are made from its goods line', () => {
+    for (const type of DOCUMENT_TYPES) expect(all({ type }).includes('convert')).toBe(type === 'quotation' || type === 'waybill')
   })
 
   it('opens an invoice only for a receipt that has one', () => {

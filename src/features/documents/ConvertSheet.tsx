@@ -33,6 +33,10 @@ export interface ConvertSheetProps {
   readonly document: ConvertibleDocument
   /** Which targets already exist, so the offer becomes "open it". */
   readonly existing: Readonly<Partial<Record<DocumentType, string>>>
+  /** What there is nothing left to make: every item has been delivered. */
+  readonly without?: readonly DocumentType[]
+  /** The prices are known from the offer behind it, though it carries none itself. */
+  readonly priced?: boolean
   readonly onConvert: (to: DocumentType) => void
   readonly onOpen: (documentId: string) => void
   readonly onClose: () => void
@@ -42,13 +46,15 @@ export interface ConvertSheetProps {
 export function ConvertSheet({
   document,
   existing,
+  without = [],
+  priced = false,
   onConvert,
   onOpen,
   onClose,
   error,
 }: ConvertSheetProps) {
   const { profile, strings } = useCompany()
-  const options = conversionsFor(document)
+  const options = conversionsFor(document).filter((to) => !without.includes(to))
 
   return (
     <Sheet label={strings.convert.title} onDismiss={onClose}>
@@ -68,6 +74,7 @@ export function ConvertSheet({
               // A delivery carries no money, so an invoice made from one has
               // no prices to inherit (§G).
               const willNeedPrices =
+                !priced &&
                 carriesMoney(target) &&
                 document.lineItems.some((line) => line.unitPriceMinor === undefined)
 

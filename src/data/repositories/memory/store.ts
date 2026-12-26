@@ -43,6 +43,7 @@ import {
   type RequestRecord,
   type RequestRepository,
   RepositoryError,
+  withDeliveryNote,
 } from '../types'
 import {
   type DeletionRequest,
@@ -104,6 +105,11 @@ class IdempotencyLog {
     const created = produce()
     this.seen.set(ctx.idempotencyKey, created)
     return created
+  }
+
+  /** What was thrown away was never made: asking for it again makes it. */
+  forget(id: string): void {
+    for (const [key, made] of this.seen) if ((made as { id?: string }).id === id) this.seen.delete(key)
   }
 }
 
@@ -286,6 +292,7 @@ export function createMemoryRepositories(state: MemoryState = emptyState()): Rep
         // Already gone is already done.
         if (row === undefined) return { id }
         if (!isDraft(row.status)) throw new RepositoryError(ISSUED_STAYS)
+        log.forget(id)
         state.documents = state.documents.filter((document) => document.id !== id)
         state.requests = state.requests.map((request) => {
           if (request.quotationId !== id) return request
@@ -345,7 +352,16 @@ export function createMemoryRepositories(state: MemoryState = emptyState()): Rep
           issuedReference: issued.reference,
           frozenLabels: issued.frozenLabels,
           totalMinor: issued.totalMinor,
+          ...(issued.stillToFollow === undefined ? {} : { stillToFollow: issued.stillToFollow }),
         }
+        state.documents[index] = updated
+        return updated
+      })
+    },
+    async noteDelivery(id, lineId, note, ctx) {
+      return log.once(ctx, () => {
+        const { index, row } = findDocument(id)
+        const updated = withDeliveryNote(row, lineId, note)
         state.documents[index] = updated
         return updated
       })

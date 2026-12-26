@@ -39,7 +39,7 @@
  * it fails with "no such column". That is exactly what happened when the four
  * contact and reference columns were added and this still read 6.
  */
-export const SCHEMA_VERSION = 21
+export const SCHEMA_VERSION = 22
 
 /**
  * Applied in order, inside one transaction, by `migrate`.
@@ -526,6 +526,12 @@ export const MIGRATIONS: readonly string[] = [
   -- VAT stands. companies.document_note says the same thing on every document,
   -- which is no use for "delivery in 3 weeks".
   alter table documents add column terms text;
+  `,
+  `
+  -- What an issued waybill said was still to come, and why something ordered has
+  -- not gone. What is really owed is worked out from the waybills, never kept.
+  alter table documents add column still_to_follow text;
+  alter table documents add column delivery_notes text;
   `,
 ]
 

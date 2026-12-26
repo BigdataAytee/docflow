@@ -241,6 +241,7 @@ describe('Every mapped field has a column that exists (§E)', () => {
       deliveryAddress: '14 Adeola Odeku', driverName: 'Musa', vehicleNumber: 'LAG-123-XY', signerName: 'Bisi', signerRole: 'Storekeeper', signedAt: '2026-09-03T14:30:00.000Z',
       // Past what a 32-bit column holds: ₦50,000,000 is an ordinary invoice.
       totalMinor: 5_000_000_000, billedTotalMinor: 5_000_000_000, balanceAfterMinor: 4_000_000_000, invoiceTotalMinor: 5_000_000_000, paidBeforeMinor: 1_000_000_000,
+      stillToFollow: [{ description: 'Alternator', quantityMilli: quantity(1) }], deliveryNotes: { li_1: 'Waiting for the supplier' },
       deductions: [{ paidAt: '2026-09-05', amountMinor: 100 }],
       templateId: 'sikky', showLogo: false, brandColour: '#123456', discountRatePpm: 50_000, taxRatePpm: 75_000, whtRatePpm: 50_000,
       recurrenceKey: 'monthly:2026-09', terms: 'Delivery time: 3 weeks', referenceOverride: 'INV-77', issuedReference: 'INV-0077',

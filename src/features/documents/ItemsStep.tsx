@@ -36,6 +36,7 @@ import { parseAmount } from '../../domain/money/parse'
 import { minorAsTyped, typedMinor } from '../../domain/money/typed'
 import { format } from '../../domain/locale/data/strings'
 import { formatMoney } from '../customers/formatMoney'
+import { type AgainstOrder, GoodsRows } from '../deliveries/GoodsRows'
 import { BuilderCard, TinyButton } from './BuilderCard'
 import type { DocumentDraft } from './builder'
 
@@ -57,6 +58,8 @@ export interface ItemsStepProps {
   readonly onStorePhoto?: (dataUrl: string) => Promise<string>
   /** The stored photos, by asset id, so a row can draw the one it has. */
   readonly photoUrls?: Readonly<Record<string, string>>
+  /** The order this waybill answers, when it answers one. */
+  readonly against?: AgainstOrder
 }
 
 export function ItemsStep({
@@ -66,6 +69,7 @@ export function ItemsStep({
   onOpenCatalogue,
   onStorePhoto,
   photoUrls = {},
+  against,
 }: ItemsStepProps) {
   const { companyId, repositories, strings } = useCompany()
   const showsMoney = carriesMoney(draft.type)
@@ -241,6 +245,29 @@ export function ItemsStep({
         ? strings.items.addItem
         : strings.items.goods
 
+  const photoFor = (line: LineItem) =>
+    showsPhotos && (
+      <ItemPhoto
+        itemName={line.description}
+        {...(line.imageAssetId === undefined || photoUrls[line.imageAssetId] === undefined ? {} : { currentUrl: photoUrls[line.imageAssetId] })}
+        onPhoto={async (dataUrl) => {
+          const assetId = await onStorePhoto(dataUrl)
+          onChange({ lineItems: draft.lineItems.map((row) => (row.id === line.id ? { ...row, imageAssetId: assetId } : row)) })
+        }}
+        onRemove={() =>
+          onChange({
+            lineItems: draft.lineItems.map((row) => {
+              if (row.id !== line.id) return row
+              // The field goes, not an empty string in it: that would read as
+              // a photo everywhere that checks for the field.
+              const { imageAssetId: _gone, ...rest } = row
+              return rest
+            }),
+          })
+        }
+      />
+    )
+
   return (
     <div className="space-y-3">
       <BuilderCard
@@ -414,7 +441,22 @@ export function ItemsStep({
         </div>
       </BuilderCard>
 
-      {draft.lineItems.length === 0 ? (
+      {!showsMoney ? (
+        <>
+          {draft.lineItems.length === 0 && <EmptyState title={strings.items.none} body={strings.items.noneBody} />}
+          <GoodsRows
+            lines={draft.lineItems}
+            editing={changing}
+            {...(against === undefined ? {} : { against })}
+            photo={photoFor}
+            onEdit={change}
+            onChange={(lineItems) => {
+              if (changing !== null && !lineItems.some((line) => line.id === changing)) clear()
+              onChange({ lineItems })
+            }}
+          />
+        </>
+      ) : draft.lineItems.length === 0 ? (
         <EmptyState title={strings.items.none} body={strings.items.noneBody} />
       ) : (
         <ul className="space-y-1.5">
@@ -433,19 +475,10 @@ export function ItemsStep({
                 <span className="block truncate text-[11.5px] font-semibold">
                   {line.description}
                 </span>
-                {/*
-                  A money type reads "3 bags × ₦5,000"; a delivery reads "3".
-                  THE SUMMARY HAS TO MATCH THE PAPER. This printed the unit on
-                  every type, so a delivery row read "3 cartons" in the builder
-                  under a document whose table prints "3" — the builder
-                  promising a column the page does not have.
-                */}
                 <span className="mt-0.5 block truncate text-[10px] opacity-70">
                   {[
-                    `${line.quantityMilli / 1000}${
-                      !showsMoney || line.unit === undefined ? '' : ` ${line.unit}`
-                    }`,
-                    showsMoney && line.unitPriceMinor !== undefined
+                    `${line.quantityMilli / 1000}${line.unit === undefined ? '' : ` ${line.unit}`}`,
+                    line.unitPriceMinor !== undefined
                       ? `× ${formatMoney(money(draft.currency, line.unitPriceMinor))}`
                       : '',
                   ]
@@ -454,11 +487,9 @@ export function ItemsStep({
                 </span>
               </button>
 
-              {showsMoney && (
-                <span className="shrink-0 text-[11.5px] font-semibold tabular-nums">
-                  {formatMoney(lineTotal(draft.currency, line))}
-                </span>
-              )}
+              <span className="shrink-0 text-[11.5px] font-semibold tabular-nums">
+                {formatMoney(lineTotal(draft.currency, line))}
+              </span>
 
               {/*
                 THE PICTURE OF THE GOODS (§G step 2, §I).
@@ -469,35 +500,7 @@ export function ItemsStep({
                 not complete — Rule #1's "ignoring it costs nothing" is about
                 what the screen looks like as much as what it asks for.
               */}
-              {showsPhotos && (
-                <ItemPhoto
-                  itemName={line.description}
-                  {...(line.imageAssetId === undefined ||
-                  photoUrls[line.imageAssetId] === undefined
-                    ? {}
-                    : { currentUrl: photoUrls[line.imageAssetId] })}
-                  onPhoto={async (dataUrl) => {
-                    const assetId = await onStorePhoto(dataUrl)
-                    onChange({
-                      lineItems: draft.lineItems.map((row, i) =>
-                        i === index ? { ...row, imageAssetId: assetId } : row,
-                      ),
-                    })
-                  }}
-                  onRemove={() =>
-                    onChange({
-                      lineItems: draft.lineItems.map((row, i) => {
-                        if (i !== index) return row
-                        // The FIELD goes, not an empty string in it: a line
-                        // carrying `imageAssetId: ''` reads as one with a
-                        // photo everywhere that checks for the field.
-                        const { imageAssetId: _gone, ...rest } = row
-                        return rest
-                      }),
-                    })
-                  }
-                />
-              )}
+              {photoFor(line)}
 
               <button
                 type="button"
