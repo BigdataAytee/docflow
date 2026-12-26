@@ -502,14 +502,15 @@ gate:hosted" silently did nothing. One script now, with
 `--env-file-if-exists=.env`: exported shell variables and a gitignored `.env`
 both work, and `gate:hosted:local` is gone.
 
-**Thirty-nine migrations** are written. `0039_deliveries` is the newest: what a
+**Forty migrations** are written. `0040_nothing_to_deliver` is the newest: an
+invoice no waybill will ever come of. Before it `0039_deliveries`: what a
 waybill said was still to follow, and why something ordered has not gone.
 Before it, `0038_document_whole`: a receipt's
 payment, the discount and the design, which an account used to lose; and
 `0037_assistant`: what the
 assistant has cost, its switch and its log. `0036_document_terms` is what one
 document says under its totals. `0035_picture_reads` counts the pictures
-Google has read this month. None of the last six
+Google has read this month. None of the last seven
 has been applied anywhere. `0034_requests` creates the enquiry inbox the owner asked for
 on 22 Dec 2026, with its own RLS policy, the same cross-company link trigger
 `0021` uses, and the per-company numbering mark. `0021_recurrences` is applied on the

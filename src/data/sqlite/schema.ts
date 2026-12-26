@@ -39,7 +39,7 @@
  * it fails with "no such column". That is exactly what happened when the four
  * contact and reference columns were added and this still read 6.
  */
-export const SCHEMA_VERSION = 22
+export const SCHEMA_VERSION = 23
 
 /**
  * Applied in order, inside one transaction, by `migrate`.
@@ -532,6 +532,10 @@ export const MIGRATIONS: readonly string[] = [
   -- not gone. What is really owed is worked out from the waybills, never kept.
   alter table documents add column still_to_follow text;
   alter table documents add column delivery_notes text;
+  `,
+  `
+  -- An invoice for work, or handed over the counter: no waybill will ever come.
+  alter table documents add column nothing_to_deliver integer;
   `,
 ]
 

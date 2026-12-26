@@ -44,6 +44,7 @@ import {
   type RequestRepository,
   RepositoryError,
   withDeliveryNote,
+  withNothingToDeliver,
 } from '../types'
 import {
   type DeletionRequest,
@@ -362,6 +363,14 @@ export function createMemoryRepositories(state: MemoryState = emptyState()): Rep
       return log.once(ctx, () => {
         const { index, row } = findDocument(id)
         const updated = withDeliveryNote(row, lineId, note)
+        state.documents[index] = updated
+        return updated
+      })
+    },
+    async setNothingToDeliver(id, nothing, ctx) {
+      return log.once(ctx, () => {
+        const { index, row } = findDocument(id)
+        const updated = withNothingToDeliver(row, nothing)
         state.documents[index] = updated
         return updated
       })

@@ -403,6 +403,7 @@ export function composeOptionsOf(input: ComposeOptionsInput): Omit<ComposeOption
       : { note: company.documentNote }),
     noteLabel: strings.totals.noteToCustomer,
     followingLabels: strings.deliveries,
+    carrierLabels: { heading: strings.deliveries.broughtBy, driver: strings.totals.driver, vehicle: strings.totals.vehicle },
     referenceLabel: strings.assistant.terms.reference,
     /* The words beside the figures above the total — see `ComposeOptions`. */
     totalsLabels: {

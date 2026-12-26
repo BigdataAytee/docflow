@@ -239,6 +239,7 @@ export const toDocument = (row: SqlRow): DocumentRecord => ({
   ...optional('discountRatePpm', int(row['discount_rate_ppm'])),
   ...optional('recurrenceKey', text(row['recurrence_key'])),
   ...optional('stillToFollow', parseJson<DocumentRecord['stillToFollow']>(row['still_to_follow'], undefined)),
+  ...optional('nothingToDeliver', bool(row['nothing_to_deliver'])),
   ...optional('deliveryNotes', parseJson<DocumentRecord['deliveryNotes']>(row['delivery_notes'], undefined)),
 })
 
@@ -304,6 +305,7 @@ export const documentColumns = (document: DocumentRecord): Record<string, SqlVal
   terms: document.terms ?? null,
   still_to_follow: document.stillToFollow === undefined ? null : json(document.stillToFollow),
   delivery_notes: document.deliveryNotes === undefined ? null : json(document.deliveryNotes),
+  nothing_to_deliver: fromBool(document.nothingToDeliver),
   payment_links: document.paymentLinks === undefined ? null : json(document.paymentLinks),
   tax_rate_ppm: document.taxRatePpm ?? null,
   wht_rate_ppm: document.whtRatePpm ?? null,

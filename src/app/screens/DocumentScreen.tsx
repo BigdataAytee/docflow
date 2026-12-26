@@ -993,6 +993,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
           <GoodsBar
             goods={goods}
             started={startedFor(documents, order.id) !== undefined}
+            {...(record.id === order.id ? { onNothing: (nothing: boolean) => void actions.setNothingToDeliver(order.id, nothing) } : {})}
             // A draft waybill is the next one already: it is carried on with, above.
             {...(record.type === 'waybill' && record.status === 'draft'
               ? {}

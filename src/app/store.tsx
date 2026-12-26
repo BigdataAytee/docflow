@@ -144,6 +144,8 @@ export interface AppActions {
   ): Promise<void>
   /** Why one line of an order has not gone yet. */
   noteDelivery(id: string, lineId: string, note: string): Promise<void>
+  /** An invoice no waybill will ever come of, or one that has goods after all. */
+  setNothingToDeliver(id: string, nothing: boolean): Promise<void>
   transition(id: string, to: string): Promise<void>
   /**
    * §P: "atomic delivered + timestamp". One repository write, so a delivery
@@ -527,6 +529,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       },
       async noteDelivery(id, lineId, note) {
         await repositories.documents.noteDelivery(id, lineId, note, key('document.note'))
+        await read(['documents'])
+      },
+      async setNothingToDeliver(id, nothing) {
+        await repositories.documents.setNothingToDeliver(id, nothing, key('document.nothing'))
         await read(['documents'])
       },
       async transition(id, to) {

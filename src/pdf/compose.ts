@@ -481,6 +481,8 @@ export interface ComposeOptions {
   /** What stands in front of the customer's own reference where a term gives it. */
   readonly referenceLabel?: string
   /** How a waybill ends, when it answers an order. */
+  /** Who brings a delivery, and in what. */
+  readonly carrierLabels?: { readonly heading: string; readonly driver: string; readonly vehicle: string }
   readonly followingLabels?: { readonly stillToFollow: string; readonly orderComplete: string }
   readonly totalsLabels?: {
     readonly subtotal: string
@@ -550,7 +552,13 @@ function noteFor(document: ComposableDocument, options: ComposeOptions): PageMod
     // Whose order it answers is on a delivery too: the gate checks it. Nothing about paying is.
     const { referenceLabel } = options
     const reference = referenceLabel === undefined ? undefined : document.terms?.split('\n').find((line) => line.startsWith(`${referenceLabel}: `))
-    return reference === undefined ? null : { label: options.noteLabel ?? 'NOTE TO CUSTOMER', body: reference }
+    // Who is bringing it, and in what: the gate checks those too.
+    const { carrierLabels } = options
+    const carrier = carrierLabels === undefined ? [] : ([[carrierLabels.driver, document.driverName], [carrierLabels.vehicle, document.vehicleNumber]] as const)
+      .flatMap(([label, value]) => (value === undefined || value.trim() === '' ? [] : [`${label}: ${value.trim()}`]))
+    const lines = [...(reference === undefined ? [] : [reference]), ...carrier]
+    if (lines.length === 0) return null
+    return { label: carrier.length === 0 ? (options.noteLabel ?? 'NOTE TO CUSTOMER') : (carrierLabels?.heading ?? ''), body: lines.join('\n') }
   }
   if (!asksForPayment(document.type)) return null
   const body = [document.terms, options.note].map((part) => part?.trim() ?? '').filter((part) => part !== '').join('\n')

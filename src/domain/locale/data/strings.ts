@@ -968,6 +968,10 @@ export interface UiStrings {
     readonly noteFor: string
     readonly notePlaceholder: string
     readonly owedGoods: string
+    readonly broughtBy: string
+    readonly noGoods: string
+    readonly noGoodsWhy: string
+    readonly noGoodsUndo: string
   }
   readonly convert: {
     readonly title: string
@@ -2433,6 +2437,10 @@ const EN: UiStrings = {
     noteFor: 'Why {name} has not gone',
     notePlaceholder: 'Waiting on the supplier…',
     owedGoods: 'Goods still to go',
+    broughtBy: 'Brought by',
+    noGoods: 'Nothing to deliver',
+    noGoodsWhy: 'It is for work, or was handed over.',
+    noGoodsUndo: 'There is something',
   },
   convert: {
     title: 'Turn this into something else',

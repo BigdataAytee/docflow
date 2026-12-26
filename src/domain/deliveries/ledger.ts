@@ -23,6 +23,8 @@ export interface GoodsDocument {
   readonly billsBalanceOfId?: string
   readonly supersedesId?: string
   readonly signedAt?: string
+  /** Said by a person: work, or goods handed over the counter. */
+  readonly nothingToDeliver?: boolean
 }
 
 export interface GoodsLine {
@@ -227,13 +229,16 @@ export function goodsOf<T extends GoodsDocument>(documents: readonly T[], docume
   return goodsIn(book, order)
 }
 
+/** Nothing was ever to go out. A waybill that did go says otherwise, and wins. */
+export const hasNothingToGo = (goods: Goods): boolean => goods.order.nothingToDeliver === true && goods.deliveries.length === 0
+
 /** Every order there is, delivered or not. */
 export function ordersOf<T extends GoodsDocument>(documents: readonly T[]): Goods<T>[] {
   const book = bookOf(documents)
   return documents
     .filter((document) => isInvoice(document) || (document.type === 'quotation' && book.deliveries.has(document.id)))
     .map((document) => goodsIn(book, document))
-    .filter((goods) => goods.orderedMilli > 0)
+    .filter((goods) => goods.orderedMilli > 0 && !hasNothingToGo(goods))
 }
 
 /** Every order with goods still owed. The one answer behind every count and list of them. */

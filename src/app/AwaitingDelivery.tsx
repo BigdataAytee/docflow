@@ -32,6 +32,7 @@ export function Awaiting({ orders, named }: { readonly orders: readonly Goods<Do
         isStarted={(order) => startedFor(documents, order.id) !== undefined}
         onOpen={(order) => navigate(documentPath(order.id))}
         onDeliver={(order) => void deliver(order).catch(failed)}
+        onNothing={(order) => void actions.setNothingToDeliver(order.id, true).catch(failed)}
         onNote={(order, lineId, note) => void actions.noteDelivery(order.id, lineId, note).catch(failed)}
       />
     </>

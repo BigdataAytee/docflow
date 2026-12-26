@@ -22,7 +22,7 @@
 import { ISSUED_STAYS } from '../repositories/refusals'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-import { type DocumentRepository, type DocumentType, RepositoryError, withDeliveryNote } from '../repositories'
+import { type DocumentRepository, type DocumentType, RepositoryError, withDeliveryNote, withNothingToDeliver } from '../repositories'
 import { assertTransition, isDraft, isEvidenceSealed } from '../../domain/documents/lifecycle'
 import { type Row, fromDocument, toDocument } from './rows'
 import { currentRow, insertOnce, updateUnchanged } from './mutate'
@@ -203,6 +203,14 @@ export function createDocumentRepository(db: SupabaseClient): DocumentRepository
       if (alreadyApplied) return document
       const { deliveryNotes } = withDeliveryNote(document, lineId, note)
       return toDocument(await updateUnchanged(db, 'documents', row, { delivery_notes: deliveryNotes }, ctx))
+    },
+
+    async setNothingToDeliver(id, nothing, ctx) {
+      const { row, alreadyApplied } = await currentRow(db, 'documents', id, ctx)
+      const document = toDocument(row)
+      if (alreadyApplied) return document
+      const { nothingToDeliver } = withNothingToDeliver(document, nothing)
+      return toDocument(await updateUnchanged(db, 'documents', row, { nothing_to_deliver: nothingToDeliver }, ctx))
     },
 
     async transition(id, to, ctx) {

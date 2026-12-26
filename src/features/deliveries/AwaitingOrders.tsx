@@ -22,6 +22,7 @@ export interface AwaitingOrdersProps {
   readonly isStarted: (order: DocumentRecord) => boolean
   readonly onOpen: (order: DocumentRecord) => void
   readonly onDeliver: (order: DocumentRecord) => void
+  readonly onNothing: (order: DocumentRecord) => void
   readonly onNote: (order: DocumentRecord, lineId: string, note: string) => void
 }
 
@@ -29,13 +30,13 @@ export interface AwaitingOrdersProps {
 export const oldestFirst = (orders: readonly Goods<DocumentRecord>[]): Goods<DocumentRecord>[] =>
   [...orders].sort((a, b) => (a.order.issueDate ?? '').localeCompare(b.order.issueDate ?? '') || a.order.id.localeCompare(b.order.id))
 
-export function AwaitingOrders({ orders, customerOf, isStarted, onOpen, onDeliver, onNote }: AwaitingOrdersProps) {
+export function AwaitingOrders({ orders, customerOf, isStarted, onOpen, onDeliver, onNothing, onNote }: AwaitingOrdersProps) {
   const { profile, showDate, strings } = useCompany()
   const words = strings.deliveries
   const waybill = labelInSentence(profile, 'waybill')
   return (
     <ul className="space-y-2.5">
-      {oldestFirst(orders).map(({ order, lines, state }) => {
+      {oldestFirst(orders).map(({ order, lines, state, deliveries }) => {
         const reference = `${typeLabel(profile, order.type)} ${order.issuedReference ?? ''}`
         const who = customerOf?.(order)
         return (
@@ -68,6 +69,11 @@ export function AwaitingOrders({ orders, customerOf, isStarted, onOpen, onDelive
               <Icon name="truck-delivery" size={1} />
               {format(isStarted(order) ? words.finish : words.make, { label: waybill })}
             </button>
+            {order.type === 'invoice' && deliveries.length === 0 && !isStarted(order) && (
+              <button type="button" onClick={() => onNothing(order)} aria-label={`${words.noGoods}: ${reference}`} className="min-h-tap w-full text-xs font-semibold text-brand-ink underline">
+                {words.noGoods}
+              </button>
+            )}
           </li>
         )
       })}

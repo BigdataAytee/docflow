@@ -22,6 +22,7 @@ const model = (document: ComposableDocument) =>
     branding: { name: 'Acme', nameStyle: 'classic', logoSize: 'M', showLogo: false },
     columnLabels: { description: 'Description', goods: 'Goods', quantity: 'Quantity', amount: 'Amount', unit: 'Unit' },
     followingLabels: strings.deliveries,
+    carrierLabels: { heading: strings.deliveries.broughtBy, driver: strings.totals.driver, vehicle: strings.totals.vehicle },
   })
 const pagesOf = (document: ComposableDocument) => {
   const made = model(document)
@@ -52,6 +53,12 @@ describe('how a waybill ends', () => {
     expect(made.rows.every((row) => row.amount === undefined)).toBe(true)
     expect(made.totals).toBeNull()
     expect(printed(waybill([{ description: 'Starter motor', quantityMilli: 1000 }]))).not.toMatch(/MONEY|₦|NGN/)
+  })
+  it('names who is bringing it, and in what, and only what was given', () => {
+    const paper = printed({ ...waybill([]), driverName: 'Musa', vehicleNumber: 'LAG-482-XA' })
+    expect(paper).toMatch(/Brought by\s*Driver: Musa\s*Vehicle: LAG-482-XA/)
+    expect(printed({ ...waybill([]), driverName: '  ' })).not.toMatch(/Brought by|Driver/)
+    expect(printed({ ...waybill([]), type: 'invoice', driverName: 'Musa' })).not.toMatch(/Musa/)
   })
   it('no other document says it', () => {
     expect(model({ ...waybill([]), type: 'invoice' }).rows.some((row) => row.part !== undefined)).toBe(false)

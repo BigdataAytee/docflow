@@ -12,6 +12,16 @@ const waybill = (id: string, lines: LineItem[], more: Partial<GoodsDocument> = {
 const quotation = (id: string, lines: LineItem[], more: Partial<GoodsDocument> = {}): GoodsDocument => ({ id, type: 'quotation', status: 'accepted', lineItems: lines, ...more })
 const owed = (documents: GoodsDocument[], id = 'inv') => goodsOf(documents, documents.find((one) => one.id === id) as GoodsDocument)
 
+describe('an invoice with nothing to deliver', () => {
+  const one = (more: Partial<GoodsDocument>): GoodsDocument => ({ id: 'a', type: 'invoice', status: 'issued', lineItems: [{ id: 'l', description: 'Repair', quantityMilli: 1000, taxable: true }], ...more })
+  it('is not awaiting delivery, and a waybill that did go out says otherwise', () => {
+    expect(awaitingDelivery([one({ nothingToDeliver: true })])).toEqual([])
+    expect(awaitingDelivery([one({ nothingToDeliver: false })])).toHaveLength(1)
+    const two = [one({ nothingToDeliver: true, lineItems: [{ id: 'l', description: 'Repair', quantityMilli: 3000, taxable: true }] }), one({ id: 'w', type: 'waybill', convertedFromId: 'a' })]
+    expect(awaitingDelivery(two)).toMatchObject([{ outstandingMilli: 2000 }])
+  })
+})
+
 describe('goods owed are what was ordered less what went out', () => {
   it('4 of 5 today and the fifth next week, on two waybills', () => {
     const order = invoice([line('a', 5)])

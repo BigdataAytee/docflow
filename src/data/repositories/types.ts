@@ -350,6 +350,11 @@ export interface DocumentRecord {
   readonly stillToFollow?: readonly FollowingLine[]
   /** Why something on this order has not gone yet, by line. For the owner, never printed. */
   readonly deliveryNotes?: Readonly<Record<string, string>>
+  /**
+   * An invoice for work, or handed over the counter: no waybill will ever come.
+   * About the order and not part of it, like the notes; never a delivery state.
+   */
+  readonly nothingToDeliver?: boolean
   /** Both null until issue, then frozen forever (§M). */
   /**
    * §G's pencil, kept on the draft until issue consumes it.
@@ -385,6 +390,13 @@ export function withDeliveryNote(document: DocumentRecord, lineId: string, note:
   const { [lineId]: _before, ...rest } = document.deliveryNotes ?? {}
   const said = note.trim()
   return { ...document, deliveryNotes: said === '' ? rest : { ...rest, [lineId]: said } }
+}
+
+/** Says no waybill will ever come of this invoice, or takes that back. */
+export function withNothingToDeliver(document: DocumentRecord, nothing: boolean): DocumentRecord {
+  if (document.type !== 'invoice') throw new RepositoryError('Only an invoice can have nothing to deliver.')
+  if (document.status === 'draft') throw new RepositoryError(`${document.type} ${document.id} has not been issued; nothing is owed on it yet.`)
+  return { ...document, nothingToDeliver: nothing }
 }
 
 export interface FollowingLine {
@@ -522,6 +534,8 @@ export interface DocumentRepository {
    * about the order and not part of it, so nothing that was issued changes.
    */
   noteDelivery(id: string, lineId: string, note: string, ctx: MutationContext): Promise<DocumentRecord>
+  /** An issued invoice with no goods to send, or with some after all. */
+  setNothingToDeliver(id: string, nothing: boolean, ctx: MutationContext): Promise<DocumentRecord>
   transition(id: string, to: string, ctx: MutationContext): Promise<DocumentRecord>
   /**
    * §E's "delivery photo asset", on an issued delivery.

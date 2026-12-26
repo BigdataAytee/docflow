@@ -692,6 +692,16 @@ describe('What can be changed or deleted, and what cannot', () => {
     expect((await repos.documents.get(ACME, made.id))?.deliveryNotes).toEqual({})
   })
 
+  it('keeps that an invoice has nothing to deliver, until that is taken back', async () => {
+    const made = await repos.documents.createDraft(draft(), ctx('d'))
+    await expect(repos.documents.setNothingToDeliver(made.id, true, ctx('n0'))).rejects.toThrow(/not been issued/)
+    const issued = await repos.documents.issue(made.id, { reference: 'INV-1', frozenLabels: freezeLabels({ locale: 'EN-NG' }, 'invoice'), totalMinor: 1 }, ctx('i'))
+    await repos.documents.setNothingToDeliver(made.id, true, ctx('n1'))
+    expect(await repos.documents.get(ACME, made.id)).toEqual({ ...issued, nothingToDeliver: true })
+    await repos.documents.setNothingToDeliver(made.id, false, ctx('n2'))
+    expect((await repos.documents.get(ACME, made.id))?.nothingToDeliver).toBe(false)
+  })
+
   it('keeps what a waybill said was still to follow', async () => {
     const issue = async (key: string, stillToFollow?: { description: string; quantityMilli: number }[]) => {
       const made = await repos.documents.createDraft({ ...draft(), type: 'waybill', totalMinor: 0 }, ctx(key))

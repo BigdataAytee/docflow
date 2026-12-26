@@ -23,6 +23,7 @@ import {
   type MutationContext,
   RepositoryError,
   withDeliveryNote,
+  withNothingToDeliver,
 } from '../repositories/types'
 import { assertTransition, isDraft, isEvidenceSealed } from '../../domain/documents/lifecycle'
 import type { SqlDriver, SqlTransaction } from './driver'
@@ -180,6 +181,10 @@ export function createDocumentRepository(
 
     async noteDelivery(id, lineId, note, ctx) {
       return change(id, ctx, 'update', (current) => withDeliveryNote(current, lineId, note))
+    },
+
+    async setNothingToDeliver(id, nothing, ctx) {
+      return change(id, ctx, 'update', (current) => withNothingToDeliver(current, nothing))
     },
 
     async transition(id, to, ctx) {

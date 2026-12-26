@@ -205,6 +205,22 @@ describe('goods owed, beside money owed', () => {
     expect(await screen.findByText('Waiting on Kano')).toBeInTheDocument()
   })
 
+  it('one for work leaves the list when somebody says so, and comes back when they were wrong', async () => {
+    const { open } = book()
+    open('/deliveries')
+    await press('Nothing to deliver: Invoice INV-NEW')
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Invoice INV-NEW' })).toBeNull())
+    // Part of this one has gone, so it is not that kind.
+    expect(screen.queryByRole('button', { name: 'Nothing to deliver: Invoice INV-OLD' })).toBeNull()
+    open('/')
+    await screen.findByRole('button', { name: 'Awaiting delivery: 1 order with goods still to go' })
+    open('/doc/inv-new')
+    await press('There is something')
+    expect(await screen.findByText('0 of 2 items delivered · 2 still to go')).toBeInTheDocument()
+    await press('Nothing to deliver')
+    await screen.findByRole('button', { name: 'There is something' })
+  })
+
   it('says so when there is nothing left to deliver', async () => {
     const { open } = business([])
     open('/deliveries')
