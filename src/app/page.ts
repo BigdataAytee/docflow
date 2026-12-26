@@ -4,6 +4,7 @@
  */
 import type { Payment } from '../data/repositories'
 import type { DocumentRecord } from '../data/repositories/types'
+import { asFollowing, leftAfter } from '../domain/deliveries/ledger'
 import type { IsoDay } from '../domain/dates/calendar'
 import type { UiStrings } from '../domain/locale/data/strings'
 import type { LocaleProfile } from '../domain/locale/profile'
@@ -70,6 +71,9 @@ export function pageOf(
       frozenLabels: record.frozenLabels,
       replaces: replacesOf(documents, record),
       today,
+      // An issued one says what it said that day (Rule #5); a draft, what is true now.
+      stillToFollow:
+        record.type !== 'waybill' ? undefined : record.status === 'draft' ? asFollowing(leftAfter(documents, record, record.lineItems)) : record.stillToFollow,
       ...(payment === undefined ? {} : { payment }),
       ...(againstReference === undefined ? {} : { againstReference }),
     }),

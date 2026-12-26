@@ -153,6 +153,8 @@ export interface ComposableDocument {
   /** Delivery documents. */
   readonly driverName?: string
   readonly vehicleNumber?: string
+  /** What the order still owes after this one. Empty: nothing, it is complete. */
+  readonly stillToFollow?: readonly { readonly description: string; readonly quantityMilli: number }[]
 }
 
 export interface TableColumn {
@@ -162,6 +164,11 @@ export interface TableColumn {
 }
 
 export interface TableRow {
+  /**
+   * Below the goods on a waybill: the words over what is still to come, and each
+   * thing that is. Rows, so a long list goes on to the next page like any other.
+   */
+  readonly part?: 'heading' | 'following'
   readonly description: string
   readonly quantity: string
   readonly unit?: string
@@ -473,6 +480,8 @@ export interface ComposeOptions {
   readonly noteLabel?: string
   /** What stands in front of the customer's own reference where a term gives it. */
   readonly referenceLabel?: string
+  /** How a waybill ends, when it answers an order. */
+  readonly followingLabels?: { readonly stillToFollow: string; readonly orderComplete: string }
   readonly totalsLabels?: {
     readonly subtotal: string
     readonly discount: string
@@ -699,6 +708,13 @@ export function composeDocument(
     // No price yet is blank, never ₦0.00: a customer would read that as free.
     ...(showsMoney && line.unitPriceMinor !== undefined ? { amount: lineTotal(document.currency, line) } : {}),
   }))
+
+  const { followingLabels } = options
+  if (document.type === 'waybill' && document.stillToFollow !== undefined && followingLabels !== undefined) {
+    const left = document.stillToFollow
+    rows.push({ part: 'heading', description: left.length === 0 ? followingLabels.orderComplete : followingLabels.stillToFollow, quantity: '' })
+    for (const line of left) rows.push({ part: 'following', description: line.description, quantity: String(line.quantityMilli / QUANTITY_SCALE) })
+  }
 
   /*
    * A CASH SALE IS STILL A SALE (§G, §J).

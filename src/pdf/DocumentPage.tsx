@@ -398,7 +398,13 @@ export function DocumentPage({
             </tr>
           </thead>
           <tbody>
-            {page.rows.map((row, index) => (
+            {page.rows.map((row, index) => row.part === 'heading' ? (
+              <tr key={`heading-${index}`} data-following>
+                <td colSpan={model.columns.length} className="px-[8px] pb-[4px] pt-[14px] text-[12.5px] font-bold uppercase tracking-[0.1em]" style={{ color: ink }}>
+                  {row.description}
+                </td>
+              </tr>
+            ) : (
               <tr key={`${row.description}-${index}`} className="border-b border-current/10">
                 {model.columns.map((column) => (
                   <Cell

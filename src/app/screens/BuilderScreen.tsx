@@ -14,7 +14,7 @@
  *    reference or a label on its own.
  */
 
-import { leftAfter, orderOf } from '../../domain/deliveries/ledger'
+import { asFollowing, leftAfter, orderOf } from '../../domain/deliveries/ledger'
 import type { AgainstOrder } from '../../features/deliveries/GoodsRows'
 import { rememberStep, takeStep } from '../../features/documents/builderStep'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -1555,6 +1555,8 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
         status: record?.status ?? 'draft',
         frozenLabels: record?.frozenLabels ?? null,
         replaces,
+        stillToFollow:
+          state?.draft.type !== 'waybill' || record === undefined ? undefined : asFollowing(leftAfter(documents, record, state.draft.lineItems)),
         // `now()` is an INSTANT; an issue date is a DAY.
         today: localDay(now()),
         /*
@@ -1589,6 +1591,7 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
       replaces,
       receiptPayment,
       billPreview,
+      documents,
     ],
   )
 
@@ -1913,7 +1916,7 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
           frozenLabels: issued.frozenLabels,
           totalMinor: issued.totals?.payable.minor ?? 0,
           // What the paper says is still to come, fixed with the rest of it.
-          ...(following === null ? {} : { stillToFollow: following.map((one) => ({ description: one.description, quantityMilli: one.outstandingMilli })) }),
+          ...(following === null ? {} : { stillToFollow: asFollowing(following) ?? [] }),
           /*
            * THE RATE FREEZES WITH THEM (Rule #5).
            *

@@ -147,6 +147,8 @@ export function paginate(model: PageModel, options: PaginationOptions): PrintPag
       used += costs[taken + take] ?? 0
       take += 1
     }
+    // Words over a list go to the next page with it, never alone at the foot of this one.
+    if (take > 1 && rows[taken + take - 1]?.part === 'heading') take -= 1
     if (take === 0) take = 1
     pages.push({ rows: rows.slice(taken, taken + take) })
     taken += take

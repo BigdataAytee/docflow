@@ -220,6 +220,8 @@ export interface ComposableInput {
    * caller holding the documents can resolve.
    */
   readonly againstReference?: string | undefined
+  /** Waybills: what is still owed after this one. Absent when it answers no order. */
+  readonly stillToFollow?: ComposableDocument['stillToFollow'] | undefined
   /**
    * The payment a receipt is evidence OF (§E line 190, §I).
    *
@@ -316,6 +318,7 @@ export function composableOf(input: ComposableInput): ComposableDocument {
     ...(draft.type === 'receipt' && input.againstReference !== undefined
       ? { againstReference: input.againstReference }
       : {}),
+    ...(draft.type !== 'waybill' || input.stillToFollow === undefined ? {} : { stillToFollow: input.stillToFollow }),
     frozenLabels: input.frozenLabels,
     ...(design.discountPercent === 0
       ? {}
@@ -399,6 +402,7 @@ export function composeOptionsOf(input: ComposeOptionsInput): Omit<ComposeOption
       ? {}
       : { note: company.documentNote }),
     noteLabel: strings.totals.noteToCustomer,
+    followingLabels: strings.deliveries,
     referenceLabel: strings.assistant.terms.reference,
     /* The words beside the figures above the total — see `ComposeOptions`. */
     totalsLabels: {

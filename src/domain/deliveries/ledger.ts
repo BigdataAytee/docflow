@@ -287,6 +287,10 @@ export function goingOut<T extends GoodsDocument>(
   return found
 }
 
+/** What `leftAfter` says, as a waybill prints it. */
+export const asFollowing = (left: readonly GoodsLine[] | null): { description: string; quantityMilli: number }[] | undefined =>
+  left?.map((line) => ({ description: line.description, quantityMilli: line.outstandingMilli }))
+
 /** What will still be owed once this one has gone. Null when it answers no order. */
 export function leftAfter<T extends GoodsDocument>(
   documents: readonly T[],
