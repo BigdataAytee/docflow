@@ -502,7 +502,9 @@ gate:hosted" silently did nothing. One script now, with
 `--env-file-if-exists=.env`: exported shell variables and a gitignored `.env`
 both work, and `gate:hosted:local` is gone.
 
-**Thirty-seven migrations** are written. `0037_assistant` is the newest: what the
+**Thirty-eight migrations** are written. `0038_document_whole` is the newest: a
+receipt's payment, the discount and the design, which an account used to lose.
+Before it, `0037_assistant`: what the
 assistant has cost, its switch and its log. `0036_document_terms` is what one
 document says under its totals. `0035_picture_reads` counts the pictures
 Google has read this month. None of the last four
