@@ -12,6 +12,7 @@
  * stays blank.
  */
 
+import { ChainCard } from '../../features/documents/ChainCard'
 import { useCallback, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
@@ -293,6 +294,7 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
         onDelete={() => {
           void actions.removeRequest(request.id).then(() => navigate(REQUESTS))
         }}
+        related={<ChainCard of={request} />}
       />
 
       {quiet && twin !== undefined && first !== undefined ? (

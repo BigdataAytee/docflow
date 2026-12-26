@@ -15,6 +15,7 @@ import { useMemo } from 'react'
 import { useCompany } from './context'
 import type { LocaleProfile } from '../domain/locale/profile'
 import { type AppData, useAppData } from './store'
+import { type DeliveryState, ordersOf } from '../domain/deliveries/ledger'
 import { shownTotalOf } from './derive'
 import { requestEntries } from '../features/requests'
 import { buildIndex, type IndexEntry } from '../features/search'
@@ -42,7 +43,10 @@ export const searchIndexOf = (
   { company, customers, documents, items, requests }: Indexed,
   names: ReadonlyMap<string, string>,
   profile: LocaleProfile,
-): IndexEntry[] => [
+): IndexEntry[] => {
+  const gone = new Map(ordersOf(documents).map(({ order, state }) => [order.id, state]))
+  return [
+
   /*
    * THE ENQUIRIES ARE IN HOME'S SEARCH TOO.
    *
@@ -76,6 +80,7 @@ export const searchIndexOf = (
         return total === null ? {} : { total }
       })(),
       lineDescriptions: document.lineItems.map((line) => line.description),
+      ...(gone.has(document.id) ? { delivery: gone.get(document.id) as DeliveryState } : {}),
     })),
     customers: customers.map((customer) => ({
       id: customer.id,
@@ -85,7 +90,8 @@ export const searchIndexOf = (
     })),
     items: items.map((item) => ({ id: item.id, name: item.name })),
   }),
-]
+  ]
+}
 
 export function useSearchIndex(names: ReadonlyMap<string, string>): IndexEntry[] {
   const { profile } = useCompany()

@@ -4805,7 +4805,7 @@ backup was made, its number may be used again afterwards.
 
 ## The assistant (25 Dec 2026)
 
-The owner's third amendment, in `CLAUDE.md`. Seventeen tools, listed in
+The owner's third amendment, in `CLAUDE.md`. Eighteen tools, listed in
 `supabase/functions/assistant/tools.ts`; setting it up is in
 `docs/deploy/assistant.md`.
 
@@ -4824,3 +4824,25 @@ The owner's third amendment, in `CLAUDE.md`. Seventeen tools, listed in
   enquiry's PDF to a saved draft and its own PDF in a real browser against a
   stand-in account. Not tried against a real model: that needs a key and a
   deployed project.
+
+## Goods owed, beside money owed (26 Dec 2026)
+
+Deliveries are a ledger, like payments. `src/domain/deliveries/ledger.ts` works
+out what is still to go from the waybills every time; nothing stores it and
+nothing can switch it.
+
+* **What counts.** Every issued invoice is an order; a quotation is one once
+  goods have gone out on it and it has no invoice. A saved waybill is a
+  delivery, signed or not; a draft or cancelled one is not. An invoice for work
+  rather than goods, or handed over the counter, counts as waiting until it has
+  a waybill: whether something was delivered is never guessed.
+* **One tap** makes the waybill, holding all that is left, from the invoice, the
+  list or the customer. More than is left, or something not ordered, is refused.
+* **A partial waybill** prints "Still to follow", a complete one "Order
+  complete". Both are fixed when it is saved, so an old one does not change.
+* **Every paper of a job** is listed on each of them, and on the request
+  (`src/domain/documents/chain.ts`, `ChainCard.tsx`).
+* **A departure from §G**, asked for by the owner: Home has three cards, not
+  "exactly two". Outstanding and Awaiting delivery are side by side; Received
+  this month is under them.
+* The assistant has `get_deliveries`, and the privacy text says so.

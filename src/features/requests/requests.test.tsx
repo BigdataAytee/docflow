@@ -960,7 +960,7 @@ describe('Guard — the quotation and the request name each other', () => {
       withRequest(stored({ quotationId: 'doc_q' }))(state)
       state.documents.push(quotation('doc_q', 'issued'))
     })
-    await user.click(await screen.findByRole('button', { name: 'From REQ-0001' }))
+    await user.click(await screen.findByRole('button', { name: 'Request REQ-0001' }))
     expect(await screen.findByRole('heading', { name: 'REQ-0001' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Answered by QUO-0001-W1/ })).toBeInTheDocument()
   })

@@ -2,6 +2,8 @@
  * Customers, the contact page and the statement (§G, §L5).
  */
 
+import { awaitingDelivery } from '../../domain/deliveries/ledger'
+import { Awaiting } from '../AwaitingDelivery'
 import { useMemo, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 
@@ -77,6 +79,10 @@ export function ContactScreen({ today = todayIso() }: { today?: string }) {
   const [editing, setEditing] = useState(false)
 
   const invoices = useMemo(() => billedInvoices(documents), [documents])
+  const owed = useMemo(
+    () => awaitingDelivery(documents).filter(({ order }) => order.customerId === customerId),
+    [documents, customerId],
+  )
 
   const history = useMemo<HistoryRow[]>(() => {
     if (customerId === undefined) return []
@@ -153,6 +159,7 @@ export function ContactScreen({ today = todayIso() }: { today?: string }) {
       payments={payments}
       creditNotes={creditNotes}
       history={history}
+      {...(owed.length === 0 ? {} : { goods: <Awaiting orders={owed} named={false} /> })}
       onLabels={(labels) => void actions.updateCustomer(customer.id, { labels })}
       onNote={(note) =>
         void actions.updateCustomer(customer.id, {

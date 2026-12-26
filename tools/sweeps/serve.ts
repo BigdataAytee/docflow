@@ -78,6 +78,7 @@ export const ROUTES = [
   '/list/receipt',
   '/list/waybill',
   '/customers',
+  '/deliveries',
   '/requests',
   '/analytics',
   '/settings',

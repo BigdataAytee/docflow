@@ -16,9 +16,11 @@
  * than re-resolving labels on every keystroke.
  */
 
+import type { DeliveryState } from '../../domain/deliveries/ledger'
 import type { DocumentType, FrozenLabels } from '../../domain/documents/types'
 import type { LocaleProfile } from '../../domain/locale/profile'
 import { searchTerms } from '../../domain/locale/profile'
+import { askedOfDeliveries } from './deliveries'
 import type { Money } from '../../domain/money/money'
 
 /*
@@ -38,6 +40,8 @@ export interface IndexableDocument {
   readonly frozenLabels: FrozenLabels | null
   readonly total?: Money
   readonly lineDescriptions?: readonly string[]
+  /** For an order: how much of it has gone out. */
+  readonly delivery?: DeliveryState
 }
 
 export interface IndexableCustomer {
@@ -102,11 +106,16 @@ export function buildIndex(
     if (document.total !== undefined) terms.add(String(Math.round(document.total.minor / 100)))
     for (const line of document.lineDescriptions ?? []) terms.add(norm(line))
 
+    const found = [...terms].filter((term) => term !== '')
+    const { delivery } = document
     entries.push({
       id: document.id,
       kind: 'document',
       label: document.reference,
-      terms: [...terms].filter((term) => term !== ''),
+      terms: found,
+      ...(delivery === undefined
+        ? {}
+        : { matches: (query: string) => inTerms(found, query) || askedOfDeliveries(query, delivery, found) }),
     })
   }
 
@@ -132,6 +141,12 @@ export function buildIndex(
   return entries
 }
 
+function inTerms(terms: readonly string[], query: string): boolean {
+  const q = norm(query)
+  const qDigits = digits(query)
+  return terms.some((term) => term.includes(q) || (qDigits !== '' && term.includes(qDigits)))
+}
+
 /**
  * Substring match across every term. Empty query returns nothing, not all.
  *
@@ -146,14 +161,11 @@ export function search<T extends Searchable>(
   const q = norm(query)
   if (q === '') return []
 
-  const qDigits = digits(query)
   return entries
     .filter((entry) =>
       entry.matches !== undefined
         ? entry.matches(query)
-        : entry.terms.some(
-            (term) => term.includes(q) || (qDigits !== '' && term.includes(qDigits)),
-          ),
+        : inTerms(entry.terms, query),
     )
     .slice(0, limit)
 }

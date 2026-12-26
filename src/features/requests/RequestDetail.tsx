@@ -18,7 +18,7 @@
  * only way to make that true is the button that makes one.
  */
 
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 
 import { useCompany } from '../../app/context'
 import { labelInSentence } from '../../domain/locale/profile'
@@ -61,6 +61,8 @@ export interface RequestDetailProps {
   /** Hands over the file a page came from. */
   readonly onOpenFile: (file: PageFile) => void
   readonly onDelete: () => void
+  /** The papers that came of it. */
+  readonly related?: ReactNode
 }
 
 export function RequestDetail({
@@ -81,6 +83,7 @@ export function RequestDetail({
   onTypeIn,
   onOpenFile,
   onDelete,
+  related,
 }: RequestDetailProps) {
   const { showDate, strings, profile } = useCompany()
   const [zoomed, setZoomed] = useState<number | null>(null)
@@ -312,6 +315,8 @@ export function RequestDetail({
           <dd className="tabular-nums">{answered === undefined ? '—' : showDate(answered.slice(0, 10))}</dd>
         </div>
       </dl>
+
+      <div className="mt-5">{related}</div>
 
       {/* THE TWO OPTIONS. §G: the last control is not under the system bar. */}
       {onAsk !== undefined && (

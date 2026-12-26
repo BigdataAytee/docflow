@@ -931,6 +931,16 @@ export interface UiStrings {
     readonly preview: string
   }
   /** §G's convert action. `{label}` is the target type's own name (§D). */
+  /** Every paper of one piece of business. */
+  readonly chain: {
+    readonly title: string
+    readonly thisOne: string
+    readonly request: string
+    readonly payment: string
+    readonly signedFor: string
+    readonly notSigned: string
+    readonly otherDeliveries: string
+  }
   /** Goods owed, beside money owed. */
   readonly deliveries: {
     readonly title: string
@@ -947,6 +957,17 @@ export interface UiStrings {
     readonly failed: string
     readonly stillToFollow: string
     readonly orderComplete: string
+    readonly ordersWaiting: string
+    readonly oneWaiting: string
+    readonly nothing: string
+    readonly nothingBody: string
+    readonly item: string
+    readonly since: string
+    readonly addNote: string
+    readonly changeNote: string
+    readonly noteFor: string
+    readonly notePlaceholder: string
+    readonly owedGoods: string
   }
   readonly convert: {
     readonly title: string
@@ -956,7 +977,6 @@ export interface UiStrings {
     readonly alreadyMade: string
     readonly openIt: string
     readonly madeFrom: string
-    readonly became: string
     readonly originalUntouched: string
     readonly failed: string
   }
@@ -2109,6 +2129,7 @@ const EN: UiStrings = {
       customer: 'Open the customer',
       request: 'Open the request',
       requests: 'Go to requests',
+      deliveries: 'Go to awaiting delivery',
       customers: 'Go to customers',
       analytics: 'Go to analytics',
       saved_items: 'Go to saved items',
@@ -2377,6 +2398,15 @@ const EN: UiStrings = {
     lastSharedOn: 'Last sent {date}',
     preview: 'What goes out',
   },
+  chain: {
+    title: 'Everything on this job',
+    thisOne: 'This one',
+    request: 'Request {number}',
+    payment: 'Payment of {amount}',
+    signedFor: 'Signed for',
+    notSigned: 'Not signed for yet',
+    otherDeliveries: 'Other deliveries to {name}',
+  },
   deliveries: {
     title: 'Awaiting delivery',
     make: 'Make {label}',
@@ -2392,6 +2422,17 @@ const EN: UiStrings = {
     failed: 'That could not be made: {reason}',
     stillToFollow: 'Still to follow',
     orderComplete: 'Order complete',
+    ordersWaiting: '{count} orders with goods still to go',
+    oneWaiting: '1 order with goods still to go',
+    nothing: 'Nothing waiting',
+    nothingBody: 'Every order has been delivered in full. New ones appear here by themselves.',
+    item: '{count} × {name}',
+    since: 'Ordered {date}',
+    addNote: 'Say why: {name}',
+    changeNote: 'Change the note: {name}',
+    noteFor: 'Why {name} has not gone',
+    notePlaceholder: 'Waiting on the supplier…',
+    owedGoods: 'Goods still to go',
   },
   convert: {
     title: 'Turn this into something else',
@@ -2403,7 +2444,6 @@ const EN: UiStrings = {
     alreadyMade: 'Already made: {label}',
     openIt: 'Open it',
     madeFrom: 'Made from {reference}',
-    became: 'Became {label} {reference}',
     originalUntouched: 'This document stays exactly as it is.',
     failed: 'That could not be made: {reason}',
   },

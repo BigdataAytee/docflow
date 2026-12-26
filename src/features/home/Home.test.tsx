@@ -32,6 +32,8 @@ const home = (over: Partial<React.ComponentProps<typeof Home>> = {}, profile?: L
     online: true,
     pendingCount: 0,
     failedCount: 0,
+    awaiting: 0,
+    onOpenAwaiting: () => {},
     outstanding: new Map([['NGN', NGN(95_000_00)]]),
     received: new Map([['NGN', NGN(50_000_00)]]),
     counts: { invoice: 4, quotation: 2, receipt: 1, waybill: 3 },
@@ -45,7 +47,7 @@ const home = (over: Partial<React.ComponentProps<typeof Home>> = {}, profile?: L
   return props
 }
 
-describe('Exactly two stat cards, currencies apart (§G, §V)', () => {
+describe('Money owed and goods owed side by side, currencies apart (§G, §V, the owner)', () => {
   it('shows outstanding and received this month', () => {
     home()
     expect(screen.getByLabelText('Outstanding')).toHaveTextContent('₦95,000.00')
@@ -62,6 +64,22 @@ describe('Exactly two stat cards, currencies apart (§G, §V)', () => {
     const card = screen.getByLabelText('Outstanding')
     expect(card).toHaveTextContent('₦95,000.00')
     expect(card).toHaveTextContent('$500.00')
+  })
+
+  it('counts the orders with goods still to go, and is the way to them', async () => {
+    const onOpenAwaiting = vi.fn()
+    home({ awaiting: 3, onOpenAwaiting })
+    const card = screen.getByRole('button', { name: 'Awaiting delivery: 3 orders with goods still to go' })
+    expect(card).toHaveTextContent('3')
+    // Beside the money owed: the same row.
+    expect(card.parentElement).toBe(screen.getByLabelText('Outstanding').parentElement)
+    await userEvent.click(card)
+    expect(onOpenAwaiting).toHaveBeenCalled()
+  })
+
+  it('says nothing waiting rather than a bare zero', () => {
+    home({ awaiting: 0 })
+    expect(screen.getByRole('button', { name: 'Awaiting delivery: Nothing waiting' })).toBeInTheDocument()
   })
 
   it('says nothing owed rather than showing a bare zero', () => {

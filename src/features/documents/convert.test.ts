@@ -18,7 +18,6 @@ import {
   conversionsFor,
   conversionsOf,
   convertDocument,
-  convertedFrom,
   convertedInto,
 } from './convert'
 
@@ -334,8 +333,6 @@ describe('The original is never altered; links persist (§G)', () => {
     expect(convertedInto(documents, 'doc_1', 'invoice')?.id).toBe('doc_2')
     expect(convertedInto(documents, 'doc_1', 'waybill')).toBeNull()
     expect(conversionsOf(documents, 'doc_1').map((row) => row.id)).toEqual(['doc_2'])
-    expect(convertedFrom(documents, documents[1]!)?.id).toBe('doc_1')
-    expect(convertedFrom(documents, documents[0]!)).toBeNull()
   })
 })
 

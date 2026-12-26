@@ -21,7 +21,7 @@ import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { useCompany } from '../context'
 import { useAppData } from '../store'
-import { HOME, documentPath, editDocumentPath, listPath, newDocumentPath, requestPath } from '../paths'
+import { HOME, documentPath, editDocumentPath, listPath, newDocumentPath } from '../paths'
 import { useGoBack } from '../useGoBack'
 import {
   BillBalanceError,
@@ -73,7 +73,6 @@ import { CreditNoteError, issueCreditNote } from '../../features/credits/issue'
 import {
   ConvertError,
   convertDocument,
-  convertedFrom,
   conversionsOf,
 } from '../../features/documents/convert'
 import { paidSoFar, prefillAmount, recordPayment } from '../../features/payments/record'
@@ -107,10 +106,10 @@ import { balanceDue } from '../../domain/payments/balanceStatement'
 import { planSettlement } from '../../features/payments/settleAndBill'
 import type { DocumentRecord } from '../../data/repositories'
 import type { DocumentType } from '../../domain/documents/types'
-import { requestBehind } from '../../domain/requests/convert'
 import { displayStatus, issueContextOf, totalOf } from '../derive'
 import { settingsPath } from '../paths'
 import { validateForIssue } from '../../features/documents/builder'
+import { ChainCard } from '../../features/documents/ChainCard'
 import { goodsOf, orderOf } from '../../domain/deliveries/ledger'
 import { GoodsBar } from '../../features/deliveries/GoodsBar'
 import { startedFor } from '../../features/deliveries/next'
@@ -159,7 +158,6 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
     creditNotes,
     assets,
     recurrences,
-    requests,
     loading,
     actions,
   } = useAppData()
@@ -706,8 +704,6 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
   const madeFromThis: Partial<Record<typeof record.type, string>> = {}
   for (const made of conversionsOf(documents, billFrom.id)) if (made.status !== 'void') madeFromThis[made.type] = made.id
   if (record.type === 'waybill' && order?.type === 'invoice') madeFromThis.invoice = order.id
-  const source = convertedFrom(documents, record)
-  const enquiry = requestBehind(record.id, requests)
 
   const voidable: VoidableDocument = {
     id: record.id,
@@ -1639,47 +1635,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
           />
         )}
 
-        {source !== null && (
-          <button
-            type="button"
-            className="glass min-h-tap w-full rounded-2xl px-4 text-sm font-medium"
-            onClick={() => navigate(documentPath(source.id))}
-          >
-            {format(strings.convert.madeFrom, {
-              reference: source.issuedReference ?? source.id,
-            })}
-          </button>
-        )}
-
-        {/* The other end of the same link: a quotation names what it became. */}
-        {conversionsOf(documents, record.id).map((made) => (
-          <button
-            key={made.id}
-            type="button"
-            className="glass min-h-tap w-full rounded-2xl px-4 text-sm font-medium"
-            onClick={() => navigate(documentPath(made.id))}
-          >
-            {format(strings.convert.became, {
-              label: typeInSentence(profile, made.type),
-              reference: made.issuedReference ?? `(${strings.savedDocument.notIssuedYet})`,
-            })}
-          </button>
-        ))}
-
-        {/*
-          THE ENQUIRY THIS ANSWERS, for the owner and nobody else. It is on
-          this screen and never on the page or in the share text: a request's
-          number is internal, and the customer has their own reference.
-        */}
-        {enquiry !== undefined && (
-          <button
-            type="button"
-            className="glass min-h-tap w-full rounded-2xl px-4 text-sm font-medium"
-            onClick={() => navigate(requestPath(enquiry.id))}
-          >
-            {format(strings.requests.fromRequest, { number: enquiry.number })}
-          </button>
-        )}
+        <ChainCard of={record} />
 
         {sharing && (
           <ShareSheet

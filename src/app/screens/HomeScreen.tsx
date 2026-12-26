@@ -24,6 +24,7 @@ import { useAssistant } from '../assistant/connect'
 import { AssistantButton } from '../../features/assistant/AssistantButton'
 import {
   ASSISTANT,
+  DELIVERIES,
   REQUESTS,
   customerPath,
   documentPath,
@@ -56,6 +57,7 @@ import {
   statDocuments,
   shownTotalOf,
 } from '../derive'
+import { awaitingDelivery, goodsOf } from '../../domain/deliveries/ledger'
 import { todayIso } from '../../domain/dates/calendar'
 import { CaptureSheet, type CaptureKind } from '../../features/capture/CaptureSheet'
 import { capturePorts } from '../../features/capture/ports'
@@ -133,6 +135,8 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
   }, [documents])
 
   const names = useMemo(() => customerNames(customers), [customers])
+  // The same answer the list behind it is drawn from.
+  const awaiting = useMemo(() => awaitingDelivery(documents).length, [documents])
 
   const index = useSearchIndex(names)
 
@@ -163,7 +167,11 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
     const shown = shownTotalOf(document)
     const amount = shown === null ? undefined : formatMoney(shown)
 
-    return [name, strings.statuses[status] ?? status, amount].filter((part) => part !== undefined).join(' · ')
+    // An order with goods still owed says so, whatever was searched for.
+    const goods = goodsOf(documents, document)
+    const gone = goods?.order.id === document.id && goods.outstandingMilli > 0 ? strings.deliveries.states[goods.state] : undefined
+
+    return [name, strings.statuses[status] ?? status, gone, amount].filter((part) => part !== undefined).join(' · ')
   }
 
   /*
@@ -311,6 +319,8 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
         documents.filter((document) => document.type === 'quotation'),
       )}
       onOpenRequests={() => navigate(REQUESTS)}
+      awaiting={awaiting}
+      onOpenAwaiting={() => navigate(DELIVERIES)}
       onOpenDocument={(id) => navigate(documentPath(id))}
       onSearch={setQuery}
       searchQuery={query}

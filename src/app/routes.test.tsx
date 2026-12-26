@@ -1954,7 +1954,7 @@ describe('Converting a document (§G, §M)', () => {
       })
     })
 
-    const back = await screen.findByRole('button', { name: 'Made from QUO-0009' })
+    const back = await screen.findByRole('button', { name: /QUO-0009$/ })
     await user.click(back)
     expect(within(await pageHeader()).getByText('QUO-0009')).toBeInTheDocument()
   })
@@ -2963,7 +2963,7 @@ describe('A receipt is evidence of a payment (§G, §K, §V)', () => {
         })
       })
 
-      await user.click(await screen.findByRole('button', { name: /Receipt/i }))
+      await user.click(await screen.findByRole('button', { name: /^Receipt$/i }))
 
       // The issued one, on its own page — and nothing new written: the two
       // seeded documents are still the only two.

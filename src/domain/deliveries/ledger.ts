@@ -227,16 +227,18 @@ export function goodsOf<T extends GoodsDocument>(documents: readonly T[], docume
   return goodsIn(book, order)
 }
 
-/** Every order with goods still owed. The one answer behind every count and list of them. */
-export function awaitingDelivery<T extends GoodsDocument>(documents: readonly T[]): Goods<T>[] {
+/** Every order there is, delivered or not. */
+export function ordersOf<T extends GoodsDocument>(documents: readonly T[]): Goods<T>[] {
   const book = bookOf(documents)
-  return documents.flatMap((document) => {
-    const isOrder = isInvoice(document) || (document.type === 'quotation' && book.deliveries.has(document.id))
-    if (!isOrder) return []
-    const goods = goodsIn(book, document)
-    return goods.outstandingMilli > 0 ? [goods] : []
-  })
+  return documents
+    .filter((document) => isInvoice(document) || (document.type === 'quotation' && book.deliveries.has(document.id)))
+    .map((document) => goodsIn(book, document))
+    .filter((goods) => goods.orderedMilli > 0)
 }
+
+/** Every order with goods still owed. The one answer behind every count and list of them. */
+export const awaitingDelivery = <T extends GoodsDocument>(documents: readonly T[]): Goods<T>[] =>
+  ordersOf(documents).filter((goods) => goods.outstandingMilli > 0)
 
 /** One line of a waybill against its order, before that waybill goes. */
 export interface GoingOut {

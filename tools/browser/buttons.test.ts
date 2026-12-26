@@ -30,6 +30,7 @@ const SCREENS = [
   '/list/receipt',
   '/list/waybill',
   '/customers',
+  '/deliveries',
   '/customers/cu_1',
   '/customers/cu_1/statement/NGN',
   '/requests',

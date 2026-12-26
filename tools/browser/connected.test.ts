@@ -258,7 +258,7 @@ describe.skipIf(!ENABLED)('records and everywhere they show', () => {
     await page.waitForURL(/edit/)
     const quotation = new URL(page.url()).pathname.replace('/edit/', '/doc/')
     // A draft names its enquiry too, and the enquiry names the draft.
-    await button('From REQ-0001').waitFor()
+    await button('Request REQ-0001').waitFor()
     expect(await text(request)).toContain('Answered by a draft quotation')
 
     await page.goto(origin + quotation.replace('/doc/', '/edit/'))
@@ -282,16 +282,18 @@ describe.skipIf(!ENABLED)('records and everywhere they show', () => {
     await button('Turn into Invoice').click()
     await page.waitForURL((url) => url.pathname !== quotation)
     const invoice = new URL(page.url()).pathname.replace('/edit/', '/doc/')
-    expect(await text(invoice)).toContain('Made from QUO-0001')
+    expect(await text(invoice)).toContain('Everything on this job')
+    await button(/QUO-0001$/).waitFor()
     await page.goto(origin + quotation)
-    await button(/Became invoice/).click()
+    await button(/^Invoice /).click()
     await page.waitForURL(origin + invoice)
 
     await context.close()
     context = await profile.start()
     ;({ page } = await openPage(context, origin))
-    expect(await text(quotation)).toMatch(/From REQ-0001/)
-    expect(await text(quotation)).toMatch(/Became invoice/)
+    expect(await text(quotation)).toMatch(/Request REQ-0001/)
+    expect(await text(quotation)).toMatch(/Everything on this job/)
+    await button(/^Invoice /).waitFor()
     expect(await text('/requests')).toContain('REQ-0001')
 
     await page.goto(origin + request)

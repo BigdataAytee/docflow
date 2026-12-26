@@ -69,6 +69,9 @@ export interface HomeProps {
    * whose whole job is what to do next.
    */
   readonly untreatedRequests?: number
+  /** How many orders have goods still owed, worked out from the waybills. */
+  readonly awaiting: number
+  readonly onOpenAwaiting: () => void
   readonly onOpenRequests?: () => void
   readonly onOpenDocument: (id: string) => void
   readonly onSearch: (query: string) => void
@@ -190,6 +193,21 @@ function StatCard({
   )
 }
 
+/** Orders with goods still owed: a count, and the way to them. */
+function AwaitingCard({ count, onOpen }: { count: number; onOpen: () => void }) {
+  const { strings } = useCompany()
+  const words = strings.deliveries
+  const said = count === 0 ? words.nothing : count === 1 ? words.oneWaiting : format(words.ordersWaiting, { count })
+  return (
+    <button type="button" onClick={onOpen} aria-label={`${words.title}: ${said}`} className="stat-card tap-scale min-w-0 flex-1 rounded-[15px] px-2.5 py-3 text-start">
+      <span className={`block text-[23px] font-semibold leading-tight tabular-nums ${count === 0 ? 'opacity-85' : ''}`} {...(count === 0 ? {} : { style: { color: 'var(--money-owed)' } })}>
+        {count === 0 ? words.nothing : count}
+      </span>
+      <span className="mt-0.5 block text-[10.5px] font-medium text-stat-label">{words.title}</span>
+    </button>
+  )
+}
+
 /**
  * §G's logo holder: "white rounded square with a thin inner margin; the logo
  * scales to touch the margin — square nearly fills, wide spans width, tall
@@ -252,6 +270,8 @@ export function Home({
   onOpenType,
   untreatedRequests,
   onOpenRequests,
+  awaiting,
+  onOpenAwaiting,
   onOpenDocument,
   onSearch,
   logoUrl,
@@ -336,6 +356,7 @@ export function Home({
         </h1>
         <p className="relative mb-3 text-[11px] text-header-muted">{strings.home.greetingLine}</p>
 
+        {/* Money owed and goods owed, side by side. What came in is under both. */}
         <div className="relative flex gap-2.5">
           <StatCard
             title={strings.home.outstanding}
@@ -343,6 +364,9 @@ export function Home({
             emptyLabel={strings.home.nothingOutstanding}
             tone="owed"
           />
+          <AwaitingCard count={awaiting} onOpen={onOpenAwaiting} />
+        </div>
+        <div className="relative mt-2.5 flex">
           <StatCard
             title={strings.home.receivedThisMonth}
             amounts={received}

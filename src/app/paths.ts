@@ -34,6 +34,8 @@ export const ANALYTICS = '/analytics'
 export const SETTINGS = '/settings'
 /** The enquiry inbox (the owner's decision of 22 Dec 2026). */
 export const REQUESTS = '/requests'
+/** Orders with goods still owed, beside the money still owed. */
+export const DELIVERIES = '/deliveries'
 export const ASSISTANT = '/assistant'
 export const WELCOME = '/welcome'
 /** §R's four-page welcome, which a first run is sent to. */

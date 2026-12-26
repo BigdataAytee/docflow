@@ -22,7 +22,7 @@
  * behaviour line from `paymentBehaviour`; both are property-tested.
  */
 
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 
 import { useCompany } from '../../app/context'
 import { internationalDigits } from '../../domain/locale/data/dial-codes'
@@ -60,6 +60,8 @@ export interface ContactPageProps {
   readonly payments: readonly Payment[]
   /** Credits lower what is owed without moving income (§E, Rule #5). */
   readonly creditNotes?: readonly CreditNote[]
+  /** What has still to go to them, or nothing when it all has. */
+  readonly goods?: ReactNode
   readonly history: readonly HistoryRow[]
   readonly onLabels: (labels: readonly string[]) => void
   readonly onNote: (note: string) => void
@@ -75,6 +77,7 @@ export function ContactPage({
   invoices,
   payments,
   creditNotes = [],
+  goods,
   history,
   onLabels,
   onNote,
@@ -239,6 +242,13 @@ export function ContactPage({
             </p>
           )}
         </section>
+
+        {goods !== undefined && (
+          <section aria-label={strings.deliveries.owedGoods}>
+            <h2 className="mb-2 px-1 text-sm font-semibold">{strings.deliveries.owedGoods}</h2>
+            {goods}
+          </section>
+        )}
 
         <section className="glass rounded-2xl p-4" aria-label={strings.contact.history}>
           <h2 className="text-sm font-semibold">{strings.contact.history}</h2>

@@ -193,12 +193,3 @@ export function conversionsOf<T extends { convertedFromId?: string }>(
 ): T[] {
   return documents.filter((row) => row.convertedFromId === sourceId)
 }
-
-/** What this one was made from, for the link back. */
-export function convertedFrom<T extends { id: string; convertedFromId?: string }>(
-  documents: readonly T[],
-  document: { convertedFromId?: string },
-): T | null {
-  if (document.convertedFromId === undefined) return null
-  return documents.find((row) => row.id === document.convertedFromId) ?? null
-}

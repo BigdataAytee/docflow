@@ -78,6 +78,8 @@ describe('Switching region changes every surface at once (§V)', () => {
     online: true,
     pendingCount: 0,
     failedCount: 0,
+    awaiting: 0,
+    onOpenAwaiting: vi.fn(),
     outstanding: new Map(),
     received: new Map(),
     counts: { invoice: 1, quotation: 1, receipt: 1, waybill: 3 },

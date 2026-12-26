@@ -30,7 +30,7 @@ import { AccountNotice } from './AccountNotice'
 import { ReviewProvider } from './ReviewHost'
 import { Shell } from './Shell'
 import {
-  ANALYTICS, ASSISTANT,
+  ANALYTICS, ASSISTANT, DELIVERIES,
   CUSTOMERS,
   HOME,
   ONBOARDING,
@@ -77,6 +77,7 @@ const AnalyticsScreen = later(() => import('./screens/AnalyticsScreen'))('Analyt
 const settings = later(() => import('./screens/SettingsScreen'))
 const SettingsIndexScreen = settings('SettingsIndexScreen')
 const SettingsPanelScreen = settings('SettingsPanelScreen')
+const DeliveriesScreen = later(() => import('./screens/DeliveriesScreen'))('DeliveriesScreen')
 const AssistantScreen = later(() => import('./screens/AssistantScreen'))('AssistantScreen')
 const WelcomeScreen = later(() => import('./screens/WelcomeScreen'))('WelcomeScreen')
 
@@ -399,6 +400,7 @@ export function AppRoutes() {
       >
         <Route path="/doc/:id" element={<DocumentScreen />} />
         <Route path={ASSISTANT} element={<AssistantScreen />} />
+        <Route path={DELIVERIES} element={<DeliveriesScreen />} />
         <Route path="/requests/:id" element={<RequestScreen />} />
         <Route path="/customers/:customerId" element={<ContactScreen />} />
         <Route path="/customers/:customerId/statement/:currency" element={<StatementScreen />} />
