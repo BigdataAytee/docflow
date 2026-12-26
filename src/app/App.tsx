@@ -191,10 +191,12 @@ function AppTree({
     </Routes>
   )
 
+  // A tap changes the screen at once: with transitions the old one stays up,
+  // still pressable, until the next has been fetched and drawn.
   return router === 'memory' ? (
-    <MemoryRouter initialEntries={[initialPath]}>{tree}</MemoryRouter>
+    <MemoryRouter useTransitions={false} initialEntries={[initialPath]}>{tree}</MemoryRouter>
   ) : (
-    <BrowserRouter>{tree}</BrowserRouter>
+    <BrowserRouter useTransitions={false}>{tree}</BrowserRouter>
   )
 }
 

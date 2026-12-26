@@ -92,7 +92,10 @@ describe.skipIf(!ENABLED)('scanning a barcode, in the browser', () => {
   }, 60_000)
 
   it('says so when the camera is refused, and shows no button where there is none', async () => {
-    const { page } = await start(['--use-fake-device-for-media-stream', '--deny-permission-prompts'])
+    const { page } = await start(['--use-fake-device-for-media-stream'])
+    // Not a flag: one browser build refused and another went on asking.
+    const browser = await context.newCDPSession(page)
+    await browser.send('Browser.setPermission', { permission: { name: 'camera' }, setting: 'denied', origin: site.origin })
     await items(page)
     await scan(page).click()
     await page.getByText(/The camera is not allowed/).waitFor()
