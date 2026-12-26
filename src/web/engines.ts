@@ -6,7 +6,7 @@
  */
 import type { WorkerOptions } from 'tesseract.js'
 
-import { HEIC_PATH, PDF_PATH, READ_PATH } from './engine-paths'
+import { CODE_FILE, CODE_PATH, HEIC_PATH, PDF_PATH, READ_PATH } from './engine-paths'
 
 const at = (path: string): string => new URL(path, globalThis.location.origin).href
 
@@ -17,6 +17,9 @@ export const pictureEngine = (): Partial<WorkerOptions> => ({
 })
 
 export const heicEngine = (): Worker => new Worker(at(`${HEIC_PATH}worker.js`))
+
+/** What the barcode reader is told about where its engine is. */
+export const codeEngine = (): Readonly<Record<string, unknown>> => ({ locateFile: () => at(CODE_PATH + CODE_FILE) })
 
 export const drawEngine = (): Worker => new Worker(new URL('./draw.worker.ts', import.meta.url), { type: 'module' })
 

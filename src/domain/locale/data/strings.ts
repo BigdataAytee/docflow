@@ -410,6 +410,12 @@ export interface UiStrings {
     readonly change: string
     readonly changing: string
     readonly saveChange: string
+    readonly scan: string
+    readonly scanView: string
+    readonly scanHint: string
+    readonly cameraRefused: string
+    readonly cameraFailed: string
+    readonly newCode: string
   }
   readonly settings: {
     readonly regionAndLanguage: string
@@ -1885,6 +1891,12 @@ const EN: UiStrings = {
     change: 'Change {name}',
     changing: 'Change this item',
     saveChange: 'Save the change',
+    scan: 'Scan a barcode',
+    scanView: 'What the camera sees',
+    scanHint: 'Point the camera at the barcode. It is read by itself.',
+    cameraRefused: 'The camera is not allowed. Allow it in your browser’s settings for this site, or type the item.',
+    cameraFailed: 'The camera did not open. Try again, or type the item.',
+    newCode: 'New barcode {code}. Type what it is once, and it is known next time.',
   },
   settings: {
     regionAndLanguage: 'Region & language',

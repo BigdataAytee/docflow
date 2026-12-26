@@ -39,7 +39,7 @@
  * it fails with "no such column". That is exactly what happened when the four
  * contact and reference columns were added and this still read 6.
  */
-export const SCHEMA_VERSION = 23
+export const SCHEMA_VERSION = 24
 
 /**
  * Applied in order, inside one transaction, by `migrate`.
@@ -536,6 +536,10 @@ export const MIGRATIONS: readonly string[] = [
   `
   -- An invoice for work, or handed over the counter: no waybill will ever come.
   alter table documents add column nothing_to_deliver integer;
+  `,
+  `
+  -- What is printed on the goods, so scanning them again finds them.
+  alter table items add column barcode text;
   `,
 ]
 

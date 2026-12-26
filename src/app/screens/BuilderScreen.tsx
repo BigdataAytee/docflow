@@ -2071,6 +2071,7 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
               ? {}
               : { lastPrice: { currency: state.draft.currency, minor: item.unitPriceMinor } }),
             ...(item.unit === undefined ? {} : { unit: item.unit }),
+            ...(item.barcode === undefined ? {} : { barcode: item.barcode }),
           })
         }}
         // §H's live preview. It was `null` since this screen was written,

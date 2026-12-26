@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { CompanyProvider } from '../../app/context'
@@ -16,6 +16,7 @@ import { MoneyError, money } from '../../domain/money/money'
 import { computeTotals } from '../../domain/money/totals'
 import type { LocaleProfile } from '../../domain/locale/profile'
 import { DetailsStep } from './DetailsStep'
+import * as barcode from '../../web/barcode'
 import { ItemsStep } from './ItemsStep'
 import { TotalsStep } from './TotalsStep'
 import { type DocumentDraft, primaryAction, stepKeysFor, stepNames } from './builder'
@@ -991,5 +992,49 @@ describe('What this one says under its totals', () => {
     unmount()
     wrap(step('waybill'))
     expect(screen.queryByRole('textbox', { name: /terms/i })).toBeNull()
+  })
+})
+
+describe('A barcode is named once', () => {
+  const camera = (there: boolean) =>
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), {
+      mediaDevices: { getUserMedia: vi.fn(), enumerateDevices: async () => (there ? [{ kind: 'videoinput' }] : []) },
+    }))
+  const step = (state: MemoryState, onRemember = vi.fn()) => {
+    wrap(<ItemsStep draft={draftFor('invoice')} onChange={vi.fn()} onRemember={onRemember} />, state)
+    return onRemember
+  }
+  const known = { id: 'i1', companyId: 'co_1', name: 'Cement', lastPrice: money('NGN', 950_000), timesUsed: 1, barcode: '5901234123457' }
+
+  it('fills in one that is known, and asks what a new one is and keeps the two together', async () => {
+    const watch = vi.spyOn(barcode, 'watchForCode').mockResolvedValue('5901234123457')
+    vi.spyOn(barcode, 'hasCamera').mockResolvedValue(true)
+    const onRemember = step({ ...emptyState(), items: [known] })
+    await userEvent.click(await screen.findByRole('button', { name: 'Scan a barcode' }))
+    await waitFor(() => expect(screen.getByLabelText('Description')).toHaveValue('Cement'))
+    expect(screen.getByLabelText('Unit price')).toHaveValue('9500')
+
+    watch.mockResolvedValue('111')
+    await userEvent.click(screen.getByRole('button', { name: 'Scan a barcode' }))
+    expect(await screen.findByText(/New barcode 111/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Description')).toHaveValue('')
+    await userEvent.type(screen.getByLabelText('Description'), 'Sand')
+    await userEvent.type(screen.getByLabelText('Unit price'), '200')
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+    expect(onRemember).toHaveBeenLastCalledWith({ name: 'Sand', unitPriceMinor: 20_000, barcode: '111' })
+    expect(screen.queryByText(/New barcode/)).toBeNull()
+    vi.restoreAllMocks()
+  })
+
+  it('has no button where there is no camera', async () => {
+    camera(false)
+    step(emptyState())
+    await act(async () => undefined)
+    expect(screen.queryByRole('button', { name: 'Scan a barcode' })).toBeNull()
+    vi.unstubAllGlobals()
+  })
+
+  it('reads a shop code the same with or without its leading nought', () => {
+    expect(barcode.sameCode('0012345678905')).toBe(barcode.sameCode('012345678905'))
   })
 })

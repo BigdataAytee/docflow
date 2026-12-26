@@ -75,6 +75,7 @@ export function SavedItems({ onRemove }: { onRemove?: (id: string) => Promise<vo
                   {item.unit === undefined
                     ? format(strings.settings.usedTimes, { count: item.timesUsed })
                     : format(strings.settings.perUnit, { unit: item.unit })}
+                  {item.barcode !== undefined && ` · ${item.barcode}`}
                 </span>
               </span>
               {item.lastPrice !== undefined && (

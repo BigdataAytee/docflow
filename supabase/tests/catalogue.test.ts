@@ -57,6 +57,14 @@ describe('The catalogue learns from what gets typed (§L2)', () => {
     })
   })
 
+  it('learns a barcode, and keeps it when the item is typed the next time', async () => {
+    await asCompany(db, ACME, async () => {
+      await remember('itm:b1', { name: 'Bolts', barcode: '5901234123457' })
+      const again = await remember('itm:b2', { name: 'bolts' })
+      expect(again.rows[0]!.result.barcode).toBe('5901234123457')
+    })
+  })
+
   it('treats "Cement" and "cement" as one item', async () => {
     await asCompany(db, ACME, async () => {
       const first = await remember('case:1', { name: 'Sand' })

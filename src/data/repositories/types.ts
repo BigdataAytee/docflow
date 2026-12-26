@@ -433,6 +433,8 @@ export interface SavedItem {
   readonly name: string
   readonly lastPrice?: Money
   readonly unit?: string
+  /** What is printed on it, once somebody has scanned it and said what it is. */
+  readonly barcode?: string
   readonly timesUsed: number
 }
 

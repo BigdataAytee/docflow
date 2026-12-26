@@ -374,6 +374,7 @@ export const toItem = (row: SqlRow): SavedItem => ({
   timesUsed: requiredInt(row['times_used'], 'times_used'),
   ...optional('lastPrice', money(row['last_price_currency'], row['last_price_minor'])),
   ...optional('unit', text(row['unit'])),
+  ...optional('barcode', text(row['barcode'])),
 })
 
 export const itemColumns = (item: SavedItem): Record<string, SqlValue> => ({
@@ -383,6 +384,7 @@ export const itemColumns = (item: SavedItem): Record<string, SqlValue> => ({
   last_price_currency: item.lastPrice?.currency ?? null,
   last_price_minor: item.lastPrice?.minor ?? null,
   unit: item.unit ?? null,
+  barcode: item.barcode ?? null,
   times_used: item.timesUsed,
 })
 

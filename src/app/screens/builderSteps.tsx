@@ -67,7 +67,7 @@ export interface StepBodyProps {
   readonly paymentMethodCount: number
   /** Every currency §J defines, for §G's picker on the Details card. */
   readonly currencies: readonly string[]
-  readonly onRememberItem: (item: { name: string; unitPriceMinor?: number; unit?: string }) => void
+  readonly onRememberItem: (item: { name: string; unitPriceMinor?: number; unit?: string; barcode?: string }) => void
   /** §G: "a list icon jumps to Settings → Saved items". */
   readonly onOpenCatalogue: () => void
   readonly preview: ReactNode

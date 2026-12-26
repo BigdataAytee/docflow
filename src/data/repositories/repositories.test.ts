@@ -622,6 +622,12 @@ describe('The catalogue builds itself from what gets typed (§L2)', () => {
     expect(again.lastPrice).toEqual(money('NGN', 550_000))
   })
 
+  it('keeps the barcode of an item used again without scanning it', async () => {
+    await repos.items.remember({ companyId: ACME, name: 'Cement', barcode: '5901234123457' }, ctx('i1'))
+    await repos.items.remember({ companyId: ACME, name: 'Cement' }, ctx('i2'))
+    expect((await repos.items.list(ACME))[0]?.barcode).toBe('5901234123457')
+  })
+
   it('suggests by prefix, scoped to the company', async () => {
     await repos.items.remember({ companyId: ACME, name: 'Cement' }, ctx('i3'))
     await repos.items.remember({ companyId: RIVAL, name: 'Cement' }, ctx('i4'))

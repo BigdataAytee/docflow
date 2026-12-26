@@ -14,6 +14,7 @@ import readerWorker from '../../node_modules/tesseract.js/dist/worker.min.js?raw
 import heif from '../../node_modules/libheif-js/libheif-wasm/libheif.js?raw'
 import heifCore from '../../node_modules/libheif-js/libheif-wasm/libheif.wasm?url'
 import heicWorker from '../../tools/heic-worker.js?raw'
+import codeCore from '../../node_modules/zxing-wasm/dist/reader/zxing_reader.wasm?url'
 import DrawWorker from './draw.worker?worker&inline'
 import type { WorkerOptions } from 'tesseract.js'
 
@@ -47,6 +48,8 @@ export const heicEngine = (): Worker =>
 self.packedHeif = Uint8Array.from(atob('${heifCore.slice(heifCore.indexOf(',') + 1)}'), (c) => c.charCodeAt(0));
 ${heicWorker}`),
   )
+
+export const codeEngine = (): Readonly<Record<string, unknown>> => ({ wasmBinary: bytesOf(codeCore).buffer })
 
 export const drawEngine = (): Worker => new DrawWorker()
 

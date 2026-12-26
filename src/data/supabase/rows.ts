@@ -386,6 +386,7 @@ export function toItem(row: Row): SavedItem {
     timesUsed: minor(row['times_used']),
     ...omitNull({
       unit: text(row['unit']),
+      barcode: text(row['barcode']),
       lastPrice:
         price === null || price === undefined || currency === undefined
           ? undefined
@@ -399,6 +400,7 @@ export function fromItem(patch: Partial<SavedItem>): Row {
     company_id: patch.companyId,
     name: patch.name,
     unit: patch.unit,
+    barcode: patch.barcode,
     times_used: patch.timesUsed,
     last_price_minor: patch.lastPrice?.minor,
     currency: patch.lastPrice?.currency,

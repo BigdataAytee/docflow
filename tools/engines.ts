@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path'
 
 import type { Plugin } from 'vite'
 
-import { HEAR_PATH, HEIC_PATH, HEIC_VERSION, PDF_FILES, PDF_PATH, PDF_VERSION, READ_PATH, READ_VERSION } from '../src/web/engine-paths'
+import { CODE_FILE, CODE_PATH, CODE_VERSION, HEAR_PATH, HEIC_PATH, HEIC_VERSION, PDF_FILES, PDF_PATH, PDF_VERSION, READ_PATH, READ_VERSION } from '../src/web/engine-paths'
 import { hearingFiles } from './hearing'
 
 const require = createRequire(import.meta.url)
@@ -69,10 +69,21 @@ export function heicFiles(): Readonly<Record<string, string>> {
   }
 }
 
+/** What reads a barcode where the browser cannot. */
+export function codeFiles(): Readonly<Record<string, string>> {
+  const from = join(process.cwd(), 'node_modules/zxing-wasm')
+  const installed = (JSON.parse(readFileSync(join(from, 'package.json'), 'utf8')) as { version: string }).version
+  if (installed !== CODE_VERSION) {
+    throw new Error(`src/web/engine-paths.ts says ${CODE_VERSION}; zxing-wasm is ${installed}`)
+  }
+  const at = CODE_PATH.slice(1)
+  return { [at + CODE_FILE]: join(from, 'dist/reader', CODE_FILE), [`${at}LICENSE`]: join(from, 'LICENSE') }
+}
+
 export const engines = (): Plugin => ({
   name: 'docflow-engines',
   configureServer(server) {
-    const files = { ...engineFiles(), ...pdfFiles(), ...heicFiles() }
+    const files = { ...engineFiles(), ...pdfFiles(), ...heicFiles(), ...codeFiles() }
     let hearing: ReturnType<typeof hearingFiles> | undefined
     server.middlewares.use((request, response, next) => {
       const path = (request.url ?? '').split('?')[0] ?? ''
@@ -92,7 +103,7 @@ export const engines = (): Plugin => ({
     })
   },
   generateBundle() {
-    for (const [fileName, file] of Object.entries({ ...engineFiles(), ...pdfFiles(), ...heicFiles() })) {
+    for (const [fileName, file] of Object.entries({ ...engineFiles(), ...pdfFiles(), ...heicFiles(), ...codeFiles() })) {
       this.emitFile({ type: 'asset', fileName, source: readFileSync(file) })
     }
     for (const [fileName, source] of Object.entries(hearingFiles())) {

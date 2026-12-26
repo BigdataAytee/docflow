@@ -21,6 +21,7 @@
 
 /** Every glyph the app draws. A name that is not here is a type error. */
 export type IconName =
+  | 'barcode'
   | 'grid'
   | 'home'
   | 'users'
@@ -136,6 +137,16 @@ const PATHS: Readonly<Record<IconName, readonly string[]>> = {
     'M5 10a7 7 0 0 0 14 0',
     'M8 21l8 0',
     'M12 17l0 4',
+  ],
+  barcode: [
+    'M4 7v-1a2 2 0 0 1 2 -2h2',
+    'M4 17v1a2 2 0 0 0 2 2h2',
+    'M16 4h2a2 2 0 0 1 2 2v1',
+    'M16 20h2a2 2 0 0 0 2 -2v-1',
+    'M5 11h1v2h-1z',
+    'M10 11l0 2',
+    'M14 11h1v2h-1z',
+    'M19 11l0 2',
   ],
   camera: [
     'M5 7h1a2 2 0 0 0 2 -2a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2',

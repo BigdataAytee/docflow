@@ -502,7 +502,8 @@ gate:hosted" silently did nothing. One script now, with
 `--env-file-if-exists=.env`: exported shell variables and a gitignored `.env`
 both work, and `gate:hosted:local` is gone.
 
-**Forty-two migrations** are written. `0042_request_pages` is the newest: the
+**Forty-three migrations** are written. `0043_item_barcode` is the newest: what is
+printed on the goods, kept with the saved item. Before it `0042_request_pages`: the
 database refused every picture of an enquiry, so nobody signed in could have kept
 one. Before it `0041_picture_switch`: the
 owner's one switch over sending pictures to Google. Before it `0040_nothing_to_deliver`: an
@@ -513,7 +514,7 @@ payment, the discount and the design, which an account used to lose; and
 `0037_assistant`: what the
 assistant has cost, its switch and its log. `0036_document_terms` is what one
 document says under its totals. `0035_picture_reads` counts the pictures
-Google has read this month. None of the last nine
+Google has read this month. None of the last ten
 has been applied anywhere. `0034_requests` creates the enquiry inbox the owner asked for
 on 22 Dec 2026, with its own RLS policy, the same cross-company link trigger
 `0021` uses, and the per-company numbering mark. `0021_recurrences` is applied on the
@@ -4868,3 +4869,22 @@ nothing can switch it.
   "exactly two". Outstanding and Awaiting delivery are side by side; Received
   this month is under them.
 * The assistant has `get_deliveries`, and the privacy text says so.
+
+## The rest of the list (26 Dec 2026)
+
+* **App lock** (`src/features/settings/lock`): the phone's own fingerprint, face
+  or code, asked for after half a minute away. It keeps somebody holding the
+  phone out of the app. It does not encrypt what is stored, and says so.
+* **Customers from a spreadsheet** (`src/features/customers/import`): the columns
+  are worked out, what will be added is shown first, and somebody already there
+  is not added twice.
+* **Barcodes** (`src/web/barcode.ts`, `ScanCode.tsx`): in the items step, where
+  there is a camera. A new code is named once and kept with the saved item; the
+  next scan fills in its name and last price. The browser's own reader where it
+  has one, zxing in the page where it has not, offline either way. No list of
+  everybody's goods is asked, so a code nobody here has named is not known.
+* **With an account, the app needs a connection.** Signed in, records are read
+  and written at the server: `src/sync` holds the rules for an outbox and is not
+  joined up, and records made without an account do not move into one. The
+  version with no account is the one that works offline. **This is the largest
+  thing left** and has to be settled before accounts are offered to anybody.

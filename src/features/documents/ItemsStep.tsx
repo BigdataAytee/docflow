@@ -37,14 +37,16 @@ import { minorAsTyped, typedMinor } from '../../domain/money/typed'
 import { format } from '../../domain/locale/data/strings'
 import { formatMoney } from '../customers/formatMoney'
 import { type AgainstOrder, GoodsRows } from '../deliveries/GoodsRows'
+import { hasCamera } from '../../web/barcode'
 import { BuilderCard, TinyButton } from './BuilderCard'
+import { ScanCode } from './ScanCode'
 import type { DocumentDraft } from './builder'
 
 export interface ItemsStepProps {
   readonly draft: DocumentDraft
   readonly onChange: (patch: Partial<DocumentDraft>) => void
   /** Called when a typed item should join the catalogue (§L2). */
-  readonly onRemember?: (item: { name: string; unitPriceMinor?: number; unit?: string }) => void
+  readonly onRemember?: (item: { name: string; unitPriceMinor?: number; unit?: string; barcode?: string }) => void
   /** §G: "a list icon jumps to Settings → Saved items". */
   readonly onOpenCatalogue?: () => void
   /**
@@ -90,6 +92,11 @@ export function ItemsStep({
   const [unit, setUnit] = useState('')
   const [suggestions, setSuggestions] = useState<SavedItem[]>([])
   const [showSuggestions, setShowSuggestions] = useState(false)
+  const [camera, setCamera] = useState(false)
+  const [scanning, setScanning] = useState(false)
+  /** A barcode nobody has named yet: whatever is typed next is what it is. */
+  const [newCode, setNewCode] = useState<string | null>(null)
+  useEffect(() => void hasCamera().then(setCamera), [])
   const describe = useRef<HTMLInputElement>(null)
   const priced = useRef<HTMLInputElement>(null)
   /** The line in the boxes above, when it is one already on the document. */
@@ -134,6 +141,7 @@ export function ItemsStep({
         name: description.trim(),
         ...(minor === null ? {} : { unitPriceMinor: minor }),
         ...(showsMoney && unit !== '' ? { unit } : {}),
+        ...(newCode === null ? {} : { barcode: newCode }),
       })
       return clear()
     }
@@ -187,7 +195,9 @@ export function ItemsStep({
       name: line.description,
       ...(minor === null ? {} : { unitPriceMinor: minor }),
       ...(line.unit === undefined ? {} : { unit: line.unit }),
+      ...(newCode === null ? {} : { barcode: newCode }),
     })
+    setNewCode(null)
     setDescription('')
     setQty('1')
     setPrice('')
@@ -204,6 +214,7 @@ export function ItemsStep({
    */
   const clear = () => {
     setChanging(null)
+    setNewCode(null)
     setDescription('')
     setQty('1')
     setPrice('')
@@ -231,6 +242,16 @@ export function ItemsStep({
     // not, so taking a suggestion on one fills the description and nothing else.
     if (showsMoney && item.unit !== undefined) setUnit(item.unit)
     setShowSuggestions(false)
+    describe.current?.focus()
+  }
+
+  const scanned = async (code: string) => {
+    setScanning(false)
+    clear()
+    // The names are the person's own; no list of everybody's goods is asked.
+    const known = (await repositories.items.list(companyId)).find((item) => item.barcode === code)
+    if (known !== undefined) return takeSuggestion(known)
+    setNewCode(code)
     describe.current?.focus()
   }
 
@@ -270,20 +291,18 @@ export function ItemsStep({
 
   return (
     <div className="space-y-3">
+      {scanning && <ScanCode onCode={(code) => void scanned(code)} onClose={() => setScanning(false)} />}
       <BuilderCard
         title={title}
         icon="package"
         ink={ink}
         action={
-          onOpenCatalogue === undefined ? undefined : (
-            <TinyButton
-              label={strings.settings.savedItems}
-              icon="list"
-              accent={accent}
-              tint={tint}
-              onClick={onOpenCatalogue}
-            />
-          )
+          <span className="flex gap-2">
+            {camera && <TinyButton label={strings.items.scan} icon="barcode" accent={accent} tint={tint} onClick={() => setScanning(true)} />}
+            {onOpenCatalogue !== undefined && (
+              <TinyButton label={strings.settings.savedItems} icon="list" accent={accent} tint={tint} onClick={onOpenCatalogue} />
+            )}
+          </span>
         }
       >
         {/*
@@ -310,6 +329,11 @@ export function ItemsStep({
             if (canAdd) add()
           }}
         >
+        {newCode !== null && (
+          <p role="status" className="mb-1.5 text-[11px] opacity-70">
+            {format(strings.items.newCode, { code: newCode })}
+          </p>
+        )}
         <div className="relative">
           <input
             ref={describe}

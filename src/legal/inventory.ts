@@ -323,8 +323,8 @@ export interface DevicePermission {
 export const DEVICE_PERMISSIONS: readonly DevicePermission[] = [
   {
     name: 'Camera',
-    askedWhen: 'Only when you tap to take a photo',
-    ifRefused: 'Everything else works. You can attach a picture from your files instead',
+    askedWhen: 'Only when you tap to take a photo or scan a barcode',
+    ifRefused: 'Everything else works. You can attach a picture from your files, or type an item, instead',
   },
   {
     name: 'Microphone',

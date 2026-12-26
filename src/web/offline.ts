@@ -8,7 +8,8 @@
  * first time they scan.
  */
 
-import { HEIC_FILES, HEIC_PATH, PDF_FILES, PDF_PATH, READ_PATH } from './engine-paths'
+import { nativeReader } from './barcode'
+import { CODE_FILE, CODE_PATH, HEIC_FILES, HEIC_PATH, PDF_FILES, PDF_PATH, READ_PATH } from './engine-paths'
 
 const QUIET_MS = 10_000
 
@@ -25,6 +26,7 @@ async function keepReader(): Promise<void> {
   for (const file of await readerFiles()) await fetch(`${READ_PATH}${file}`)
   for (const file of PDF_FILES) await fetch(`${PDF_PATH}${file}`)
   for (const file of HEIC_FILES) await fetch(`${HEIC_PATH}${file}`)
+  if ((await nativeReader()) === undefined) await fetch(CODE_PATH + CODE_FILE)
 }
 
 export async function keepOffline(): Promise<void> {
