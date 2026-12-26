@@ -10,7 +10,7 @@ import { labelInSentence } from '../../domain/locale/profile'
 import { Icon } from '../../ui'
 import { count } from './count'
 
-export function GoodsBar({ goods, started, onDeliver }: { readonly goods: Goods; readonly started: boolean; readonly onDeliver: () => void }) {
+export function GoodsBar({ goods, started, onDeliver }: { readonly goods: Goods; readonly started: boolean; readonly onDeliver?: () => void }) {
   const { profile, strings } = useCompany()
   const words = strings.deliveries
   const label = labelInSentence(profile, 'waybill')
@@ -22,7 +22,7 @@ export function GoodsBar({ goods, started, onDeliver }: { readonly goods: Goods;
           {format(words.progress, { done: count(goods.deliveredMilli), all: count(goods.orderedMilli), left: count(goods.outstandingMilli) })}
         </p>
       </div>
-      {goods.outstandingMilli > 0 && (
+      {goods.outstandingMilli > 0 && onDeliver !== undefined && (
         <button type="button" onClick={onDeliver} className="glass-pill tap-scale flex min-h-tap items-center gap-1.5 rounded-full px-4 text-xs font-semibold text-brand-ink">
           <Icon name="truck-delivery" size={1} />
           {format(started ? words.finish : words.make, { label })}

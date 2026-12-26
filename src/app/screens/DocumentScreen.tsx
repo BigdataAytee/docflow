@@ -990,7 +990,14 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
 
       {goods !== null && order !== null && (order.type === 'invoice' ? record.type !== 'quotation' && record.type !== 'receipt' : goods.deliveries.length > 0) && (
         <div className="px-4 pt-4">
-          <GoodsBar goods={goods} started={startedFor(documents, order.id) !== undefined && record.status !== 'draft'} onDeliver={() => void deliver(order).catch((cause: unknown) => setConvertProblem(format(strings.deliveries.failed, { reason: String(cause) })))} />
+          <GoodsBar
+            goods={goods}
+            started={startedFor(documents, order.id) !== undefined}
+            // A draft waybill is the next one already: it is carried on with, above.
+            {...(record.type === 'waybill' && record.status === 'draft'
+              ? {}
+              : { onDeliver: () => void deliver(order).catch((cause: unknown) => setConvertProblem(format(strings.deliveries.failed, { reason: String(cause) }))) })}
+          />
           {convertProblem !== null && !converting && (
             <p role="alert" className="mt-2 text-xs text-status-bad">
               {convertProblem}

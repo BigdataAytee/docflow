@@ -1,0 +1,32 @@
+RootWebArea: DocFlow — store screenshots
+StaticText: Demo
+StaticText: ·
+StaticText: This is a demo with sample records on this device only. Nothing is saved to an account, and it is cleared when you close the tab.
+main
+button: Back
+heading: Awaiting delivery
+StaticText: 3 orders with goods still to go
+button: Invoice INV-001
+StaticText: Okoro & Sons
+StaticText: Invoice INV-001 · Ordered 12 Mar 2026 · Not delivered
+StaticText: 4 × Hardwood panels
+button: Say why: Hardwood panels
+StaticText: 2 × Fixings and fittings
+button: Say why: Fixings and fittings
+button: Make waybill
+button: Invoice INV-002
+StaticText: Adeyemi Hardware
+StaticText: Invoice INV-002 · Ordered 13 Apr 2026 · Not delivered
+StaticText: 4 × Hardwood panels
+button: Say why: Hardwood panels
+StaticText: 2 × Fixings and fittings
+button: Say why: Fixings and fittings
+button: Make waybill
+button: Invoice INV-003
+StaticText: Chukwu Building Supplies
+StaticText: Invoice INV-003 · Ordered 14 May 2026 · Not delivered
+StaticText: 4 × Hardwood panels
+button: Say why: Hardwood panels
+StaticText: 2 × Fixings and fittings
+button: Say why: Fixings and fittings
+button: Make waybill

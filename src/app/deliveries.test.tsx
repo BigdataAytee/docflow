@@ -102,6 +102,10 @@ describe('delivering an order in two trips', () => {
     await press('Finish the waybill')
     await screen.findByLabelText('Quantity: Alternator')
     expect(waybills(state)).toHaveLength(2)
+    // On its own page it is carried on with, not made again.
+    open(`/doc/${waybills(state)[1]?.id}`)
+    await screen.findByText('0 of 5 items delivered · 5 still to go')
+    expect(screen.queryByRole('button', { name: /(Make|Finish the) waybill/ })).toBeNull()
   })
 })
 

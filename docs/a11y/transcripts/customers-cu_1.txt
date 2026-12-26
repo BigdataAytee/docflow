@@ -24,6 +24,15 @@ StaticText: ₦0.00
 term: Owing now
 StaticText: ₦185,000.00
 progressbar: Paid NGN
+region: Goods still to go
+heading: Goods still to go
+button: Invoice INV-001
+StaticText: Ordered 12 Mar 2026 · Not delivered
+StaticText: 4 × Hardwood panels
+button: Say why: Hardwood panels
+StaticText: 2 × Fixings and fittings
+button: Say why: Fixings and fittings
+button: Make waybill
 region: History
 heading: History
 button: WAY-001 12 Mar 2026

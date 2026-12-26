@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { BrowserContext, Page } from 'playwright'
 
 import { serveSite } from './site'
-import { ENABLED, browserProfile, openPage, setUp } from './walk'
+import { ENABLED, browserProfile, openPage, pdfText, setUp } from './walk'
 
 describe.skipIf(!ENABLED)('records and everywhere they show', () => {
   const profile = browserProfile()
@@ -471,10 +471,3 @@ const DOT = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
 )
-
-/** The words in it, as a reader copies them: each run's ActualText. */
-function pdfText(path: string): string {
-  return [...readFileSync(path, 'latin1').matchAll(/ActualText <FEFF([0-9A-F]+)>/g)]
-    .map((run) => Buffer.from(run[1] ?? '', 'hex').swap16().toString('utf16le'))
-    .join('\n')
-}

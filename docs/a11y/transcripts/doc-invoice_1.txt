@@ -13,6 +13,9 @@ button: Record a payment
 button: Share PDF
 button: Chase
 button: More
+StaticText: Not delivered
+StaticText: 0 of 6 items delivered · 6 still to go
+button: Make waybill
 StaticText: INVOICE · Classic · A4 portrait
 StaticText: ₦0.00 paid of ₦185,000.00
 StaticText: ₦185,000.00 left

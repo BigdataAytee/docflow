@@ -1,6 +1,6 @@
 /** Starting the real app in a real browser, for the suites in this folder. */
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -54,4 +54,11 @@ export async function setUp(page: Page, business = 'Sola Ventures'): Promise<voi
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('button', { name: 'Go to Home first' }).click()
   await page.getByRole('searchbox').waitFor()
+}
+
+/** The words in it, as a reader copies them: each run's ActualText. */
+export function pdfText(path: string): string {
+  return [...readFileSync(path, 'latin1').matchAll(/ActualText <FEFF([0-9A-F]+)>/g)]
+    .map((run) => Buffer.from(run[1] ?? '', 'hex').swap16().toString('utf16le'))
+    .join('\n')
 }

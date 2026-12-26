@@ -6,7 +6,7 @@ main
 region: REQ-0001
 heading: REQ-0001
 StaticText: Not quoted yet
-StaticText: Due soon
+StaticText: Deadline passed
 button: Actions
 StaticText: ···
 heading: Pages

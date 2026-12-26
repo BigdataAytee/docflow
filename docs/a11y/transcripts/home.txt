@@ -6,10 +6,11 @@ main
 button: Tap to add your logo
 StaticText: Dynamic Renaissance Ltd
 StaticText: Saved on this device
-heading: Good morning
+heading: Good evening
 StaticText: Here is where your money stands today.
 region: Outstanding
 StaticText: ₦323,500.00
+button: Awaiting delivery: 3 orders with goods still to go
 region: Received this month
 StaticText: Nothing yet
 searchbox: Search everything
@@ -29,7 +30,7 @@ button: 3 Invoices
 button: 3 Quotations
 button: 3 Receipts
 button: 3 Waybills
-button: 2 requests
+button: 3 requests
 StaticText: Requests
 region: Needs attention
 heading: Needs attention
