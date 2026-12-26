@@ -258,7 +258,7 @@ describe.skipIf(!ENABLED)('records and everywhere they show', () => {
     await page.waitForURL(/edit/)
     const quotation = new URL(page.url()).pathname.replace('/edit/', '/doc/')
     // A draft names its enquiry too, and the enquiry names the draft.
-    await button('Request REQ-0001').waitFor()
+    await button('From REQ-0001').waitFor()
     expect(await text(request)).toContain('Answered by a draft quotation')
 
     await page.goto(origin + quotation.replace('/doc/', '/edit/'))
@@ -283,7 +283,7 @@ describe.skipIf(!ENABLED)('records and everywhere they show', () => {
     await page.waitForURL((url) => url.pathname !== quotation)
     const invoice = new URL(page.url()).pathname.replace('/edit/', '/doc/')
     expect(await text(invoice)).toContain('Everything on this job')
-    await button(/QUO-0001$/).waitFor()
+    await button(/QUO-0001/).waitFor()
     await page.goto(origin + quotation)
     await button(/^Invoice /).click()
     await page.waitForURL(origin + invoice)
