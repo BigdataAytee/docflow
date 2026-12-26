@@ -236,6 +236,16 @@ export interface UiStrings {
     readonly uploaded: string
     readonly needsReview: string
   }
+  readonly lock: {
+    readonly locked: string
+    readonly how: string
+    readonly open: string
+    readonly refused: string
+    readonly another: string
+    readonly setting: string
+    readonly settingWhat: string
+    readonly notSet: string
+  }
   readonly customers: {
     readonly importList: string
     readonly importColumn: string
@@ -1693,6 +1703,16 @@ const EN: UiStrings = {
     waiting: 'Waiting to upload',
     uploaded: 'Uploaded',
     needsReview: 'Needs review',
+  },
+  lock: {
+    locked: 'DocFlow is locked',
+    how: 'Open it with this device’s own lock: a fingerprint, your face or its PIN.',
+    open: 'Unlock',
+    refused: 'That did not open it. Try again.',
+    another: 'Still not opening? Set it up again',
+    setting: 'Lock DocFlow',
+    settingWhat: 'Asks for this device’s own lock when DocFlow is opened, or left for half a minute. It keeps other people out of the app. It does not encrypt what is saved.',
+    notSet: 'This device did not confirm it was you, so the lock is still off.',
   },
   customers: {
     importList: 'Add from a spreadsheet',

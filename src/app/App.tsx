@@ -57,6 +57,7 @@ import { AccountGate } from './AccountGate'
 import { BackendBoundary } from './BackendBoundary'
 import { DemoBanner } from './DemoBanner'
 import type { Backend } from '../data/backend'
+import { LockGate } from '../features/settings/lock/LockGate'
 import { connectReader } from '../features/capture/online'
 import { connectAssistant } from './assistant/connect'
 import { fetchTheRest, later } from './later'
@@ -284,8 +285,10 @@ function LocaleFromCompany({
       {error === null ? (
         <PaletteProvider>
           <ReviewProvider>
-            <AccountNotice />
-            {children}
+            <LockGate>
+              <AccountNotice />
+              {children}
+            </LockGate>
           </ReviewProvider>
         </PaletteProvider>
       ) : (

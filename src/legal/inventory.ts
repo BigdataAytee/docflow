@@ -276,6 +276,12 @@ export const STORAGE_KEYS: readonly StorageKey[] = [
     lifetime: 'Until the camera closes, or you close the tab',
   },
   {
+    key: 'docflow.lock',
+    purpose: 'The name of the key your device made for the lock, if you turned it on. Your fingerprint, face and PIN never reach DocFlow',
+    essential: true,
+    lifetime: 'Until you turn the lock off',
+  },
+  {
     key: 'docflow.readOnline',
     purpose: 'Remembers that you switched off reading pictures online',
     essential: true,

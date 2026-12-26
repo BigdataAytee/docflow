@@ -20,6 +20,7 @@ import { type ReactNode, useState } from 'react'
 
 import { useCompany } from '../../app/context'
 import type { UiStrings } from '../../domain/locale/data/strings'
+import { LockSetting } from './lock/LockSetting'
 import { ReadOnline } from './ReadOnline'
 import { AssistantSettings } from './AssistantSettings'
 import { formatBytes } from './storage'
@@ -173,6 +174,7 @@ export function DataAndSync({
 
       <ReadOnline />
       <AssistantSettings />
+      <LockSetting />
 
       <div className="glass rounded-2xl p-4">
         <button
