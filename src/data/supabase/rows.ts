@@ -82,6 +82,9 @@ const minor = (value: unknown): number => {
   return Number.isFinite(n) ? n : 0
 }
 
+/** An amount that may not be there. Nothing is not nought: "balance 0" says it is paid. */
+const maybeMinor = (value: unknown): number | undefined => (value === null || value === undefined ? undefined : minor(value))
+
 const bool = (value: unknown): boolean | undefined =>
   typeof value === 'boolean' ? value : undefined
 
@@ -282,14 +285,20 @@ export function toDocument(row: Row): DocumentRecord {
       driverName: text(row['driver_name']),
       vehicleNumber: text(row['vehicle_number']),
       dispatchDate: day(row['dispatch_date']),
+      expectedDate: day(row['expected_delivery_date']),
+      recurrenceKey: text(row['recurrence_key']),
+      templateId: text(row['template_id']),
+      showLogo: bool(row['show_logo']),
+      brandColour: text(row['brand_colour']),
+      discountRatePpm: maybeMinor(row['discount_rate_ppm']),
       signerName: text(row['signer_name']),
       signerRole: text(row['signer_role']),
       signerSignatureAssetId: text(row['signer_signature_asset_id']),
       billsBalanceOfId: text(row['bills_balance_of_id']),
-      billedTotalMinor: minor(row['billed_total_minor']),
-      balanceAfterMinor: minor(row['balance_after_minor']),
-      invoiceTotalMinor: minor(row['invoice_total_minor']),
-      paidBeforeMinor: minor(row['paid_before_minor']),
+      billedTotalMinor: maybeMinor(row['billed_total_minor']),
+      balanceAfterMinor: maybeMinor(row['balance_after_minor']),
+      invoiceTotalMinor: maybeMinor(row['invoice_total_minor']),
+      paidBeforeMinor: maybeMinor(row['paid_before_minor']),
       signedAt: stamp(row['signed_at']),
       deliveryPhotoAssetId: text(row['delivery_photo_asset_id']),
     }),
@@ -317,6 +326,8 @@ export function fromDocument(patch: Partial<DocumentRecord>): Row {
     driver_name: patch.driverName,
     vehicle_number: patch.vehicleNumber,
     dispatch_date: patch.dispatchDate,
+    expected_delivery_date: patch.expectedDate,
+    recurrence_key: patch.recurrenceKey,
     signer_name: patch.signerName,
     signer_role: patch.signerRole,
     signer_signature_asset_id: patch.signerSignatureAssetId,
@@ -338,6 +349,10 @@ export function fromDocument(patch: Partial<DocumentRecord>): Row {
    * and the next device down the sync still had the old number.
    */
   if ('referenceOverride' in patch) row['reference_override'] = patch.referenceOverride ?? null
+  if ('templateId' in patch) row['template_id'] = patch.templateId ?? null
+  if ('showLogo' in patch) row['show_logo'] = patch.showLogo ?? null
+  if ('brandColour' in patch) row['brand_colour'] = patch.brandColour ?? null
+  if ('discountRatePpm' in patch) row['discount_rate_ppm'] = patch.discountRatePpm ?? null
   if ('terms' in patch) row['terms'] = patch.terms ?? null
   if ('paymentLinks' in patch) row['payment_links'] = patch.paymentLinks ?? null
   /*

@@ -220,6 +220,42 @@ describe('Every mapped field has a column that exists (§E)', () => {
     expect(back.frozenLabels).toEqual(document.frozenLabels)
   })
 
+  /**
+   * EVERY field, and the compiler holds the list: a field added to the record
+   * and forgotten here does not build. `terms` once had no column, and so
+   * did the discount, the design and the payment a receipt is for.
+   */
+  it('keeps every field a document has', async () => {
+    const [customer, asset] = [CUSTOMER, String((await roundTrip('assets', fromAsset({ companyId: COMPANY, kind: 'signature', dataUrl: 'data:,x' })))['id'])]
+    const other = String((await roundTrip('documents', fromDocument({ companyId: COMPANY, type: 'invoice', status: 'issued', currency: 'NGN', totalMinor: 0 })))['id'])
+    const payment = String(
+      (await roundTrip('payments', fromPayment({ companyId: COMPANY, customerId: customer, amount: money('NGN', 1), paidAt: '2026-09-11T10:00:00.000Z', method: 'cash', source: 'manual' })))['id'],
+    )
+    const whole: Omit<Required<DocumentRecord>, 'id'> = {
+      companyId: COMPANY, type: 'invoice', status: 'issued', currency: 'NGN', customerId: customer,
+      lineItems: [{ id: 'li_1', description: 'Starter', quantityMilli: quantity(2), unitPriceMinor: 5_000_000_000, taxable: true }],
+      paymentLinks: [{ label: 'Pay here', url: 'https://example.com/pay' }] as unknown as Required<DocumentRecord>['paymentLinks'],
+      issueDate: '2026-09-01', dueDate: '2026-09-30', validUntil: '2026-10-01', dispatchDate: '2026-09-02', expectedDate: '2026-09-04',
+      convertedFromId: other, linkedInvoiceId: other, supersedesId: other, billsBalanceOfId: other, paymentId: payment,
+      signatureAssetId: asset, signerSignatureAssetId: asset, deliveryPhotoAssetId: asset,
+      deliveryAddress: '14 Adeola Odeku', driverName: 'Musa', vehicleNumber: 'LAG-123-XY', signerName: 'Bisi', signerRole: 'Storekeeper', signedAt: '2026-09-03T14:30:00.000Z',
+      // Past what a 32-bit column holds: ₦50,000,000 is an ordinary invoice.
+      totalMinor: 5_000_000_000, billedTotalMinor: 5_000_000_000, balanceAfterMinor: 4_000_000_000, invoiceTotalMinor: 5_000_000_000, paidBeforeMinor: 1_000_000_000,
+      deductions: [{ paidAt: '2026-09-05', amountMinor: 100 }],
+      templateId: 'sikky', showLogo: false, brandColour: '#123456', discountRatePpm: 50_000, taxRatePpm: 75_000, whtRatePpm: 50_000,
+      recurrenceKey: 'monthly:2026-09', terms: 'Delivery time: 3 weeks', referenceOverride: 'INV-77', issuedReference: 'INV-0077',
+      frozenLabels: { printedTitle: 'INVOICE', partyLabel: 'Bill to', signatureCaption: 'SIGNED', language: 'en' },
+    }
+    const { id: _id, ...back } = toDocument(await roundTrip('documents', fromDocument(whole)))
+    expect(back).toEqual(whole)
+  })
+
+  it('leaves an amount nobody gave out, rather than making it nothing', async () => {
+    const back = toDocument(await roundTrip('documents', fromDocument({ companyId: COMPANY, type: 'receipt', status: 'issued', currency: 'NGN', totalMinor: 100 })))
+    // Nothing left to pay is something a receipt says, and this one does not know.
+    for (const key of ['balanceAfterMinor', 'invoiceTotalMinor', 'paidBeforeMinor', 'billedTotalMinor']) expect(key in back, key).toBe(false)
+  })
+
   it('round-trips the links between documents', async () => {
     const first = await roundTrip(
       'documents',
