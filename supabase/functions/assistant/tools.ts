@@ -50,7 +50,7 @@ const line = shape(
     description: text('What it is, as the source has it. Leave the part number out of this.'),
     part_number: text('Exactly as it is written in the source. Leave out when there is none.'),
     quantity: { type: 'number', description: 'Leave out when the source does not say.' },
-    unit: text('Such as pcs, bags, m. Only when the source says.'),
+    unit: text('Such as pcs, bags, m. Only when the source says. It is not printed, so when it is a measure (metres, kg, litres) end the description with it too: "Flexible cable 4x1.5mm, metres".'),
     unit_price: text(
       'Plain digits in the document’s currency, such as 45000.00. ONLY a price the person said or that is in a file or request. It is checked against those, and left blank if it is in none of them. Never work one out, and never put the markup in it.',
     ),

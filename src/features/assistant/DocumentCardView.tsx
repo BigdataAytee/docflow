@@ -47,7 +47,7 @@ export function DocumentCardView({
   const fact = (key: string, body: ReactNode): void => void facts.push(<li key={key}>{body}</li>)
   if (newCustomer !== undefined) fact('new', format(s.newCustomer, { name: newCustomer.name }))
   else if (card.customerId === undefined) fact('nobody', s.noCustomer)
-  if (priced && card.markupPpm > 0) fact('markup', format(s.markup, { percent: card.markupPpm / 10_000 }))
+  if (priced && card.markupPpm > 0 && blank.length < card.lines.length) fact('markup', format(s.markup, { percent: card.markupPpm / 10_000 }))
   if (blank.length > 0) fact('blank', <strong className="font-semibold">{format(s.blank, { count: blank.length })}</strong>)
   for (const line of card.lines) {
     if (line.quantityUnsure === true) fact(`q${line.id}`, format(s.checkQuantity, { line: line.description }))

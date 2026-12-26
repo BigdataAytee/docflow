@@ -63,6 +63,7 @@ export function makingTools(bench: Bench, looking: Looking): Tools {
   const { profile, strings } = bench
   const { known, referenceOf, find, documentRow, currency, day } = looking
   const isKnown = (word: string): boolean => bench.said.words(word) || known.words(word)
+  const isKnownPlace = (place: string): boolean => bench.said.place(place) || known.place(place)
 
   const lineFrom = (input: LineInput, notes: string[]): CardLine => {
     const description = lineDescription({
@@ -125,8 +126,8 @@ export function makingTools(bench: Bench, looking: Looking): Tools {
   const termsFrom = (input: TermsInput, card: Pick<DocumentCard, 'terms' | 'type'>): Partial<DocumentCard> => {
     const words = strings.assistant.terms
     const figures = [input.delivery_time, input.availability, input.vat_note, ...(input.other_terms ?? [])]
-    for (const text of [input.buyer_reference, input.delivery_place])
-      if (text !== undefined && !isKnown(text)) throw new NotLikeThat(`"${text}" is not in anything the person sent. Write it as it is in the source, or leave it out.`)
+    for (const [text, isSaid] of [[input.buyer_reference, isKnown], [input.delivery_place, isKnownPlace]] as const)
+      if (text !== undefined && !isSaid(text)) throw new NotLikeThat(`"${text}" is not in anything the person sent. Write it as it is in the source, or leave it out.`)
     const strange = figures.flatMap((text) => (text === undefined ? [] : bench.said.madeUp(text)))
     if (strange.length > 0) throw new NotLikeThat(`Nobody said ${strange.join(', ')}. Leave those terms out, or ask.`)
     const lines = (card.terms ?? '').split('\n').filter((line) => line.trim() !== '')
@@ -144,7 +145,7 @@ export function makingTools(bench: Bench, looking: Looking): Tools {
     put(taxName(), input.vat_note)
     for (const other of input.other_terms ?? []) if (other.trim() !== '' && !lines.includes(other.trim())) lines.push(other.trim())
     const { valid_days: days } = input
-    if (days !== undefined && (days < 1 || !bench.said.number(days))) throw new NotLikeThat(`Nobody said it stands for ${days} days. Leave it out, or ask.`)
+    if (days !== undefined && (days < 1 || !bench.said.days(days))) throw new NotLikeThat(`Nobody said it stands for ${days} days. Leave it out, or ask.`)
     const due = day(input.due_date)
     return {
       ...(lines.length === 0 ? {} : { terms: lines.join('\n') }),
@@ -158,7 +159,7 @@ export function makingTools(bench: Bench, looking: Looking): Tools {
     const held = customerNamed(given.name, bench.now().customers)
     if (held !== undefined) return { held }
     for (const text of [given.name, given.phone, given.email, given.address])
-      if (text !== undefined && !bench.said.words(text)) throw new NotLikeThat(`"${text}" is not in anything the person sent. Write it as it is in the source, or leave it out.`)
+      if (text !== undefined && !(text === given.address ? bench.said.place(text) : bench.said.words(text))) throw new NotLikeThat(`"${text}" is not in anything the person sent. Write it as it is in the source, or leave it out.`)
     const { name, phone, email, address } = given
     return {
       made: {

@@ -32,6 +32,7 @@ import { parseIsoDay, toIsoDay } from '../../domain/dates/calendar'
 import { searchTerms } from '../../domain/locale/profile'
 import type { LocaleProfile } from '../../domain/locale/profile'
 import { quantity } from '../../domain/documents/types'
+import { cellsOf } from './files/sheet'
 import type { RequestLine } from '../../domain/requests/types'
 
 export interface RfqReading {
@@ -218,14 +219,18 @@ const UNIT = String.raw`(?:\s*(pcs|pieces|nos|no|units?|sets?|bags?|cartons?|box
 
 const ROW_PATTERNS: readonly RegExp[] = [
   // Part number, description, quantity — the shape of a pasted table.
-  // The line's own number in front may have lost its dot: `1 P144347 | Charger 3.00`.
-  new RegExp(String.raw`^\s*(?:\d+[.)]\s*|\d{1,3}\s+)?${PART}\s*[-–—|\t ]{1,}\s*(.+?)\s*[-–—|\t ]{1,}\s*${QTY}${UNIT}\s*$`, 'i'),
+  // The line's own number in front may have lost its dot, or been read as a
+  // letter, and the table's edge as a bar: `n P144347 | Charger 3.00 |`.
+  new RegExp(String.raw`^\s*(?:\d+[.)]\s*|(?:\d{1,3}|[a-z|])\s+)?${PART}\s*[-–—|\t ]{1,}\s*(.+?)\s*[-–—|\t ]{1,}\s*${QTY}${UNIT}[\s|]*$`, 'i'),
   // Description, quantity — a table with no part numbers.
   new RegExp(String.raw`^\s*(?:\d+[.)]\s*)?(.+?)\s*[.\t |]{2,}\s*${QTY}${UNIT}\s*$`, 'i'),
   // "20 pcs of hex bolt" — the sentence form, which the speech extractor also
   // reads; kept here so a photographed WhatsApp message is not a blank request.
   new RegExp(String.raw`^\s*${QTY}${UNIT}\s+(?:of\s+)?(.+?)\s*$`, 'i'),
 ]
+
+/** The clock and signal of a phone, or its row of buttons: marks, and no word anybody would write. */
+const offTheScreen = (said: string): boolean => !/^[\p{L}\p{N}"'“(]/u.test(said) || (/[©®@=~]/.test(said) && !/\p{L}{3}/u.test(said))
 
 /** `350 A`, `48 V`: a rating from the middle of a description, not a count of anything. */
 const RATING = /^(?:k?va?|k?wh?|m?ah?|hz|hp|bar|psi|[mc]m)\b/i
@@ -237,12 +242,58 @@ const asQuantity = (value: string): number | null => {
   return Number.isFinite(amount) && amount > 0 ? quantity(amount) : null
 }
 
+/** The foot of a table, or its head: nothing to quote. */
+const TOTAL = /^(total|subtotal|qty|quantity|s\/n)\b/i
+
+/** What a sheet calls the columns worth having. Its prices are the buyer's own, and are left alone. */
+const HEADINGS = {
+  quantity: /^(?:(?:order(?:ed)?|required|req\.?|requested)\s+)?(?:qty|qnty|quantity)\.?(?:\s+(?:required|requested|ordered))?$/i,
+  description: /^(?:(?:item|product|material|part|goods)\s+)?(?:description|particulars|details)(?:\s+of\s+\w+)?$/i,
+  number: /^(?:item|part|material|product|stock|catalogue?)\s*(?:number|no\.?|code|#)$|^(?:p\/n|sku)$/i,
+  unit: /^(?:unit|uom|unit of measure)$/i,
+}
+/** Only when nothing says description: as often as not `Item` is the number of the row. */
+const THING = /^(?:item|product|material|part|goods)(?:\s+name)?$/i
+type Columns = Readonly<Record<keyof typeof HEADINGS, number>>
+
+/** Null unless it says both what and how many: without its headings a figure in a sheet could be anything. */
+function headingsIn(cells: readonly string[]): Columns | null {
+  const find = (heading: RegExp): number => cells.findIndex((cell) => heading.test(cell))
+  const described = find(HEADINGS.description)
+  const columns = { quantity: find(HEADINGS.quantity), description: described < 0 ? find(THING) : described, number: find(HEADINGS.number), unit: find(HEADINGS.unit) }
+  return columns.quantity < 0 || columns.description < 0 ? null : columns
+}
+
+function lineUnder(columns: Columns, cells: readonly string[]): RequestLine | null {
+  const { quantity: many = '', description = '', number = '', unit = '' } = Object.fromEntries(
+    Object.entries(columns).map(([name, at]) => [name, cells[at]]),
+  ) as Partial<Record<keyof Columns, string>>
+  const amount = /^\d+(?:\.\d+)?$/.test(many) ? asQuantity(many) : null
+  if (amount === null || description === '' || TOTAL.test(description)) return null
+  return {
+    description,
+    quantityMilli: amount,
+    ...(number === '' ? {} : { itemNumber: number }),
+    ...(unit === '' ? {} : { unit: unit.toLowerCase() }),
+  }
+}
+
 export function linesFrom(text: string): readonly RequestLine[] {
   const lines: RequestLine[] = []
+  let columns: Columns | null = null
 
   for (const raw of text.split('\n')) {
     const row = raw.trim()
     if (row === '') continue
+
+    const cells = cellsOf(row)
+    if (cells !== null) {
+      const headings = headingsIn(cells)
+      const line: RequestLine | null = headings === null && columns !== null ? lineUnder(columns, cells) : null
+      columns = headings ?? columns
+      if (line !== null) lines.push(line)
+      continue
+    }
 
     const table = ROW_PATTERNS[0]?.exec(row)
     if (table !== null && table !== undefined) {
@@ -264,7 +315,7 @@ export function linesFrom(text: string): readonly RequestLine[] {
     if (plain !== null && plain !== undefined) {
       const amount = asQuantity(plain[2] ?? '')
       const description = (plain[1] ?? '').trim()
-      if (amount !== null && description !== '' && !/^(total|subtotal|qty|quantity|s\/n)\b/i.test(description)) {
+      if (amount !== null && description !== '' && !TOTAL.test(description)) {
         lines.push({
           description,
           quantityMilli: amount,
@@ -278,7 +329,7 @@ export function linesFrom(text: string): readonly RequestLine[] {
     if (sentence !== null && sentence !== undefined) {
       const amount = asQuantity(sentence[1] ?? '')
       const description = (sentence[3] ?? '').trim()
-      if (amount !== null && description !== '' && !(sentence[2] === undefined && RATING.test(description))) {
+      if (amount !== null && description !== '' && !offTheScreen(description) && !(sentence[2] === undefined && RATING.test(description))) {
         lines.push({
           description,
           quantityMilli: amount,

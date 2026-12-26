@@ -72,6 +72,17 @@ export class Said {
     return this.numbers.has(Math.round(value * THOUSANDTHS))
   }
 
+  /** A stretch of time however it was put: `21 days`, `three (3) weeks`, `a month`. */
+  days(value: number): boolean {
+    if (this.number(value)) return true
+    return this.heard.some(({ text }) =>
+      [...text.toLowerCase().matchAll(/(\d+|[a-z]+)[\s)-]*(week|month)s?\b/g)].some(([, many = '', of]) => {
+        const count = /^\d/.test(many) ? Number(many) : (WORDS.get(many) ?? 0)
+        return count > 0 && value === count * (of === 'week' ? 7 : 30)
+      }),
+    )
+  }
+
   /** The parts of some words that carry a figure and that nobody said. */
   madeUp(text: string): string[] {
     return text.split(/[\s,;:()]+(?!\d{3}\b)|[\s;:()]+/).filter((word) => {
@@ -79,6 +90,12 @@ export class Said {
       const values = [...numbersIn(word)]
       return values.length > 0 ? !values.some((value) => this.numbers.has(value)) : !this.words(word)
     })
+  }
+
+  /** A place, or an address: on paper it runs over lines with other things beside them, so each part is looked for by itself. */
+  place(text: string): boolean {
+    const parts = text.split(/[,\n]/).filter((part) => fold(part).tight !== '')
+    return parts.length > 0 && parts.every((part) => this.words(part))
   }
 
   /**

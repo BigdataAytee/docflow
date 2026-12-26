@@ -174,6 +174,14 @@ describe('A delivery document carries no money, under any design (§I, §V)', ()
 })
 
 describe('A line with no price yet', () => {
+  it.each(['quotation', 'invoice'] as const)('leaves no total on a %s while none of it is priced', (type) => {
+    const unpriced = { id: 'a', description: 'Charger', quantityMilli: 1_000, taxable: true }
+    const page = composeDocument(doc(type, { lineItems: [unpriced] }), options())
+    expect([page.totals, page.headline]).toEqual([null, null])
+    expect(page.receivedBy).toBeNull()
+    expect(composeDocument(doc(type, { lineItems: [unpriced, { ...unpriced, id: 'b', unitPriceMinor: 100 }] }), options()).headline?.amount.minor).toBe(100)
+  })
+
   it('prints blank, and a price of nothing prints as one', () => {
     const line = { id: 'a', description: 'ALTERNATOR', quantityMilli: 1000, taxable: true }
     const { rows } = composeDocument(doc('quotation', { lineItems: [line, { ...line, id: 'b', unitPriceMinor: 0 }] }), options())
@@ -256,6 +264,9 @@ describe('The payment box (§I, §J)', () => {
     expect(page.note?.body).toBe(`${own}\nPay in 14 days.`)
     expect(composeDocument({ ...doc('quotation'), terms: own }, options()).note?.body).toBe(own)
     expect(composeDocument({ ...doc('waybill'), terms: own }, options()).note).toBeNull()
+    // A delivery says whose order it answers, and nothing else of them.
+    const delivery = composeDocument({ ...doc('waybill'), terms: `Your reference: PR 100\n${own}` }, options({ note: 'Pay in 14 days.', referenceLabel: 'Your reference' }))
+    expect(delivery.note?.body).toBe('Your reference: PR 100')
   })
 
   /**

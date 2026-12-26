@@ -19,7 +19,8 @@ export interface Desk {
   readonly requestOfFile: Map<string, string>
   /** One conversation, so that a button pressed twice makes one document. */
   readonly conversation: string
-  readonly referenceOf: (document: DocumentRecord) => string
+  /** Its number, or what a draft is called while it has none. */
+  readonly nameOf: (document: DocumentRecord) => string
   readonly log: (action: AssistantAction) => void
 }
 
@@ -70,7 +71,7 @@ async function link(desk: Desk, document: DocumentRecord, requestId: string, cus
     changedAt: new Date().toISOString(),
   }))
   if (linked === null) throw new CannotSave('gone')
-  desk.log({ did: 'linked', subjectType: 'request', subjectId: requestId, label: `${desk.referenceOf(document)} – ${linked.number}` })
+  desk.log({ did: 'linked', subjectType: 'request', subjectId: requestId, label: `${desk.nameOf(document)} – ${linked.number}` })
 }
 
 /** The fields a card can change, as the draft has them. */
@@ -81,7 +82,7 @@ const changeable = ({ lineItems, terms, validUntil, dueDate, templateId, discoun
 async function saveDocument(desk: Desk, card: DocumentCard): Promise<Saved> {
   const { company, documents, requests } = desk.actions.now()
   if (company === null) throw new CannotSave('gone')
-  const named = (document: DocumentRecord): Saved => ({ kind: 'document', id: document.id, name: desk.referenceOf(document) })
+  const named = (document: DocumentRecord): Saved => ({ kind: 'document', id: document.id, name: desk.nameOf(document) })
 
   if (card.changes !== undefined) {
     const now = documents.find(({ id }) => id === card.changes?.id)
@@ -89,7 +90,7 @@ async function saveDocument(desk: Desk, card: DocumentCard): Promise<Saved> {
     if (now?.status !== 'draft' || JSON.stringify(changeable(now)) !== JSON.stringify(changeable(card.changes))) throw new CannotSave('moved_on')
     const draft = draftFrom(card, company.id)
     await desk.actions.updateDraft(now.id, { ...changeable(draft), lineItems: linesOf(card) } as Partial<DocumentRecord>)
-    desk.log({ did: 'draft_changed', subjectType: 'document', subjectId: now.id, label: desk.referenceOf(now) })
+    desk.log({ did: 'draft_changed', subjectType: 'document', subjectId: now.id, label: desk.nameOf(now) })
     return named(now)
   }
 
@@ -103,7 +104,7 @@ async function saveDocument(desk: Desk, card: DocumentCard): Promise<Saved> {
     { ...draft, status: 'draft', ...(customerId === undefined ? {} : { customerId }) },
     `assistant:${desk.conversation}:${card.id}`,
   )
-  desk.log({ did: 'draft_created', subjectType: 'document', subjectId: made.id, label: desk.referenceOf(made) })
+  desk.log({ did: 'draft_created', subjectType: 'document', subjectId: made.id, label: desk.nameOf(made) })
   // Only a quotation answers an enquiry; an invoice made from one is not its quotation.
   if (request !== undefined && card.type === 'quotation') await link(desk, made, request)
   return named(made)

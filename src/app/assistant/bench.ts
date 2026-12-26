@@ -2,11 +2,11 @@
 import type { DocumentRecord } from '../../data/repositories'
 import { type IsoDay, parseIsoDay } from '../../domain/dates/calendar'
 import type { UiStrings } from '../../domain/locale/data/strings'
-import { displayLabels,  } from '../../domain/locale/profile'
+import { displayLabels } from '../../domain/locale/profile'
 import type { LocaleProfile } from '../../domain/locale/profile'
-import { type Money,  } from '../../domain/money/money'
-import { invoiceOutstanding,  } from '../../domain/payments/ledger'
-import { type Card,  } from '../../features/assistant/cards'
+import type { Money } from '../../domain/money/money'
+import { invoiceOutstanding } from '../../domain/payments/ledger'
+import type { Card } from '../../features/assistant/cards'
 import { Said } from '../../features/assistant/said'
 import { customerBalances } from '../../features/customers/balance'
 import { formatMoney } from '../../features/customers/formatMoney'
@@ -36,6 +36,12 @@ export interface Bench {
   readonly nextId: () => string
   /** Puts it in front of the person. `instead` is one it takes the place of. */
   show(card: Card, instead?: string): void
+}
+
+/** Which draft, in words: whose it is and what is first on it. It has no number until it is issued. */
+export function draftName({ customerId, lineItems }: DocumentRecord, customers: AppData['customers']): string {
+  const what = lineItems[0]?.description ?? ''
+  return [customers.find(({ id }) => id === customerId)?.name, what.length > 40 ? `${what.slice(0, 40).trimEnd()}…` : what].filter(Boolean).join(' · ')
 }
 
 /** The model is told, and can put it right. */
@@ -71,7 +77,8 @@ export function lookingAt(bench: Bench) {
     return {
       document_id: document.id,
       type: displayLabels(profile, document.type, document.frozenLabels).printedTitle,
-      number: referenceOf(document),
+      // Every draft is offered the same next number, so it tells nobody which one is meant.
+      number: document.status === 'draft' ? 'none until it is issued' : referenceOf(document),
       status: statusOf(document),
       date: document.issueDate,
       customer: customerNames(bench.now().customers).get(document.customerId ?? ''),

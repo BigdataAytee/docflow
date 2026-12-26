@@ -165,6 +165,15 @@ Lagos State, Nigeria`
     ])
   })
 
+  it('takes a row whose number was read as a letter and whose edge was read as a bar', () => {
+    expect(readRfq('n P059419 ASSEMBLY. 12.00 |').lineItems).toEqual([{ description: 'ASSEMBLY.', quantityMilli: 12_000, itemNumber: 'P059419' }])
+  })
+
+  it('takes nothing off the phone around it: not the clock, not the buttons', () => {
+    expect(readRfq('16050 P © @ Wl =\n7 & Delete Reply Forward Move More').lineItems).toEqual([])
+    expect(readRfq('3 TV\n20 starter @ 24V').lineItems).toHaveLength(2)
+  })
+
   it('leaves the reference blank rather than half a model number', () => {
     expect(readRfq(MAIL).buyerReference).toBeUndefined()
     expect(readRfq('RFQ No: 080743 (urgent)').buyerReference).toBe('080743')

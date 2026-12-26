@@ -19,6 +19,7 @@ import { totalOf } from '../derive'
 import { deviceId } from '../device'
 import { customerPath, documentPath, editDocumentPath, requestPath } from '../paths'
 import { useAppData } from '../store'
+import { draftName } from './bench'
 import type { Chat, Entry } from './chat'
 import type { Saved } from './save'
 
@@ -123,13 +124,14 @@ function Email({ chat, card, document }: { chat: Chat; card: Extract<Card, { kin
 export function CardEntry({ chat, card, entry, onChange }: { chat: Chat; card: Card; entry: Extract<Entry, { kind: 'card' }>; onChange: () => void }) {
   const { strings, profile, companyId } = useCompany()
   const data = useAppData()
-  const { documents, requests, company } = data
+  const { documents, requests, customers, company } = data
   const navigate = useNavigate()
   const s = strings.assistant
   const { state, saved } = entry
   const live = state === 'shown' || state === 'saving'
 
   const nameOf = (document: DocumentRecord): string => {
+    if (document.status === 'draft') return `${displayLabels(profile, document.type, null).printedTitle} · ${draftName(document, customers)}`
     const { text } = shownReference({ documents, prefixes: company?.numberingPrefixes, profile, deviceId: deviceId() }, document)
     return `${displayLabels(profile, document.type, document.frozenLabels).printedTitle} ${text}`
   }
@@ -189,7 +191,7 @@ export function CardEntry({ chat, card, entry, onChange }: { chat: Chat; card: C
   const asks = card.kind !== 'pdf' && card.kind !== 'email'
   const done = (): string => {
     if (saved === undefined) return ''
-    if (card.kind === 'document') return format(card.changes === undefined ? s.created : s.changed, { type: displayLabels(profile, card.type, null).printedTitle, number: saved.name })
+    if (card.kind === 'document') return format(card.changes === undefined ? s.created : s.changed, { type: displayLabels(profile, card.type, null).printedTitle })
     if (card.kind === 'link') return format(s.linked, { document: document === undefined ? '' : nameOf(document), request: requestNumber })
     return format(card.kind === 'customer' ? s.customerAdded : s.requestKept, card.kind === 'customer' ? { name: saved.name } : { number: saved.name })
   }

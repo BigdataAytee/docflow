@@ -36,4 +36,22 @@ describe('what was said', () => {
     expect(heard.madeUp('Two of 32A66-10101 (24V) at ₦45,000.00, ref PR 0099231.')).toEqual([])
     expect(heard.madeUp('9 weeks, 32A66-10109, ₦46,000.00')).toEqual(['9', '32A66-10109', '₦46,000.00'])
   })
+
+  it('knows a place written over two lines, and not one with a part nobody said', () => {
+    const said = new Said()
+    said.add('Honeywell Flour Mills FZE L.P.O:\nShagamu, Date:\nLagos. TIN NO: 01616489')
+    expect(said.place('Shagamu, Lagos')).toBe(true)
+    expect(said.place('Shagamu, Ogun')).toBe(false)
+    expect(said.place(', ')).toBe(false)
+  })
+
+  it('counts weeks and months as days, and nothing nobody said', () => {
+    const said = new Said()
+    said.add('VALIDITY OF QUOTE: THREE (3) WEEK')
+    expect(said.days(21)).toBe(true)
+    expect(said.days(14)).toBe(false)
+    expect(said.days(90)).toBe(false)
+    said.add('good for two months')
+    expect(said.days(60)).toBe(true)
+  })
 })

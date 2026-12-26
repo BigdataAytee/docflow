@@ -397,7 +397,9 @@ export function composeOptionsOf(input: ComposeOptionsInput): Omit<ComposeOption
     /* The owner's payment terms, printed under the totals (§I). */
     ...(company?.documentNote === undefined || company.documentNote.trim() === ''
       ? {}
-      : { note: company.documentNote, noteLabel: strings.totals.noteToCustomer }),
+      : { note: company.documentNote }),
+    noteLabel: strings.totals.noteToCustomer,
+    referenceLabel: strings.assistant.terms.reference,
     /* The words beside the figures above the total — see `ComposeOptions`. */
     totalsLabels: {
       subtotal: strings.totals.subtotal,

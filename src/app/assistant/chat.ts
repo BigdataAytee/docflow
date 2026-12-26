@@ -22,7 +22,7 @@ import type { Intake } from '../intake/Intake'
 import { lane } from '../intake/lane'
 import { pageOf, pdfOf } from '../page'
 import type { AppActions } from '../store'
-import type { GivenFile } from './bench'
+import { type GivenFile, draftName } from './bench'
 import { logAction, sendKept, spentNow } from './connect'
 import { wordsOf } from './read'
 import { CannotSave, type Desk, type Saved, keepFiles, saveCard } from './save'
@@ -67,6 +67,10 @@ const ROUNDS = 12
 const NOTHING: Talk = { entries: [], cards: new Map(), files: [], request: null, busy: false, changing: null }
 
 const ENQUIRY = /\b(rfq|rfi|quot(e|ation)|enquiry|inquiry|unit price|kindly (quote|supply))\b/i
+const digits = (text: string): string => text.replace(/\D/g, '')
+/** Its own number is on it, so it is a paper of theirs and nobody asking for prices. */
+const ourOwn = (text: string, phone: string | undefined): boolean =>
+  (phone ?? '').split(/[,;/]/).some((number) => digits(number).length >= 9 && digits(text).includes(digits(number).slice(-9)))
 const likeAnEnquiry = (text: string): boolean => ENQUIRY.test(text) || readRfq(text).lineItems.length > 0
 
 /** Nothing in a file can close the block it is in and speak outside it. */
@@ -151,7 +155,7 @@ export class Chat {
       this.reading.add(async () => {
         const text = await wordsOf(file)
         if (this.conversation !== conversation) return
-        const read: Given = { ...given, text, state: text === '' ? 'unread' : 'read', enquiry: likeAnEnquiry(text) }
+        const read: Given = { ...given, text, state: text === '' ? 'unread' : 'read', enquiry: likeAnEnquiry(text) && !ourOwn(text, this.around.actions.now().company?.phone) }
         this.files.set(id, read)
         this.change({ files: this.talk.files.map((each) => (each.id === id ? read : each)) })
       })
@@ -333,7 +337,7 @@ export class Chat {
       if (saved === null) throw new CannotSave('gone')
       this.saved.set(cardId, saved.id)
       this.entry(cardId, { state: 'saved', saved })
-      this.notes.push(`The person pressed the button on ${cardId}. It is saved: ${saved.kind}_id ${saved.id}, ${saved.name}${saved.kind === 'document' ? ', a draft' : ''}.`)
+      this.notes.push(`The person pressed the button on ${cardId}. It is saved: ${saved.kind}_id ${saved.id}, ${saved.name}${saved.kind === 'document' ? ', a draft, with no number until it is issued' : ''}.`)
       // Behind it, so that it is there when they want it.
       if (saved.kind === 'document') this.pdf(saved.id)
     } catch (cause) {
@@ -374,7 +378,7 @@ export class Chat {
       fileOf: (id) => this.files.get(id)?.file,
       requestOfFile: this.requestOfFile,
       conversation: this.conversation,
-      referenceOf: (document) => this.reference(document),
+      nameOf: (document) => this.name(document),
       log: (action) => this.log(action),
     }
   }
@@ -387,9 +391,12 @@ export class Chat {
     const { documents, company } = actions.now()
     return shownReference({ documents, prefixes: company?.numberingPrefixes, profile, deviceId: deviceId() }, document).text
   }
+  private name(document: DocumentRecord): string {
+    return document.status === 'draft' ? draftName(document, this.around.actions.now().customers) : this.reference(document)
+  }
   private nameOf(documentId: string): string {
     const document = this.around.actions.now().documents.find(({ id }) => id === documentId)
-    return document === undefined ? documentId : this.reference(document)
+    return document === undefined ? documentId : this.name(document)
   }
 
   /** Its PDF as the document stands now; made once until the document changes. */
@@ -409,7 +416,7 @@ export class Chat {
         // One line for each document, however often it is drawn again.
         if (this.madePdf.has(documentId)) return
         this.madePdf.add(documentId)
-        this.log({ did: 'pdf_made', subjectType: 'document', subjectId: documentId, label: this.reference(record) })
+        this.log({ did: 'pdf_made', subjectType: 'document', subjectId: documentId, label: this.name(record) })
       },
       // Tried afresh the next time it is wanted.
       () => this.pdfs.delete(documentId),

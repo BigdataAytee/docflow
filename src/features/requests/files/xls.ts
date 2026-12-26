@@ -7,6 +7,8 @@
  * number Excel keeps it as, since only the cell's format says otherwise.
  */
 
+import { type Cell, rowText } from './sheet'
+
 const MAGIC = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]
 /** Above this a sector number means "no more", not a place. */
 const LAST = 0xfffffffa
@@ -158,16 +160,19 @@ export function xlsText(bytes: Uint8Array): string | null {
   const words: string[] = []
   const lines: string[] = []
   let row = -1
-  let cells: string[] = []
+  let cells: Cell[] = []
   const turn = (to: number): void => {
     if (to === row) return
-    if (cells.length > 0) lines.push(cells.join(' '))
+    const text = rowText(cells)
+    if (text !== '') lines.push(text)
     cells = []
     row = to
   }
-  const put = (data: Uint8Array, said: string | number | undefined): void => {
+  let column = 0
+  const put = (data: Uint8Array, said: string | number | undefined, along = 0): void => {
     turn(viewOf(data).getUint16(0, true))
-    if (said !== undefined && said !== '') cells.push(String(said))
+    column = viewOf(data).getUint16(2, true) + along
+    if (said !== undefined) cells.push({ column, said })
   }
 
   for (const { type, data, also } of records) {
@@ -182,10 +187,10 @@ export function xlsText(bytes: Uint8Array): string | null {
     else if (type === 0x0203) put(data, has.getFloat64(6, true))
     else if (type === 0x027e) put(data, short(has.getInt32(6, true)))
     else if (type === 0xbd) {
-      for (let at = 4; at + 6 < data.length; at += 6) put(data, short(has.getInt32(at + 2, true)))
+      for (let at = 4; at + 6 < data.length; at += 6) put(data, short(has.getInt32(at + 2, true)), (at - 4) / 6)
     } else if (type === 0x06) put(data, has.getUint16(12, true) === 0xffff ? undefined : has.getFloat64(6, true))
     // What a formula came to, when it came to words.
-    else if (type === 0x0207) cells.push(letters(data, 0))
+    else if (type === 0x0207) cells.push({ column, said: letters(data, 0) })
   }
   turn(-1)
   return lines.join('\n')

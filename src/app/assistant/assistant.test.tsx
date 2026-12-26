@@ -44,7 +44,7 @@ const READY = { ready: true, on: true, owner: true, spent: 0, limit: 10_000_000 
 function open(path = '/assistant') {
   const state = devState()
   const [company] = state.companies
-  if (company !== undefined) state.companies[0] = { ...company, name: 'Sikky Ventures' }
+  if (company !== undefined) state.companies[0] = { ...company, name: 'Sikky Ventures', phone: '0809 111 2222, +234 803 555 0101' }
   state.customers = [{ id: 'fmn', companyId: DEV_COMPANY_ID, kind: 'company', name: 'Flour Mills Plc', labels: [] }] as never
   state.documents = [
     {
@@ -138,6 +138,8 @@ describe('an enquiry, quoted end to end', () => {
     expect(request).toMatchObject({ quotationId: made?.id, customerId: 'fmn' })
     await waitFor(() => expect(makePdf).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(log.mock.calls.map(([action]) => action.did)).toEqual(['request_created', 'draft_created', 'linked', 'pdf_made']))
+    // Which one, in words: every draft is offered the same number.
+    expect(log.mock.calls[1]?.[0].label).toBe('Flour Mills Plc · 32A66-10101 – STARTER ASSY 24V')
     expect(localStorage.getItem('docflow.assistantLog')).toBeNull()
 
     // And it is told, with the next thing said.
@@ -229,6 +231,12 @@ describe('a file with nothing said about it', () => {
     drop(['note.txt', 'Meeting moved to Tuesday'])
     await screen.findByText('What should I do with this?')
     expect(screen.queryByRole('button', { name: 'Quote it now' })).toBeNull()
+  })
+  it('does not take our own paper for somebody asking', async () => {
+    open()
+    await box()
+    drop(['ours.txt', 'QUOTATION\nTel: 0803 555 0101\n1. 02 BALL VALVE N80,000'])
+    await screen.findByText('What should I do with this?')
   })
   it('cannot speak for the app from inside its own words', async () => {
     open()

@@ -471,6 +471,8 @@ export interface ComposeOptions {
   /** The owner's payment terms, printed under the totals (§I). */
   readonly note?: string
   readonly noteLabel?: string
+  /** What stands in front of the customer's own reference where a term gives it. */
+  readonly referenceLabel?: string
   readonly totalsLabels?: {
     readonly subtotal: string
     readonly discount: string
@@ -535,6 +537,12 @@ export interface ComposeOptions {
  */
 /** What this document says for itself, then what the business says on them all. */
 function noteFor(document: ComposableDocument, options: ComposeOptions): PageModel['note'] {
+  if (document.type === 'waybill') {
+    // Whose order it answers is on a delivery too: the gate checks it. Nothing about paying is.
+    const { referenceLabel } = options
+    const reference = referenceLabel === undefined ? undefined : document.terms?.split('\n').find((line) => line.startsWith(`${referenceLabel}: `))
+    return reference === undefined ? null : { label: options.noteLabel ?? 'NOTE TO CUSTOMER', body: reference }
+  }
   if (!asksForPayment(document.type)) return null
   const body = [document.terms, options.note].map((part) => part?.trim() ?? '').filter((part) => part !== '').join('\n')
   return body === '' ? null : { label: options.noteLabel ?? 'NOTE TO CUSTOMER', body }
@@ -706,7 +714,9 @@ export function composeDocument(
    * receipt that quietly dropped the VAT a trader had charged would be a
    * worse lie than a disagreement.
    */
-  const totals: DocumentTotals | null = showsMoney
+  // Nothing on it has a price yet: a total of ₦0.00 would say it is all free.
+  const nothingPriced = asksForPayment(document.type) && document.lineItems.length > 0 && document.lineItems.every((line) => line.unitPriceMinor === undefined)
+  const totals: DocumentTotals | null = showsMoney && !nothingPriced
     ? computeTotals({
         type: document.type,
         currency: document.currency,
