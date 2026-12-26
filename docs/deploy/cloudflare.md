@@ -1,14 +1,20 @@
-# Putting DocFlow on Cloudflare Pages
+# Putting DocFlow on Cloudflare
 
-Connect the repository in the Cloudflare dashboard (Workers & Pages, Create,
-Pages, Connect to Git), then:
+A Worker that only serves files. `wrangler.jsonc` is its whole configuration;
+its `name` has to be the Worker's name in the dashboard. In the dashboard, open
+the Worker, then Settings, Build:
 
 | Setting | Value |
 | --- | --- |
-| Framework preset | None |
+| Production branch | the branch people should get |
 | Build command | `npm run build` |
-| Build output directory | `dist` |
-| Environment variable | `NODE_VERSION` = `22` |
+| Deploy command | `npx wrangler deploy` |
+| Non-production branch deploy command | `npx wrangler preview` |
+| Root directory | `/` |
+| Build variable | `NODE_VERSION` = `22` |
+
+The first deploy has to be of the production branch: a preview is a preview of
+a Worker that exists.
 
 Leave `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` unset for the version
 that keeps everything in the browser. Never set `VITE_SHOWCASE`: that is the
@@ -16,15 +22,15 @@ demo, and it forgets.
 
 Nothing else is needed:
 
-- **Addresses inside the app** (`/requests/...`) work because Pages answers an
-  unknown path with `index.html` when there is no `404.html`. Do not add one.
+- **Addresses inside the app** (`/requests/...`) work because of
+  `not_found_handling` in `wrangler.jsonc`. Without it, refreshing one is a 404.
 - **Security headers** come from `dist/_headers`, written by the build.
 - **The 25 MB file limit** is checked by the build, which fails first.
 - **HTTPS** is on by default, and the app needs it: storage, offline use, the
   camera and the microphone are all refused without it.
 
 **Pick the address once.** Records belong to the exact address they were made
-on. Moving from `docflow.pages.dev` to your own domain later starts everybody
+on. Moving from `the `workers.dev` one` to your own domain later starts everybody
 with an empty app, so set the custom domain before anyone uses it.
 
 A new version is fetched the next time the app is opened with a connection,

@@ -1,0 +1,13 @@
+{
+  // The built app as static files on Cloudflare: no server code. `docs/deploy/cloudflare.md`.
+  "$schema": "https://unpkg.com/wrangler@4.177.0/config-schema.json",
+  "name": "docflow",
+  "compatibility_date": "2026-12-26",
+  "assets": {
+    "directory": "./dist",
+    // An address inside the app is answered with the app, or refreshing one is a 404.
+    "not_found_handling": "single-page-application"
+  },
+  // What `wrangler preview` asks for, on branches other than the production one.
+  "previews": {}
+}

@@ -19,7 +19,7 @@ npm run preview    # the built app, on this machine
 
 `dist/` is the whole app: files, no server. Any host that serves files over
 HTTPS and answers an unknown address with `index.html` will do.
-`docs/deploy/cloudflare-pages.md` is the one in use.
+`docs/deploy/cloudflare.md` is the one in use.
 
 **Keep a copy of what the internet may lose.** Once a year, put `node_modules`,
 `.cache` and `dist` in an archive beside the backups. With those three nothing
