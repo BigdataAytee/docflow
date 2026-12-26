@@ -75,17 +75,18 @@ describe('The catalogue suggests, it does not list (§L2)', () => {
   })
 
   it('remembers through the function, so the count cannot be lost', async () => {
-    const h = harness([{ json: { ...itemRow, times_used: 5 } }])
+    const h = harness([{ json: { ...itemRow, times_used: 5, barcode: '5901234123457' } }])
     const remembered = await createItemRepository(h.db).remember(
-      { companyId: ACME, name: 'Cement', lastPrice: money('NGN', 500_000) },
+      { companyId: ACME, name: 'Cement', lastPrice: money('NGN', 500_000), barcode: '5901234123457' },
       ctx('itm:cement'),
     )
 
     expect(h.call(0).table).toBe('rpc/remember_item')
     expect(h.call(0).body).toMatchObject({
       p_idempotency_key: 'itm:cement',
-      p_item: { name: 'Cement', last_price_minor: 500_000, currency: 'NGN' },
+      p_item: { name: 'Cement', last_price_minor: 500_000, currency: 'NGN', barcode: '5901234123457' },
     })
+    expect(remembered.barcode).toBe('5901234123457')
     expect(remembered.timesUsed).toBe(5)
   })
 })
