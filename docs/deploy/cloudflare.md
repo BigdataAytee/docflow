@@ -30,7 +30,7 @@ Nothing else is needed:
   camera and the microphone are all refused without it.
 
 **Pick the address once.** Records belong to the exact address they were made
-on. Moving from `the `workers.dev` one` to your own domain later starts everybody
+on. Moving from the `workers.dev` address to your own domain later starts everybody
 with an empty app, so set the custom domain before anyone uses it.
 
 A new version is fetched the next time the app is opened with a connection,

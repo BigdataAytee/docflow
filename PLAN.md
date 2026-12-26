@@ -4400,7 +4400,7 @@ boot are removed. Device walks written for the Android app below are history.
   the server stopped. A new version waits for old tabs to close.
 * **Share sheet**: installed on Android, DocFlow is offered for pictures. An
   iPhone does not support this; choose the picture inside the app.
-* **Hosting**: `docs/deploy/cloudflare-pages.md`. Not deployed.
+* **Hosting**: `docs/deploy/cloudflare.md`.
 * **A private window** has nowhere to keep a file, so it falls back to memory
   and the banner says so.
 * **Not encrypted at rest.** See CLAUDE.md.
