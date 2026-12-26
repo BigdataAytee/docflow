@@ -39,10 +39,13 @@ describe.skipIf(!ENABLED)('every picture in the app', () => {
     }, colour)
     const path = join(folder, `${colour}.png`)
     writeFileSync(path, Buffer.from(data, 'base64'))
+    const before = await page.locator('img').count()
     const chooser = page.waitForEvent('filechooser')
     await press()
     await (await chooser).setFiles(path)
-    await page.waitForTimeout(1_000)
+    // Until it is there: a second was not always enough on a busy machine, and
+    // leaving the page then leaves the picture behind.
+    await expect.poll(() => page.locator('img').count(), { message: `${colour} was never shown`, timeout: 20_000 }).toBeGreaterThan(before)
     rmSync(path)
   }
 
