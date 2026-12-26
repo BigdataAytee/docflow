@@ -14,7 +14,7 @@ import { Said } from '../../features/assistant/said'
 import { formatMoney } from '../../features/customers/formatMoney'
 import { customerNamed } from '../../features/requests/ingest'
 import { shownTotalOf,  } from '../derive'
-import { customerPath, documentPath, editDocumentPath, listPath, requestPath, settingsPath, ANALYTICS, CUSTOMERS, REQUESTS } from '../paths'
+import { customerPath, documentPath, editDocumentPath, listPath, requestPath, settingsPath, ANALYTICS, CUSTOMERS, DELIVERIES, REQUESTS } from '../paths'
 import { type Part, pastPrices, priceAt } from './past'
 
 import { type Bench, type Looking, type Tools, NotLikeThat } from './bench'
@@ -354,6 +354,7 @@ export function makingTools(bench: Bench, looking: Looking): Tools {
         invoices: () => listPath('invoice'),
         receipts: () => listPath('receipt'),
         waybills: () => listPath('waybill'),
+        deliveries: () => DELIVERIES,
         customers: () => CUSTOMERS,
         analytics: () => ANALYTICS,
         saved_items: () => settingsPath('items'),

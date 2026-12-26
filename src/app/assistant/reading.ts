@@ -1,5 +1,6 @@
 /** The tools that look. They answer from the records and change nothing. */
 import { addDays, localDay, monthStart,  } from '../../domain/dates/calendar'
+import { awaitingDelivery, isConfirmed, ordersOf } from '../../domain/deliveries/ledger'
 import { QUANTITY_SCALE, carriesMoney } from '../../domain/documents/types'
 import { isPositive, money,  } from '../../domain/money/money'
 import { receivedByCurrency } from '../../domain/payments/ledger'
@@ -154,6 +155,34 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
         balances: balancesOf(customer.id).map((row) => ({ billed: formatMoney(row.billed), paid: formatMoney(row.paid), owes: formatMoney(row.owing) })),
         documents: theirs.slice(0, MOST).map(documentRow),
         ...(theirs.length > MOST ? { documents_in_all: theirs.length } : {}),
+      }
+    },
+
+    get_deliveries: ({ customer_id }: { customer_id?: string }) => {
+      const { documents, customers } = bench.now()
+      if (customer_id !== undefined) find(customers, customer_id, 'customer')
+      // The same answer Home and the list give.
+      const orders = customer_id === undefined ? awaitingDelivery(documents) : ordersOf(documents).filter(({ order }) => order.customerId === customer_id)
+      const rows = [...orders].sort((a, b) => (a.order.issueDate ?? '').localeCompare(b.order.issueDate ?? ''))
+      return {
+        orders_with_goods_still_owed: orders.filter((goods) => goods.outstandingMilli > 0).length,
+        ...(rows.length > MOST ? { shown: MOST } : {}),
+        orders: rows.slice(0, MOST).map(({ order, lines, state, deliveries }) => {
+          // No prices: this is about goods.
+          const { document_id, type, number, date, customer } = documentRow(order)
+          return {
+            document_id, type, number, date, customer,
+            state: state.replace('_', ' '),
+            lines: lines.map((line) => ({
+              description: line.description,
+              ordered: line.orderedMilli / QUANTITY_SCALE,
+              delivered: line.deliveredMilli / QUANTITY_SCALE,
+              still_to_go: line.outstandingMilli / QUANTITY_SCALE,
+              why_not_yet: order.deliveryNotes?.[line.id],
+            })),
+            deliveries: deliveries.map((trip) => ({ document_id: trip.id, number: referenceOf(trip), date: trip.issueDate, signed_for: isConfirmed(trip) })),
+          }
+        }),
       }
     },
 

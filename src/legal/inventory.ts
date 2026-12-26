@@ -152,7 +152,7 @@ export const PROCESSORS: readonly Processor[] = [
     name: 'Anthropic',
     switchedOff: true,
     role: 'Answering what you ask the assistant',
-    sees: 'What you type to the assistant, the words read off files you give it, and the records it looks up to answer: names and contact details of your customers, their documents, requests and what they owe. Only when you ask it something, only when you are signed in, and never while the assistant is switched off in Settings → Data & sync. What you say aloud is turned into words on your device, and only the words are sent',
+    sees: 'What you type to the assistant, the words read off files you give it, and the records it looks up to answer: names and contact details of your customers, their documents and requests, what they owe, and what has and has not been delivered to them, with your notes on why. Only when you ask it something, only when you are signed in, and never while the assistant is switched off in Settings → Data & sync. What you say aloud is turned into words on your device, and only the words are sent',
     where: 'Per Anthropic’s own terms, which can include keeping what is sent for up to 30 days',
   },
   {

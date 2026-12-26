@@ -228,6 +228,27 @@ describe('questions about the business', () => {
     expect(ask('search_records', { query: 'golden starter' }).rows).toMatchObject([{ number: 'QUO-0002' }])
     expect(ask('search_records', { query: 'golden sugar', from: '2027-01-01' }).found).toBe(0)
   })
+  it('says what has not been delivered, from the waybills, and why', () => {
+    const goods = (quantity: number) => ({ id: 'x', description: 'Alternator', quantityMilli: quantity * 1000, unitPriceMinor: 100, taxable: true })
+    data = {
+      ...data,
+      documents: [
+        document({ id: 'order', type: 'invoice', customerId: 'gs', issuedReference: 'INV-0009', issueDate: '2026-10-01', lineItems: [goods(5)], deliveryNotes: { x: 'Waiting on Kano' } }),
+        document({ id: 'trip', type: 'waybill', customerId: 'gs', issuedReference: 'WAY-0001', convertedFromId: 'order', lineItems: [goods(4)] }),
+        document({ id: 'done', type: 'invoice', customerId: 'fmn', issuedReference: 'INV-0008', lineItems: [goods(1)] }),
+        document({ id: 'all', type: 'waybill', customerId: 'fmn', issuedReference: 'WAY-0002', convertedFromId: 'done', lineItems: [goods(1)] }),
+      ],
+    } as AppData
+    const answer = ask('get_deliveries', {})
+    expect(answer).toMatchObject({
+      orders_with_goods_still_owed: 1,
+      orders: [{ number: 'INV-0009', customer: 'Golden Sugar', state: 'partly delivered', lines: [{ ordered: 5, delivered: 4, still_to_go: 1, why_not_yet: 'Waiting on Kano' }], deliveries: [{ number: 'WAY-0001', signed_for: false }] }],
+    })
+    expect(answer.orders).toHaveLength(1)
+    expect(JSON.stringify(answer)).not.toMatch(/₦|price|total/)
+    expect(ask('get_deliveries', { customer_id: 'fmn' })).toMatchObject({ orders_with_goods_still_owed: 0, orders: [{ state: 'delivered' }] })
+    expect(run('get_deliveries', { customer_id: 'nobody' }).failed).toBe(true)
+  })
   it('says who owes, and what came in', () => {
     const answer = ask('get_money', {})
     expect(answer).toMatchObject({

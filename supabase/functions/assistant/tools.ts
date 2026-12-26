@@ -39,7 +39,7 @@ export const TEMPLATES = [
 ] as const
 export const SCREENS = [
   'document', 'edit_draft', 'customer', 'request', 'requests', 'quotations', 'invoices', 'receipts',
-  'waybills', 'customers', 'analytics', 'saved_items', 'business_details', 'payment_details', 'tax',
+  'waybills', 'customers', 'analytics', 'saved_items', 'business_details', 'payment_details', 'tax', 'deliveries',
 ] as const
 
 const DRAFT = text('The id of a card you have shown (card_…) or of a saved draft.')
@@ -104,6 +104,12 @@ export const TOOLS: readonly Tool[] = [
     name: 'get_money',
     description: 'What is outstanding in total and by customer, and what was received between two days (this month when no days are given). Use it for "who owes me money?".',
     input_schema: shape({ from: text(`${DAY}.`), to: text(`${DAY}.`) }),
+  },
+  {
+    name: 'get_deliveries',
+    description:
+      'Orders with goods still owed, oldest first: what was ordered, what the waybills say has gone out, what has still to go, and the note on why. Use it for "what haven’t I delivered?" and "what is still owed to…?". Goods, not money. To make the waybill for what is left, give them show_screen deliveries: one tap there does it.',
+    input_schema: shape({ customer_id: text('Only this customer’s, delivered in full or not. Leave out for everybody’s still owed.') }),
   },
   {
     name: 'list_saved_items',
