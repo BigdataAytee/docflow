@@ -110,6 +110,8 @@ export interface AppActions {
    */
   updateCompany(patch: Partial<Company> | ((stored: Company) => Partial<Company>)): Promise<void>
   addCustomer(customer: Omit<Customer, 'id' | 'companyId'>): Promise<Customer>
+  /** Many at once, read back once. What is in already stays in if one fails. */
+  addCustomers(fresh: readonly Omit<Customer, 'id' | 'companyId'>[], added: (count: number) => void): Promise<void>
   updateCustomer(id: string, patch: CustomerPatch): Promise<void>
   removeCustomer(id: string): Promise<void>
   discardDraft(id: string): Promise<void>
@@ -451,6 +453,26 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           await repositories.customers.create({ ...customer, companyId }, key('customer.create')),
           'customers',
         )
+      },
+      async addCustomers(fresh, added) {
+        const waiting = [...fresh]
+        let [done, stopped] = [0, false]
+        const work = async (): Promise<void> => {
+          for (let next = waiting.shift(); next !== undefined && !stopped; next = waiting.shift()) {
+            try {
+              await repositories.customers.create({ ...next, companyId }, key('customer.create'))
+            } catch (cause) {
+              stopped = true
+              throw cause
+            }
+            added((done += 1))
+          }
+        }
+        // A few at a time: over a network, one by one is minutes for a long list.
+        const all = await Promise.allSettled([work(), work(), work(), work()])
+        await read(['customers'])
+        const failed = all.find((one) => one.status === 'rejected')
+        if (failed !== undefined) throw failed.reason
       },
       async updateCustomer(id, patch) {
         await repositories.customers.update(id, patch, key('customer.update'))

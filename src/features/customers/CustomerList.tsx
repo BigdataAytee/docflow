@@ -8,7 +8,7 @@
  * names on every control, and no spinner or blank frame at any point.
  */
 
-import { useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 
 import { useCompany } from '../../app/context'
 import type { Customer } from '../../data/repositories'
@@ -26,6 +26,10 @@ export interface CustomerListProps {
   readonly creditNotes?: readonly CreditNote[]
   readonly onOpen?: (customer: Customer) => void
   readonly onAdd?: () => void
+  /** The other way in: a list they already have. */
+  readonly importer?: ReactNode
+  /** How many there are now. It reads its own rows, so new ones mean asking again. */
+  readonly count?: number
 }
 
 export function CustomerList({
@@ -34,6 +38,8 @@ export function CustomerList({
   creditNotes = [],
   onOpen,
   onAdd,
+  importer,
+  count,
 }: CustomerListProps) {
   const { companyId, repositories, strings } = useCompany()
   const [customers, setCustomers] = useState<Customer[] | null>(null)
@@ -48,7 +54,7 @@ export function CustomerList({
     return () => {
       live = false
     }
-  }, [companyId, repositories])
+  }, [companyId, repositories, count])
 
   // The filter row exists only once labels do (Rule #1: nothing is required,
   // so nothing about labels appears for a business that never uses them).
@@ -169,15 +175,19 @@ export function CustomerList({
         {/* The empty state offers the first one; after that the `+` is how
             another is added, matching the document lists' FAB (§G). */}
         {onAdd !== undefined && visible !== null && visible.length > 0 && (
-          <button
-            type="button"
-            onClick={onAdd}
-            aria-label={strings.customers.add}
-            className="raised tap-scale mb-2 grid h-11 w-11 place-items-center rounded-full bg-gradient-to-b from-brand-light to-brand text-xl font-bold text-white"
-          >
-            +
-          </button>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={onAdd}
+              aria-label={strings.customers.add}
+              className="raised tap-scale grid h-11 w-11 place-items-center rounded-full bg-gradient-to-b from-brand-light to-brand text-xl font-bold text-white"
+            >
+              +
+            </button>
+            {importer}
+          </div>
         )}
+        {visible !== null && customers?.length === 0 && importer !== undefined && <div className="mt-3 text-center">{importer}</div>}
 
         {visible !== null && visible.length > 0 && (
           <ul className="space-y-2">

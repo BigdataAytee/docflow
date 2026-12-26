@@ -11,6 +11,7 @@ import { SameCompany, useCompany } from '../context'
 import { useAppData } from '../store'
 import { CUSTOMERS, customerPath, documentPath, statementPath } from '../paths'
 import { CustomerList } from '../../features/customers/CustomerList'
+import { ImportCustomers } from '../../features/customers/import/ImportCustomers'
 import { CustomerSheet } from '../../features/customers/CustomerSheet'
 import { ContactPage, type HistoryRow } from '../../features/customers/ContactPage'
 import { formatMoney } from '../../features/customers/formatMoney'
@@ -34,7 +35,7 @@ import { todayIso } from '../../domain/dates/calendar'
 import { localDay } from '../../domain/dates/calendar'
 
 export function CustomersScreen() {
-  const { documents, payments, creditNotes, actions } = useAppData()
+  const { customers, documents, payments, creditNotes, actions } = useAppData()
   const navigate = useNavigate()
   const [adding, setAdding] = useState(false)
 
@@ -44,11 +45,18 @@ export function CustomersScreen() {
     // Clear of the menu bar, which used to lie on top of Save and Cancel.
     <div className="pb-28">
       <CustomerList
+        count={customers.length}
         invoices={invoices}
         payments={payments}
         creditNotes={creditNotes}
         onOpen={(customer) => navigate(customerPath(customer.id))}
         onAdd={() => setAdding(true)}
+        importer={
+          <ImportCustomers
+            customers={customers}
+            onAdd={(fresh, added) => actions.addCustomers(fresh, added)}
+          />
+        }
       />
 
       {adding && (

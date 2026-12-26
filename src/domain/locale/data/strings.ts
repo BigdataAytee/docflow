@@ -237,6 +237,20 @@ export interface UiStrings {
     readonly needsReview: string
   }
   readonly customers: {
+    readonly importList: string
+    readonly importColumn: string
+    readonly importUnreadable: string
+    readonly importWhich: string
+    readonly importNone: string
+    readonly importNeedsName: string
+    readonly importNew: string
+    readonly importMore: string
+    readonly importHere: string
+    readonly importNameless: string
+    readonly importDo: string
+    readonly importing: string
+    readonly imported: string
+    readonly importStopped: string
     readonly title: string
     readonly searchPlaceholder: string
     readonly emptyTitle: string
@@ -1681,6 +1695,20 @@ const EN: UiStrings = {
     needsReview: 'Needs review',
   },
   customers: {
+    importList: 'Add from a spreadsheet',
+    importColumn: 'Column {number}',
+    importUnreadable: 'No list was found in that file. Save it as CSV or Excel and choose it again.',
+    importWhich: 'Check which column is which. Nothing is added until you say so.',
+    importNone: 'Not in the list',
+    importNeedsName: 'Choose the column with their names.',
+    importNew: 'New customers: {count}',
+    importMore: 'and {count} more',
+    importHere: 'Already here, and left as they are: {count}',
+    importNameless: 'Left out, because they have no name: {count}',
+    importDo: 'Add {count}',
+    importing: 'Added {done} of {count}',
+    imported: 'Customers added: {count}',
+    importStopped: 'It stopped part of the way. Choose the file again and only the ones still missing are added.',
     title: 'Customers',
     searchPlaceholder: 'Search customers…',
     emptyTitle: 'No customers yet',
