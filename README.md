@@ -26,6 +26,8 @@ ladder rung are still undecided, and the Phase 0 gate is not passed.
 This README claims nothing beyond that. Per §X, the product is finished when
 the gates pass, not when the screens resemble the prototype.
 
+`REBUILD.md` is how to build, host and restore it from nothing.
+
 ## Commands
 
 ```bash

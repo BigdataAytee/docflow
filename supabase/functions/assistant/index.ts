@@ -11,9 +11,9 @@
  */
 
 // @ts-expect-error — Deno resolves this at deploy time; the app never builds it.
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.116.0'
 // @ts-expect-error — the same.
-import Anthropic from 'npm:@anthropic-ai/sdk@1'
+import Anthropic from 'npm:@anthropic-ai/sdk@1.25.0'
 
 import { ASSISTANT_BUCKET, overLimit } from '../_shared/ratelimit.ts'
 import { USUAL_LIMIT, answer, pricesFrom, type Answered } from './rules.ts'

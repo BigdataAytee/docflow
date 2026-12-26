@@ -21,7 +21,7 @@
  */
 
 // @ts-expect-error — Deno resolves this at deploy time; the app never builds it.
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.116.0'
 
 import { STORE_PARK_BUCKET, overLimit, readBounded, MAX_EVENT_BYTES } from '../_shared/ratelimit.ts'
 import {

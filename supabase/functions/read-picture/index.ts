@@ -13,7 +13,7 @@
  */
 
 // @ts-expect-error — Deno resolves this at deploy time; the app never builds it.
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.116.0'
 
 import { PICTURE_BUCKET, overLimit } from '../_shared/ratelimit.ts'
 import { FREE_READS, answer } from './rules.ts'

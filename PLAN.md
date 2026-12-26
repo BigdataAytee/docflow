@@ -4888,3 +4888,6 @@ nothing can switch it.
   joined up, and records made without an account do not move into one. The
   version with no account is the one that works offline. **This is the largest
   thing left** and has to be settled before accounts are offered to anybody.
+* **Built to be built again** (`REBUILD.md`): every version exact, here and on
+  the server; each library named from one place, which
+  `src/sweeps/libraries.test.ts` holds; two that nothing used removed.
