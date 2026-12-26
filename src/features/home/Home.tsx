@@ -230,7 +230,7 @@ function LogoHolder({
     logoUrl === undefined ? (
       <Icon name="photo" size={1.05} className="opacity-70" />
     ) : (
-      <img src={logoUrl} alt="" className="h-full w-full object-contain" />
+      <img src={logoUrl} alt="" className="h-8 w-8 object-contain" />
     )
 
   const box =

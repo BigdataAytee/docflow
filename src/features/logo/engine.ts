@@ -66,7 +66,7 @@ export function createProject(name: string, description: string): LogoProject {
     description,
     meaning,
     ideas: [],
-    remaining: conceptsFor(meaning.motifs).length,
+    remaining: conceptsFor(meaning).length,
   }
 }
 
@@ -80,7 +80,7 @@ export function createProject(name: string, description: string): LogoProject {
  * concept is presented.
  */
 export function moreIdeas(project: LogoProject): MoreIdeas {
-  const all = conceptsFor(project.meaning.motifs)
+  const all = conceptsFor(project.meaning)
   const used = new Set(project.ideas.map((idea) => conceptKey(idea.concept)))
   const available = all.filter((concept) => !used.has(conceptKey(concept)))
 

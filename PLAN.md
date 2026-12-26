@@ -173,7 +173,7 @@ control that cannot do what it says (§N):
 
 | Thing | Why | Where it lands |
 | --- | --- | --- |
-| **Logo wizard** | §N calls the prototype's picker "a demonstration only". Company & logo carries the Create control disabled with the reason beside it, and a working Upload next to it. | Phase 6 |
+| **Logo wizard** | Built: `src/features/logo/LogoMaker.tsx`, from Company & logo. | done |
 | **Admin** | §O needs server-enforced permissions. No row promises a screen. | Phase 7 |
 | **Home's connection demo** | §F names simulated toggling as demo-only. | needs real sync |
 | **"Your name" field** | §E's `users` row has `display_name`; nothing in this build reads that row. An input with nowhere to save is the species above. | needs a users repository |
@@ -427,7 +427,7 @@ report.
 | **3** | Sync | five offline documents arrive once; two-device edits retain both; no chaos scenario double-counts, resurrects or alters a frozen label | **code complete** — gate verified at logic level |
 | 4 | Native polish | installable builds pass all flows on physical Android and iOS | not started |
 | **5** | Web + public links | cross-device visibility; token behaviour per §P; one payment per event | **part built** — 2 of §Q's 4 scope items whole (the public pages, the copy-link note); the repositories are built but nothing is deployed and per-user language is schema-only; webhooks verified for **one provider of three**. Gate NOT passed (0 of 3 clauses, needs the deploy) |
-| **6** | Local AI + logo | the §N six-step gate per tier; the §O definition of done | **part built** — the Tier-B extractor, the ladder's logic, the on-device speech and OCR engines behind cloud-refusing ports (`06ede24`), the review gate that shows what was HEARD above what was extracted (`a29a4b6`), and the browser's gallery entry (`827b903`). The logo engine is not built. Gate needs devices and the installs |
+| **6** | Local AI + logo | the §N six-step gate per tier; the §O definition of done | **part built** — the Tier-B extractor, the ladder's logic, the on-device speech and OCR engines behind cloud-refusing ports (`06ede24`), the review gate that shows what was HEARD above what was extracted (`a29a4b6`), and the browser's gallery entry (`827b903`). The logo engine and its screen are built. Gate needs devices and the installs |
 | **7** | Admin, hardening, migration, launch | the §V checklist green end to end | **mostly built, gate NOT passed** — admin with server-enforced permissions, the legacy migration, the pen-check roster, the §T discoverability package, the marketing site, the store screenshots and policy questionnaire, backup and export, **all seven sweeps**, account deletion, the ratings prompt, store billing's non-device half, the unlock sheets, the D12 preparation, the shared-state rate limiter, and the auth limits — declared, probed by a gate step that is itself tested, and said in the app's own words. Everything still open needs a person: devices, store accounts, a deploy, §W's decisions — and the one act nobody here can perform, which is RUNNING the auth probe against a project |
 
 **The deploy has happened** (2026-09-15). Migrations 0001–0020 pushed;
@@ -1650,14 +1650,29 @@ gate itself is deferred with everything else that needs a phone.
       gears, not bread — and gets no food motif even when the description is
       blank, because guessing produces a logo about somebody else's company.
 
-      **Lettering is set, never drawn.** `symbolOf` and `letteringOf` never
-      call each other, and the symbol output contains no `<text>` at all. A
+      **Lettering is set, never drawn.** A drawing says which letters go where
+      and has none in it; `paint.ts` sets them, and the name, in a font. A
       generative model asked for artwork "saying Ọkọrọ & Sons" returns
       approximate letters, and a misspelled name baked into artwork is worse
       than no logo and unfixable without regenerating.
 
+      **Redrawn on 26 Dec 2026, because the first one passed its tests and
+      drew blobs.** Its shapes were made of circles and bars nobody could
+      name, and all six of its "initials" ideas were one drawing. The
+      pictures are now Tabler's outlines (MIT, already the app's icons), put
+      together eight ways, and a test compares every drawing with every
+      other. Words are matched from their beginning: "business" had been
+      matching "bus".
+
+      **The screen** is two boxes and four ideas at a time, drawn on the
+      device, with earlier ones kept. The chosen one is shown in Home's
+      holder and on a page before it is used, and says somebody else may have
+      a logo like it. **Rung 2 is the rung shipped**: the generative rung
+      needs the hardware spike. v6 lists logo creation under Pro; there is no
+      price or plan yet, so nobody is charged for it.
+
       All ten of §O's fixed descriptions produce the full quota, and every
-      concept is checked in light and dark. **What is NOT done:** §O requires
+      concept is checked against the others. **What is NOT done:** §O requires
       the rubric to be passed by *human review* of that test set before
       launch. Nothing automatable can stand in for that, and it is not
       claimed.

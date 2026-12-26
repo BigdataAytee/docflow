@@ -13,18 +13,14 @@
  * never be ticked and every document printed an empty white square. The
  * Upload button is the missing half.
  *
- * "Create with AI" is shown and DISABLED, with a line saying why. §N's rule
- * is that a capability which is not installed says so rather than offering a
- * control that does nothing; the offline logo engine is §Q Phase 6. An owner
- * who can see where it will be is better served than one who taps a button
- * and waits.
+ * "Create a logo" opens the maker, which works offline (`features/logo`).
  *
  * §D is emphatic that "the user's configured prefixes always win" over
  * whatever a region suggests, so a prefix is a plain editable value with the
  * regional suggestion only as a placeholder.
  */
 
-import { useRef, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 
 import { SavedField } from './SavedField'
 
@@ -32,10 +28,14 @@ import { useCompany } from '../../app/context'
 import { DOCUMENT_TYPES, type DocumentType } from '../../domain/documents/types'
 import { label as typeLabel, numberingPrefix } from '../../domain/locale/profile'
 import { format } from '../../domain/locale/data/strings'
+import { LogoMaker } from '../logo/LogoMaker'
 import { ACCEPTED, PhotoError, shrinkLogo } from '../photos/resize'
 
 export const NAME_STYLES = ['classic', 'serif', 'stacked', 'ruled', 'monogram'] as const
 export type NameStyle = (typeof NAME_STYLES)[number]
+
+/** What a mark is drawn in until a brand colour is chosen. */
+const INK = '#1f3a68'
 
 export const LOGO_SIZES = ['S', 'M', 'L'] as const
 export type LogoSize = (typeof LOGO_SIZES)[number]
@@ -72,6 +72,9 @@ export interface CompanySettingsProps {
   readonly onPrefix: (type: DocumentType, value: string) => void
   /** Called with a shrunk PNG data URL. Storing it is the caller's job. */
   readonly onLogo: (dataUrl: string) => void | Promise<void>
+  /** A page of theirs with this logo on it, for one that is being made. */
+  readonly onPaper?: (dataUrl: string) => ReactNode
+  readonly brandColour?: string
 }
 
 /** The holder's side in the panel, by chosen size — the printed ratio (§F). */
@@ -96,6 +99,8 @@ export function CompanySettings({
   onLogoSize,
   onPrefix,
   onLogo,
+  onPaper,
+  brandColour = INK,
 }: CompanySettingsProps) {
   const { profile, strings } = useCompany()
   const s = strings.settings
@@ -103,6 +108,7 @@ export function CompanySettings({
   const file = useRef<HTMLInputElement | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [making, setMaking] = useState(false)
 
   return (
     <section className="space-y-3 px-4 py-4">
@@ -167,6 +173,14 @@ export function CompanySettings({
           >
             {logoUrl === undefined ? s.uploadLogo : s.replaceLogo}
           </button>
+          {onPaper !== undefined && (
+            <button type="button" onClick={() => setMaking(true)} className="glass-pill tap-scale min-h-tap rounded-full px-4 text-xs font-semibold text-brand-ink">
+              {strings.logo.create}
+            </button>
+          )}
+          {making && onPaper !== undefined && (
+            <LogoMaker businessName={businessName} ink={brandColour} onPaper={onPaper} onUse={onLogo} onClose={() => setMaking(false)} />
+          )}
         </div>
 
         {problem !== null && (

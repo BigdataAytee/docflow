@@ -1,79 +1,62 @@
 /**
- * What counts as a distinct idea (§O's rubric, written now and argued never).
+ * What counts as a distinct idea (§O's rubric).
  *
- * §O: "Twenty ideas means twenty different core visual concepts or
- * substantially different compositions. **Palette, font, background, rotation,
- * or adding/removing the name from the same mark do not count.** Named and
- * symbol-only entries in the quota must not duplicate one another."
+ * "Twenty ideas means twenty different core visual concepts or substantially
+ * different compositions. Palette, font, background, rotation, or adding or
+ * removing the name from the same mark do not count."
  *
- * So a CONCEPT is a motif and a construction — what the mark IS and how it is
- * built. Everything the rubric excludes is deliberately absent from the
- * concept key:
- *
- *  · palette, font and background are rendering choices, decided later and
- *    never part of identity;
- *  · rotation is a transform of one construction, not another one;
- *  · whether the name appears is a LAYOUT, which is why layout is tracked
- *    separately and why the quota counts concepts rather than pictures.
- *
- * That last point is the one a duplicate-detector would miss, and §O says so
- * outright: "Duplicate detection alone is insufficient." Two images can differ
- * in every pixel and still be the same idea recoloured. Identity is declared
- * here rather than measured afterwards.
+ * So a CONCEPT is what the mark is of and how it is put together, and nothing
+ * else: there is nowhere in it for a colour or a font to be written down, so a
+ * recolour cannot pass for a new idea. Whether the name is beside it is the
+ * layout, which is why the count is of concepts and not of pictures.
  */
+import type { Motif } from './motifs'
+import type { Meaning } from './vocabulary'
 
-import type { Motif } from './vocabulary'
-
-/**
- * How a mark is built. These are structurally different drawings, not styles:
- * each takes the same motif somewhere genuinely different.
- */
+/** Different drawings, and not different styles of one. */
 export const CONSTRUCTIONS = [
-  /** The motif drawn plainly, at its natural weight. */
+  /** The drawing by itself. */
   'solid',
-  /** Cut out of a filled container — the motif as negative space. */
-  'negative',
-  /** Repeated around a centre, so the motif becomes a pattern. */
-  'radial',
-  /** Two copies overlapping, sharing an edge. */
-  'interlock',
-  /** Reduced to strokes of one weight — a line drawing. */
-  'linear',
-  /** Sliced into bands with the offcuts shifted. */
-  'banded',
+  /** One half drawn, the other half cut out of a block. */
+  'split',
+  /** Inside a ring, like a stamp. */
+  'seal',
+  /** Four tiles, two drawn and two cut out. */
+  'quilt',
+  /** On a shield. */
+  'crest',
+  /** The business's initials, with the drawing under them. */
+  'initials',
+  /** Coming up over lines, like a sun over water. */
+  'rising',
+  /** Six of them around a centre. */
+  'rosette',
 ] as const
 
 export type Construction = (typeof CONSTRUCTIONS)[number]
 
-/** Whether the company name is set beside the mark, and how (§O's lockups). */
-export const LAYOUTS = ['symbol', 'horizontal', 'stacked'] as const
-export type Layout = (typeof LAYOUTS)[number]
+/** Whether the company name is set beside the mark, and how. */
+export type Layout = 'symbol' | 'horizontal' | 'stacked'
 
 export interface Concept {
   readonly motif: Motif
   readonly construction: Construction
 }
 
-/** The identity §O's quota counts. Palette, font and layout are absent. */
-export const conceptKey = (concept: Concept): string =>
-  `${concept.motif}:${concept.construction}`
+export const conceptKey = (concept: Concept): string => `${concept.motif}:${concept.construction}`
 
 /**
- * Every concept available to a project, in the order they should be offered.
+ * Every concept there is, in the order they are offered.
  *
- * Ordered construction-major within each motif so the FIRST set shows four
- * different motifs rather than four versions of one: a first impression of
- * "four takes on a gear" reads as a single idea shown four times, which is
- * exactly what the rubric is guarding against.
+ * Neighbours differ in both what they are of and how they are built: four
+ * takes on a gear read as one idea shown four times. The business's own trade
+ * is used up before anything that stands for nothing in particular.
  */
-export function conceptsFor(motifs: readonly Motif[]): Concept[] {
-  const concepts: Concept[] = []
-  for (const construction of CONSTRUCTIONS) {
-    for (const motif of motifs) {
-      concepts.push({ motif, construction })
-    }
-  }
-  return concepts
+export function conceptsFor({ motifs, plain, initials }: Meaning): Concept[] {
+  const ways = CONSTRUCTIONS.filter((way) => way !== 'initials' || initials !== '')
+  return [motifs, plain].flatMap((group) =>
+    ways.flatMap((_, round) => group.map((motif, at): Concept => ({ motif, construction: ways[(at + round) % ways.length]! }))),
+  )
 }
 
 /** §O: "at least twenty distinct ideas (five sets minimum)", four at a time. */

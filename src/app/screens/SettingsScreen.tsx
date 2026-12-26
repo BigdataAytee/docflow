@@ -17,6 +17,9 @@ import { Navigate, NavLink, useLocation, useNavigate, useParams } from 'react-ro
 import { countryName } from '../../domain/locale/data/countries'
 import { useCompany } from '../context'
 import { useAppData } from '../store'
+import { composeOptionsOf, designOf } from '../../features/documents/composition'
+import { LivePreview } from '../../features/documents/LivePreview'
+import { sampleDocument } from '../../features/onboarding/sampleData'
 import { HOME, ONBOARDING, SETTINGS, SETTINGS_PANELS, type SettingsPanel, settingsPath } from '../paths'
 import { settingsDestinations, settingsGroups } from '../destinations'
 import { DeleteAccount } from '../../features/account/DeleteAccount'
@@ -311,6 +314,8 @@ function SettingsPanelBody() {
             const asset = await actions.storeAsset('logo', dataUrl)
             await actions.updateCompany({ logoAssetId: asset.id })
           }}
+          {...(company.brandColour === undefined ? {} : { brandColour: company.brandColour })}
+          onPaper={(dataUrl) => <LogoOnPaper dataUrl={dataUrl} />}
           onNameStyle={(style) => void actions.updateCompany({ nameStyle: style })}
           onLogoSize={(size) => void actions.updateCompany({ logoSize: size })}
           onPrefix={(type, value) =>
@@ -592,6 +597,23 @@ function DataAndSyncPanel() {
               <p className="text-xs opacity-70">{strings.dataSync.putBackWhere}</p>
             ),
           })}
+    />
+  )
+}
+
+/** A made-up document of theirs, with a logo they have not chosen yet. */
+function LogoOnPaper({ dataUrl }: { readonly dataUrl: string }) {
+  const { companyId, strings } = useCompany()
+  const { company } = useAppData()
+  const sample = sampleDocument(companyId, 'quotation', company?.currency)
+  const design = { ...designOf(undefined, company), showLogo: true }
+  const logo = { id: 'new-logo', companyId, kind: 'logo', dataUrl, createdAt: '' } as const
+  return (
+    <LivePreview
+      document={{ ...sample, party: { name: sample.customerName }, frozenLabels: null }}
+      templateId={design.templateId}
+      composeOptions={composeOptionsOf({ company: company === null ? null : { ...company, logoAssetId: logo.id }, design, strings, assets: [logo] })}
+      brandColour={design.brandColour}
     />
   )
 }

@@ -236,6 +236,23 @@ export interface UiStrings {
     readonly uploaded: string
     readonly needsReview: string
   }
+  readonly logo: {
+    readonly create: string
+    readonly title: string
+    readonly what: string
+    readonly whatHint: string
+    readonly generate: string
+    readonly more: string
+    readonly noMore: string
+    readonly idea: string
+    readonly onHome: string
+    readonly use: string
+    readonly back: string
+    readonly save: string
+    readonly fileName: string
+    readonly notUnique: string
+    readonly failed: string
+  }
   readonly lock: {
     readonly locked: string
     readonly how: string
@@ -1703,6 +1720,23 @@ const EN: UiStrings = {
     waiting: 'Waiting to upload',
     uploaded: 'Uploaded',
     needsReview: 'Needs review',
+  },
+  logo: {
+    create: 'Create a logo',
+    title: 'Create a logo',
+    what: 'What the business does',
+    whatHint: 'We sell and repair generators',
+    generate: 'Show me ideas',
+    more: 'More ideas',
+    noMore: 'Those are all the ideas for this description. Change the words for others.',
+    idea: 'Idea {number}',
+    onHome: 'At the top of Home, and on a page:',
+    use: 'Use this logo',
+    back: 'Back to the ideas',
+    save: 'Save as a picture',
+    fileName: 'logo',
+    notUnique: 'Somebody else may have a logo like it. Check before you register it as a trademark.',
+    failed: 'That did not work. Try again.',
   },
   lock: {
     locked: 'DocFlow is locked',

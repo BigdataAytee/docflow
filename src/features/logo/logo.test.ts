@@ -12,8 +12,9 @@ import { describe, expect, it } from 'vitest'
 
 import { MINIMUM_CONCEPTS, MINIMUM_SETS, SET_SIZE, conceptKey } from './concepts'
 import { createProject, moreIdeas, setsOf, type LogoProject } from './engine'
-import { initialsOf, meaningOf, needsClarifying } from './vocabulary'
-import { DARK, LIGHT, letteringOf, lockupOf, symbolOf } from './render'
+import { initialsOf, meaningOf } from './vocabulary'
+import { linesOf } from './paint'
+import { markOf } from './render'
 
 /**
  * §O's fixed test set: "ten business descriptions spanning engineering,
@@ -100,16 +101,13 @@ describe('What does NOT count as a new idea (§O)', () => {
     expect(JSON.stringify(idea!.concept)).not.toMatch(/colour|color|font|background/i)
   })
 
-  it('draws the same concept in light and dark without it becoming two ideas', () => {
-    const [idea] = moreIdeas(createProject('Zenith Data', 'We build software')).set
-    const light = symbolOf(idea!.concept, LIGHT)
-    const dark = symbolOf(idea!.concept, DARK)
-
-    // Different pictures, one idea. §O: "Duplicate detection alone is
-    // insufficient" — two images can differ in every pixel and still be the
-    // same thing recoloured, which is why identity is declared, not measured.
-    expect(light).not.toBe(dark)
-    expect(conceptKey(idea!.concept)).toBe(conceptKey(idea!.concept))
+  it('draws a different picture for every one of them', () => {
+    // The ring that stood for initials was six "ideas" that were one drawing.
+    for (const { name, description } of FIXED_TEST_SET) {
+      const project = createProject(name, description)
+      const drawn = runToEnd(project).ideas.flat().map((idea) => markOf(idea.concept, 'navy', project.meaning.initials).svg)
+      expect(new Set(drawn).size, description).toBe(drawn.length)
+    }
   })
 })
 
@@ -163,9 +161,9 @@ describe('The description is the primary source of meaning (§O)', () => {
     // The fixed test set's misleading entry: a generator-repair business
     // called Sunrise Bakery must not be given bread.
     const misleading = meaningOf('We repair diesel generators and industrial machines', 'Sunrise Bakery')
-    expect(misleading.motifs).toContain('gear')
-    expect(misleading.motifs).not.toContain('pot')
-    expect(misleading.motifs).not.toContain('flame')
+    expect(misleading.motifs).toContain('settings')
+    expect(misleading.motifs).not.toContain('bread')
+    expect(misleading.motifs).not.toContain('chef-hat')
   })
 
   it('never reads the name for an industry at all', () => {
@@ -174,7 +172,7 @@ describe('The description is the primary source of meaning (§O)', () => {
     // somebody else's company.
     const nothing = meaningOf('', 'Sunrise Bakery')
     expect(nothing.trades).toBe(0)
-    expect(nothing.motifs).not.toContain('pot')
+    expect(nothing.motifs).toEqual([])
   })
 
   it('takes initials from the name, which IS what a name is for', () => {
@@ -189,74 +187,38 @@ describe('The description is the primary source of meaning (§O)', () => {
   })
 })
 
-describe('A clarifying question is rare, and only for incompatible readings (§O)', () => {
-  it('stays quiet for an ordinary description', () => {
-    expect(needsClarifying('We repair diesel generators')).toBe(false)
+describe('Words are matched from their beginning', () => {
+  it.each([
+    ['A small business helping people', 0],
+    ['We sell textiles', 1],
+    ['Spare parts for cars', 1],
+    ['We restore old paper records', 0],
+    ['Catering for offices', 1],
+  ])('%s', (description, trades) => {
+    expect(meaningOf(description, '').trades).toBe(trades)
   })
-
-  it('stays quiet when nothing was recognised, rather than interrogating', () => {
-    // §O's first paragraph rules out an interview: "no model settings, no
-    // prompt engineering." Not recognising a trade is not a reason to ask.
-    expect(needsClarifying('We do many different things for many people')).toBe(false)
-  })
-
-  it('asks when two incompatible trades are both present', () => {
-    expect(needsClarifying('A beauty salon that also does haulage and freight')).toBe(true)
+  it('gives each of two trades its turn', () => {
+    expect(meaningOf('A beauty salon that also does haulage', '').motifs.slice(0, 4)).toEqual(['truck', 'flower', 'route', 'scissors'])
   })
 })
 
 describe('Lettering is set, never drawn (§O)', () => {
-  it('keeps the name exactly as typed, accents and all', () => {
-    const svg = letteringOf('Ọkọrọ & Sons', LIGHT)
-    // A model asked for artwork "saying Ọkọrọ & Sons" returns approximate
-    // letters, and a misspelled name in artwork is worse than no logo.
-    expect(svg).toContain('Ọkọrọ')
-    expect(svg).toContain('&amp;')
-  })
-
-  it('puts no text in the symbol, ever', () => {
-    const [idea] = moreIdeas(createProject('Zenith Data', 'We build software')).set
-    expect(symbolOf(idea!.concept, LIGHT)).not.toContain('<text')
-    expect(lockupOf(idea!.concept, 'Zenith Data', 'symbol', LIGHT)).not.toContain('<text')
-  })
-
-  it('sets the name in the lockups that carry one', () => {
-    const [idea] = moreIdeas(createProject('Zenith Data', 'We build software')).set
-    for (const layout of ['horizontal', 'stacked'] as const) {
-      const svg = lockupOf(idea!.concept, 'Zenith Data', layout, LIGHT)
-      expect(svg).toContain('<text')
-      expect(svg).toContain('Zenith Data')
+  it('puts no text in a drawing, and says what the letters are beside it', () => {
+    for (const idea of runToEnd(createProject('Zenith Data', 'We write software')).ideas.flat()) {
+      const { svg, letters } = markOf(idea.concept, 'navy', 'ZD')
+      expect(svg).not.toMatch(/<text|<image|ZD/)
+      expect(svg).toContain('viewBox="0 0 100 100"')
+      expect(letters?.text).toBe(idea.concept.construction === 'initials' ? 'ZD' : undefined)
     }
   })
-
-  it('escapes a name that would otherwise break the drawing', () => {
-    // A company name is data, and a name is exactly the field somebody
-    // eventually pastes something strange into.
-    const svg = letteringOf('<script>alert(1)</script>', LIGHT)
-    expect(svg).not.toContain('<script>')
-    expect(svg).toContain('&lt;script&gt;')
+  it('breaks a long name once, in the most even place, and spells it as typed', () => {
+    const widthOf = (text: string): number => text.length * 10
+    expect(linesOf('Ọkọrọ & Sons', widthOf)).toEqual(['Ọkọrọ & Sons'])
+    expect(linesOf('Swift Haulage and Logistics', widthOf)).toEqual(['Swift Haulage', 'and Logistics'])
+    expect(linesOf('Extraordinarilylongname', widthOf)).toEqual(['Extraordinarilylongname'])
   })
-})
-
-describe('Output is true vector (§O)', () => {
-  it('emits SVG with a viewBox and no raster anywhere', () => {
-    const [idea] = moreIdeas(createProject('Green Acres', 'A farm producing crops')).set
-    const svg = symbolOf(idea!.concept, LIGHT)
-    // §O: "SVG only for true vector output." Everything here is geometry, so
-    // the PNG is rasterised FROM this rather than this being traced from one.
-    expect(svg).toContain('viewBox="0 0 100 100"')
-    expect(svg).not.toContain('<image')
-    expect(svg).not.toContain('data:image')
-  })
-
-  it('draws every concept in both light and dark (§O)', () => {
-    const { ideas } = runToEnd(createProject('Ilesanmi Builders', 'Construction and plumbing'))
-    for (const idea of ideas.flat()) {
-      for (const palette of [LIGHT, DARK]) {
-        const svg = symbolOf(idea.concept, palette)
-        expect(svg.startsWith('<svg'), conceptKey(idea.concept)).toBe(true)
-        expect(svg).toContain(palette.ink)
-      }
-    }
+  it('offers no initials to a name that has none', () => {
+    const ways = runToEnd(createProject('247', 'A farm')).ideas.flat().map(({ concept }) => concept.construction)
+    expect(ways).not.toContain('initials')
   })
 })
