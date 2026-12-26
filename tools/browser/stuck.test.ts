@@ -77,6 +77,13 @@ describe.skipIf(!ENABLED)('a photo that gets stuck', () => {
     await page.getByRole('button', { name: 'Done' }).click()
   }
   const line = (page: Page) => page.getByRole('button', { name: /^cement/ }).or(page.getByText(/bags of cement|^cement$/)).first()
+  /** The words arrived; and when they did not, what was on the screen instead. */
+  const read = (page: Page): Promise<void> =>
+    line(page)
+      .waitFor()
+      .catch(async (cause: unknown) => {
+        throw new Error(`Not read. The screen says:\n${await page.locator('body').innerText()}`, { cause })
+      })
 
   it.each(['opening', 'reading'] as const)('says so when it stops while %s, and goes on', async (what) => {
     const page = await open()
@@ -100,13 +107,13 @@ describe.skipIf(!ENABLED)('a photo that gets stuck', () => {
     await back(page)
     await snap(page, Buffer.concat([photo, Buffer.from('two')]))
     await page.getByRole('progressbar').first().waitFor({ state: 'detached' })
-    await line(page).waitFor()
+    await read(page)
     await back(page)
 
     // And the first can be tried again.
     await page.getByRole('button', { name: /REQ-0001/ }).last().click()
     await page.getByRole('button', { name: AGAIN }).click()
-    await line(page).waitFor()
+    await read(page)
     await page.getByRole('button', { name: 'Page 1 of this enquiry' }).locator('img').waitFor()
     await page.context().close()
   }, 90_000)
@@ -117,7 +124,7 @@ describe.skipIf(!ENABLED)('a photo that gets stuck', () => {
     await page.context().route(/draw\.worker/, (route) => route.abort())
     await snap(page, photo)
     await page.getByRole('progressbar').first().waitFor({ state: 'detached' })
-    await line(page).waitFor()
+    await read(page)
     await page.context().close()
   }, 60_000)
 
@@ -126,7 +133,7 @@ describe.skipIf(!ENABLED)('a photo that gets stuck', () => {
     const photo = Buffer.from(await cameraPhoto(page), 'base64')
     await snap(page, photo)
     await page.getByRole('progressbar').first().waitFor({ state: 'detached' })
-    await line(page).waitFor()
+    await read(page)
     const opened = await page.evaluate(() => (window as unknown as { jam: { opened: number[] } }).jam.opened)
     expect(opened.filter((size) => size === photo.length), 'full-size openings').toHaveLength(1)
     expect(opened.length).toBeGreaterThan(1)
@@ -137,7 +144,7 @@ describe.skipIf(!ENABLED)('a photo that gets stuck', () => {
     const page = await open()
     await snap(page, readFileSync(join(process.cwd(), 'tools/browser/fixtures/iphone.heic')), 'IMG_0412.HEIC', type)
     await page.getByRole('progressbar').first().waitFor({ state: 'detached' })
-    await line(page).waitFor()
+    await read(page)
     const picture = page.getByRole('button', { name: 'Page 1 of this enquiry' }).locator('img')
     expect(await picture.getAttribute('src')).toMatch(/^data:image\/jpeg/)
     await page.context().close()
