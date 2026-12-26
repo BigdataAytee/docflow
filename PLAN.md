@@ -502,7 +502,9 @@ gate:hosted" silently did nothing. One script now, with
 `--env-file-if-exists=.env`: exported shell variables and a gitignored `.env`
 both work, and `gate:hosted:local` is gone.
 
-**Forty-one migrations** are written. `0041_picture_switch` is the newest: the
+**Forty-two migrations** are written. `0042_request_pages` is the newest: the
+database refused every picture of an enquiry, so nobody signed in could have kept
+one. Before it `0041_picture_switch`: the
 owner's one switch over sending pictures to Google. Before it `0040_nothing_to_deliver`: an
 invoice no waybill will ever come of, and `0039_deliveries`: what a
 waybill said was still to follow, and why something ordered has not gone.
@@ -511,7 +513,7 @@ payment, the discount and the design, which an account used to lose; and
 `0037_assistant`: what the
 assistant has cost, its switch and its log. `0036_document_terms` is what one
 document says under its totals. `0035_picture_reads` counts the pictures
-Google has read this month. None of the last eight
+Google has read this month. None of the last nine
 has been applied anywhere. `0034_requests` creates the enquiry inbox the owner asked for
 on 22 Dec 2026, with its own RLS policy, the same cross-company link trigger
 `0021` uses, and the per-company numbering mark. `0021_recurrences` is applied on the
@@ -4530,10 +4532,13 @@ on top of the button. `CaptureSheet` and `ItemPhoto` hit the same wall; the
 portal out of main is the same answer. The guard asserts the structure that
 decides it, because no test here can see paint order.
 
-What is NOT done: the upload. §M's resumable, hash-verified asset transport
-exists as pure functions in `src/sync/assets.ts` and is wired to nothing, so
-today the picture lives on the phone and in the outbox and goes no further.
-That is Phase 5 work, not a gap in this feature.
+**The upload (26 Dec 2026).** With an account a picture goes to the account when
+it is added: its row in `assets` holds the whole of it, once, under its own key,
+so a retry makes no second copy. This section used to say the picture went no
+further than the phone. That was true of the phone app and not of the web one;
+what was true, and nobody had seen, is that the database refused the kind
+(`0042`). `src/sync/assets.ts` is the rules for sending a file in parts, and
+stays unused until pictures are files on a server and not rows.
 
 ### What it is, and what it deliberately is not
 

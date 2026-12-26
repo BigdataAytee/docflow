@@ -45,7 +45,7 @@ import {
 } from '../../src/data/supabase/rows'
 import { money } from '../../src/domain/money/money'
 import { quantity } from '../../src/domain/documents/types'
-import type { DocumentRecord } from '../../src/data/repositories'
+import type { AssetRecord, DocumentRecord } from '../../src/data/repositories'
 
 const COMPANY = '11111111-1111-1111-1111-111111111111'
 const CUSTOMER = 'aaaaaaaa-0000-0000-0000-000000000001'
@@ -363,6 +363,20 @@ describe('Every mapped field has a column that exists (§E)', () => {
     expect(back.amount).toEqual(money('NGN', 9_500_00))
     expect(back.spentOn).toBe('2026-09-11')
     expect(back.photoAssetId).toBe(String(asset['id']))
+  })
+
+  it('keeps every kind of picture the app stores, whole', async () => {
+    // The compiler holds the list: a new kind of picture stops this building.
+    const kinds: Record<AssetRecord['kind'], true> = {
+      signature: true, delivery_photo: true, expense_photo: true, logo: true, item_photo: true, request_page: true,
+    }
+    // A page as big as the app makes them.
+    const dataUrl = `data:image/jpeg;base64,${'QUJD'.repeat(250_000)}`
+    for (const kind of Object.keys(kinds) as AssetRecord['kind'][]) {
+      const back = toAsset(await roundTrip('assets', fromAsset({ companyId: COMPANY, kind, dataUrl })))
+      expect(back.kind).toBe(kind)
+      expect(back.dataUrl === dataUrl, kind).toBe(true)
+    }
   })
 
   it('round-trips an asset, including the inline data URL', async () => {
