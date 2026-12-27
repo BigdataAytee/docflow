@@ -219,8 +219,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
   }, [rowAction])
   const [creditProblem, setCreditProblem] = useState<string | null>(null)
 
-  // One port per mount. Phase 4 swaps the Capacitor plugin in behind it and no
-  // line of this screen changes.
+  // One port per mount.
   const port = useMemo(() => createWebSharePort(), [])
 
   const record = documents.find((document) => document.id === id)

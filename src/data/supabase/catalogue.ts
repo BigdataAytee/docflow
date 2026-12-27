@@ -21,10 +21,12 @@
  *    revokes a link they sent by mistake.
  */
 
+import type { FileStore } from '../files'
 import { dataUrlBytes } from '../repositories/bytes'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import {
+  type AssetRecord,
   type AssetRepository,
   type CreditNoteRepository,
   type ExpenseRepository,
@@ -207,17 +209,31 @@ export function createCreditNoteRepository(db: SupabaseClient): CreditNoteReposi
   }
 }
 
-export function createAssetRepository(db: SupabaseClient): AssetRepository {
-  const list = (companyId: string) =>
-    listOf(db, 'assets', companyId, toAsset, (request) => request.order('created_at', { ascending: false }))
+/** `files` is where the pictures go. Left out, they are kept in the row. */
+export function createAssetRepository(db: SupabaseClient, files?: FileStore): AssetRepository {
+  const keyOf = (row: Row): string | null => (typeof row['remote_storage_key'] === 'string' ? row['remote_storage_key'] : null)
+
+  /** A row says where its own picture is, so both kinds are read side by side. */
+  const whole = async (row: Row): Promise<AssetRecord> => {
+    const key = keyOf(row)
+    if (key === null) return toAsset(row)
+    if (files === undefined) throw new RepositoryError(`Asset ${String(row['id'])} is in a file store this build does not have.`)
+    return { ...toAsset(row), dataUrl: await files.get(key) }
+  }
+  const rows = (companyId: string, drawnOnly: boolean): Promise<Row[]> =>
+    listOf(
+      db,
+      'assets',
+      companyId,
+      (row) => row,
+      (request) => (drawnOnly ? request.neq('kind', 'request_page') : request).order('created_at', { ascending: false }),
+    )
   return {
-    listDrawn: (companyId) =>
-      listOf(db, 'assets', companyId, toAsset, (request) =>
-        request.neq('kind', 'request_page').order('created_at', { ascending: false }),
-      ),
+    listDrawn: async (companyId) => Promise.all((await rows(companyId, true)).map(whole)),
+    // From the rows alone: finding out how much there is must not fetch it.
     bytes: async (companyId) =>
-      (await list(companyId)).reduce((total, { dataUrl }) => total + dataUrlBytes(dataUrl), 0),
-    list,
+      (await rows(companyId, false)).reduce((total, row) => total + (keyOf(row) === null ? dataUrlBytes(toAsset(row).dataUrl) : Number(row['bytes'] ?? 0)), 0),
+    list: async (companyId) => Promise.all((await rows(companyId, false)).map(whole)),
 
     async get(id) {
       // By id alone, and no company filter: RLS scopes it (§P), and an asset
@@ -226,13 +242,27 @@ export function createAssetRepository(db: SupabaseClient): AssetRepository {
       if (found.error !== null) {
         throw new RepositoryError(`Could not read asset ${id}: ${found.error.message}`)
       }
-      return found.data === null ? null : toAsset(found.data as Row)
+      return found.data === null ? null : whole(found.data as Row)
     },
 
     async store(asset, ctx) {
       // No update anywhere in this repository, and that is not tidiness: a
       // signature behind an issued document is evidence (§P).
-      return toAsset(await insertOnce(db, 'assets', asset.companyId, ctx, fromAsset(asset)))
+      if (files === undefined) return toAsset(await insertOnce(db, 'assets', asset.companyId, ctx, fromAsset(asset)))
+      // The picture first: a row must never name one that is not there. The key
+      // is the save's own, so trying again after a lost answer keeps one copy.
+      const key = `${asset.companyId}/${ctx.idempotencyKey}`
+      await files.put(key, asset.dataUrl)
+      const { data_url: _kept, ...row } = fromAsset(asset)
+      const mime = /^data:([^;,]+)/.exec(asset.dataUrl)?.[1]
+      const kept = await insertOnce(db, 'assets', asset.companyId, ctx, {
+        ...row,
+        remote_storage_key: key,
+        bytes: dataUrlBytes(asset.dataUrl),
+        ...(mime === undefined ? {} : { mime }),
+        upload_state: 'uploaded',
+      })
+      return { ...toAsset(kept), dataUrl: asset.dataUrl }
     },
 
     async discard(id) {
@@ -248,9 +278,12 @@ export function createAssetRepository(db: SupabaseClient): AssetRepository {
       if (removed.error !== null) {
         throw new RepositoryError(`Could not discard asset ${id}: ${removed.error.message}`)
       }
-      if ((removed.data ?? []).length === 0) {
+      const [gone] = (removed.data ?? []) as Row[]
+      if (gone === undefined) {
         throw new RepositoryError('Only a request page may be discarded (§P).')
       }
+      const key = keyOf(gone)
+      if (key !== null) await files?.remove(key)
     },
   }
 }

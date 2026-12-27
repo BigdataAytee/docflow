@@ -6,14 +6,8 @@
  * semantics the phone runs. A hand-written fake would pass tests the device
  * would fail, which is the specific way a "tested" data layer arrives broken.
  *
- * It is NOT SQLCipher and makes no claim to be. Node's built-in build has no
- * encryption, so this driver cannot demonstrate the §Q Phase 1 clause
- * "encrypted SQLite opens on device" — only the device can, and only with
- * `capacitor.ts`. Keeping the two drivers apart is what stops a green CI run
- * being mistaken for that evidence.
- *
- * Never bundled: `src/data/sqlite/open.ts` chooses the Capacitor driver on a
- * device, and `node:sqlite` is imported only from here, only under Node.
+ * Never bundled: the browser has its own driver, in a worker, and `node:sqlite`
+ * is imported only from here, only under Node.
  */
 
 import { DatabaseSync } from 'node:sqlite'

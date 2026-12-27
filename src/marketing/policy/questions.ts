@@ -318,8 +318,8 @@ export const ANSWERS: readonly Answer[] = [
       'available to new users on newer devices; below that they are served only to devices ' +
       'running the app’s own target level or lower. An extension to 1 November 2026 can be ' +
       'requested in Play Console. Separately, Play Billing Library 8 or later is required for ' +
-      'new apps and updates from the same date. The Capacitor shell (Phase 4) has no target ' +
-      'level set yet, so this is a Phase-4 input rather than a finding against it.',
+      'new apps and updates from the same date. DocFlow is a web app with no Android ' +
+      'build, so this applies only if one is made again.',
     source:
       'https://developer.android.com/google/play/requirements/target-sdk and ' +
       'https://developer.android.com/google/play/billing',

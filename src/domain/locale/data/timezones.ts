@@ -11,7 +11,7 @@
  * The time zone is the signal that actually describes where the device IS. It
  * is set by the network or by the owner, it survives a handset being in
  * English, it needs no permission prompt, no network call and no plugin, and
- * it reads identically in the browser and in the Capacitor WebView —
+ * it reads identically in every browser —
  * `Intl.DateTimeFormat().resolvedOptions().timeZone`. Africa/Lagos is Nigeria
  * whatever language the phone speaks.
  *

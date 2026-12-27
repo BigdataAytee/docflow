@@ -1,9 +1,9 @@
 /**
  * The two directives a document cannot carry (§P).
  *
- * `csp.ts` puts the whole policy inside the built `index.html`, which is the
- * only way to cover Capacitor as well as a web host. Two things cannot travel
- * that way, and both were listed in PLAN as somebody else's job:
+ * `csp.ts` puts the whole policy inside the built `index.html`, which is so
+ * it holds wherever the files are served from. Two things cannot travel that
+ * way, and both were listed in PLAN as somebody else's job:
  *
  *  · `frame-ancestors`, which browsers IGNORE in a meta policy, so the
  *    clickjacking protection the app believes it has is, on the web, absent;

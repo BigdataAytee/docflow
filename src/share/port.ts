@@ -12,9 +12,8 @@
  * not because the UI chooses not to show them, but because there is no value
  * that could carry them. A field that cannot exist cannot be believed.
  *
- * The port is an interface because the platform underneath changes and the
- * screens above must not: the web build uses the Web Share API (below), Phase 4
- * swaps in Capacitor's Share plugin, and neither is visible to a screen.
+ * The port is an interface because browsers differ and the screens above must
+ * not: `web.ts` uses the Web Share API where there is one.
  *
  * Capability is DECLARED, never guessed. §N's rule — an unavailable capability
  * is stated plainly rather than dressed up — applies to a share button as much

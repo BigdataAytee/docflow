@@ -8,9 +8,6 @@
  *
  * Everything here is local. Sharing a document never touches the network, so
  * it works in airplane mode, which §M requires of "local share/export".
- *
- * Phase 4 replaces this with Capacitor's Share plugin behind the same port;
- * no screen changes.
  */
 
 import {
