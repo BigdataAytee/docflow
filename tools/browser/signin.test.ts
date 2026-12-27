@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { PROJECT, buildForAccount, recordsServer, signInServer, type Tables } from './account'
 import { serveSite } from './site'
-import { ENABLED, browserProfile, openPage } from './walk'
+import { ENABLED, browserProfile, openPage, pdfText } from './walk'
 
 const EMAIL = 'ada@example.com'
 
@@ -60,6 +60,7 @@ describe.skipIf(!ENABLED)('an account, from the first visit', () => {
     await page.getByRole('heading', { name: 'Name your business' }).waitFor()
     expect(new URL(page.url()).search).toBe('')
     await page.getByLabel('Business name').fill('Ada Stores')
+    await page.getByLabel('Business country').selectOption('NG')
     await press(page, 'Create my business')
     await page.getByText('Ada Stores').first().waitFor()
 
@@ -120,4 +121,76 @@ describe.skipIf(!ENABLED)('an account, from the first visit', () => {
     await press(page, 'Sign in')
     await page.getByText('Ada Stores').first().waitFor()
   }, 60_000)
+
+  /** What the owner asks of the live site, with an account behind it. */
+  it('then makes each document, a payment, a PDF, and finds an enquiry by a word on it', async () => {
+    const { page, complaints } = await openPage(context, site.origin)
+    const button = (name: string | RegExp) => page.getByRole('button', { name, ...(typeof name === 'string' ? { exact: true } : {}) })
+    await page.getByText('Ada Stores').first().waitFor()
+    await page.goto(`${site.origin}/customers`)
+    await button(/Add your first/).click()
+    await page.getByLabel(/name/i).first().fill('Okoro & Sons')
+    await button(/^Save/).click()
+    await page.waitForURL(/customers\/.+/)
+
+    // Without somewhere to be paid, an invoice waits as a draft.
+    await page.goto(`${site.origin}/settings/payment`)
+    await button(/Bank transfer/).click()
+    await page.getByLabel(/^Bank$/).fill('GTBank')
+    await page.getByLabel(/Account number/).fill('0123456789')
+    await page.getByLabel(/Account name/).fill('Ada Stores')
+    await button('Save and close').click()
+    await page.waitForTimeout(600)
+
+    for (const [type, number] of [['quotation', 'QUO-0'], ['invoice', 'INV-0'], ['waybill', 'WAY-0']] as const) {
+      await page.goto(`${site.origin}/list/${type}`)
+      await button(/new|first/i).first().click()
+      await page.waitForURL(/\/edit\//)
+      await button(/Choose who/).click()
+      await page.getByText('Okoro & Sons').first().click()
+      if (type === 'waybill') {
+        await page.getByLabel(/address/i).first().fill('12 Creek Road, Apapa')
+        await button(/^Dispatch: /).click()
+        await button(/15/).first().click()
+      }
+      await button(/^(Items|Goods)$/).first().click()
+      await page.getByLabel('Description').fill('Bags of cement')
+      await page.getByLabel('Qty').fill('10')
+      if (type !== 'waybill') await page.getByLabel('Unit price').fill('5000')
+      await button('Add').first().click()
+      await button('Review').first().click()
+      await button(/^Save /).click()
+      await page.waitForURL(/\/doc\//)
+      await page.getByText(new RegExp(number)).first().waitFor()
+    }
+    expect((tables['documents'] ?? []).map((row) => [row['type'], row['status']])).toEqual([['quotation', 'issued'], ['invoice', 'issued'], ['waybill', 'issued']])
+
+    await page.goto(`${site.origin}/new/receipt`)
+    await button('Payment towards money owed').click()
+    await button(/Okoro & Sons/).first().click()
+    await button(/INV-0/).first().click()
+    await button('Record payment').click()
+    await page.waitForURL(/\/doc\//)
+    await page.getByText(/REC-0/).first().waitFor()
+
+    await button('Share PDF').click()
+    const coming = page.waitForEvent('download')
+    await button('Save the PDF').click()
+    const words = pdfText((await (await coming).path()) as string)
+    for (const word of ['REC-0', 'Okoro & Sons', '₦50,000.00']) expect(words).toContain(word)
+
+    await page.goto(`${site.origin}/requests`)
+    await button(/New request/).click()
+    await page.getByLabel('Add a PDF or file').setInputFiles('tools/browser/fixtures/rfq-forklift.png')
+    await page.getByRole('heading', { name: /^REQ-/ }).waitFor()
+    await page.getByRole('progressbar').waitFor({ state: 'detached', timeout: 30_000 })
+    await page.waitForTimeout(500)
+    // From the server, on a page that has just opened.
+    await page.goto(`${site.origin}/requests`)
+    await page.getByRole('searchbox').fill('P144347')
+    await page.getByRole('button', { name: /^Pages of REQ-0001/ }).waitFor()
+    await page.goto(`${site.origin}/list/invoice`)
+    await page.getByText('INV-0001').first().waitFor()
+    expect(complaints.filter((said) => !/status of 4\d\d/.test(said))).toEqual([])
+  }, 120_000)
 })

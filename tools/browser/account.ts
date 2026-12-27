@@ -167,6 +167,22 @@ export async function recordsServer(
       ;(tables['companies'] ??= []).push(company)
       return answer({ company })
     }
+    if (name === 'rpc' && url.pathname.endsWith('/record_payment')) {
+      const asked = request.postDataJSON() as { p_payment: Row; p_allocations: Row[] }
+      const id = `c0000000-0000-4000-8000-${String((made += 1)).padStart(12, '0')}`
+      const allocations = asked.p_allocations.map((one, at) => ({ id: `${id.slice(0, -4)}a${String(at).padStart(3, '0')}`, payment_id: id, ...one }))
+      const payment = { id, version: 1, ...asked.p_payment, company_id: COMPANY }
+      ;(tables['payments'] ??= []).push({ ...payment, payment_allocations: allocations })
+      return answer({ payment, allocations })
+    }
+    if (name === 'rpc' && url.pathname.endsWith('/remember_item')) {
+      const { p_item: item } = request.postDataJSON() as { p_item: Row }
+      const items = (tables['items'] ??= [])
+      const known = items.find((held) => held['name'] === item['name'])
+      if (known !== undefined) return answer(Object.assign(known, item))
+      items.push({ id: `c0000000-0000-4000-8000-${String((made += 1)).padStart(12, '0')}`, version: 1, times_used: 1, ...item, company_id: COMPANY })
+      return answer(items.at(-1))
+    }
     if (name === 'rpc') return answer(null)
     const rows = (tables[name] ??= [])
     const wanted = [...url.searchParams].flatMap(([column, test]) => (test.startsWith('eq.') ? [[column, test.slice(3)] as const] : []))
