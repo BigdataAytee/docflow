@@ -74,7 +74,7 @@ function print(row: DocumentRecord, template: TemplateDefinition): HTMLElement {
       reference: row.issuedReference,
       status: row.status,
       frozenLabels: row.frozenLabels,
-      replaces: row.type === 'quotation' ? { reference: 'DOC-0000', revisionNumber: 2 } : null,
+      replaces: row.type === 'quotation' ? { reference: 'DOC-0000' } : null,
       today: '2026-09-15',
     }),
     { ...composeOptionsOf({ company, design, strings: stringsFor('en'), assets: [] }), profile },

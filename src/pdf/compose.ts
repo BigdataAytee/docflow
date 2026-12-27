@@ -93,10 +93,8 @@ export interface ComposableDocument {
    * one has no other way to tell. On a receipt that is not cosmetic: two
    * receipts for one payment, neither mentioning the other, is how a payment
    * gets read as two (§V).
-   *
-   * `revisionNumber` is present only where the chain is numbered.
    */
-  readonly replaces?: { readonly reference: string; readonly revisionNumber?: number }
+  readonly replaces?: { readonly reference: string }
   readonly lineItems: readonly LineItem[]
   /**
    * BALANCE INVOICES: the original's frozen total, and what has been paid
@@ -531,14 +529,11 @@ export interface ComposeOptions {
   /** Asset id → data URL, so the page can print the signature it names. */
   readonly assetUrls?: Readonly<Record<string, string>>
   /**
-   * Renders "Rev 2 · Replaces QUO-0009", or just "Replaces REC-0003". Passed
+   * Renders "Replaces QUO-0009". Passed
    * in rather than built here, because the words live in the catalogue (§S)
    * and this module holds none.
    */
-  readonly replacesLabel?: (replaces: {
-    reference: string
-    revisionNumber?: number
-  }) => string
+  readonly replacesLabel?: (replaces: { reference: string }) => string
 }
 
 /**

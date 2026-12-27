@@ -9,8 +9,8 @@ before non-trivial work; cite the section (e.g. §M) in PR descriptions.
 
 **The one standing amendment (owner, 23 Dec 2026): DocFlow is a web app.** The
 native shell is gone; `android/` and Capacitor are in git history. Where v6
-says "on the phone", read "in this browser, on this device". Everything else in
-v6 stands: offline, on-device engines, no silent cloud. The one thing given up
+says "on the phone", read "in this browser, on this device". Everything else in v6 stands,
+except what the amendments below change: on-device engines, no silent cloud. The one thing given up
 is encryption at rest, because a browser has nowhere to keep a key the page
 could not also read.
 
@@ -20,7 +20,7 @@ given to the assistant, goes to Cloud Vision through `supabase/functions/read-pi
 connection, an account or any of the month's free thousand left, Tesseract
 reads it on the device and nothing breaks. The key never reaches a browser, the
 switch is in Settings → Data & sync, and the privacy text says it. This sends
-those pictures and nothing more: "Photograph a document" and speech stay on the
+those pictures and nothing more: "Photograph a document" stays on the
 device. What the assistant sends is in the third amendment.
 
 **The third (owner, 25 Dec 2026): there is an assistant, and it is online.** A
@@ -38,17 +38,30 @@ customers' names, contact details, documents, prices and what they owe. They may
 keep it for up to 30 days. The privacy text names them and says so
 (`src/legal/inventory.ts`); a tool that returns something new to the
 conversation means looking at that text again. The owner can switch it off for
-the business. Without it nothing else changes, and speech stays on the device:
-only the words it was turned into are sent.
+the business. Without it nothing else changes. Speech is
+turned into words by the browser (fourth amendment); only the words are sent.
+
+**The fourth (owner, 26 Dec 2026): three things.**
+
+* **Working with no connection is not required.** What works offline is kept (the
+  whole app without an account; opening and what was already used), nothing new
+  is built for it, and with an account the app needs a connection and says so.
+  Losing somebody's work is still never allowed: "Saved" means saved.
+* **Voice is the browser's own service** (Web Speech), and no model is shipped.
+  The sound goes to the browser's maker, only after a tap on the microphone; the
+  sheet and the privacy text say so.
+* **The assistant's button is on Home before it is set up**, and says plainly
+  what is missing. The names of what is missing are shown to the owner only.
+  Switched off by the owner, it is not shown.
 
 ## The rules that are never traded away
 
 1. **Simplicity first.** Nothing may be harder than the legacy app. Machinery
    (sync, outbox, UUIDs, RLS, tiers, locale) is invisible to users. No new
    required fields, ever.
-2. **Offline is the product.** Every core journey must pass in airplane mode.
-   Never add a network dependency to create, view, PDF, share, or record a
-   payment.
+2. **Do not lean on the network.** v6's "offline is the product" was dropped by
+   the owner (fourth amendment). Still: making a PDF, sharing and totals happen
+   on the device, and a lost connection never loses what somebody typed.
 3. **Money is never inferred.** Amounts are integer minor units. Payments are
    ledger records; receipts are views of payments; balances are computed. No
    floats for money, anywhere.
@@ -113,6 +126,7 @@ npm run test:tail   # the suite, last 30 lines, EXIT CODE INTACT
 greyed out because the thing behind it does not exist, no button whose handler
 is empty. A control may be switched off only while the person can still switch
 it on (a form half filled in, a delivery not yet sent), and then it says how.
+The one exception is the assistant before it is set up (fourth amendment).
 `npm run test:buttons` presses everything; a new screen goes in its list.
 
 ### Nobody waits
@@ -127,7 +141,9 @@ to search. A new screen goes in its list.
 **Home comes first.** Screens are fetched behind it (`src/app/later.tsx`), and
 the copy kept for offline use behind those: a new screen is added with `later`,
 never a plain import. A first visit is under 2 seconds on 4G
-(`tools/browser/waits.test.ts`), measured over one line the workers share.
+(`tools/browser/waits.test.ts`), measured over one line the workers
+share, and **under 2 MB** for good, workers and all: what reads a picture, a PDF
+or a barcode is fetched when one is used, never ahead.
 
 **And nothing is waited for for ever.** Whatever may never answer (a worker, a
 picture, a server) goes through `src/web/inTime`, and when it is given up on the

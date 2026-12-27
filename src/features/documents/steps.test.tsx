@@ -53,7 +53,7 @@ const details = (type: DocumentType, methods = 1, over: Partial<DocumentDraft> =
       enabledPaymentMethodCount={methods}
       customers={[]}
       invoices={[]}
-      payments={[]}
+      payments={[]} creditNotes={[]}
       onChange={() => {}}
       onAddCustomer={() => {}}
       onSetUpPayment={() => {}}
@@ -100,7 +100,7 @@ describe('A delivery never shows what the customer owes (§V, §G)', () => {
         enabledPaymentMethodCount={1}
         customers={[owingCustomer]}
         invoices={unpaidInvoice}
-        payments={[]}
+        payments={[]} creditNotes={[]}
         onChange={() => {}}
         onAddCustomer={() => {}}
         onSetUpPayment={() => {}}
@@ -221,7 +221,7 @@ describe('Details: the per-type differences §G spells out', () => {
         enabledPaymentMethodCount={1}
         customers={[]}
         invoices={[]}
-        payments={[]}
+        payments={[]} creditNotes={[]}
         onChange={() => {}}
         onAddCustomer={() => {}}
         onSetUpPayment={() => {}}
@@ -257,7 +257,7 @@ describe('The pencil on the document number (§G)', () => {
         enabledPaymentMethodCount={1}
         customers={[]}
         invoices={[]}
-        payments={[]}
+        payments={[]} creditNotes={[]}
         onChange={onChange}
         onAddCustomer={() => {}}
         onSetUpPayment={() => {}}

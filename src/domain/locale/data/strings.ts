@@ -1273,8 +1273,6 @@ export interface UiStrings {
   }
   readonly revision: {
     readonly explain: string
-    readonly badge: string
-    readonly supersededBy: string
     readonly supersedes: string
     readonly openIt: string
     readonly failed: string
@@ -2877,11 +2875,9 @@ const EN: UiStrings = {
     failed: 'That could not be recorded: {reason}',
   },
   revision: {
-    // The button is "Edit" (`savedDocument.action.edit`); Rev is what the page
-    // itself prints, because that is what tells the customer which is newer.
+    // Never "Rev 2" (owner, 26 Dec 2026): naming the one it replaces says which
+    // is newer, in words nobody has to learn.
     explain: 'This is a new version of {reference}. The one they already have stays exactly as it is.',
-    badge: 'Rev {number}',
-    supersededBy: 'Replaced by Rev {number}',
     supersedes: 'Replaces {reference}',
     openIt: 'Open it',
     failed: 'That could not be copied: {reason}',

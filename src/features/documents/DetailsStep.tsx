@@ -22,7 +22,7 @@ import { REFERENCE_MAX, overrideToStore, referenceProblem } from './reference-ov
 import { parseIsoDate, todayIso, type DateSlot } from './dateChips'
 import { carriesMoney, type DocumentType } from '../../domain/documents/types'
 import type { Customer } from '../../data/repositories'
-import type { Payment } from '../../domain/payments/ledger'
+import type { CreditNote, Payment } from '../../domain/payments/ledger'
 import { CustomerPicker } from '../customers/CustomerPicker'
 import type { NewCustomer } from '../customers/CustomerSheet'
 import type { BilledInvoice } from '../customers/balance'
@@ -44,6 +44,7 @@ export interface DetailsStepProps {
   readonly invoices: readonly BilledInvoice[]
   readonly region?: string
   readonly payments: readonly Payment[]
+  readonly creditNotes: readonly CreditNote[]
   readonly onChange: (patch: Partial<DocumentDraft>) => void
   readonly onAddCustomer: (customer: NewCustomer) => void
   readonly onSetUpPayment: () => void
@@ -175,6 +176,7 @@ export function DetailsStep({
   invoices,
   region = '',
   payments,
+  creditNotes,
   onChange,
   onAddCustomer,
   onSetUpPayment,
@@ -391,6 +393,7 @@ export function DetailsStep({
           {...(heardCustomerName === undefined ? {} : { suggestedName: heardCustomerName })}
           invoices={invoices}
           payments={payments}
+          creditNotes={creditNotes}
           onSelect={(id) => onChange({ customerId: id })}
           onAdd={onAddCustomer}
           showBalance={showsMoney}

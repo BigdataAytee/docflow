@@ -26,12 +26,10 @@ import { DEFAULT_TEMPLATE, type TemplateId, templateById } from '../../pdf/templ
 import type { DocumentDraft } from './builder'
 import { printedLine } from '../../domain/payments/links'
 import { methodName } from '../payments/methods'
-import { revisionNumberOf } from './revision'
 
-/** What this document replaces: §G's numbered Rev chain, or a reissue. */
+/** What this document replaces: an earlier offer, or a cancelled receipt. */
 export interface Replaces {
   readonly reference: string
-  readonly revisionNumber?: number
 }
 
 /** The four choices the design step collects (§H). */
@@ -179,7 +177,6 @@ export function replacesOf(
   if (replaced === undefined) return null
   return {
     reference: replaced.issuedReference ?? '',
-    ...(record.type === 'quotation' ? { revisionNumber: revisionNumberOf(documents, record) } : {}),
   }
 }
 
@@ -493,13 +490,7 @@ export function composeOptionsOf(input: ComposeOptionsInput): Omit<ComposeOption
     // ledger stores. Every id resolves, including ones since switched off.
     paymentMethodLabel: (id: string) => methodName(strings, id),
     // The words live in the catalogue (§S), so the page is handed the sentence
-    // rather than the pieces. A numbered chain says which revision it is; a
-    // reissued receipt only says what it replaces.
-    replacesLabel: (replaces: { reference: string; revisionNumber?: number }) => {
-      const replacesWhat = format(strings.revision.supersedes, { reference: replaces.reference })
-      return replaces.revisionNumber === undefined
-        ? replacesWhat
-        : `${format(strings.revision.badge, { number: String(replaces.revisionNumber) })} · ${replacesWhat}`
-    },
+    // rather than the pieces.
+    replacesLabel: (replaces: { reference: string }) => format(strings.revision.supersedes, { reference: replaces.reference }),
   }
 }

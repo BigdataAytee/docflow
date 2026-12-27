@@ -26,7 +26,7 @@ import { useCompany } from '../../app/context'
 import { internationalDigits } from '../../domain/locale/data/dial-codes'
 import { format } from '../../domain/locale/data/strings'
 import type { Customer } from '../../data/repositories'
-import type { Payment } from '../../domain/payments/ledger'
+import type { CreditNote, Payment } from '../../domain/payments/ledger'
 import { StatusBadge } from '../../ui'
 import { type BilledInvoice, customerBalances, hasOutstanding } from './balance'
 import { CustomerSheet, type NewCustomer } from './CustomerSheet'
@@ -37,6 +37,8 @@ export interface CustomerPickerProps {
   readonly selectedId?: string
   readonly invoices: readonly BilledInvoice[]
   readonly payments: readonly Payment[]
+  /** Required, so nobody is told a customer owes what has been credited back. */
+  readonly creditNotes: readonly CreditNote[]
   readonly onSelect: (id: string) => void
   readonly onAdd: (customer: NewCustomer) => void
   /**
@@ -66,6 +68,7 @@ export function CustomerPicker({
   selectedId,
   invoices,
   payments,
+  creditNotes,
   onSelect,
   onAdd,
   suggestedName,
@@ -159,7 +162,7 @@ export function CustomerPicker({
       </div>
 
       {selected !== undefined && (
-        <Chips customer={selected} invoices={invoices} payments={payments} showBalance={showBalance} region={region} />
+        <Chips customer={selected} invoices={invoices} payments={payments} creditNotes={creditNotes} showBalance={showBalance} region={region} />
       )}
 
       {open && (
@@ -219,19 +222,21 @@ function Chips({
   customer,
   invoices,
   payments,
+  creditNotes,
   showBalance,
   region,
 }: {
   customer: Customer
   invoices: readonly BilledInvoice[]
   payments: readonly Payment[]
+  creditNotes: readonly CreditNote[]
   showBalance: boolean
   region: string
 }) {
   const { strings } = useCompany()
 
   const digits = internationalDigits(customer.phone, region)
-  const balances = customerBalances(customer.id, invoices, payments)
+  const balances = customerBalances(customer.id, invoices, payments, creditNotes)
   const owing = hasOutstanding(balances)
 
   return (

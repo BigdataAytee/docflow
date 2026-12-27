@@ -10,7 +10,7 @@ import type { AgainstOrder } from '../../features/deliveries/GoodsRows'
 import type { ReactNode } from 'react'
 
 import type { Company, Customer } from '../../data/repositories'
-import type { Payment } from '../../domain/payments/ledger'
+import type { CreditNote, Payment } from '../../domain/payments/ledger'
 import type { BilledInvoice } from '../../features/customers/balance'
 import type { NewCustomer } from '../../features/customers/CustomerSheet'
 import { type IssueProblem, type DocumentDraft, type StepIndex, stepKeysFor } from '../../features/documents/builder'
@@ -53,6 +53,7 @@ export interface StepBodyProps {
   readonly heardCustomerName?: string
   readonly invoices: readonly BilledInvoice[]
   readonly payments: readonly Payment[]
+  readonly creditNotes: readonly CreditNote[]
   readonly onChange: (patch: Partial<DocumentDraft>) => void
   readonly onAddCustomer: (customer: NewCustomer) => void
   readonly onDiscount: (percent: number) => void
@@ -106,6 +107,7 @@ export function StepBody(props: StepBodyProps) {
             : { heardCustomerName: props.heardCustomerName })}
           invoices={props.invoices}
           payments={props.payments}
+            creditNotes={props.creditNotes}
           onChange={props.onChange}
           onAddCustomer={props.onAddCustomer}
           onSetUpPayment={props.onSetUpPayment}

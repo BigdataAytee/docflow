@@ -61,6 +61,7 @@ function renderPicker(over: Partial<React.ComponentProps<typeof CustomerPicker>>
     customers: [ade, bisi],
     invoices: [],
     payments: [],
+    creditNotes: [],
     onSelect: vi.fn(),
     onAdd: vi.fn(),
     ...over,
@@ -79,6 +80,18 @@ function renderPicker(over: Partial<React.ComponentProps<typeof CustomerPicker>>
 }
 
 describe('The closed row (§G)', () => {
+  it('does not count what has been credited back', () => {
+    renderPicker({
+      selectedId: 'cus_1',
+      invoices: [invoice],
+      payments: [part],
+      creditNotes: [{ id: 'crn_1', invoiceId: 'doc_1', amount: NGN(95_000_00) } as never],
+    })
+    // 145,000 billed, 50,000 paid, 95,000 credited: nothing is owed.
+    expect(screen.getAllByText(/Ade Stores/).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/Owes/)).toBeNull()
+  })
+
   it('says nobody is chosen rather than showing a blank row', () => {
     renderPicker()
     expect(screen.getByText('Nobody chosen yet')).toBeInTheDocument()
@@ -221,6 +234,7 @@ describe('The chips (§G)', () => {
       selectedId: 'cus_1',
       invoices: [invoice],
       payments: [part],
+      creditNotes: [],
       showBalance: false,
     })
     expect(screen.queryByText(/Owes/)).not.toBeInTheDocument()

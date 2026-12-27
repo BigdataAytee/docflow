@@ -8,10 +8,30 @@ claims nothing the gates have not proven (§X).
 
 ---
 
+## The catch-up (2026-12-26)
+
+The owner's audit: everything agreed, checked against what is there.
+
+* **Where people see it.** Cloudflare builds this branch as a *preview*. The
+  live address follows the production branch, which has to be set to this one
+  (`docs/deploy/cloudflare.md`), or `main` brought up to it: `main` is still the
+  app of 14 September.
+* **The assistant's button** was drawn only once a server said it was ready, so
+  with no key it was nowhere, with no reason given. It is on Home now, and says
+  what is missing (`docs/deploy/assistant.md`).
+* **Signing in** was rebuilt for the web: `docs/deploy/sign-in.md` has every
+  dashboard setting. A reset link had never led to a new password.
+* **Voice** is the browser's own service; the 58 MB listening model is gone.
+* **First visit**: 7.0 MB down to 0.94 MB with no account and 0.52 MB with one,
+  counted at the server, compressed, twenty seconds after opening. Under 2 MB is
+  held by `tools/browser/waits.test.ts`.
+* **Pictures** go through `FileStore`, ready for R2 (`docs/deploy/storage.md`).
+* **"Rev"** is gone from the screen and the page: "Replaces QUO-0009" instead.
+
 ## The web conversion and the full sweep (2026-12-23)
 
 DocFlow is a web app: records in SQLite in the browser, scan (Tesseract) and
-voice (Whisper) on the device, installable, offline. The sweep that followed is
+voice on the device (since replaced by the browser's own), installable, offline. The sweep that followed is
 in `docs/audit/2026-12-23-inventory.md`: what was found, what was fixed and what
 is still open. Voice's model is fetched by the build from huggingface.co, pinned
 by revision and hash (`tools/hearing.ts`), and kept in `.cache`.
@@ -4650,7 +4670,7 @@ in `src/features/documents/actions.ts` and nowhere else.
 * §G says "duplicate as Rev 2". The button says **Edit quotation** (in the
   business's own word for one). An issued quotation is still never altered
   (Rule #5): editing makes a new draft that takes its place, the builder says
-  so, and the page still prints "Rev 2 · Replaces QUO-0009".
+  so, and the page prints "Replaces QUO-0009". Never "Rev 2" (owner, 26 Dec 2026).
 
 Payment, chasing, their answer, repeat, convert, credit, cancel, photo, signing
 and sharing each open in the one `Sheet`. Before, they were panels further down
@@ -4851,16 +4871,12 @@ nothing can switch it.
   next scan fills in its name and last price. The browser's own reader where it
   has one, zxing in the page where it has not, offline either way. No list of
   everybody's goods is asked, so a code nobody here has named is not known.
-* **OPEN DEFECT: with an account, Rule 2 is broken.** Signed in, every read and
-  write goes straight to the server (`src/data/backend.ts` hands the app
-  `createSupabaseRepositories`). Nothing is kept on the device and no outbox is
-  filled, so with no signal a record cannot be opened, made, shared or paid.
-  This is not "the upload is missing". It breaks v6's Rule 3 and §M's "local
-  work is the primary experience", and has done since accounts were first
-  joined up; it is not one of the owner's amendments and nobody decided it.
-  The version with no account keeps the rule, and is the only one to offer
-  until this is mended. The mend: signed in, use the same SQLite store, with
-  `src/sync` sending its outbox and pulling the rest.
+* **With an account, the app needs a connection.** Signed in, every read and
+  write goes straight to the server; nothing is kept on the device. This stood
+  here as an open defect against Rule 2 until 26 Dec 2026, when the owner
+  dropped working offline as a requirement. The app says so where it matters.
+  If it is wanted again: signed in, use the same SQLite store, with `src/sync`
+  sending its outbox and pulling the rest.
 * **Built to be built again** (`REBUILD.md`): every version exact, here and on
   the server; each library named from one place, which
   `src/sweeps/libraries.test.ts` holds; two that nothing used removed.

@@ -265,15 +265,11 @@ describe('What a document replaces', () => {
   const replaced = record({ id: 'q0', type: 'quotation', issuedReference: 'QUO-0001' })
   const revision = record({ id: 'q1', type: 'quotation', supersedesId: 'q0' })
 
-  it('numbers a quotation chain, because §G calls those Rev 2', () => {
-    expect(replacesOf([replaced, revision], revision)).toEqual({
-      reference: 'QUO-0001',
-      revisionNumber: 2,
-    })
+  it('names the offer it replaces', () => {
+    expect(replacesOf([replaced, revision], revision)).toEqual({ reference: 'QUO-0001' })
   })
 
-  /** A reissued receipt replaces one cancelled receipt and says only that. */
-  it('does not number a reissue', () => {
+  it('and the receipt', () => {
     const cancelled = record({ id: 'r0', type: 'receipt', issuedReference: 'RCP-0001' })
     const reissue = record({ id: 'r1', type: 'receipt', supersedesId: 'r0' })
     expect(replacesOf([cancelled, reissue], reissue)).toEqual({ reference: 'RCP-0001' })

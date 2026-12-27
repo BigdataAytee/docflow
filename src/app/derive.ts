@@ -24,7 +24,7 @@ import type { SoldDocument } from '../features/analytics/topItems'
 import type { StatementDocument } from '../features/statements/compose'
 import type { BilledInvoice } from '../features/customers/balance'
 import type { ListRow } from '../features/documents/DocumentList'
-import { revisionNumberOf, supersededBy } from '../features/documents/revision'
+import { supersededBy } from '../features/documents/revision'
 import { type RowActionKind, rowActionFor } from '../features/documents/rowAction'
 import type { DocumentDraft, IssueContext } from '../features/documents/builder'
 import { usableMethodCount } from '../features/payments/readiness'
@@ -305,15 +305,11 @@ export interface ListRowOptions {
   }
   readonly creditNotes?: readonly CreditNote[]
   /**
-   * Renders the "this one was replaced" line. Passed the document's TYPE as
-   * well as the number, because a quotation's chain is numbered (§G's Rev 2)
-   * and a reissued receipt's is not — calling a replaced receipt "Rev 2"
-   * would say more than is true. The words live in the catalogue (§S); this
+   * Renders the "this one was replaced" line. The words live in the catalogue (§S); this
    * module holds none.
    */
   readonly supersededLabel?: (input: {
     type: DocumentType
-    revisionNumber: number
     /** The document that took over, so the row can NAME it (§G). */
     reference: string
   }) => string
@@ -344,14 +340,13 @@ export function listRows(
     const name = document.customerId === undefined ? undefined : names.get(document.customerId)
     const shown = options.referenceOf(document)
 
-    // §G's Rev 2, read from the chain rather than stored on the original.
+    // §G's chain, read from the chain rather than stored on the original.
     const newer = supersededBy(documents, document.id)
     const note =
       newer === null || options.supersededLabel === undefined
         ? undefined
         : options.supersededLabel({
             type: document.type,
-            revisionNumber: revisionNumberOf(documents, newer),
             reference: newer.issuedReference ?? '',
           })
 

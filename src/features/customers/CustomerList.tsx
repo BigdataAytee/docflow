@@ -8,13 +8,13 @@
  * names on every control, and no spinner or blank frame at any point.
  */
 
-import { type ReactNode, useEffect, useMemo, useState } from 'react'
+import { type ReactNode, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useCompany } from '../../app/context'
 import type { Customer } from '../../data/repositories'
 import { EmptyState, SkeletonList, StatusBadge, useDrawn } from '../../ui'
 import { format } from '../../domain/locale/data/strings'
-import { type BilledInvoice, customerBalances, hasOutstanding } from './balance'
+import { type BilledInvoice, type CurrencyBalance, balanceBook, hasOutstanding } from './balance'
 import { filterByLabels, labelsInUse } from './labels'
 import { formatMoney } from './formatMoney'
 import type { CreditNote, Payment } from '../../domain/payments/ledger'
@@ -32,10 +32,12 @@ export interface CustomerListProps {
   readonly count?: number
 }
 
+const NONE: readonly CreditNote[] = []
+
 export function CustomerList({
   invoices,
   payments,
-  creditNotes = [],
+  creditNotes = NONE,
   onOpen,
   onAdd,
   importer,
@@ -75,6 +77,11 @@ export function CustomerList({
     )
   }, [customers, query, selectedLabels])
 
+  const balanceOf = useMemo(() => balanceBook(invoices, payments, creditNotes), [invoices, payments, creditNotes])
+  // One function for good, so a card already drawn is not drawn again.
+  const opened = useRef(onOpen)
+  opened.current = onOpen
+  const open = useCallback((customer: Customer) => opened.current?.(customer), [])
   const drawn = useDrawn(visible?.length ?? 0, 'customers', `${query.trim()}${selectedLabels.join()}`)
 
   return (
@@ -192,14 +199,8 @@ export function CustomerList({
         {visible !== null && visible.length > 0 && (
           <ul className="space-y-2">
             {visible.slice(0, drawn.count).map((customer) => (
-              <li key={customer.id}>
-                <CustomerCard
-                  customer={customer}
-                  invoices={invoices}
-                  payments={payments}
-                  creditNotes={creditNotes}
-                  onOpen={onOpen}
-                />
+              <li key={customer.id} className="row-lazy">
+                <CustomerCard customer={customer} balances={balanceOf(customer.id)} onOpen={open} />
               </li>
             ))}
           </ul>
@@ -210,27 +211,22 @@ export function CustomerList({
   )
 }
 
-function CustomerCard({
+const CustomerCard = memo(function CustomerCard({
   customer,
-  invoices,
-  payments,
-  creditNotes,
+  balances,
   onOpen,
 }: {
   customer: Customer
-  invoices: readonly BilledInvoice[]
-  payments: readonly Payment[]
-  creditNotes: readonly CreditNote[]
-  onOpen?: ((customer: Customer) => void) | undefined
+  balances: readonly CurrencyBalance[]
+  onOpen: (customer: Customer) => void
 }) {
   const { strings } = useCompany()
-  const balances = customerBalances(customer.id, invoices, payments, creditNotes)
   const owing = hasOutstanding(balances)
 
   return (
     <button
       type="button"
-      onClick={() => onOpen?.(customer)}
+      onClick={() => onOpen(customer)}
       className="glass flex min-h-tap w-full items-center gap-3 rounded-2xl p-3 text-start"
     >
       <span
@@ -279,4 +275,4 @@ function CustomerCard({
       </span>
     </button>
   )
-}
+})

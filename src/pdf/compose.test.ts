@@ -390,23 +390,20 @@ describe('Titles and labels come from the terminology layer (Rule #5, §D)', () 
     // The reference alone cannot say so: every document earns its own (§M),
     // so QUO-0014 looks unrelated to the QUO-0009 the customer holds.
     const model = composeDocument(
-      { ...doc('quotation'), replaces: { reference: 'QUO-0009', revisionNumber: 2 } },
+      { ...doc('quotation'), replaces: { reference: 'QUO-0009' } },
       {
         ...options(),
-        replacesLabel: (r) =>
-          r.revisionNumber === undefined
-            ? `Replaces ${r.reference}`
-            : `Rev ${r.revisionNumber} · replaces ${r.reference}`,
+        replacesLabel: (r) => `Replaces ${r.reference}`,
       },
     )
-    expect(model.replacesLine).toBe('Rev 2 · replaces QUO-0009')
+    expect(model.replacesLine).toBe('Replaces QUO-0009')
   })
 
   it('prints no revision line on a first offer', () => {
     expect(composeDocument(doc('quotation'), options()).replacesLine).toBeNull()
   })
 
-  it('prints what a reissued receipt replaces, with no revision number (§V)', () => {
+  it('prints what a reissued receipt replaces (§V)', () => {
     // Two receipts for one payment, neither mentioning the other, is how a
     // payment gets read as two.
     const model = composeDocument(
@@ -420,7 +417,7 @@ describe('Titles and labels come from the terminology layer (Rule #5, §D)', () 
     // The words live in the catalogue (§S); this module holds none, so
     // without a labeller there is nothing true to print.
     const model = composeDocument(
-      { ...doc('quotation'), replaces: { reference: 'QUO-0009', revisionNumber: 2 } },
+      { ...doc('quotation'), replaces: { reference: 'QUO-0009' } },
       options(),
     )
     expect(model.replacesLine).toBeNull()

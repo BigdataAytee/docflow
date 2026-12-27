@@ -137,12 +137,12 @@ describe('An invoice prints its payment box (§I, §J)', () => {
 
   it('prints the revision beside the reference (§G)', () => {
     draw(
-      { ...invoice, type: 'quotation', replaces: { reference: 'QUO-0009', revisionNumber: 2 } },
+      { ...invoice, type: 'quotation', replaces: { reference: 'QUO-0009' } },
       'classic',
       20,
-      { replacesLabel: (r) => `Rev ${String(r.revisionNumber)} · replaces ${r.reference}` },
+      { replacesLabel: (r) => `Replaces ${r.reference}` },
     ).render()
-    expect(screen.getByText('Rev 2 · replaces QUO-0009')).toBeInTheDocument()
+    expect(screen.getByText('Replaces QUO-0009')).toBeInTheDocument()
   })
 
   it('prints the captured signature above the rule (§I)', () => {

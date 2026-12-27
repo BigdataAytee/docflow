@@ -48,7 +48,7 @@ const card = (over: Partial<React.ComponentProps<typeof DetailsStep>> = {}) => {
         currencies={['GBP', 'NGN', 'USD']}
         customers={[]}
         invoices={[]}
-        payments={[]}
+        payments={[]} creditNotes={[]}
         onChange={onChange}
         onAddCustomer={vi.fn()}
         onSetUpPayment={onSetUpPayment}

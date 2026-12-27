@@ -6,7 +6,7 @@ the Worker, then Settings, Build:
 
 | Setting | Value |
 | --- | --- |
-| Production branch | the branch people should get |
+| Production branch | `phase-4-native-v6csjx` (until it is merged: `main` is an old version) |
 | Build command | `npm run build` |
 | Deploy command | `npx wrangler deploy` |
 | Non-production branch deploy command | `npx wrangler preview` |
@@ -16,8 +16,12 @@ the Worker, then Settings, Build:
 The first deploy has to be of the production branch: a preview is a preview of
 a Worker that exists.
 
-Leave `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` unset for the version
-that keeps everything in the browser. Never set `VITE_SHOWCASE`: that is the
+Every other branch gets a preview address of its own, and the live address does
+not change until the production branch does.
+
+For accounts, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as build
+variables (`docs/deploy/sign-in.md`). Without them everything is kept in the
+browser and there is no sign-in. Never set `VITE_SHOWCASE`: that is the
 demo, and it forgets.
 
 Nothing else is needed:

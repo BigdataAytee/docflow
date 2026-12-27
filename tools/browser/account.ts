@@ -3,6 +3,7 @@
  * and a stand-in that keeps rows the way PostgREST does, in memory.
  */
 import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import type { BrowserContext, Page } from 'playwright'
@@ -14,15 +15,48 @@ const USER = 'c0000000-0000-4000-8000-0000000000a1'
 type Row = Record<string, unknown>
 export type Tables = Record<string, Row[]>
 
-/** Its own folder, beside the ordinary build that the other suites open. */
+/**
+ * Its own folder, beside the ordinary build that the other suites open, and
+ * built ONCE a run. Each suite used to build it for itself, into one folder,
+ * at the same time: emptying it under each other, with every core busy.
+ */
 export function buildForAccount(): string {
-  const out = join(process.cwd(), 'node_modules', '.cache', 'site-account')
+  const cache = join(process.cwd(), 'node_modules', '.cache')
+  // The suites are children of one run, so its number names the build.
+  const run = process.ppid
+  const out = join(cache, `site-account-${run}`)
+  const ready = join(cache, `site-account-${run}.ready`)
+  mkdirSync(cache, { recursive: true })
+  try {
+    // Whoever makes the folder is the one who builds.
+    mkdirSync(out)
+  } catch {
+    const from = Date.now()
+    while (!existsSync(ready)) {
+      if (Date.now() - from > 50_000) throw new Error('the build for an account never finished')
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200)
+    }
+    return out
+  }
+  for (const old of readdirSync(cache)) {
+    if (/^site-account/.test(old) && !old.startsWith(`site-account-${run}`) && !running(old)) rmSync(join(cache, old), { recursive: true })
+  }
   execFileSync('npx', ['vite', 'build', '--outDir', out, '--emptyOutDir', '--logLevel', 'error'], {
     // The test runner's own NODE_ENV would make this a build nobody is given.
     env: { ...process.env, NODE_ENV: 'production', VITE_SUPABASE_URL: PROJECT, VITE_SUPABASE_ANON_KEY: 'anon' },
     stdio: 'pipe',
   })
+  writeFileSync(ready, '')
   return out
+}
+
+/** Whether the run that made this is still going. */
+function running(name: string): boolean {
+  try {
+    return process.kill(Number(/\d+/.exec(name)?.[0] ?? Number.NaN), 0)
+  } catch {
+    return false
+  }
 }
 
 const part = (value: object): string => Buffer.from(JSON.stringify(value)).toString('base64url')

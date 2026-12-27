@@ -190,3 +190,28 @@ export const emptyBalance = (currency: CurrencyCode): CurrencyBalance => ({
   owing: money(currency, 0),
   progress: 1,
 })
+
+/**
+ * Everybody's balance, worked out when it is asked for and then kept.
+ *
+ * A list asks for a dozen at a time, again on every step of a scroll. Each used
+ * to go through every invoice there is, for every card on the screen.
+ */
+export function balanceBook(
+  invoices: readonly BilledInvoice[],
+  payments: readonly Payment[],
+  creditNotes: readonly CreditNote[] = [],
+): (customerId: string) => readonly CurrencyBalance[] {
+  const billedTo = new Map<string, BilledInvoice[]>()
+  for (const invoice of invoices) {
+    const theirs = billedTo.get(invoice.customerId)
+    if (theirs === undefined) billedTo.set(invoice.customerId, [invoice])
+    else theirs.push(invoice)
+  }
+  const known = new Map<string, readonly CurrencyBalance[]>()
+  return (customerId) => {
+    const held = known.get(customerId) ?? customerBalances(customerId, billedTo.get(customerId) ?? [], payments, creditNotes)
+    known.set(customerId, held)
+    return held
+  }
+}

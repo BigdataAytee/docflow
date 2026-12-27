@@ -51,7 +51,6 @@ import { CreditNoteSheet } from '../../features/credits/CreditNoteSheet'
 import {
   canRevise,
   reviseDocument,
-  revisionNumberOf,
   supersededBy,
 } from '../../features/documents/revision'
 import { answerOn, answerQuotation, answersFor } from '../../features/documents/answer'
@@ -590,7 +589,6 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
     ?.dataUrl
 
   // Where this offer sits in its chain — all derived, nothing stored (§G).
-  const revisionNumber = revisionNumberOf(documents, record)
   const newerRevision = supersededBy(documents, record.id)
   const revisedFrom = documents.find((row) => row.id === record.supersedesId) ?? null
 
@@ -1220,9 +1218,8 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
           READ from the documents — nothing was written back onto an original
           that Rule #5 froze (§G).
 
-          A quotation's chain is numbered, because §G calls those Rev 2 and
-          Rev 3. A reissued receipt replaces exactly one cancelled receipt,
-          so numbering it would say more than is true.
+          Neither is numbered: "Rev" is a word nobody should have to learn
+          (owner, 26 Dec 2026). Naming the other document says it.
         */}
         {/*
           THE TWO ENDS OF A BALANCE FOLLOW-UP, each naming the other.
@@ -1289,12 +1286,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
             className="glass w-full rounded-2xl p-4 text-start text-sm"
             onClick={() => navigate(documentPath(revisedFrom.id))}
           >
-            {record.type === 'quotation' && (
-              <span className="font-semibold">
-                {format(strings.revision.badge, { number: String(revisionNumber) })}
-              </span>
-            )}
-            <span className="mt-0.5 block text-xs opacity-70">
+            <span className="font-semibold">
               {format(strings.revision.supersedes, {
                 reference: revisedFrom.issuedReference ?? '',
               })}

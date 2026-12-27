@@ -103,9 +103,19 @@ const saving = async (page: Page): Promise<number> => {
   }, place)
 }
 
-/** Two seconds of flicking: the longest a frame took to come. */
-const scrolling = (page: Page): Promise<{ worst: number; late: number }> =>
+/**
+ * Two seconds of flicking: the longest the app held the page, and the longest a
+ * frame took to come. Only the first is held to a budget. The second is mostly
+ * painting, which a phone does on its graphics chip and a test machine, having
+ * none, does by hand: traced, frames of 126 ms had no work of ours over 12.
+ */
+const scrolling = (page: Page): Promise<{ held: number; worst: number; late: number }> =>
   page.evaluate(async () => {
+    let held = 0
+    const watch = new PerformanceObserver((list) => {
+      for (const { duration } of list.getEntries()) held = Math.max(held, duration)
+    })
+    watch.observe({ entryTypes: ['longtask'] })
     let worst = 0
     let late = 0
     let last = performance.now()
@@ -118,7 +128,10 @@ const scrolling = (page: Page): Promise<{ worst: number; late: number }> =>
       last = now
     }
     window.scrollTo(0, 0)
-    return { worst, late }
+    await new Promise((next) => setTimeout(next, 100))
+    watch.disconnect()
+    // Under 50 is not reported at all.
+    return { held, worst, late }
   })
 
 describe.skipIf(!ENABLED)('how long a person waits', () => {
@@ -199,9 +212,9 @@ describe.skipIf(!ENABLED)('how long a person waits', () => {
     }
     for (const path of ['/requests', '/list/invoice', '/customers']) {
       await opening(page, path, SCREENS.find(([one]) => one === path)![1])
-      const { worst, late } = await scrolling(page)
-      keep(`scroll ${path}, longest frame`, worst)
-      found[`scroll ${path}, longest frame${at}`] += `, ${late} over 50 ms`
+      const { held, worst, late } = await scrolling(page)
+      keep(`scroll ${path}, held`, held)
+      found[`scroll ${path}, held${at}`] += `; longest frame ${Math.round(worst)} ms, ${late} over 50`
     }
     for (const [path, word] of [['/requests', 'P104321'], ['/', 'P104321']] as const) {
       await opening(page, path, 'input[type="search"]')

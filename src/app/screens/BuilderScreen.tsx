@@ -1172,7 +1172,7 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
   const heardCustomerName = (location.state as { heardCustomerName?: string } | null)
     ?.heardCustomerName
   const { profile, strings } = useCompany()
-  const { company, customers, documents, payments, assets, requests, loading, actions } =
+  const { company, customers, documents, payments, creditNotes, assets, requests, loading, actions } =
     useAppData()
   const navigate = useNavigate()
 
@@ -2008,6 +2008,7 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
         customers={customers}
         invoices={invoices}
         payments={payments}
+        creditNotes={creditNotes}
         reference={composable.reference}
         templateId={design.templateId}
         showLogo={design.showLogo}
