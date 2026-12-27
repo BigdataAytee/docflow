@@ -74,3 +74,6 @@ verify.txt
 # The listening model, fetched by the build and checked against its hash.
 .cache/
 tools/browser/fixtures/private/
+
+# Wrangler keeps its local state here.
+.wrangler/
