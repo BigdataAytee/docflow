@@ -6,7 +6,7 @@ the Worker, then Settings, Build:
 
 | Setting | Value |
 | --- | --- |
-| Production branch | `phase-4-native-v6csjx` (until it is merged: `main` is an old version) |
+| Production branch | `main` |
 | Build command | `npm run build` |
 | Deploy command | `npx wrangler deploy` |
 | Non-production branch deploy command | `npx wrangler preview` |
