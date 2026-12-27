@@ -49,6 +49,14 @@ export const browserStorage: ReadStorage = (key) => {
   }
 }
 
+export function forgetSession(key: string): void {
+  try {
+    globalThis.localStorage?.removeItem(key)
+  } catch {
+    // Storage refused: then nothing was kept there either.
+  }
+}
+
 /**
  * The refresh token a previous sign-in left behind, if there is one.
  *

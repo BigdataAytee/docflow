@@ -433,7 +433,7 @@ function AccountPanel() {
         onSignOut={() => setSigningOut(true)}
         onChangePassword={async () => {
           if (session === null) throw new Error('No session to reset a password for.')
-          await session.sendPasswordReset(window.location.origin)
+          await session.sendPasswordReset()
         }}
       />
       {signingOut && session !== null && (

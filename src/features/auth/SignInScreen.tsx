@@ -15,8 +15,12 @@
 import { useId, useState } from 'react'
 
 import { type UiStrings, format } from '../../domain/locale/data/strings'
+import type { LinkOutcome } from '../../data/session'
+import { inTime } from '../../web/inTime'
 import { classifyAuthFailure, refusalMessage } from './refusal'
 import { PASSWORD_MIN_LENGTH, passwordProblem } from './password'
+
+type Doing = 'in' | 'up' | 'reset' | 'resend' | 'google'
 
 export interface SignInScreenProps {
   readonly strings: UiStrings
@@ -24,7 +28,19 @@ export interface SignInScreenProps {
   readonly onSignUp: (email: string, password: string) => Promise<{ needsEmailConfirmation: boolean }>
   readonly onGoogle?: () => Promise<void>
   readonly onReset?: (email: string) => Promise<void>
+  /** The confirmation email again. */
+  readonly onResend?: (email: string) => Promise<void>
+  /** What came of a link they opened, when it did not sign them in. */
+  readonly link?: LinkOutcome
 }
+
+const LINK_SAYS = {
+  link_expired: 'linkExpired',
+  confirmed: 'linkConfirmed',
+  other_browser: 'linkOtherBrowser',
+  link_unchecked: 'linkUnchecked',
+  google_stopped: 'googleStopped',
+} as const satisfies Record<LinkOutcome, keyof UiStrings['account']>
 
 export function SignInScreen({
   strings,
@@ -32,6 +48,8 @@ export function SignInScreen({
   onSignUp,
   onGoogle,
   onReset,
+  onResend,
+  link,
 }: SignInScreenProps) {
   const a = strings.account
   const ids = useId()
@@ -45,9 +63,12 @@ export function SignInScreen({
    * nothing, and then — with confirmations on — finished by leaving the screen
    * exactly as it was. Indistinguishable from a button that does nothing.
    */
-  const [busy, setBusy] = useState<null | 'in' | 'up' | 'reset' | 'google'>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [busy, setBusy] = useState<null | Doing>(null)
+  const said = link === undefined ? null : a[LINK_SAYS[link]]
+  const [error, setError] = useState<string | null>(link === 'confirmed' ? null : said)
+  const [notice, setNotice] = useState<string | null>(link === 'confirmed' ? said : null)
+  /** Offered once somebody is waiting for that email, or was told to look for it. */
+  const [canResend, setCanResend] = useState(link === 'link_expired')
 
   /*
    * Checked only when CREATING an account. On sign-in the rule belongs to
@@ -58,16 +79,18 @@ export function SignInScreen({
   const tooShort = mode === 'up' && password !== '' && passwordProblem(password) === 'too_short'
   const canSubmit = email.trim() !== '' && password !== '' && !tooShort && busy === null
 
-  const run = async (what: 'in' | 'up' | 'reset' | 'google', action: () => Promise<void>) => {
+  const run = async (what: Doing, action: () => Promise<void>) => {
     setBusy(what)
     setError(null)
     setNotice(null)
     try {
-      await action()
+      await inTime(action(), 30_000)
     } catch (cause) {
       // Never the provider's own words: they are English, they are jargon,
       // and they describe the machine to whoever is probing it (§P, §S).
-      setError(refusalMessage(classifyAuthFailure(cause), strings))
+      const refusal = classifyAuthFailure(cause)
+      if (refusal.kind === 'email_unconfirmed') setCanResend(true)
+      setError(refusalMessage(refusal, strings))
     } finally {
       setBusy(null)
     }
@@ -95,7 +118,11 @@ export function SignInScreen({
              * the sign-in form simply stays put. Without this the successful
              * case and the silently-failed case look identical.
              */
-            if (needsEmailConfirmation) setNotice(format(a.confirmSent, { email: email.trim() }))
+            if (!needsEmailConfirmation) return
+            setNotice(format(a.confirmSent, { email: email.trim() }))
+            setCanResend(true)
+            // The next thing they do here is sign in, with what they just typed.
+            setMode('in')
           })
         }}
       >
@@ -152,7 +179,9 @@ export function SignInScreen({
               : a.createAccount
             : busy === 'up'
               ? a.creatingAccount
-              : a.signingIn}
+              : busy === 'reset' || busy === 'resend'
+                ? a.sending
+                : a.signingIn}
         </button>
       </form>
 
@@ -195,6 +224,22 @@ export function SignInScreen({
           }
         >
           {a.forgotPassword}
+        </button>
+      )}
+
+      {canResend && onResend !== undefined && email.trim() !== '' && (
+        <button
+          type="button"
+          disabled={busy !== null}
+          className="min-h-tap text-start text-xs font-medium underline opacity-70"
+          onClick={() =>
+            void run('resend', async () => {
+              await onResend(email.trim())
+              setNotice(format(a.confirmSentAgain, { email: email.trim() }))
+            })
+          }
+        >
+          {a.sendConfirmAgain}
         </button>
       )}
 

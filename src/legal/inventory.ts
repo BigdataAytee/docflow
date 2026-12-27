@@ -198,6 +198,12 @@ export const STORAGE_KEYS: readonly StorageKey[] = [
     lifetime: 'Until you sign out',
   },
   {
+    key: 'docflow.newPassword',
+    purpose: 'Remembers that you followed a reset link, so a reload still lets you choose the new password',
+    essential: true,
+    lifetime: 'Until you choose one, or close the tab',
+  },
+  {
     key: 'docflow.deviceId',
     purpose: 'Tells your devices apart when they sync, so an edit made on one is not applied twice',
     essential: true,

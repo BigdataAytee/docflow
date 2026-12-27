@@ -46,6 +46,8 @@ const signedOut: SessionService = {
   signInWithGoogle: async () => ({ url: '' }),
   enabledProviders: async () => new Set<string>(),
   sendPasswordReset: async () => {},
+  resendConfirmation: async () => undefined,
+  setPassword: async () => undefined,
   signOut: async () => {},
   createCompany: async () => ({ companyId: COMPANY }),
 }

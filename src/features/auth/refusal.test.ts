@@ -91,8 +91,8 @@ describe('The words are ours, and they are the same in both directions (§P, §S
     expect(waitFrom(300)).toBe('5m')
   })
 
-  it('sends an offline failure to the sentence that was already true', () => {
-    expect(say(new TypeError('Failed to fetch'))).toBe(EN.account.needsConnection)
+  it('says a request that never arrived had no answer', () => {
+    expect(say(new TypeError('Failed to fetch'))).toBe(EN.account.noAnswer)
   })
 })
 
@@ -147,5 +147,24 @@ describe('The real refusals, as the provider words them', () => {
     ]) {
       expect(classifyAuthFailure(body).kind).not.toBe('unknown')
     }
+  })
+})
+
+describe('Each failure has its own sentence', () => {
+  it.each([
+    [{ code: 'weak_password', status: 422 }, 'weak_password'],
+    [{ code: 'same_password', status: 422 }, 'same_password'],
+    [{ code: 'user_already_exists', status: 422 }, 'email_taken'],
+    [{ code: 'validation_failed', message: 'Unable to validate email address: invalid format' }, 'bad_email'],
+    [{ code: 'validation_failed', message: 'Unsupported provider: provider is not enabled' }, 'unavailable'],
+    [{ code: 'unexpected_failure', status: 500, message: 'Error sending confirmation email' }, 'email_not_sent'],
+    [{ code: 'email_address_not_authorized', status: 400 }, 'email_not_sent'],
+    [{ code: 'otp_expired', status: 403 }, 'link_expired'],
+    [{ status: 400, message: 'Auth session missing!' }, 'link_expired'],
+    [{ status: 0, message: '{}' }, 'offline'],
+    [{ status: 503 }, 'offline'],
+    [{ message: 'TypeError: Load failed' }, 'offline'],
+  ])('%j', (error, kind) => {
+    expect(classifyAuthFailure(error).kind).toBe(kind)
   })
 })

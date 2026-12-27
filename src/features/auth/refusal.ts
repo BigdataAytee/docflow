@@ -47,6 +47,15 @@ export type AuthRefusal =
    * will fail identically forever, and only an owner can change that.
    */
   | { readonly kind: 'unavailable' }
+  /** Said of the password being chosen, never of one being tried. */
+  | { readonly kind: 'weak_password' }
+  | { readonly kind: 'same_password' }
+  /** Only where addresses are not confirmed; elsewhere the server does not say (§P). */
+  | { readonly kind: 'email_taken' }
+  | { readonly kind: 'bad_email' }
+  /** The project could not send mail. Theirs to fix, not the person's. */
+  | { readonly kind: 'email_not_sent' }
+  | { readonly kind: 'link_expired' }
   /** The request never arrived. §R already says auth needs a connection. */
   | { readonly kind: 'offline' }
   | { readonly kind: 'unknown' }
@@ -90,6 +99,16 @@ export function classifyAuthFailure(cause: unknown): AuthRefusal {
     return { kind: 'bad_credentials' }
   }
   if (code === 'email_not_confirmed') return { kind: 'email_unconfirmed' }
+  if (code === 'weak_password') return { kind: 'weak_password' }
+  if (code === 'same_password') return { kind: 'same_password' }
+  if (code === 'user_already_exists' || code === 'email_exists') return { kind: 'email_taken' }
+  if (code === 'email_address_invalid' || (code === 'validation_failed' && message.includes('email'))) {
+    return { kind: 'bad_email' }
+  }
+  if (code === 'email_address_not_authorized' || /error sending .*(email|mail)/.test(message)) return { kind: 'email_not_sent' }
+  if (code === 'otp_expired' || code.startsWith('session_') || code === 'bad_jwt' || message.includes('session missing')) {
+    return { kind: 'link_expired' }
+  }
   /*
    * `validation_failed` is what GoTrue answers for "Unsupported provider:
    * provider is not enabled" — the refusal that made "Continue with Google"
@@ -107,7 +126,9 @@ export function classifyAuthFailure(cause: unknown): AuthRefusal {
 
   // 3. A network failure never reached a status at all. `TypeError: Failed to
   //    fetch` is what a browser throws with no connection.
-  if (error.name === 'TypeError' || message.includes('failed to fetch') || message.includes('network')) {
+  //    A server that is down or never answers is the same to the person.
+  const down = error.name === 'AuthRetryableFetchError' || error.name === 'TookTooLong' || [0, 502, 503, 504].some((status) => status === error.status)
+  if (down || error.name === 'TypeError' || message.includes('failed to fetch') || message.includes('load failed') || message.includes('network')) {
     return { kind: 'offline' }
   }
 
@@ -150,7 +171,19 @@ export function refusalMessage(refusal: AuthRefusal, strings: UiStrings): string
     case 'unavailable':
       return a.signInUnavailable
     case 'offline':
-      return a.needsConnection
+      return a.noAnswer
+    case 'weak_password':
+      return a.weakPassword
+    case 'same_password':
+      return a.samePassword
+    case 'email_taken':
+      return a.emailTaken
+    case 'bad_email':
+      return a.badEmail
+    case 'email_not_sent':
+      return a.emailNotSent
+    case 'link_expired':
+      return a.linkExpired
     case 'unknown':
       return a.signInProblem
   }

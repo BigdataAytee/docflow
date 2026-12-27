@@ -53,6 +53,15 @@ describe('A service-role key must never reach the browser', () => {
     expect(isServiceRoleKey(SERVICE_ROLE)).toBe(true)
     expect(isServiceRoleKey(ANON)).toBe(false)
     expect(isServiceRoleKey('not-a-jwt')).toBe(false)
+    expect(isServiceRoleKey('sb_secret_abc')).toBe(true)
+    expect(isServiceRoleKey('sb_publishable_abc')).toBe(false)
+  })
+
+  it('recognises one in a browser, where there is no Buffer', () => {
+    vi.stubGlobal('Buffer', undefined)
+    const found = isServiceRoleKey(SERVICE_ROLE)
+    vi.unstubAllGlobals()
+    expect(found).toBe(true)
   })
 
   it('refuses to build a browser client with one', () => {

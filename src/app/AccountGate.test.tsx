@@ -5,7 +5,7 @@
  * of the port, and means these tests describe behaviour rather than a client.
  */
 
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -41,6 +41,11 @@ function session(overrides: Partial<SessionService> & { stage?: SessionStage }):
     // cases that turn it off pass their own.
     enabledProviders: async () => new Set(['google']),
     sendPasswordReset: async () => {},
+    resendConfirmation: async () => {},
+    setPassword: async () => {
+      stage = { kind: 'ready', companyId: 'co_1' }
+      listeners.forEach((l) => l())
+    },
     signOut: async () => {
       stage = { kind: 'signed_out' }
       listeners.forEach((l) => l())
@@ -82,6 +87,62 @@ describe('Nobody reaches the app without a company (§P)', () => {
     const never = session({ current: () => new Promise<SessionStage>(() => {}) })
     const { container } = render(<AccountGate session={never}>{body}</AccountGate>)
     expect(container.querySelectorAll('[aria-hidden="true"]').length).toBeGreaterThan(0)
+  })
+})
+
+describe('A link from an email (§R)', () => {
+  it('leads to choosing a new password, and then into the app', async () => {
+    const user = userEvent.setup()
+    render(<AccountGate session={session({ stage: { kind: 'new_password', email: 'ada@example.test' } })}>{body}</AccountGate>)
+    expect(await screen.findByText(/ada@example\.test/)).toBeInTheDocument()
+    await user.type(screen.getByLabelText('New password'), 'hunter2hunter2')
+    await user.click(screen.getByRole('button', { name: 'Save new password' }))
+    expect(await screen.findByText('records for co_1')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['link_expired', /expired or has already been used/],
+    ['confirmed', /email is confirmed/],
+    ['other_browser', /only works in the browser/],
+    ['link_unchecked', /open it again/],
+    ['google_stopped', /not finished/],
+  ] as const)('says what came of it: %s', async (link, said) => {
+    render(<AccountGate session={session({ stage: { kind: 'signed_out', link } })}>{body}</AccountGate>)
+    expect(await screen.findByText(said)).toBeInTheDocument()
+  })
+})
+
+describe('Finding out who this is can fail (nothing is waited for for ever)', () => {
+  it('says so and can be tried again', async () => {
+    const user = userEvent.setup()
+    const current = vi.fn<SessionService['current']>().mockRejectedValueOnce(new Error('down')).mockResolvedValue({ kind: 'ready', companyId: 'co_1' })
+    render(<AccountGate session={session({ current })}>{body}</AccountGate>)
+    expect(await screen.findByText('Could not reach your account')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('records for co_1')).toBeInTheDocument()
+  })
+
+  it('does not put out somebody already working', async () => {
+    let again = (): void => undefined
+    const current = vi.fn<SessionService['current']>().mockResolvedValueOnce({ kind: 'ready', companyId: 'co_1' }).mockRejectedValue(new Error('down'))
+    render(<AccountGate session={session({ current, onChange: (listener) => ((again = listener), () => undefined) })}>{body}</AccountGate>)
+    await screen.findByText('records for co_1')
+    await act(async () => again())
+    expect(screen.getByText('records for co_1')).toBeInTheDocument()
+  })
+
+  it('shows the answer to the last question, not the last answer', async () => {
+    let again = (): void => undefined
+    let slow = (_stage: SessionStage): void => undefined
+    const current = vi
+      .fn<SessionService['current']>()
+      .mockImplementationOnce(() => new Promise((done) => (slow = done)))
+      .mockResolvedValue({ kind: 'ready', companyId: 'co_1' })
+    render(<AccountGate session={session({ current, onChange: (listener) => ((again = listener), () => undefined) })}>{body}</AccountGate>)
+    await act(async () => again())
+    await screen.findByText('records for co_1')
+    await act(async () => slow({ kind: 'signed_out' }))
+    expect(screen.getByText('records for co_1')).toBeInTheDocument()
   })
 })
 
@@ -176,7 +237,7 @@ describe('Signing in needs a connection, and says so first (§R, §N)', () => {
     // Anything conditional here tells a stranger which addresses are
     // registered.
     expect(await screen.findByRole('status')).toHaveTextContent(/on its way/i)
-    expect(sent).toHaveBeenCalledWith('stranger@example.test', expect.any(String))
+    expect(sent).toHaveBeenCalledWith('stranger@example.test')
   })
 })
 

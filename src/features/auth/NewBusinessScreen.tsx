@@ -18,6 +18,8 @@ import type { UiStrings } from '../../domain/locale/data/strings'
 import { SUPPORTED_REGIONS, regionProfile } from '../settings/region'
 import { detectRegion, readSignals } from '../../domain/locale/detect'
 import { countriesByName } from '../../domain/locale/data/countries'
+import { inTime } from '../../web/inTime'
+import { classifyAuthFailure } from './refusal'
 
 export interface NewBusinessScreenProps {
   readonly strings: UiStrings
@@ -74,9 +76,15 @@ export function NewBusinessScreen({
           if (!canCreate) return
           setBusy(true)
           setError(null)
-          void onCreate({ name: name.trim(), region, currency: profile.currency })
+          void inTime(onCreate({ name: name.trim(), region, currency: profile.currency }), 30_000)
             .catch((cause: unknown) =>
-              setError(cause instanceof Error ? cause.message : String(cause)),
+              setError(
+                classifyAuthFailure(cause).kind === 'offline'
+                  ? a.noAnswer
+                  : cause instanceof Error
+                    ? cause.message
+                    : String(cause),
+              ),
             )
             .finally(() => setBusy(false))
         }}

@@ -65,7 +65,6 @@ export interface UiStrings {
     readonly changePassword: string
     readonly changePasswordHint: string
     readonly resetSentToYou: string
-    readonly resetFailed: string
     readonly signInTitle: string
     readonly signInBody: string
     readonly email: string
@@ -128,6 +127,32 @@ export interface UiStrings {
      * inbox is opened.
      */
     readonly confirmEmailFirst: string
+    readonly noAnswer: string
+    readonly weakPassword: string
+    readonly samePassword: string
+    readonly emailTaken: string
+    readonly badEmail: string
+    readonly emailNotSent: string
+    /** What came of a link in an email. */
+    readonly linkExpired: string
+    readonly linkConfirmed: string
+    readonly linkOtherBrowser: string
+    readonly linkUnchecked: string
+    readonly googleStopped: string
+    readonly sendConfirmAgain: string
+    readonly confirmSentAgain: string
+    readonly sending: string
+    /** After a reset link. */
+    readonly newPasswordTitle: string
+    readonly newPasswordBody: string
+    readonly newPasswordFor: string
+    readonly newPassword: string
+    readonly savePassword: string
+    readonly savingPassword: string
+    /** The app could not find out who this is. */
+    readonly notReached: string
+    readonly notReachedBody: string
+    readonly notSetUp: string
     /** Said the moment a sign-up succeeds but cannot be used yet. */
     readonly confirmSent: string
     /** While the request is in flight, so the wait is not silent. */
@@ -1611,11 +1636,10 @@ const EN: UiStrings = {
     noSession: 'No account on this device',
     noSessionBody: 'Everything here is kept on this device. There is nothing to sign out of.',
     changePassword: 'Change password',
-    changePasswordHint: 'We send a reset link to your email.',
-    resetSentToYou: 'A reset link is on its way to your email. It expires after an hour.',
-    resetFailed: 'That needs an internet connection. Nothing was sent — try again when you are online.',
+    changePasswordHint: 'We email you a link to choose a new one.',
+    resetSentToYou: 'A link is on its way to your email. It expires after an hour.',
     signInTitle: 'Sign in to DocFlow',
-    signInBody: 'Your records sync to your account, so they are on every device you use.',
+    signInBody: 'Your records are kept in your account, so they are on every device you use.',
     email: 'Email',
     password: 'Password',
     passwordRule: 'At least {count} characters.',
@@ -1655,11 +1679,34 @@ const EN: UiStrings = {
     tooManyTriesIn: 'Too many tries. Try again in {wait}.',
     wrongDetails: 'That email and password do not match.',
     confirmEmailFirst: 'Open the confirmation link in your email, then sign in.',
-    confirmSent: 'Account created. We sent a confirmation link to {email} — open it, then sign in.',
+    noAnswer: 'No answer. Check your internet connection and try again.',
+    weakPassword: 'That password is too easy to guess. Use a longer one, with letters and numbers.',
+    samePassword: 'That is the password you already have. Choose a different one.',
+    emailTaken: 'That email already has an account. Sign in instead, or ask for a reset link.',
+    badEmail: 'That does not look like an email address. Check it and try again.',
+    emailNotSent: 'The email could not be sent. This is a fault on our side: try again later.',
+    linkExpired: 'That link has expired or has already been used. Type your email and ask for a new one.',
+    linkConfirmed: 'Your email is confirmed. Sign in to carry on.',
+    linkOtherBrowser: 'That link only works in the browser you asked for it from. Open it there, or type your email here and ask for a new one.',
+    linkUnchecked: 'No answer, so that link was not used. Check your internet connection and open it again.',
+    googleStopped: 'Signing in with Google was not finished. Try again, or use your email and password.',
+    sendConfirmAgain: 'Send the confirmation email again',
+    confirmSentAgain: 'Sent. Look in your inbox and your spam folder for a link to {email}.',
+    sending: 'Sending…',
+    newPasswordTitle: 'Choose a new password',
+    newPasswordBody: 'You will use it next time you sign in.',
+    newPasswordFor: 'For {email}. You will use it next time you sign in.',
+    newPassword: 'New password',
+    savePassword: 'Save new password',
+    savingPassword: 'Saving…',
+    notReached: 'Could not reach your account',
+    notReachedBody: 'Check your internet connection. Your records are safe.',
+    notSetUp: 'This app is not set up correctly. Whoever installed it needs to check its configuration.',
+    confirmSent: 'We sent a confirmation link to {email}. Open it, then sign in. Nothing there? Look in spam. If you already have an account, sign in instead.',
     signingIn: 'Signing in…',
     creatingAccount: 'Creating your account…',
     signInUnavailable: 'That way of signing in is not available. Use your email and password.',
-    signInProblem: 'Something went wrong signing in. Try again.',
+    signInProblem: 'Something went wrong. Try again.',
   },
   nav: {
     sections: 'Sections',

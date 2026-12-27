@@ -92,23 +92,23 @@ describe('Changing a password is the reset the provider issues (§P, §N)', () =
 
     await userEvent.click(screen.getByRole('button', { name: /change password/i }))
     expect(onChangePassword).toHaveBeenCalledOnce()
-    expect(await screen.findByRole('status')).toHaveTextContent(/reset link is on its way/i)
+    expect(await screen.findByRole('status')).toHaveTextContent(/link is on its way/i)
   })
 
   /** §N: needs a connection, and says so rather than queueing invisibly. */
-  it('says a failure was a failure, and that nothing was sent', async () => {
+  it('says a failure was a failure, and why', async () => {
     wrap(
       <AccountSettings
         email="ada@dynamicren.ng"
         onSignOut={vi.fn()}
         onChangePassword={vi.fn(async () => {
-          throw new Error('offline')
+          throw new TypeError('Failed to fetch')
         })}
       />,
     )
 
     await userEvent.click(screen.getByRole('button', { name: /change password/i }))
-    expect(await screen.findByRole('status')).toHaveTextContent(/nothing was sent/i)
+    expect(await screen.findByRole('status')).toHaveTextContent(/No answer/i)
   })
 
   /** No old-password, new-password, confirm-password form. Ever. */

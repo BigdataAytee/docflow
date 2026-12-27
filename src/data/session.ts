@@ -12,8 +12,21 @@
  * so "signed in" is not the same question as "has a company".
  */
 
+/** What came of a link somebody opened, when it did not simply sign them in. */
+export type LinkOutcome =
+  | 'link_expired'
+  /** Confirmed, but opened in a browser that cannot be signed in by it. */
+  | 'confirmed'
+  /** A reset link opened in a browser that did not ask for it. */
+  | 'other_browser'
+  | 'google_stopped'
+  /** Nobody answered. The link is still good. */
+  | 'link_unchecked'
+
 export type SessionStage =
-  | { readonly kind: 'signed_out' }
+  | { readonly kind: 'signed_out'; readonly link?: LinkOutcome }
+  /** They followed a reset link: signed in, and here to choose a new password. */
+  | { readonly kind: 'new_password'; readonly email?: string }
   /** Signed in, but no company yet — a fresh sign-up (§R). */
   | { readonly kind: 'needs_company' }
   | {
@@ -63,7 +76,13 @@ export interface SessionService {
    * Unknown reads as none; see `features/auth/providers`.
    */
   enabledProviders(): Promise<ReadonlySet<string>>
-  sendPasswordReset(email: string, redirectTo: string): Promise<void>
+  /** The link comes back to this site. */
+  sendPasswordReset(email: string): Promise<void>
+  /** The confirmation email again: it gets lost, and it expires. */
+  resendConfirmation(email: string): Promise<void>
+  /** After a reset link. The stage moves on once it is saved. */
+  setPassword(password: string): Promise<void>
+  /** Always ends the session on this device, whether or not the server could be told. */
   signOut(): Promise<void>
   /**
    * Create the first company and come back with a session that KNOWS about

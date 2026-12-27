@@ -109,8 +109,7 @@ export function BackendBoundary({ load, children }: BackendBoundaryProps) {
     return (
       <main className="mx-auto w-full max-w-md px-5 py-10">
         <p className="rounded-xl bg-status-warn-tint px-3 py-2.5 text-sm font-medium text-status-warn" role="alert">
-          This app is not set up correctly. Whoever installed it needs to check
-          its configuration.
+          {stringsFor('en').account.notSetUp}
         </p>
       </main>
     )

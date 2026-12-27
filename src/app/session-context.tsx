@@ -35,7 +35,7 @@ export interface SessionActions {
    * NEEDS A CONNECTION, and says so when it does not have one — §N's rule
    * rather than a queued promise nobody can see the state of.
    */
-  readonly sendPasswordReset: (redirectTo: string) => Promise<void>
+  readonly sendPasswordReset: () => Promise<void>
 }
 
 const SessionActionsContext = createContext<SessionActions | null>(null)
@@ -48,7 +48,7 @@ export function SessionActionsProvider({
 }: {
   email?: string | undefined
   signOut: () => Promise<void>
-  sendPasswordReset: (redirectTo: string) => Promise<void>
+  sendPasswordReset: () => Promise<void>
   children: ReactNode
 }) {
   const value = useMemo<SessionActions>(

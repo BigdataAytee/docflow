@@ -11,11 +11,13 @@
  */
 
 import { captchaOptions } from '../../features/auth/captcha'
+import { inTime } from '../../web/inTime'
 import type { Session, SupabaseClient, User } from '@supabase/supabase-js'
 
 import {
   type ReadStorage,
   browserStorage,
+  forgetSession,
   refusedByServer,
   storedRefreshToken,
 } from './persisted'
@@ -62,6 +64,8 @@ export interface AuthService {
   ): Promise<AuthState>
   signInWithGoogle(redirectTo: string): Promise<{ url: string }>
   sendPasswordReset(email: string, redirectTo: string): Promise<void>
+  resendConfirmation(email: string, redirectTo: string): Promise<void>
+  setPassword(password: string): Promise<void>
   signOut(): Promise<void>
   onChange(listener: (state: AuthState) => void): () => void
 }
@@ -254,11 +258,22 @@ export function createAuthService(
       if (error !== null) throw providerRefusal(error)
     },
 
-    async signOut() {
-      // Clears credentials only. The encrypted account-scoped local store is
-      // retained and locked; deleting it is a separate explicit action (§M).
-      const { error } = await client.auth.signOut({ scope: 'local' })
+    async resendConfirmation(email, redirectTo) {
+      const { error } = await client.auth.resend({ type: 'signup', email, options: { emailRedirectTo: redirectTo } })
       if (error !== null) throw providerRefusal(error)
+    },
+
+    async setPassword(password) {
+      const { error } = await client.auth.updateUser({ password })
+      if (error !== null) throw providerRefusal(error)
+    },
+
+    async signOut() {
+      // Telling the server is a courtesy: with no connection the library can
+      // give up before it clears anything, and somebody handing the phone over
+      // believes they are signed out. So this device forgets it whatever happens.
+      await inTime(client.auth.signOut({ scope: 'local' }), 8_000).catch(() => undefined)
+      forgetSession(storageKey)
     },
 
     onChange(listener) {

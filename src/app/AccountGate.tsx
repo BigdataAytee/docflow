@@ -18,16 +18,21 @@
  * losing, silently, on every read.
  */
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import type { SessionService, SessionStage } from '../data/session'
 import { SessionActionsProvider } from './session-context'
+import { NewPasswordScreen } from '../features/auth/NewPasswordScreen'
 import { SignInScreen } from '../features/auth/SignInScreen'
 import { NewBusinessScreen, regionFromBrowser } from '../features/auth/NewBusinessScreen'
 import { stringsFor } from '../domain/locale/data/strings'
-import { SkeletonList } from '../ui'
+import { EmptyState, SkeletonList } from '../ui'
+import { inTime } from '../web/inTime'
 
-type Stage = { readonly kind: 'resolving' } | SessionStage
+/** Longer than the wait for a link to be checked, which comes first. */
+const PATIENCE_MS = 45_000
+
+type Stage = { readonly kind: 'resolving' } | { readonly kind: 'not_reached' } | SessionStage
 
 export interface AccountGateProps {
   readonly session: SessionService
@@ -52,9 +57,20 @@ export function AccountGate({ session, children }: AccountGateProps) {
   // from the company, and there is not one yet.
   const strings = stringsFor('en')
 
+  /* The newest question's answer is the one shown, whichever comes back last. */
+  const asked = useRef(0)
   const resolve = useCallback(async () => {
-    const next = await session.current()
-    setStage(next)
+    const mine = (asked.current += 1)
+    let next: Stage
+    try {
+      next = await inTime(session.current(), PATIENCE_MS)
+    } catch (cause) {
+      console.warn('The session could not be read:', cause)
+      next = { kind: 'not_reached' }
+    }
+    if (mine !== asked.current) return
+    // Somebody already working is not put out because a later question failed.
+    setStage((now) => (next.kind === 'not_reached' && now.kind === 'ready' ? now : next))
   }, [session])
 
   useEffect(() => {
@@ -87,10 +103,46 @@ export function AccountGate({ session, children }: AccountGateProps) {
     )
   }
 
+  if (stage.kind === 'not_reached') {
+    return (
+      <main className="mx-auto w-full max-w-md px-5 py-10">
+        <EmptyState
+          title={strings.account.notReached}
+          body={strings.account.notReachedBody}
+          action={
+            <button
+              type="button"
+              onClick={() => {
+                setStage({ kind: 'resolving' })
+                void resolve()
+              }}
+              className="min-h-tap rounded-full bg-brand px-5 text-sm font-semibold text-white"
+            >
+              {strings.common.retry}
+            </button>
+          }
+        />
+      </main>
+    )
+  }
+
+  if (stage.kind === 'new_password') {
+    return (
+      <NewPasswordScreen
+        strings={strings}
+        {...(stage.email === undefined ? {} : { email: stage.email })}
+        onSave={(password) => session.setPassword(password)}
+        onSignOut={() => session.signOut()}
+      />
+    )
+  }
+
   if (stage.kind === 'signed_out') {
     return (
       <SignInScreen
         strings={strings}
+        {...(stage.link === undefined ? {} : { link: stage.link })}
+        onResend={(email) => session.resendConfirmation(email)}
         onSignIn={(email, password) => session.signIn(email, password)}
         onSignUp={(email, password) => session.signUp(email, password)}
         /*
@@ -108,7 +160,7 @@ export function AccountGate({ session, children }: AccountGateProps) {
               },
             }
           : {})}
-        onReset={(email) => session.sendPasswordReset(email, window.location.origin)}
+        onReset={(email) => session.sendPasswordReset(email)}
       />
     )
   }
@@ -145,12 +197,12 @@ export function AccountGate({ session, children }: AccountGateProps) {
     <SessionActionsProvider
       {...(stage.email === undefined ? {} : { email: stage.email })}
       signOut={() => session.signOut()}
-      sendPasswordReset={async (redirectTo) => {
+      sendPasswordReset={async () => {
         // The address comes from the SESSION, so a reset can only ever be
         // sent to the account that asked for it — never to something typed
         // into a box on a screen somebody else might be holding (§P).
         if (stage.email === undefined) return
-        await session.sendPasswordReset(stage.email, redirectTo)
+        await session.sendPasswordReset(stage.email)
       }}
     >
       {children(stage.companyId)}

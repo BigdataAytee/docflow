@@ -28,18 +28,88 @@ export function buildForAccount(): string {
 const part = (value: object): string => Buffer.from(JSON.stringify(value)).toString('base64url')
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' }
 
+type Auth = (path: string, method: string, body: Row, search: string) => { readonly body: unknown; readonly status?: number } | undefined
+
+const sessionFor = (email: string, company: string | null) => {
+  const expires = Math.floor(Date.now() / 1000) + 86_400
+  const app_metadata = company === null ? {} : { company_id: company }
+  const user = { id: USER, aud: 'authenticated', role: 'authenticated', email, app_metadata, user_metadata: {}, identities: [], created_at: '2026-01-01T00:00:00Z' }
+  const token = `${part({ alg: 'none' })}.${part({ sub: USER, role: 'authenticated', exp: expires, app_metadata })}.x`
+  return { access_token: token, refresh_token: 'r', token_type: 'bearer', expires_in: 86_400, expires_at: expires, user }
+}
+
 /** Signed in before the first page opens, and every request answered here. */
 export async function signedIn(
   context: BrowserContext,
   tables: Tables,
   functions: Readonly<Record<string, (body: unknown, method: string) => unknown>>,
 ): Promise<void> {
-  const expires = Math.floor(Date.now() / 1000) + 86_400
-  const user = { id: USER, aud: 'authenticated', role: 'authenticated', email: 'owner@example.com', app_metadata: { company_id: COMPANY }, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' }
-  const token = `${part({ alg: 'none' })}.${part({ sub: USER, role: 'authenticated', exp: expires, app_metadata: { company_id: COMPANY } })}.x`
-  const session = { access_token: token, refresh_token: 'r', token_type: 'bearer', expires_in: 86_400, expires_at: expires, user }
+  const session = sessionFor('owner@example.com', COMPANY)
   await context.addInitScript((held) => localStorage.setItem('docflow.auth', held), JSON.stringify(session))
+  await recordsServer(context, tables, functions, (path) => ({ body: path === 'user' ? session.user : session }))
+}
 
+/** Supabase's sign-in for one address, as strict as the real one about order. */
+export function signInServer() {
+  const sent: { kind: 'email' | 'recovery'; token: string; redirect: string }[] = []
+  let person: { email: string; password: string; confirmed: boolean } | null = null
+  let company: string | null = null
+  const refuse = (status: number, error_code: string) => ({ status, body: { code: status, error_code, msg: error_code } })
+  const mail = (kind: 'email' | 'recovery', redirect: string): void => void sent.push({ kind, token: `t${sent.length + 1}`, redirect })
+  const used = new Set<string>()
+  const answer: Auth = (path, method, body, search) => {
+    const redirect = new URLSearchParams(search).get('redirect_to') ?? ''
+    const session = () => ({ body: sessionFor(person?.email ?? '', company) })
+    if (path === 'settings') return { body: { external: { email: true } } }
+    if (path === 'signup') {
+      person = { email: String(body['email']), password: String(body['password']), confirmed: false }
+      mail('email', redirect)
+      return { body: session().body.user }
+    }
+    if (path === 'resend' || path === 'recover') {
+      mail(path === 'resend' ? 'email' : 'recovery', redirect)
+      return { body: {} }
+    }
+    if (path === 'verify') {
+      const token = String(body['token_hash'])
+      // Only the newest of its kind, once.
+      const newest = sent.filter(({ kind }) => kind === body['type']).at(-1)?.token
+      if (person === null || token !== newest || used.has(token)) return refuse(403, 'otp_expired')
+      used.add(token)
+      person.confirmed = true
+      return session()
+    }
+    if (path === 'token' && search.includes('refresh_token')) return session()
+    if (path === 'token') {
+      if (person === null || person.password !== body['password']) return refuse(400, 'invalid_credentials')
+      return person.confirmed ? session() : refuse(400, 'email_not_confirmed')
+    }
+    if (path === 'user' && method === 'PUT' && person !== null) person.password = String(body['password'])
+    if (path === 'user') return { body: session().body.user }
+    if (path === 'logout') return { body: {} }
+    if (path === 'company') {
+      company = COMPANY
+      return { body: null }
+    }
+    return undefined
+  }
+  return {
+    sent,
+    answer,
+    /** The newest email's link, as the template in `docs/deploy/sign-in.md` writes it. */
+    link: (origin: string): string => {
+      const last = sent.at(-1)
+      return `${origin}/?link=${last?.kind === 'recovery' ? 'reset' : 'confirm'}&token_hash=${last?.token}&type=${last?.kind}`
+    },
+  }
+}
+
+export async function recordsServer(
+  context: BrowserContext,
+  tables: Tables,
+  functions: Readonly<Record<string, (body: unknown, method: string) => unknown>>,
+  auth: Auth,
+): Promise<void> {
   let made = 0
   await context.route(`${PROJECT}/**`, async (route) => {
     const request = route.request()
@@ -48,10 +118,20 @@ export async function signedIn(
     const answer = (body: unknown, status = 200) => route.fulfill({ status, headers: CORS, contentType: 'application/json', body: JSON.stringify(body) })
     if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
     const [, area, , name = ''] = url.pathname.split('/')
-    if (area === 'auth') return answer(url.pathname.endsWith('/user') ? user : session)
+    if (area === 'auth') {
+      const said = auth(url.pathname.split('/').at(-1) ?? '', method, (method === 'GET' ? {} : (request.postDataJSON() as Row | null)) ?? {}, url.search)
+      return said === undefined ? answer({}, 404) : answer(said.body, said.status)
+    }
     if (area === 'functions') {
       const run = functions[url.pathname.split('/')[3] ?? '']
       return run === undefined ? answer({}, 404) : answer(run(method === 'POST' ? request.postDataJSON() : undefined, method))
+    }
+    if (name === 'rpc' && url.pathname.endsWith('/create_company_for_new_user')) {
+      const asked = request.postDataJSON() as Row
+      auth('company', method, {}, '')
+      const company = { id: COMPANY, version: 1, name: asked['p_name'], locale_region: asked['p_locale_region'], currency: asked['p_currency'], created_at: new Date().toISOString() }
+      ;(tables['companies'] ??= []).push(company)
+      return answer({ company })
     }
     if (name === 'rpc') return answer(null)
     const rows = (tables[name] ??= [])

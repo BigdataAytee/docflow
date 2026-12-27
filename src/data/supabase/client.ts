@@ -36,12 +36,14 @@ export function readConfig(env: Record<string, string | undefined>): SupabaseCon
  * ship BYPASSRLS to every browser, and nothing else would notice.
  */
 export function isServiceRoleKey(key: string): boolean {
+  // The newer kind is not a token; it says so on the front.
+  if (key.startsWith('sb_secret_')) return true
   const payload = key.split('.')[1]
   if (payload === undefined) return false
   try {
-    const decoded: unknown = JSON.parse(
-      Buffer.from(payload.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'),
-    )
+    // `atob`, because this has to work in a browser. It used Node's `Buffer`,
+    // which a browser has not got, so there it never refused anything.
+    const decoded: unknown = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')))
     return (
       typeof decoded === 'object' &&
       decoded !== null &&
@@ -66,9 +68,9 @@ export function createBrowserClient(config: SupabaseConfig): SupabaseClient {
       // session and refreshing it is what carries a user past 30 days.
       persistSession: true,
       autoRefreshToken: true,
-      // §R: reset and Google return through real provider URLs, so the client
-      // must read the session back out of the redirect.
-      detectSessionInUrl: true,
+      // `session.ts` reads the address itself. Left to the library, a link that
+      // had expired or was opened in another browser failed without a word.
+      detectSessionInUrl: false,
       flowType: 'pkce',
       storageKey: 'docflow.auth',
     },

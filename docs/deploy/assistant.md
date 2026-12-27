@@ -4,8 +4,9 @@ The assistant answers questions about your records and prepares quotations from
 enquiries. It runs on Claude, from Anthropic, and **it costs money for each
 question**, so there is a limit it cannot go past.
 
-Without any of this the app works exactly as before, and never mentions an
-assistant.
+Until this is done the button is on Home all the same. Tapped, it says that it
+needs setting up, and tells the owner which of the names below are missing.
+Everything else works without it.
 
 It needs the app to be connected to your Supabase project, because the key is
 kept there and only somebody signed in to a business may use it.
@@ -30,7 +31,10 @@ In the dashboard, **Edge Functions**, **Secrets**, add:
 | `ASSISTANT_MONTHLY_USD` | the most it may spend in a month. `10` when you leave it out |
 
 The prices are what the limit is counted with, so change them with the model.
-Missing the key, the model or a price, there is no assistant.
+Missing the key, the model or a price, it says so and answers nothing.
+
+They go here and **not in Cloudflare**: what Cloudflare builds is sent to every
+browser, and so would the key be.
 
 Then, from the project folder:
 
@@ -65,6 +69,7 @@ on the project together, because there is one bill.
   privacy page says so. The newest models keep what is sent for 30 days; read
   Anthropic's terms before going live.
 - Pictures are read into words first, the way pictures in Requests are.
-- What you say is turned into words on the device, and only the words are sent.
+- What you say is turned into words by your browser's own service (Google's in
+  Chrome, Apple's in Safari). Anthropic is sent the words, not the sound.
 - If Anthropic's model declines a question, their service may hand it to another
   of their models. That is counted at one and a half times the price.

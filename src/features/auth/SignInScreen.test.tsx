@@ -6,9 +6,9 @@
  * line that put the provider's English on the page.
  */
 
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { SignInScreen } from './SignInScreen'
 import { stringsFor } from '../../domain/locale/data/strings'
@@ -58,7 +58,7 @@ describe('A refused sign-in says something a person can act on', () => {
 
   it('does not dress a lost connection up as a rejected password', async () => {
     const alert = await signInWith(new TypeError('Failed to fetch'))
-    expect(alert).toHaveTextContent(EN.account.needsConnection)
+    expect(alert).toHaveTextContent(EN.account.noAnswer)
   })
 })
 
@@ -142,5 +142,37 @@ describe('Creating an account says what is happening', () => {
       expect(screen.queryByRole('button', { name: EN.account.creatingAccount })).toBeNull(),
     )
     expect(screen.queryByRole('status')).toBeNull()
+  })
+})
+
+describe('The confirmation email can be asked for again', () => {
+  it('once they are told to look for it, and says it was sent', async () => {
+    const user = userEvent.setup()
+    const again = vi.fn(async () => undefined)
+    render(
+      <SignInScreen strings={EN} onSignIn={() => Promise.reject({ code: 'email_not_confirmed' })} onSignUp={() => Promise.resolve({ needsEmailConfirmation: true })} onResend={again} />,
+    )
+    expect(screen.queryByRole('button', { name: EN.account.sendConfirmAgain })).toBeNull()
+    await user.type(screen.getByLabelText(EN.account.email), 'owner@example.com')
+    await user.type(screen.getByLabelText(EN.account.password), 'the-password')
+    await user.click(screen.getByRole('button', { name: EN.account.signIn }))
+    await user.click(await screen.findByRole('button', { name: EN.account.sendConfirmAgain }))
+    expect(again).toHaveBeenCalledWith('owner@example.com')
+    expect(await screen.findByRole('status')).toHaveTextContent(/Sent\..*owner@example\.com/)
+  })
+
+  it('gives up on a server that never answers', async () => {
+    vi.useFakeTimers()
+    try {
+      render(<SignInScreen strings={EN} onSignIn={() => new Promise(() => undefined)} onSignUp={() => Promise.resolve({ needsEmailConfirmation: false })} />)
+      fireEvent.change(screen.getByLabelText(EN.account.email), { target: { value: 'owner@example.com' } })
+      fireEvent.change(screen.getByLabelText(EN.account.password), { target: { value: 'the-password' } })
+      fireEvent.click(screen.getByRole('button', { name: EN.account.signIn }))
+      await act(() => vi.advanceTimersByTimeAsync(30_000))
+      expect(screen.getByRole('alert')).toHaveTextContent(EN.account.noAnswer)
+      expect(screen.getByRole('button', { name: EN.account.signIn })).toBeEnabled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

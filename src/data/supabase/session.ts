@@ -9,13 +9,42 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-import type { NewBusiness, SessionService, SessionStage } from '../session'
+import type { LinkOutcome, NewBusiness, SessionService, SessionStage } from '../session'
+import { type Arrival, readArrival, withoutArrival } from '../../features/auth/arrival'
+import { classifyAuthFailure } from '../../features/auth/refusal'
+import { inTime } from '../../web/inTime'
 import { readEnabledProviders } from '../../features/auth/providers'
 import { authRedirectTo } from '../../features/auth/redirect'
 import { readConfig } from './client'
 import { createAuthService } from './auth'
 import { accountState, companyFromToken, createCompany } from './account'
 import { browserStorage, storedAccessToken } from './persisted'
+
+/** That a reset link was followed and no password chosen yet: a reload must not lose it. */
+const CHOOSING = 'docflow.newPassword'
+const choosing = {
+  is: (): boolean => {
+    try {
+      return globalThis.sessionStorage?.getItem(CHOOSING) === 'yes'
+    } catch {
+      return false
+    }
+  },
+  start: (): void => {
+    try {
+      globalThis.sessionStorage?.setItem(CHOOSING, 'yes')
+    } catch {
+      // Then a reload goes to Home, signed in, and Settings can send another.
+    }
+  },
+  end: (): void => {
+    try {
+      globalThis.sessionStorage?.removeItem(CHOOSING)
+    } catch {
+      // Nothing was kept.
+    }
+  },
+}
 
 export function createSupabaseSession(
   client: SupabaseClient,
@@ -35,8 +64,43 @@ export function createSupabaseSession(
   let providers: Promise<ReadonlySet<string>> | null = null
 
   /* The site the person is on; the emailed link comes back to it. */
-  const redirectTarget = (): string =>
-    authRedirectTo(globalThis.location?.origin ?? '')
+  const origin = (): string => globalThis.location?.origin ?? ''
+
+  const listeners = new Set<() => void>()
+  const changed = (): void => listeners.forEach((listener) => listener())
+
+  /** Whatever a link brought is settled before anybody is asked who they are. */
+  const follow = async (arrival: Arrival): Promise<LinkOutcome | undefined> => {
+    if (arrival.kind === 'none') return undefined
+    if (arrival.kind === 'refused') return arrival.why
+    const { data, error } =
+      arrival.kind === 'token'
+        ? await client.auth.verifyOtp({ token_hash: arrival.token, type: arrival.type })
+        : await client.auth.exchangeCodeForSession(arrival.code)
+    if (error === null) {
+      const reset = arrival.kind === 'token' ? arrival.type === 'recovery' : arrival.link === 'reset' || ('redirectType' in data && data.redirectType === 'recovery')
+      if (reset) choosing.start()
+      return undefined
+    }
+    if (classifyAuthFailure(error).kind === 'offline') return 'link_unchecked'
+    if (arrival.kind === 'token') return 'link_expired'
+    // A code cannot be used here. Supabase had already confirmed the address
+    // before it sent them back with one.
+    return arrival.link === 'confirm' ? 'confirmed' : arrival.link === 'reset' ? 'other_browser' : 'google_stopped'
+  }
+  const address = globalThis.location?.href
+  const arrival: Arrival = address === undefined ? { kind: 'none' } : readArrival(address)
+  let link: LinkOutcome | undefined
+  const arrived: Promise<void> =
+    arrival.kind === 'none'
+      ? Promise.resolve()
+      : inTime(follow(arrival), 30_000)
+          .catch((): LinkOutcome => 'link_unchecked')
+          .then((outcome) => {
+            link = outcome
+            // Left on the address when nobody answered, so a reload tries again.
+            if (outcome !== 'link_unchecked') globalThis.history.replaceState(null, '', withoutArrival(globalThis.location.href))
+          })
 
   /** The company claim from the session supabase-js persisted, if any. */
   const companyFromStorage = (): string | null => {
@@ -46,8 +110,13 @@ export function createSupabaseSession(
 
   return {
     async current(): Promise<SessionStage> {
+      await arrived
       const state = await auth.currentState()
-      if (state.kind === 'signed_out') return { kind: 'signed_out' }
+      if (state.kind === 'signed_out') return { kind: 'signed_out', ...(link === undefined ? {} : { link }) }
+      if (state.kind === 'authenticated' && choosing.is()) {
+        const address = state.user.email
+        return { kind: 'new_password', ...(address === undefined ? {} : { email: address }) }
+      }
 
       /*
        * THE COMPANY COMES FROM THE TOKEN WE ALREADY HAVE, never from a second
@@ -89,13 +158,20 @@ export function createSupabaseSession(
       }
     },
 
-    onChange: (listener) => auth.onChange(() => listener()),
+    onChange(listener) {
+      listeners.add(listener)
+      const stop = auth.onChange(() => listener())
+      return () => {
+        listeners.delete(listener)
+        stop()
+      }
+    },
 
     async signIn(email, password) {
       await auth.signInWithPassword(email, password)
     },
     async signUp(email, password) {
-      const state = await auth.signUpWithPassword(email, password, redirectTarget())
+      const state = await auth.signUpWithPassword(email, password, authRedirectTo(origin(), 'confirm'))
       // No session back from a sign-up means the project wants the address
       // confirmed first. That is a state to SAY, not one to sit silently in.
       return { needsEmailConfirmation: state.kind === 'signed_out' }
@@ -108,12 +184,32 @@ export function createSupabaseSession(
       providers ??= readEnabledProviders(url, anonKey)
       return providers
     },
-    sendPasswordReset: (email, redirectTo) => auth.sendPasswordReset(email, redirectTo),
-    signOut: () => auth.signOut(),
+    sendPasswordReset: (email) => auth.sendPasswordReset(email, authRedirectTo(origin(), 'reset')),
+    resendConfirmation: (email) => auth.resendConfirmation(email, authRedirectTo(origin(), 'confirm')),
+    async setPassword(password) {
+      await auth.setPassword(password)
+      choosing.end()
+      changed()
+    },
+    async signOut() {
+      choosing.end()
+      link = undefined
+      await auth.signOut()
+      changed()
+    },
 
     async createCompany(input: NewBusiness) {
-      const { companyId } = await createCompany(client, input)
-      return { companyId }
+      try {
+        const { companyId } = await createCompany(client, input)
+        return { companyId }
+      } catch (cause) {
+        // It may have been made and only the answer lost, and then every try
+        // after is refused for having one already. The token knows.
+        const { data } = await client.auth.refreshSession()
+        const companyId = data.session === null ? null : companyFromToken(data.session.access_token)
+        if (companyId !== null) return { companyId }
+        throw cause
+      }
     },
   }
 }

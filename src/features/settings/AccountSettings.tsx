@@ -29,6 +29,7 @@
 import { useState } from 'react'
 
 import { useCompany } from '../../app/context'
+import { type AuthRefusal, classifyAuthFailure, refusalMessage } from '../auth/refusal'
 import { Icon } from '../../ui'
 
 export interface AccountSettingsProps {
@@ -46,7 +47,7 @@ export function AccountSettings({ email, onSignOut, onChangePassword }: AccountS
   const { strings } = useCompany()
   const a = strings.account
 
-  const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle')
+  const [state, setState] = useState<'idle' | 'sending' | 'sent' | AuthRefusal>('idle')
 
   return (
     <section className="space-y-3 px-4 py-4">
@@ -79,7 +80,7 @@ export function AccountSettings({ email, onSignOut, onChangePassword }: AccountS
               setState('sending')
               void onChangePassword()
                 .then(() => setState('sent'))
-                .catch(() => setState('failed'))
+                .catch((cause: unknown) => setState(classifyAuthFailure(cause)))
             }}
             className="flex min-h-tap w-full items-center gap-3 px-3.5 py-3 text-start disabled:opacity-70"
           >
@@ -114,7 +115,7 @@ export function AccountSettings({ email, onSignOut, onChangePassword }: AccountS
               : 'bg-status-warn-tint text-status-warn'
           }`}
         >
-          {state === 'sent' ? a.resetSentToYou : a.resetFailed}
+          {state === 'sent' ? a.resetSentToYou : refusalMessage(state, strings)}
         </p>
       )}
 

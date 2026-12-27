@@ -1,13 +1,12 @@
 /**
- * Where an emailed auth link comes back to (§R, §C).
+ * Where an emailed link comes back to (§R, §C): the site the person is on, with
+ * what the link was for, so the page it opens can say the right thing.
  *
  * The confirmation email once opened `localhost:3000`: nothing in the app said
- * where to return, so GoTrue used the project's Site URL, which was whatever
- * the first developer had running. So the origin the person is on is sent with
- * every request, and the client reads the code off the link when it lands
- * (`detectSessionInUrl`).
- *
- * The value must also be in the project's redirect allow-list, or GoTrue
- * silently substitutes the Site URL and the dead link returns.
+ * where to return, so Supabase used the project's Site URL. The value must also
+ * be on the project's list of allowed redirects, or Supabase quietly uses the
+ * Site URL instead (`docs/deploy/sign-in.md`).
  */
-export const authRedirectTo = (webOrigin: string): string => webOrigin
+import type { LinkFor } from './arrival'
+
+export const authRedirectTo = (webOrigin: string, link: LinkFor): string => `${webOrigin}/?link=${link}`

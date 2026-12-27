@@ -170,7 +170,7 @@ export const QUESTIONS: readonly PolicyQuestion[] = [
   {
     id: 'play-target-api',
     store: 'play',
-    whatWeDo: 'The Android build targets whatever the Capacitor shell is configured for (Phase 4).',
+    whatWeDo: 'There is no Android build: DocFlow is a web app.',
     question: 'What is the minimum target API level for new submissions and for updates today?',
     lookIn: 'Play Console target API level requirements',
     perMarket: false,
