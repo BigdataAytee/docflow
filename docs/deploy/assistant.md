@@ -40,8 +40,17 @@ Then, from the project folder:
 
 ```bash
 supabase db push                     # adds the spending count and the list of what it did (0037)
-supabase functions deploy assistant  # not --no-verify-jwt: it is for people signed in
+supabase functions deploy assistant
 ```
+
+**Or with no terminal**: in the dashboard, **Edge Functions**, deploy a new
+function in the editor there. Name it exactly `assistant`, and put all of
+[`assistant-function.txt`](assistant-function.txt) in place of what is in it.
+
+**If it answers "Invalid JWT"**, turn off the function's own JWT check. Some
+projects with the newer signing keys are refused by it although the person is
+signed in. That lets nobody in: the function asks Supabase who holds the token
+before it does anything, and answers only somebody in a business.
 
 ## 3. See that it works
 

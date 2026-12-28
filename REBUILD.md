@@ -53,7 +53,8 @@ run on a machine of your own.
 | `ANTHROPIC_API_KEY` | the assistant | no assistant |
 | `ASSISTANT_MODEL`, `ASSISTANT_PRICES`, `ASSISTANT_MONTHLY_USD` | which model, what it costs, the most to spend | the values in the code |
 
-`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are put there by Supabase.
+`SUPABASE_URL`, `SUPABASE_SECRET_KEYS` and the older `SUPABASE_SERVICE_ROLE_KEY` are
+put there by Supabase.
 
 4. Prove it: `npm run test:rls` against any empty Postgres (`DATABASE_URL`)
    checks that one business can never see another's records.

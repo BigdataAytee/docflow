@@ -35,6 +35,7 @@ import {
   readBounded,
   MAX_SIGNATURE_BYTES,
 } from '../_shared/ratelimit.ts'
+import { serverKey } from '../_shared/serverKey.ts'
 import {
   type DocumentRow,
   type Refusal,
@@ -50,7 +51,7 @@ declare const Deno: { env: { get(name: string): string | undefined } }
 const admin = createClient(
   Deno.env.get('SUPABASE_URL') ?? '',
   // Service role. Never shipped to a browser; see the header note.
-  Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+  serverKey(Deno.env.get('SUPABASE_SECRET_KEYS'), Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')),
   { auth: { persistSession: false } },
 )
 

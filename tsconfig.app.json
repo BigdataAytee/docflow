@@ -35,6 +35,7 @@
     "src",
     "tools/browser/designs.sample.tsx",
     "supabase/functions/_shared/ratelimit.ts",
+    "supabase/functions/_shared/serverKey.ts",
     "supabase/functions/public-link/rules.ts",
     "supabase/functions/read-picture/rules.ts",
     "supabase/functions/assistant/prompt.ts",

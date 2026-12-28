@@ -16,11 +16,12 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.116.0'
 import Anthropic from 'npm:@anthropic-ai/sdk@1.25.0'
 
 import { ASSISTANT_BUCKET, overLimit } from '../_shared/ratelimit.ts'
+import { serverKey } from '../_shared/serverKey.ts'
 import { USUAL_LIMIT, answer, pricesFrom, type Answered } from './rules.ts'
 
 declare const Deno: { env: { get(name: string): string | undefined }; serve?: (handler: (request: Request) => Promise<Response>) => void }
 
-const admin = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', {
+const admin = createClient(Deno.env.get('SUPABASE_URL') ?? '', serverKey(Deno.env.get('SUPABASE_SECRET_KEYS'), Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')), {
   auth: { persistSession: false },
 })
 

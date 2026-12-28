@@ -35,6 +35,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.116.0'
 
 import { PAYMENT_WEBHOOK_BUCKET, overLimit, readBounded, MAX_EVENT_BYTES } from '../_shared/ratelimit.ts'
+import { serverKey } from '../_shared/serverKey.ts'
 import { type Credentials, normalise, routeOf, verify } from './rules.ts'
 
 declare const Deno: { env: { get(name: string): string | undefined } }
@@ -42,7 +43,7 @@ declare const Deno: { env: { get(name: string): string | undefined } }
 const admin = createClient(
   Deno.env.get('SUPABASE_URL') ?? '',
   // Service role. Never shipped to a browser.
-  Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+  serverKey(Deno.env.get('SUPABASE_SECRET_KEYS'), Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')),
   { auth: { persistSession: false, autoRefreshToken: false } },
 )
 
