@@ -15,6 +15,7 @@ export type ActionId =
   | 'continue_editing'
   | 'delete_draft'
   | 'share_pdf'
+  | 'download_pdf'
   | 'convert'
   | 'record_payment'
   | 'chase'
@@ -78,7 +79,7 @@ const CONVERTS: Readonly<Record<DocumentType, boolean>> = {
 const MOST = 3
 
 export function documentActions(input: ActionInput): DocumentActions {
-  if (input.status === 'draft') return { main: ['continue_editing', 'delete_draft'], more: [] }
+  if (input.status === 'draft') return { main: ['continue_editing', 'download_pdf', 'delete_draft'], more: [] }
 
   const live = input.status !== 'void'
   const convert = live && CONVERTS[input.type]
@@ -114,7 +115,8 @@ export function documentActions(input: ActionInput): DocumentActions {
       ['convert', convert],
     ],
   }
-  const possible = offered[input.type].filter(([, can]) => can === true).map(([id]) => id)
+  // Every one of them, in the row where there is room and first behind More where not.
+  const possible = [...offered[input.type], ['download_pdf', true] as const].filter(([, can]) => can === true).map(([id]) => id)
 
   // Corrections are never in the row beside Share (Rule #5).
   const corrections = (

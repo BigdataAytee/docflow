@@ -132,6 +132,12 @@ same name is said, or asked about, never decided. A contact file is read on the
 device; a picture and pasted words go to Cloudflare as above, and are held to what
 they say.
 
+**Download PDF is on every document, in every state** (owner, 28 Dec 2026), and on
+every card in the chat whose document is kept. There is one way a PDF is made
+(`pdfOf`, `src/app/page.ts`), so both give the very same file. **Nothing can be
+downloaded from the chat that is not a saved record**: a card nobody saved has no
+such button.
+
 ## The rules that are never traded away
 
 1. **Simplicity first.** Nothing may be harder than the legacy app. Machinery

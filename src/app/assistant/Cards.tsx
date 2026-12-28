@@ -12,6 +12,7 @@ import { LivePreview } from '../../features/documents/LivePreview'
 import { shownReference } from '../../features/documents/draftReference'
 import type { DocumentRecord } from '../../data/repositories'
 import { shareEventFor } from '../../share/events'
+import { DownloadNote, useDownload } from '../../share/Download'
 import { ShareSheet } from '../../share/ShareSheet'
 import { shareTextFor } from '../../share/text'
 import { createWebSharePort } from '../../share/web'
@@ -34,6 +35,20 @@ export function pathOf(saved: Saved, documents: readonly DocumentRecord[]): stri
   if (saved.kind === 'request') return requestPath(saved.id)
   // A draft opens where it is worked on, unless it has moved on since.
   return documents.find(({ id }) => id === saved.id)?.status === 'draft' ? editDocumentPath(saved.id) : documentPath(saved.id)
+}
+
+/** A file of a document that is kept, the same one its own page gives. */
+function DownloadPdf({ chat, document }: { chat: Chat; document: DocumentRecord }) {
+  const { strings } = useCompany()
+  const download = useDownload()
+  return (
+    <>
+      <button type="button" onClick={() => download.start(() => chat.pdf(document.id))} className={OTHER}>
+        {strings.share.download}
+      </button>
+      <DownloadNote state={download.state} />
+    </>
+  )
 }
 
 /** The app's own share sheet, over the PDF the conversation already made. */
@@ -120,6 +135,7 @@ function Email({ chat, card, document }: { chat: Chat; card: Extract<Card, { kin
           {!files && <p className="mt-3 text-[13px]">{s.emailAttach}</p>}
           <div className="mt-3 flex flex-wrap gap-2">
             <SharePdf chat={chat} document={document} words={{ title: subject, body }} label={files ? s.emailShare : s.pdfShare} />
+            <DownloadPdf chat={chat} document={document} />
             <a href={`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`} className={`${OTHER} inline-flex items-center`}>
               {s.emailOpen}
             </a>
@@ -176,6 +192,7 @@ export function CardEntry({ chat, card, entry, onChange }: { chat: Chat; card: C
           </button>
           <div className="mt-3 flex flex-wrap gap-2">
             <SharePdf chat={chat} document={document} label={s.pdfShare} />
+            <DownloadPdf chat={chat} document={document} />
             <button type="button" onClick={() => navigate(pathOf({ kind: 'document', id: document.id, name: '' }, documents))} className={OTHER}>
               {s.open}
             </button>
@@ -232,7 +249,12 @@ export function CardEntry({ chat, card, entry, onChange }: { chat: Chat; card: C
             <button type="button" onClick={() => navigate(pathOf(saved, documents))} className={OTHER}>
               {s.open}
             </button>
-            {card.kind === 'document' && document !== undefined && <SharePdf chat={chat} document={document} label={s.pdfShare} />}
+            {card.kind === 'document' && document !== undefined && (
+              <>
+                <SharePdf chat={chat} document={document} label={s.pdfShare} />
+                <DownloadPdf chat={chat} document={document} />
+              </>
+            )}
           </div>
         </div>
       )}

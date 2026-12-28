@@ -4,7 +4,7 @@
  * Only the model is pretended: what it asks for is scripted, and what matters
  * is what the app then does. Nothing may be written before a person's tap.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
 import { type Assistant, type AssistantAnswer, type AssistantMessage, NoAnswer } from '../../data/assistant'
@@ -59,6 +59,7 @@ function open(path = '/assistant') {
   const repositories = createMemoryRepositories(state)
   render(<App repositories={repositories} companyId={DEV_COMPANY_ID} router="memory" initialPath={path} />)
   return {
+    repositories,
     documents: () => repositories.documents.listByType(DEV_COMPANY_ID, 'quotation'),
     requests: () => repositories.requests.list(DEV_COMPANY_ID),
     customers: () => repositories.customers.list(DEV_COMPANY_ID),
@@ -367,6 +368,57 @@ describe('a file with nothing said about it', () => {
   })
 })
 
+describe('Guard: a download in the chat is of a document that is kept', () => {
+  const downloaded: { name: string; bytes: Blob }[] = []
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click')
+  beforeEach(() => {
+    downloaded.length = 0
+    let last: Blob = new Blob()
+    URL.createObjectURL = (blob: Blob | MediaSource) => ((last = blob as Blob), 'blob:x')
+    URL.revokeObjectURL = () => undefined
+    click.mockImplementation(function (this: HTMLAnchorElement) {
+      if (this.download !== '') downloaded.push({ name: this.download, bytes: last })
+    })
+  })
+  afterAll(() => click.mockRestore())
+  const NEW: Call = ['create_document', { type: 'invoice', customer_name: 'Bola Ade', lines: [{ description: 'Fan belt', quantity: 2, unit_price: '5000' }] }]
+
+  it('is not offered on a card nobody has saved, and is on the same card once it is', async () => {
+    open()
+    ask.mockResolvedValueOnce(answer('', NEW)).mockResolvedValueOnce(answer('Here it is.'))
+    await say('Invoice Bola Ade for 2 fan belts at 5000')
+    const create = await screen.findByRole('button', { name: 'Create it' })
+    await screen.findByText('Here it is.')
+    expect(screen.queryByRole('button', { name: 'Download PDF' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Share PDF' })).toBeNull()
+    fireEvent.click(create)
+    fireEvent.click(await screen.findByRole('button', { name: 'Download PDF' }))
+    await waitFor(() => expect(downloaded).toHaveLength(1))
+  })
+  it('is the very file its own page gives, under the number it has in its list', async () => {
+    const saved = open()
+    ask.mockResolvedValueOnce(answer('', ['search_records', { document_type: 'quotation' }])).mockResolvedValueOnce(answer('There.'))
+    await say('Show me the quotation')
+    await screen.findByText('There.')
+    fireEvent.click(await screen.findByRole('button', { name: 'Download PDF' }))
+    await waitFor(() => expect(downloaded).toHaveLength(1))
+    const [listed] = await saved.documents()
+    expect(downloaded[0]?.name).toBe(`${listed?.issuedReference}.pdf`)
+
+    const asked = () => JSON.stringify(makePdf.mock.calls.at(-1)?.[0], (key, value: unknown) => (key === '_owner' ? undefined : value))
+    const inChat = asked()
+    expect(inChat).toContain('STARTER ASSY')
+    cleanup()
+    render(<App repositories={saved.repositories} companyId={DEV_COMPANY_ID} router="memory" initialPath={`/doc/${listed?.id}`} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'More' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Download PDF' }))
+    await waitFor(() => expect(downloaded).toHaveLength(2))
+    expect(downloaded[1]?.name).toBe(downloaded[0]?.name)
+    expect(makePdf.mock.calls.length).toBeGreaterThan(1)
+    expect(asked()).toBe(inChat)
+  })
+})
+
 describe('a contact given to the chat', () => {
   const CARD = 'BEGIN:VCARD\r\nVERSION:3.0\r\nN:Ade;Bola;;;\r\nFN:Bola Ade\r\nORG:Lekki Farms Ltd;Stores\r\nTITLE:Buyer\r\nTEL;TYPE=CELL:+234 803 222 1111\r\nEND:VCARD'
   const WORDS = 'Bola Ade\nBuyer, Lekki Farms Ltd\n0803 222 1111\nbola@lekkifarms.example'
@@ -549,7 +601,7 @@ describe('a document somebody asks to see', () => {
     await screen.findByText(/Line 1/)
     expect(page()).toHaveLength(1)
     expect(page()[0]?.textContent).toContain('STARTER ASSY')
-    expect(screen.getByRole('button', { name: 'Save or share the PDF' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Share PDF' })).toBeInTheDocument()
     expect(wire(1)).toContain('Do not read it out')
 
     // Answered from memory, with nothing looked up: still the page, and not the words alone.

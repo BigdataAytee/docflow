@@ -3,7 +3,7 @@
  * saved as a PDF, with the four documents taken in turn. The words, the money
  * and the number have to be on each.
  */
-import { copyFileSync } from 'node:fs'
+import { copyFileSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import type { Browser, Page } from 'playwright'
@@ -89,6 +89,12 @@ describe.skipIf(!ENABLED)('every design as a PDF', () => {
     await button('Save the PDF').click()
     const path = (await (await coming).path()) as string
     expect(TEMPLATES).toHaveLength(15)
+    // The button for it alone gives the very same file.
+    await button('Cancel').click()
+    if (!(await button('Download PDF').isVisible())) await button('More').click()
+    const again = page.waitForEvent('download')
+    await button('Download PDF').click()
+    expect(readFileSync((await (await again).path()) as string).equals(readFileSync(path))).toBe(true)
     if (KEEP !== undefined) copyFileSync(path, `${KEEP}/paper-${name}.pdf`)
     const words = pdfText(path)
     for (const word of ['Okoro & Sons', 'Sola Ventures', { quotation: 'QUO-', invoice: 'INV-', receipt: 'REC-', waybill: 'WAY-' }[type]]) expect(words).toContain(word)

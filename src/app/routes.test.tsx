@@ -1620,8 +1620,8 @@ describe('Sharing a document (§B, §G, §M)', () => {
     // The draft's own action is there, so the screen has rendered.
     expect(await screen.findByRole('button', { name: 'Carry on editing' })).toBeInTheDocument()
 
-    // It has no frozen reference and no issued page: nothing to send.
-    expect(await allActions()).toEqual(['Carry on editing', 'Delete this draft'])
+    // It has no frozen reference and no issued page: nothing to send, and only the PDF to look at.
+    expect(await allActions()).toEqual(['Carry on editing', 'Download PDF', 'Delete this draft'])
   })
 
   it('composes the message from the document, the customer and the ledger', async () => {
@@ -3686,6 +3686,7 @@ describe('Void and reissue a receipt (§G, Rule #5, §V)', () => {
     expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual([
       'Share PDF',
       'Open the invoice',
+      'Download PDF',
       'More',
     ])
     expect(await allActions()).toContain('Void and reissue')

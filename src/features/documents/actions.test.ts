@@ -58,6 +58,14 @@ describe('Never more than three and More', () => {
     }
   })
 
+  /** Every kind, in every state, the unfinished and the cancelled with them (owner, 28 Dec 2026). */
+  it('can always download the PDF', () => {
+    for (const input of every()) {
+      const { main, more } = documentActions(input)
+      expect([...main, ...more], JSON.stringify(input)).toContain('download_pdf')
+    }
+  })
+
   /** Rule #6: a record is never hostage, whatever became of it. */
   it('can always share one that was issued', () => {
     for (const input of every()) {
@@ -94,6 +102,7 @@ describe('Only what can be done', () => {
   it.each(DOCUMENT_TYPES)('a %s draft can be carried on with or deleted', (type) => {
     expect(all({ type, status: 'draft', owes: true, cancellable: true })).toEqual([
       'continue_editing',
+      'download_pdf',
       'delete_draft',
     ])
   })
@@ -143,6 +152,7 @@ it('leaves every action reachable somewhere', () => {
       'copy_accept_link',
       'credit',
       'delete_draft',
+      'download_pdf',
       'edit',
       'open_invoice',
       'record_answer',

@@ -1060,6 +1060,8 @@ export interface UiStrings {
     readonly fileGoes: string
     readonly fileApart: string
     readonly sendText: string
+    readonly download: string
+    readonly downloadFailed: string
     readonly savePdf: string
     readonly savedPdf: string
     readonly sharedOnce: string
@@ -2363,7 +2365,7 @@ const EN: UiStrings = {
     pdfMaking: 'Making the PDF',
     pdfReady: 'The PDF is ready',
     pdfFailed: 'The PDF could not be made.',
-    pdfShare: 'Save or share the PDF',
+    pdfShare: 'Share PDF',
     subject: 'Subject',
     message: 'Message',
     emailOpen: 'Open in your email',
@@ -2708,6 +2710,8 @@ const EN: UiStrings = {
     fileGoes: '{file} goes with it.',
     fileApart: 'This browser cannot attach {file}. Save it, then attach it yourself.',
     sendText: 'Send the text',
+    download: 'Download PDF',
+    downloadFailed: 'The PDF could not be made. Try again.',
     savePdf: 'Save the PDF',
     savedPdf: '{file} is in your downloads.',
     sharedOnce: 'Sent once',

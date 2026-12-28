@@ -173,13 +173,17 @@ describe.skipIf(!ENABLED)('the assistant', () => {
   }, 60_000)
 
   it('hands over the PDF, and has it all written down', async () => {
-    await button('Save or share the PDF').click()
+    await button('Share PDF').click()
     const coming = page.waitForEvent('download')
     await button('Save the PDF').click()
     const bytes = readFileSync((await (await coming).path()) as string)
     expect(bytes.subarray(0, 5).toString()).toBe('%PDF-')
     expect(bytes.length).toBeGreaterThan(10_000)
     if (SHOTS !== undefined) await (await coming).saveAs(`${SHOTS}/made.pdf`)
+    await page.keyboard.press('Escape')
+    const again = page.waitForEvent('download')
+    await button('Download PDF').click()
+    expect(readFileSync((await (await again).path()) as string).equals(bytes)).toBe(true)
     await expect.poll(() => (tables['assistant_log'] ?? []).map((row) => row['did'])).toEqual(['request_created', 'draft_created', 'linked', 'pdf_made'])
   })
 

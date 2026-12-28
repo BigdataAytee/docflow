@@ -7,7 +7,7 @@ import type { DocumentRecord } from '../data/repositories/types'
 import { asFollowing, leftAfter, serialsOf } from '../domain/deliveries/ledger'
 import type { IsoDay } from '../domain/dates/calendar'
 import type { UiStrings } from '../domain/locale/data/strings'
-import type { LocaleProfile } from '../domain/locale/profile'
+import { displayLabels, type LocaleProfile } from '../domain/locale/profile'
 import { composableOf, composeOptionsOf, designOf, draftOf, replacesOf, type Design } from '../features/documents/composition'
 import { offeredReference } from '../features/documents/draftReference'
 import type { ComposableDocument, ComposeOptions } from '../pdf/compose'
@@ -81,15 +81,16 @@ export function pageOf(
   }
 }
 
-/** Its PDF, drawn on this device. */
-export async function pdfOf(page: Page, record: DocumentRecord, title: string, { profile, strings }: PageContext): Promise<SharedFile> {
+/** Its PDF, drawn on this device: the one way there is, for its own screen and for the chat. */
+export async function pdfOf(page: Page, record: DocumentRecord, { profile, strings }: PageContext): Promise<SharedFile> {
   const [{ makePdf }, { documentSheets }] = await Promise.all([import('../pdf/file/paper'), import('../features/documents/LivePreview')])
   const { document, design, composeOptions } = page
   return {
     name: shareFileName(record.issuedReference, 'document'),
     mimeType: 'application/pdf',
     bytes: await makePdf({
-      title,
+      // The word the page itself has on it (Rule #5).
+      title: `${displayLabels(profile, record.type, record.frozenLabels).printedTitle} ${record.issuedReference ?? ''}`.trim(),
       sheets: documentSheets(
         { document, templateId: design.templateId, composeOptions, brandColour: design.brandColour },
         profile,

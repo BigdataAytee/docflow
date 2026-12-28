@@ -36,6 +36,7 @@ import { nextSequence } from '../../features/documents/reference'
 import { PageHeader, Sheet, SheetHead, SkeletonList, StatusBadge } from '../../ui'
 import { BuilderCard } from '../../features/documents/BuilderCard'
 import { LivePreview } from '../../features/documents/LivePreview'
+import { DownloadNote, useDownload } from '../../share/Download'
 import { ActionBar } from '../../features/documents/ActionBar'
 import { documentActions, type ActionId } from '../../features/documents/actions'
 import { draftOf } from '../../features/documents/composition'
@@ -167,6 +168,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
 
   const [tone, setTone] = useState<'softer' | 'firmer' | null>(null)
   const [sharing, setSharing] = useState(false)
+  const download = useDownload()
   const [converting, setConverting] = useState(false)
   const [convertProblem, setConvertProblem] = useState<string | null>(null)
   const [voiding, setVoiding] = useState(false)
@@ -313,6 +315,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
    */
   const without = lacking({ missing: unread }, record.type === 'invoice' || record.type === 'receipt' ? ['customers', 'assets', 'payments', 'creditNotes'] : ['customers', 'assets'])
   const page = pageOf({ company, customers, documents, payments, assets }, record, context)
+  const makeFile = () => pdfOf(page, record, context)
   const { document: composable, design, composeOptions } = page
   const template = templateById(design.templateId)
   if (without.length > 0) {
@@ -767,6 +770,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
     continue_editing: strings.savedDocument.continueEditing,
     delete_draft: strings.savedDocument.deleteDraft,
     share_pdf: a.sharePdf,
+    download_pdf: strings.share.download,
     convert: a.convert,
     record_payment: a.recordPayment,
     chase: a.chase,
@@ -826,6 +830,8 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
         return setDiscarding(true)
       case 'share_pdf':
         return setSharing(true)
+      case 'download_pdf':
+        return download.start(makeFile)
       case 'convert':
         return setConverting(true)
       // The honest route to a receipt: §G says it follows money ARRIVING.
@@ -1011,6 +1017,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
 
       <div className="px-4 pt-4">
         <ActionBar actions={offered} labels={actionLabels} strings={strings} onAction={act} />
+        <DownloadNote state={download.state} />
       </div>
 
       {goods !== null && order !== null && (order.type === 'invoice' ? record.type !== 'quotation' && record.type !== 'receipt' : goods.deliveries.length > 0) && (
@@ -1668,7 +1675,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
           <ShareSheet
             port={port}
             text={shareText}
-            makeFile={() => pdfOf(page, record, shareText.title, context)}
+            makeFile={makeFile}
             sharedCount={timesShared}
             {...(latestShare === null ? {} : { lastSharedAt: showDate(localDay(latestShare.at)) })}
             onClose={() => setSharing(false)}

@@ -9,7 +9,7 @@ import type { DocumentRecord } from '../../data/repositories'
 import type { IsoDay } from '../../domain/dates/calendar'
 import { DOCUMENT_TYPES } from '../../../worker/tools'
 import type { UiStrings } from '../../domain/locale/data/strings'
-import { displayLabels, label } from '../../domain/locale/profile'
+import { label } from '../../domain/locale/profile'
 import type { LocaleProfile } from '../../domain/locale/profile'
 import type { Card, DocumentCard } from '../../features/assistant/cards'
 import { type Contact, contactWords } from '../../features/contacts/contact'
@@ -128,7 +128,7 @@ export class Chat {
   /** The ones on the screen in answer to it. */
   private readonly up = new Set<string>()
   private readonly madePdf = new Set<string>()
-  private readonly pdfs = new Map<string, { readonly record: DocumentRecord; readonly file: Promise<SharedFile> }>()
+  private readonly pdfs = new Map<string, { readonly page: string; readonly file: Promise<SharedFile> }>()
 
   constructor(
     readonly companyId: string,
@@ -705,17 +705,20 @@ export class Chat {
   }
 
   /** Its PDF as the document stands now; made once until the document changes. */
+  /** Only of what is kept: a card nobody saved has no document, and so no file. */
   pdf(documentId: string): Promise<SharedFile> {
     const { actions, profile, strings, today } = this.around
     const data = actions.now()
     const record = data.documents.find(({ id }) => id === documentId)
     if (record === undefined) return Promise.reject(new CannotSave('gone'))
-    const held = this.pdfs.get(documentId)
-    if (held?.record === record) return held.file
     const context = { profile, strings, today: today() }
-    const title = `${displayLabels(profile, record.type, record.frozenLabels).printedTitle} ${this.reference(record)}`
-    const file = pdfOf(pageOf(data, record, context), record, title, context)
-    this.pdfs.set(documentId, { record, file })
+    const page = pageOf(data, record, context)
+    // Everything printed on it, so that one made before the customer's address changed is made again.
+    const print = JSON.stringify([page, record.issuedReference])
+    const held = this.pdfs.get(documentId)
+    if (held?.page === print) return held.file
+    const file = pdfOf(page, record, context)
+    this.pdfs.set(documentId, { page: print, file })
     file.then(
       () => {
         // One line for each document, however often it is drawn again.
