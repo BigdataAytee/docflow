@@ -59,6 +59,7 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     ],
     () => [{ type: 'text', text: 'Two of these you have quoted before. The alternator you have never priced, so it is blank.' }],
   ]
+  let told = ''
   const button = (name: string | RegExp) => page.getByRole('button', { name })
   const shot = async (name: string): Promise<void> => void (SHOTS === undefined || (await page.screenshot({ path: `${SHOTS}/${name}.png` })))
 
@@ -70,8 +71,13 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     await signedIn(context, tables, {
     })
     await workerAnswers(context, '/api/assistant', (body, method) => {
-      const standing = { ok: true, on: true, owner: true, spent: 1_200, limit: 10_000 }
-      if (method === 'GET') return standing
+      const standing = () => ({ ok: true, on: true, owner: true, spent: 1_200, limit: 10_000, told })
+      if (method === 'GET') return standing()
+      const words = (body as { told?: string }).told
+      if (words !== undefined) {
+        told = words
+        return standing()
+      }
       asked.push(body as (typeof asked)[number])
       const content = (script[asked.length - 1] ?? (() => [{ type: 'text', text: 'Done.' }]))()
       return { ok: true, content, more: content.some((block) => block.type === 'tool_use'), spent: 1_200 + asked.length * 80, limit: 10_000 }
@@ -103,8 +109,14 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     await button('Assistant').waitFor()
     await shot('home')
     await button('Assistant').click()
-    await page.getByText('Ask about your records').waitFor()
+    await page.getByText('Tell me what you need').waitFor()
     await shot('empty')
+    await button('My settings').click()
+    await page.getByRole('textbox', { name: 'My settings' }).fill('Prices are valid for 14 days.')
+    await shot('mine')
+    await button('Save my settings').click()
+    await page.getByRole('dialog').waitFor({ state: 'detached' })
+    expect(told).toBe('Prices are valid for 14 days.')
     await dropFile(page, 'RFQ PR 0099231.pdf', 'application/pdf', rfq)
     await page.getByText('This looks like an enquiry.').waitFor()
     await shot('dropped')
@@ -159,14 +171,15 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     await expect.poll(() => (tables['assistant_log'] ?? []).map((row) => row['did'])).toEqual(['request_created', 'draft_created', 'linked', 'pdf_made'])
   })
 
-  it('is still there after looking at something else, and shows what it cost', async () => {
+  it('is still there after looking at something else, and shows what it did', async () => {
     await page.keyboard.press('Escape')
     await page.getByRole('button', { name: 'Open it' }).click()
     await page.waitForURL(/edit/)
     await page.goBack()
     await page.getByText(/is saved as a draft/).waitFor()
     await page.goto(`${origin}/settings/data`)
-    await page.getByText('Free today: 8,800 of 10,000 left', { exact: false }).waitFor()
+    await button('My settings').waitFor()
+    expect(await page.locator('body').innerText()).not.toContain('Free today')
     await page.getByText(/^Saved .* as a draft/).waitFor()
     await page.getByRole('switch', { name: 'Assistant' }).scrollIntoViewIfNeeded()
     await shot('settings')

@@ -1,10 +1,13 @@
 /**
  * WHAT OF A CONVERSATION IS SENT AGAIN. Every word sent is taken off the day's
- * allowance, so only the exchange going on and the one before it go in full.
+ * allowance, so only the last few exchanges go in full.
  * Of those before, what was said on either side stays, and what was looked up
  * or read off a file does not: it can be looked up again.
  */
 import type { AssistantBlock, AssistantMessage } from '../../data/assistant'
+
+/** "The one before that" has to be there to be meant. */
+const KEPT_WHOLE = 4
 
 const blocksOf = ({ content }: AssistantMessage): readonly AssistantBlock[] => (typeof content === 'string' ? [{ type: 'text', text: content }] : content)
 const wordsOf = (blocks: readonly AssistantBlock[]): AssistantBlock[] => blocks.filter(({ type, text }) => type === 'text' && !String(text).startsWith('<found'))
@@ -20,7 +23,7 @@ const short = (block: AssistantBlock): AssistantBlock => ({
 
 export function trimmed(messages: readonly AssistantMessage[], cards: readonly string[]): readonly AssistantMessage[] {
   const starts = messages.flatMap((message, index) => (begins(message) ? [index] : []))
-  const whole = starts.at(-2) ?? 0
+  const whole = starts.at(-KEPT_WHOLE) ?? 0
   if (whole === 0) return messages
   const before: AssistantMessage[] = []
   for (const [at, start] of starts.entries()) {

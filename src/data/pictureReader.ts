@@ -41,7 +41,7 @@ export class NotReadOnline extends Error {
 
 export interface PictureReader {
   /** Rejects with `NotReadOnline`. */
-  read(dataUrl: string, signal: AbortSignal): Promise<SeenOnPicture & { readonly spent: number; readonly limit: number }>
+  read(dataUrl: string, signal: AbortSignal): Promise<SeenOnPicture>
   standing(): Promise<ReaderStanding>
   /** For everybody in the business. The server takes it from the owner only. */
   turn(on: boolean): Promise<ReaderStanding>

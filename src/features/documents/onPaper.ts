@@ -6,7 +6,7 @@
 import type { Company, DocumentRecord } from '../../data/repositories'
 import { particularsOf, withParticular } from '../../domain/documents/particulars'
 import { attentionOf } from '../../pdf/letterhead/sikky'
-import { type TemplateId, mayUse, templateById } from '../../pdf/templates'
+import { type TemplateId, mayUse, templateById, usualDesign } from '../../pdf/templates'
 import { templateIdOf } from './composition'
 
 type Draft = Omit<DocumentRecord, 'id' | 'companyId' | 'issuedReference' | 'frozenLabels'>
@@ -20,6 +20,10 @@ export function paperOf(document: Pick<DocumentRecord, 'templateId'> | undefined
 /** The document a new one is made from, by whichever link it has. */
 export const madeFrom = (draft: Partial<Draft>): string | undefined =>
   draft.supersedesId ?? draft.convertedFromId ?? draft.linkedInvoiceId ?? draft.billsBalanceOfId
+
+/** A business with paper of its own starts everything on it (owner, 28 Dec 2026). Nobody else's drafts change. */
+export const onUsual = (business: Company | null): { readonly templateId?: TemplateId } =>
+  business?.letterhead === undefined || usualDesign(business) !== business.letterhead ? {} : { templateId: usualDesign(business) }
 
 export function onSamePaper(from: DocumentRecord | null | undefined, draft: Draft, business: Company | null): Draft {
   if (draft.templateId !== undefined && !mayUse(templateIdOf(draft.templateId), business)) {

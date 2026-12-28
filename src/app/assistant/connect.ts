@@ -76,10 +76,8 @@ export async function askStanding(now = false): Promise<void> {
   }
 }
 
-/** What an answer cost is known as it arrives. */
-export const spentNow = (spent: number, limit: number): void => {
-  change({ standing: { on: true, owner: false, ...known.standing, spent, limit } })
-}
+/** What the owner wants every time, as last heard. */
+export const toldNow = (): string => known.standing?.told ?? ''
 
 const watch = (tell: () => void): (() => void) => {
   watching.add(tell)

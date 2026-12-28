@@ -13,7 +13,7 @@ company and nothing to set up**: pushing `main` deploys it. Do not deploy an
 | `worker/rules.ts`, `worker/read.ts` | what each decides |
 | `worker/prompt.ts`, `worker/tools.ts` | what the assistant is told, and all it can do |
 | `worker/model.ts` | which model, and what it costs |
-| `worker/counter.ts` | the day's count and the owners' switches, in one Durable Object |
+| `worker/counter.ts` | the day's count, the owners' switches and "My settings", in one Durable Object |
 | `worker/account.ts` | who is asking: Supabase is asked with the person's own token |
 
 The Worker has no key to the database. The assistant's tools run in the
@@ -37,9 +37,17 @@ One model does both jobs, reads a long conversation, and costs a third of Llama
 
 10,000 Neurons a day for the whole Cloudflare account, free, starting again at
 midnight UTC. The most a question could cost is counted before it is asked and
-put right after. At the end the assistant says so and rests; past it nothing is
-asked, so nothing is ever charged. A preview keeps a count of its own but spends
-the same allowance.
+put right after. At the end the assistant says so and rests. A preview keeps a count of its own but spends
+the same allowance. The count is not shown to anybody.
+
+**Sikky's own account has no limit of ours** (`companies.letterhead`, so once
+`sikky-letterhead.sql` has been run), only Cloudflare's own. On Cloudflare's
+free plan that is the same 10,000 a day, refused after that and never charged. On
+the Workers Paid plan it goes on, at $0.011 for each 1,000 Neurons past them.
+
+It thinks before it answers, up to `MAX_THINKING_TOKENS`, which costs more for
+each question than an answer without. Where the thinking leaves no room for an answer it is asked once
+more without.
 
 To stop anybody using all of it: thirty questions a minute for each person
 (`A_MINUTE`).

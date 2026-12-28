@@ -1,15 +1,15 @@
 /**
- * Settings → Data & sync: the assistant's switch, what is left of today's free
- * allowance and everything it did, or why it cannot answer here.
+ * Settings → Data & sync: the assistant's switch, what
+ * the owner wants from it every time and everything it did, or why it cannot answer here.
  */
 import { useEffect, useState } from 'react'
 
-import { sendKept, spentNow, stands, useAssistant } from '../../app/assistant/connect'
+import { sendKept, stands, useAssistant } from '../../app/assistant/connect'
 import { useCompany } from '../../app/context'
 import type { LoggedAction } from '../../data/assistant'
 import { format } from '../../domain/locale/data/strings'
 import { WhatIsMissing } from '../assistant/NotSetUp'
-import { Allowance } from '../assistant/Allowance'
+import { MySettings } from '../assistant/MySettings'
 import { localDay } from '../../domain/dates/calendar'
 
 const FIRST = 5
@@ -22,6 +22,7 @@ export function AssistantSettings() {
   const [all, setAll] = useState(false)
   const [changing, setChanging] = useState(false)
   const [problem, setProblem] = useState(false)
+  const [mine, setMine] = useState(false)
   const there = assistant !== null && standing !== null
   useEffect(() => {
     if (!there) return
@@ -39,7 +40,7 @@ export function AssistantSettings() {
 
   const s = strings.assistant
   // It has worked here before, so what is wrong is the connection.
-  if (known.usable && standing === null) return asked === 'unreachable' && done === null ? <p className="glass rounded-2xl p-4 text-xs">{s.leftUnknown}</p> : null
+  if (known.usable && standing === null) return asked === 'unreachable' && done === null ? <p className="glass rounded-2xl p-4 text-xs">{s.problems['unreachable']}</p> : null
   if (assistant === null || standing === null) {
     if (assistant !== null && standing === null && asked !== 'unreachable') return null
     return (
@@ -56,10 +57,7 @@ export function AssistantSettings() {
     assistant
       .turn(!on)
       .then(
-        (next) => {
-          stands(next)
-          spentNow(next.spent, next.limit)
-        },
+        stands,
         () => setProblem(true),
       )
       .finally(() => setChanging(false))
@@ -89,9 +87,12 @@ export function AssistantSettings() {
           {s.problems['unreachable']}
         </p>
       )}
-      <div className="mt-3">
-        <Allowance {...standing} />
-      </div>
+      {on && (
+        <button type="button" onClick={() => setMine(true)} className="raised tap-scale mt-3 min-h-tap rounded-full bg-surface px-4 text-sm font-semibold">
+          {s.mine.title}
+        </button>
+      )}
+      {mine && <MySettings onClose={() => setMine(false)} />}
       {done !== null && (
         <>
           <h3 className="mt-4 text-xs font-semibold">{s.done}</h3>

@@ -20,6 +20,8 @@ function set(content = PAGE, finish_reason = 'stop') {
       emptied: async () => undefined,
       isOn: async (_company, what) => switches[what],
       turn: async (_company, what, on) => void (switches[what] = on),
+      told: async () => '',
+      tell: async () => undefined,
     },
     ask: ask as unknown as Deps['ask'],
     id: () => 'x',

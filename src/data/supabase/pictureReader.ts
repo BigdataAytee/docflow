@@ -12,8 +12,6 @@ interface Said {
     readonly delivery_location?: string
     readonly lines: readonly { readonly item_number?: string; readonly description: string; readonly name?: string; readonly quantity?: number; readonly unit?: string }[]
   }
-  readonly spent: number
-  readonly limit: number
 }
 
 export function createPictureReader(client: SupabaseClient): PictureReader {
@@ -21,14 +19,12 @@ export function createPictureReader(client: SupabaseClient): PictureReader {
     askWorker<T>(client, '/api/read', (reason) => new NotReadOnline(reason), body, signal)
   return {
     async read(picture, signal) {
-      const { read, spent, limit } = await ask<Said>({ picture }, signal)
+      const { read } = await ask<Said>({ picture }, signal)
       const { delivery_location, lines, ...rest } = read
       return {
         ...rest,
         ...(delivery_location === undefined ? {} : { deliveryLocation: delivery_location }),
         lines: lines.map(({ item_number, ...line }) => ({ ...line, ...(item_number === undefined ? {} : { itemNumber: item_number }) })),
-        spent,
-        limit,
       }
     },
     standing: () => ask<ReaderStanding>(),

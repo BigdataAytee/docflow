@@ -46,6 +46,9 @@ export function shortName(description: string): string {
   return calm(name.slice(0, SHORT + 1).replace(/\s+\S*$/, '').replace(/[,;:\s]+$/, ''))
 }
 
+const BREAK = /;|\s[–—-]\s|,(?!\d{3}\b)/
+/** Where a buyer's system starts the next fact about a thing. */
+const FACT = /\s+(?=(?:type|current|potential|voltage|frequency|phase quantity|prime mover|power rating|electrical pole|maximum|minimum|media for|mounting|speed|pump basic|basic material|material|total head|connection type|special features|enclosure|flow rate|outlet size|inlet size|manufacturer|nominal|overall|pressure|temperature|capacity|application)\b(?!\s*$))/gi
 const MEASURE = /,\s*((?:met(?:re|er)|lit(?:re|er)|ltr|ton(?:ne)?)s?|m|kg)$/i
 /**
  * A specification the assistant copied out whole, made a name of here rather
@@ -53,12 +56,30 @@ const MEASURE = /,\s*((?:met(?:re|er)|lit(?:re|er)|ltr|ton(?:ne)?)s?|m|kg)$/i
  * theirs: only a run of facts is cut. A measure said last stays, because the
  * unit is printed nowhere else.
  */
-export function unspecified(description: string): string {
-  const whole = tidy(description)
-  if (whole.split(/;|,(?!\d{3}\b)/).length < 4) return whole
+export function unspecified(description: string, isEnquiry = false): string {
+  const said = tidy(description)
+  if (said.length <= SHORT) return said
+  // With its commas lost on the way it is still a run of `CURRENT 16.5A PHASE QUANTITY SINGLE`.
+  const facts = said.match(FACT)?.length ?? 0
+  const whole = facts >= 4 && said.split(BREAK).length < 4 ? said.replace(FACT, ';') : said
+  if (!isEnquiry && whole.split(BREAK).length < 4) return said
   const name = shortName(whole)
-  const measure = MEASURE.exec(whole)?.[1]
+  const measure = MEASURE.exec(said)?.[1]
   return measure === undefined || new RegExp(`\\b${measure}$`, 'i').test(name) ? name : `${name}, ${measure}`
+}
+
+const NUMBERED = /^(\S(?:.{0,38}\S)?) – (.+)$/
+/** Lines somebody else's system wrote at length, called by short names, or null where there are none. */
+export function shortened(lines: readonly LineItem[]): LineItem[] | null {
+  let changed = false
+  const next = lines.map((line) => {
+    const [, number, rest = line.description] = NUMBERED.exec(line.description) ?? []
+    const name = unspecified(rest)
+    if (name === tidy(rest)) return line
+    changed = true
+    return { ...line, description: number === undefined ? name : `${number} – ${name}` }
+  })
+  return changed ? next : null
 }
 
 /** What it is called: as whoever read it named it, or cut from its own words. */
@@ -96,7 +117,9 @@ export function reworded(lines: readonly LineItem[], request: Pick<RequestRecord
   const other: Wording = wording === 'full' ? 'short' : 'full'
   let changed = false
   const next = lines.map((line) => {
-    const asked = request.lineItems.find((_, index) => quotedLineId(request.id, index) === line.id)
+    // The assistant gives a line an id of its own, so there it is known by what it says.
+    const asked =
+      request.lineItems.find((_, index) => quotedLineId(request.id, index) === line.id) ?? request.lineItems.find((each) => line.description === wordedAs(each, other))
     if (asked === undefined || line.description !== wordedAs(asked, other)) return line
     const description = wordedAs(asked, wording)
     if (description === line.description) return line

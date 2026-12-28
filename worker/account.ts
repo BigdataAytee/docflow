@@ -42,7 +42,10 @@ export function people(read: () => Promise<Response>, ask: typeof fetch = (...gi
     if (!rows.ok) return null
     const [row] = (await rows.json()) as { company_id?: unknown; role?: unknown }[]
     if (typeof row?.company_id !== 'string') return null
-    const person: Person = { user: id, company: row.company_id, owner: row.role === 'owner' }
+    // The business this was built for has no limit of ours. Said in the database, never by a name (0044).
+    const mine = await ask(`${at.url}/rest/v1/companies?select=*&id=eq.${encodeURIComponent(row.company_id)}`, { headers })
+    const [business] = mine.ok ? ((await mine.json()) as { letterhead?: unknown }[]) : []
+    const person: Person = { user: id, company: row.company_id, owner: row.role === 'owner', ...(business?.letterhead === 'sikky' ? { unlimited: true } : {}) }
     if (known.size > 500) known.clear()
     known.set(token, { person, until: now() + KNOWN_MS })
     return person

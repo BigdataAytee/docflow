@@ -1,5 +1,6 @@
 /**
- * The day's count, and the owners' switches: the only things kept here.
+ * The day's count, the owners' switches, and what each owner told the
+ * assistant to do every time: the only things kept here.
  *
  * Cloudflare gives one account 10,000 Neurons a day, from midnight to midnight
  * UTC, and refuses past it. The count is ours, so that the app can say how much
@@ -25,6 +26,7 @@ export class Counter {
     sql.exec('create table if not exists days (day text primary key, used integer not null)')
     sql.exec('create table if not exists asked (person text not null, minute text not null, times integer not null, primary key (person, minute))')
     sql.exec('create table if not exists switches (company text not null, what text not null, enabled integer not null, primary key (company, what))')
+    sql.exec('create table if not exists told (company text primary key, words text not null)')
   }
 
   private day(): string {
@@ -36,7 +38,7 @@ export class Counter {
   }
 
   /** Counts the most it could cost before it is asked. The day it is counted on, or why not. */
-  take(person: string, most: number): string {
+  take(person: string, most: number, unlimited = false): string {
     const day = this.day()
     const minute = this.now().toISOString().slice(0, 16)
     this.sql.exec('delete from asked where minute <> ?', minute)
@@ -44,7 +46,8 @@ export class Counter {
       .exec('insert into asked values (?, ?, 1) on conflict (person, minute) do update set times = times + 1 returning times', person, minute)
       .toArray()
     if (Number(row?.['times']) > A_MINUTE) return 'too_often'
-    if (this.used() + most > A_DAY) return 'spent'
+    // Without a limit of ours, Cloudflare's own is the only one.
+    if (!unlimited && this.used() + most > A_DAY) return 'spent'
     this.sql.exec('delete from days where day < ?', day)
     this.sql.exec('insert into days values (?, ?) on conflict (day) do update set used = used + excluded.used', day, Math.ceil(most))
     return day
@@ -57,6 +60,16 @@ export class Counter {
   /** Cloudflare says there are none left. */
   emptied(): void {
     this.sql.exec('insert into days values (?, ?) on conflict (day) do update set used = excluded.used', this.day(), A_DAY)
+  }
+
+  /** What the owner wants done every time, in their own words. */
+  told(company: string): string {
+    const [row] = this.sql.exec('select words from told where company = ?', company).toArray()
+    return String(row?.['words'] ?? '')
+  }
+  tell(company: string, words: string): void {
+    if (words === '') this.sql.exec('delete from told where company = ?', company)
+    else this.sql.exec('insert into told values (?, ?) on conflict (company) do update set words = excluded.words', company, words)
   }
 
   /** On unless its owner said otherwise. */

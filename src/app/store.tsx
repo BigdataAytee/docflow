@@ -47,7 +47,7 @@ import type {
   FollowingLine,
 } from '../data/repositories'
 import { DOCUMENT_TYPES, type DocumentType } from '../domain/documents/types'
-import { madeFrom, onSamePaper } from '../features/documents/onPaper'
+import { madeFrom, onSamePaper, onUsual } from '../features/documents/onPaper'
 import { type CaughtUp, runCatchUp } from '../features/recurring/run'
 import { todayIso } from '../domain/dates/calendar'
 import { startRepeating } from '../features/recurring/schedule'
@@ -556,6 +556,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
                * company's own, and slicing dates a document in UTC (§V).
                */
               issueDate: todayIso(),
+              ...onUsual(latest.current.company),
               ...(signatureAssetId === undefined ? {} : { signatureAssetId }),
             },
             key('document.create'),
@@ -566,7 +567,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       async createDraftWithKey(draft, idempotencyKey) {
         return after(
           await repositories.documents.createDraft(
-            { ...onSamePaper(latest.current.documents.find(({ id }) => id === madeFrom(draft)), draft, latest.current.company), companyId },
+            { ...onUsual(latest.current.company), ...onSamePaper(latest.current.documents.find(({ id }) => id === madeFrom(draft)), draft, latest.current.company), companyId },
             // The key is the operation's own identity (§M), not a fresh one:
             // the same conversion, or the same payment's receipt, is one
             // document however many times it is asked for.

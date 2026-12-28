@@ -29,14 +29,20 @@ export class Count extends DurableObject {
   used(): number {
     return this.counter.used()
   }
-  take(person: string, most: number): string {
-    return this.counter.take(person, most)
+  take(person: string, most: number, unlimited?: boolean): string {
+    return this.counter.take(person, most, unlimited)
   }
   settle(day: string, most: number, cost: number): number {
     return this.counter.settle(day, most, cost)
   }
   emptied(): void {
     this.counter.emptied()
+  }
+  told(company: string): string {
+    return this.counter.told(company)
+  }
+  tell(company: string, words: string): void {
+    this.counter.tell(company, words)
   }
   isOn(company: string, what: Switched): boolean {
     return this.counter.isOn(company, what)

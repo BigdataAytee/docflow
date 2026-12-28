@@ -17,7 +17,7 @@
  * every row of vertical space here is a row of line items pushed off screen.
  */
 
-import { reworded } from '../../domain/requests/naming'
+import { reworded, shortened } from '../../domain/requests/naming'
 import type { RequestRecord } from '../../domain/requests/types'
 import { useEffect, useRef, useState } from 'react'
 
@@ -80,8 +80,15 @@ export function ItemsStep({
 }: ItemsStepProps) {
   const { companyId, repositories, strings } = useCompany()
   const showsMoney = carriesMoney(draft.type)
-  const inFull = enquiry === undefined ? null : reworded(draft.lineItems, enquiry, 'full')
-  const inShort = enquiry === undefined || inFull !== null ? null : reworded(draft.lineItems, enquiry, 'short')
+  // A long line no request keeps the words of is kept here, to be put back while this page is open.
+  const [asWritten, setAsWritten] = useState<readonly LineItem[]>([])
+  const putBack = draft.lineItems.map((line) => {
+    const before = asWritten.find(({ id, description }) => id === line.id && shortened([{ ...line, description }])?.[0]?.description === line.description)
+    return before === undefined ? line : { ...line, description: before.description }
+  })
+  const canPutBack = putBack.some((line, at) => line !== draft.lineItems[at])
+  const inFull = (enquiry === undefined ? null : reworded(draft.lineItems, enquiry, 'full')) ?? (canPutBack ? putBack : null)
+  const inShort = inFull !== null ? null : ((enquiry === undefined ? null : reworded(draft.lineItems, enquiry, 'short')) ?? shortened(draft.lineItems))
   /*
    * A RECEIPT SHOWS NO PICTURES OF MERCHANDISE.
    *
@@ -476,11 +483,12 @@ export function ItemsStep({
 
       {(inFull ?? inShort) !== null && (
         <div className="flex items-center justify-between gap-3 px-1">
-          <p className="text-[11px] opacity-70">{strings.items.shortNamesWhat}</p>
+          <p className="text-[11px] opacity-70">{enquiry === undefined ? strings.items.shortNamesLong : strings.items.shortNamesWhat}</p>
           <button
             type="button"
             onClick={() => {
               clear()
+              if (inShort !== null) setAsWritten(draft.lineItems)
               onChange({ lineItems: inFull ?? inShort ?? draft.lineItems })
             }}
             className="tap-scale min-h-tap shrink-0 rounded-full bg-surface px-4 text-xs font-semibold raised"

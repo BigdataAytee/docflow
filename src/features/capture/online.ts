@@ -55,10 +55,6 @@ export const businessReads = (on: boolean): void => {
 }
 export const onlineReader = (): PictureReader | null => reader
 
-/** Who hears what a reading cost, to show what is left of the day. */
-let spentNow: (spent: number, limit: number) => void = () => undefined
-export const whenSpent = (tell: typeof spentNow): void => void (spentNow = tell)
-
 /** A page of sixty rows takes the best part of this to write down. */
 export const ONLINE_MS = 60_000
 const NOT_SOON_MS = 10 * 60_000
@@ -95,9 +91,7 @@ async function toSend(picture: Blob): Promise<string> {
 async function ask(online: PictureReader, picture: Blob): Promise<SeenOnPicture> {
   const stop = new AbortController()
   try {
-    const { spent, limit, ...page } = await inTime(toSend(picture).then((sent) => online.read(sent, stop.signal)), ONLINE_MS)
-    spentNow(spent, limit)
-    return page
+    return await inTime(toSend(picture).then((sent) => online.read(sent, stop.signal)), ONLINE_MS)
   } catch (cause) {
     const why = cause instanceof NotReadOnline ? cause.reason : cause instanceof TookTooLong ? 'unreachable' : 'failed'
     // One page it could not manage says nothing about the next.

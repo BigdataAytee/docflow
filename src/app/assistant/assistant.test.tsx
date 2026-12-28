@@ -14,6 +14,7 @@ import { DEV_COMPANY_ID, devState } from '../seed'
 import { forgetChat } from './chat'
 import { wantedIn } from './ahead'
 import { connectAssistant, sendKept } from './connect'
+import { talking } from './talking'
 
 const makePdf = vi.hoisted(() => vi.fn())
 vi.mock('../../pdf/file/paper', () => ({ makePdf }))
@@ -40,6 +41,7 @@ const ask = vi.fn<Assistant['ask']>()
 const log = vi.fn<Assistant['log']>()
 const standing = vi.fn<Assistant['standing']>()
 const turn = vi.fn<Assistant['turn']>()
+const tell = vi.fn<Assistant['tell']>()
 const READY = { on: true, owner: true, spent: 0, limit: 10_000 }
 
 function open(path = '/assistant') {
@@ -81,9 +83,10 @@ beforeEach(() => {
   log.mockReset().mockResolvedValue()
   standing.mockReset().mockResolvedValue(READY)
   turn.mockReset()
+  tell.mockReset()
   makePdf.mockReset().mockResolvedValue(new Uint8Array([37, 80, 68, 70]))
   connectAssistant(null)
-  connectAssistant({ ask, log, standing, turn, latest: async () => [] })
+  connectAssistant({ ask, log, standing, turn, tell, latest: async () => [] })
 })
 afterEach(() => {
   forgetChat()
@@ -210,16 +213,15 @@ describe('Guard: what it was quoted at before is there without being asked for',
   })
 })
 
-describe('today’s allowance', () => {
-  it('is in the chat, goes down as it answers, and says when it is back', async () => {
+describe('the day’s allowance', () => {
+  it('is not on the screen (owner, 28 Dec 2026)', async () => {
     open()
-    await screen.findByText(/^Free today: 10,000 of 10,000 left, enough for about \d+ quotations$/)
-    ask.mockResolvedValueOnce(answer('Nobody.')).mockResolvedValueOnce({ ...answer('Still nobody.'), spent: 10_000 })
+    ask.mockResolvedValueOnce(answer('Nobody.'))
     await say('who owes me money?')
-    await screen.findByText(/^Free today: 9,880 of 10,000 left/)
-    await say('and now?')
-    expect(await screen.findByText(/^Today’s free allowance is used up\. The assistant is back at \d/)).toBeInTheDocument()
+    await screen.findByText('Nobody.')
+    expect(document.body.textContent).not.toMatch(/Free today|allowance|10,000/)
   })
+
   it('is not spent on sending old files and lookups again', async () => {
     open()
     await box()
@@ -228,7 +230,7 @@ describe('today’s allowance', () => {
     ask.mockResolvedValueOnce(answer('', ['search_records', { query: 'Flour Mills' }])).mockResolvedValueOnce(answer('', QUOTE)).mockResolvedValue(answer('Shown.'))
     await say('quote this, add 50%')
     await screen.findByText('Shown.')
-    for (const text of ['one', 'two']) {
+    for (const text of ['one', 'two', 'three', 'four']) {
       await say(text)
       await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument())
     }
@@ -315,7 +317,7 @@ describe('a file with nothing said about it', () => {
 
 describe('when it cannot answer', () => {
   it.each([
-    ['spent', 'Today’s free allowance for the assistant is used up. It is back tomorrow. Everything else works as always.', false],
+    ['spent', /answers no more today\. It is back at \d/, false],
     ['off', /switched off for your business/, false],
     ['unreachable', /cannot be reached/, true],
   ])('says so plainly: %s', async (reason, words, again) => {
@@ -378,6 +380,81 @@ describe('when it cannot answer', () => {
   })
 })
 
+describe('my settings', () => {
+  const words = () => screen.findByRole('textbox', { name: 'My settings' })
+  it('are written in the chat, kept for the business, and count as said', async () => {
+    tell.mockImplementation(async (told) => ({ ...READY, told }))
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: 'My settings' }))
+    fireEvent.change(await words(), { target: { value: 'Add 20% to every price.' } })
+    fireEvent.click(screen.getByRole('button', { name: /Delivery takes 2 weeks/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save my settings' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(tell).toHaveBeenCalledWith('Add 20% to every price.\nDelivery takes 2 weeks.')
+    // Nobody says 20% in the conversation, and the card has it all the same.
+    ask.mockResolvedValueOnce(answer('', ['create_document', { type: 'quotation', markup_percent: 20, lines: [{ description: 'PUMP', quantity: 1, unit_price: '1000' }] }])).mockResolvedValueOnce(answer('Done.'))
+    await say('quote one pump at 1000')
+    await screen.findByText('Done.')
+    expect(wire(1)).not.toContain('Nobody asked for a markup')
+    expect((await screen.findAllByText(/1,200\.00/)).length).toBeGreaterThan(0)
+  })
+  it('are kept on the page where they could not be saved', async () => {
+    tell.mockRejectedValue(new NoAnswer('unreachable'))
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: 'My settings' }))
+    fireEvent.change(await words(), { target: { value: 'Be brief.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save my settings' }))
+    await screen.findByRole('alert')
+    expect(await words()).toHaveValue('Be brief.')
+  })
+  it('are the owner’s, and only read by anybody else', async () => {
+    standing.mockResolvedValue({ ...READY, owner: false, told: 'Be brief.' })
+    open('/settings/data')
+    fireEvent.click(await screen.findByRole('button', { name: 'My settings' }))
+    expect(await words()).toHaveAttribute('readonly')
+    expect(await words()).toHaveValue('Be brief.')
+    expect(screen.queryByRole('button', { name: 'Save my settings' })).toBeNull()
+  })
+})
+
+describe('how it answers', () => {
+  it('shows bold and lists as they are meant, and nothing else of what it wrote as page', async () => {
+    open()
+    ask.mockResolvedValueOnce(answer('Two owe you **₦5,000**:\n- Okoro\n- Bola <b>x</b>\n\n## Next'))
+    await say('who owes me?')
+    expect((await screen.findByText('₦5,000')).tagName).toBe('STRONG')
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(expect.arrayContaining(['Okoro', 'Bola <b>x</b>']))
+    expect(screen.getByText('Next').tagName).toBe('STRONG')
+  })
+  it('holds back a new version while it is going on, and not for ever', async () => {
+    open()
+    ask.mockResolvedValueOnce(answer('Nobody.'))
+    await say('who owes me?')
+    await screen.findByText('Nobody.')
+    expect(talking()).toBe(true)
+    const later = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 31 * 60_000)
+    expect(talking()).toBe(false)
+    later.mockRestore()
+  })
+  it('puts a business’s own paper on what it makes, without being told', async () => {
+    const saved = open()
+    ask.mockResolvedValueOnce(answer('', ['create_document', { type: 'quotation', lines: [{ description: 'PUMP', quantity: 4 }] }])).mockResolvedValueOnce(answer('One.'))
+    await say('quote 4 pumps')
+    // Seen on it before it is saved, and saved on it.
+    const create = await screen.findByRole('button', { name: 'Create it' })
+    await waitFor(() => expect(document.querySelector('[data-card]')?.textContent).toMatch(/SADIKU STREET/))
+    fireEvent.click(create)
+    await screen.findByText(/is saved as a draft/)
+    expect((await saved.documents()).find(({ status }) => status === 'draft')?.templateId).toBe('sikky')
+  })
+  it('says what it is at while it works', async () => {
+    open()
+    ask.mockResolvedValueOnce(answer('', ['get_money', {}])).mockReturnValueOnce(new Promise(() => undefined))
+    await say('who owes me?')
+    await screen.findByText('Looking through your records')
+  })
+})
+
 describe('where it is shown', () => {
   it('is a button on Home, there at once the next time', async () => {
     open('/')
@@ -388,7 +465,7 @@ describe('where it is shown', () => {
   const again = (now: Parameters<typeof standing.mockResolvedValue>[0]): void => {
     connectAssistant(null)
     standing.mockResolvedValue(now)
-    connectAssistant({ ask, log, standing, turn, latest: async () => [] })
+    connectAssistant({ ask, log, standing, turn, tell, latest: async () => [] })
   }
   it('is nowhere when the owner has switched it off, and stays so the next time', async () => {
     again({ ...READY, on: false })
@@ -400,7 +477,7 @@ describe('where it is shown', () => {
   it('says so when its half of the server is not there, and asks again when told to', async () => {
     connectAssistant(null)
     standing.mockRejectedValueOnce(new NoAnswer('unreachable')).mockResolvedValue(READY)
-    connectAssistant({ ask, log, standing, turn, latest: async () => [] })
+    connectAssistant({ ask, log, standing, turn, tell, latest: async () => [] })
     open('/assistant')
     expect(await screen.findByText(/It did not answer/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
@@ -412,7 +489,7 @@ describe('where it is shown', () => {
   ])('says why it could not start: %s', async (why, words) => {
     connectAssistant(null)
     standing.mockRejectedValueOnce(new NoAnswer(why)).mockResolvedValue(READY)
-    connectAssistant({ ask, log, standing, turn, latest: async () => [] })
+    connectAssistant({ ask, log, standing, turn, tell, latest: async () => [] })
     open('/assistant')
     expect(await screen.findByText(words)).toBeInTheDocument()
   })
@@ -435,12 +512,10 @@ describe('where it is shown', () => {
     expect(wire(0)).toContain('32A66-10101')
     expect(wire(0)).toContain('<request>')
   })
-  it('is switched for the business in Settings, with what is left today', async () => {
-    standing.mockResolvedValue({ ...READY, spent: 1_234 })
-    turn.mockResolvedValue({ ...READY, on: false, spent: 1_234 })
+  it('is switched for the business in Settings', async () => {
+    turn.mockResolvedValue({ ...READY, on: false })
     open('/settings/data')
-    await screen.findByText(/^Free today: 8,766 of 10,000 left/)
-    fireEvent.click(screen.getByRole('switch', { name: 'Assistant' }))
+    fireEvent.click(await screen.findByRole('switch', { name: 'Assistant' }))
     await waitFor(() => expect(screen.getByRole('switch', { name: 'Assistant' })).toHaveAttribute('aria-checked', 'false'))
     expect(turn).toHaveBeenCalledWith(false)
   })

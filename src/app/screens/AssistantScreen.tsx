@@ -8,12 +8,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 
 import { format } from '../../domain/locale/data/strings'
-import { Allowance } from '../../features/assistant/Allowance'
+import { Answer } from '../../features/assistant/Answer'
+import { backAt } from '../../features/assistant/backAt'
 import { HoldToTalk } from '../../features/assistant/HoldToTalk'
+import { MySettings } from '../../features/assistant/MySettings'
 import { NotSetUp } from '../../features/assistant/NotSetUp'
 import { capturePorts } from '../../features/capture/ports'
 import { useDropped } from '../../features/requests/useDropped'
-import type { AssistantStanding } from '../../data/assistant'
 import { Icon, PageHeader } from '../../ui'
 import { CardEntry, pathOf } from '../assistant/Cards'
 import type { Chat, Entry, Talk } from '../assistant/chat'
@@ -31,16 +32,17 @@ export function AssistantScreen() {
   const held = useChat()
   // The owner switched it off; a link kept from before leads home.
   if (!known.shown) return <Navigate to={HOME} replace />
-  if (held !== null && known.usable) return <Conversation {...held} standing={known.standing} />
+  if (held !== null && known.usable) return <Conversation {...held} mine={known.standing !== null} />
   return <NotSetUp known={known} />
 }
 
-function Conversation({ chat, talk, standing }: { chat: Chat; talk: Talk; standing: AssistantStanding | null }) {
+function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What it follows every time is known, so it can be shown. */ mine: boolean }) {
   const { strings } = useCompany()
   const navigate = useNavigate()
   const location = useLocation()
   const s = strings.assistant
   const [text, setText] = useState('')
+  const [settings, setSettings] = useState(false)
   const box = useRef<HTMLTextAreaElement>(null)
   const end = useRef<HTMLDivElement>(null)
   const over = useDropped((files) => chat.give(files))
@@ -82,13 +84,21 @@ function Conversation({ chat, talk, standing }: { chat: Chat; talk: Talk; standi
         onBack={() => navigate(-1)}
         backLabel={strings.common.back}
         trailing={
-          entries.length === 0 ? null : (
-            <button type="button" onClick={() => chat.clear()} className="tap-scale min-h-tap rounded-full border border-current px-4 text-[13px] font-semibold text-white">
-              {s.newChat}
-            </button>
-          )
+          <div className="flex items-center gap-2">
+            {entries.length > 0 && (
+              <button type="button" onClick={() => chat.clear()} className="tap-scale min-h-tap rounded-full border border-current px-4 text-[13px] font-semibold text-white">
+                {s.newChat}
+              </button>
+            )}
+            {mine && (
+              <button type="button" onClick={() => setSettings(true)} aria-label={s.mine.title} title={s.mine.title} className="tap-scale grid size-11 shrink-0 place-items-center rounded-full border border-current text-white">
+                <Icon name="settings" size={1.15} />
+              </button>
+            )}
+          </div>
         }
       />
+      {settings && <MySettings onClose={() => setSettings(false)} />}
       {over && (
         <div className="scrim pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-8">
           <p className="rounded-2xl border-2 border-dashed border-brand bg-surface px-8 py-10 text-lg font-semibold">{s.drop}</p>
@@ -127,7 +137,7 @@ function Conversation({ chat, talk, standing }: { chat: Chat; talk: Talk; standi
         ))}
         {busy && (
           <p role="status" className="text-sm opacity-70 motion-safe:animate-pulse">
-            {s.working}
+            {s.doing[talk.doing]}
           </p>
         )}
         {/* Clear of the box it would otherwise stop behind. */}
@@ -241,7 +251,6 @@ function Conversation({ chat, talk, standing }: { chat: Chat; talk: Talk; standi
               </button>
             )}
           </form>
-          {standing !== null && <Allowance {...standing} />}
         </div>
       </div>
     </div>
@@ -274,7 +283,7 @@ function Row({ entry, chat, talk, onChange }: { entry: Entry; chat: Chat; talk: 
         </div>
       )
     case 'answer':
-      return <p className="whitespace-pre-line text-[15px] leading-relaxed [overflow-wrap:anywhere]">{entry.text}</p>
+      return <Answer text={entry.text} />
     case 'kept':
       return (
         <div role="status" className="flex flex-wrap items-center justify-between gap-2">
@@ -287,7 +296,7 @@ function Row({ entry, chat, talk, onChange }: { entry: Entry; chat: Chat; talk: 
     case 'problem':
       return (
         <div role="alert" className="space-y-2">
-          <p className="text-sm font-medium">{s.problems[entry.reason] ?? s.problems['failed']}</p>
+          <p className="text-sm font-medium">{format(s.problems[entry.reason] ?? s.problems['failed'] ?? '', { time: backAt(new Date()) })}</p>
           {entry.again && !talk.busy && (
             <button type="button" className={CHIP} onClick={() => void chat.again()}>
               {s.again}

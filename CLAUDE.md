@@ -38,9 +38,12 @@ already there. None of them deletes, voids, issues, takes a payment or changes a
 issued document; the ones that write show a card, and only a person's tap saves,
 always as a draft. Totals come from `computeTotals`; a price is one somebody
 said, one in a file, or one quoted before, and otherwise blank. Everything it
-does is logged. The free 10,000 Neurons a day are the whole budget: the count is
-kept in the Worker, what is left is shown in the chat, and past it nothing is
-asked. Old turns are sent short (`src/app/assistant/trim.ts`).
+does is logged. The count of the day's Neurons is kept in the Worker and never
+shown (owner, 28 Dec 2026). Sikky's own account has no limit of ours, only
+Cloudflare's (`Person.unlimited`, from `companies.letterhead`, never from a name);
+everybody else stops at the free 10,000 a day. It thinks before it answers. What
+the owner writes under "My settings" is kept in the Worker, told to it every time
+(`instructed`) and counts as said; it never lifts a rule above. Old turns are sent short (`src/app/assistant/trim.ts`).
 **What is sent, to Cloudflare:** what somebody types to it, the words read off the
 files they give it, and whatever its tools look up to answer, which includes
 customers' names, contact details, documents, prices and what they owe.
@@ -66,7 +69,8 @@ the browser (fourth amendment); only the words are sent.
 
 * **The Sikky design is Sikky Equipments Limited's own letterhead**, exactly as on
   their paper (`src/pdf/letterhead/`): their logo, office, strapline and closing
-  lines. **Only their own account may use it**: `companies.letterhead` says so, set
+  lines. **Only their own account may use it, and there everything new starts on it**
+  (`usualDesign`, `onUsual`), until another design is chosen: `companies.letterhead` says so, set
   in the database and never from the app (0044, `designsFor`). Only the word for the document changes, and
   who it is addressed to, which starts from the customer and can be written over
   (`deliveryAddress`, `src/domain/documents/addressed.ts`).
@@ -77,7 +81,8 @@ the browser (fourth amendment); only the words are sent.
   stays on it (`onPaper.ts`). **None of this is on any other design.**
 * **An item from an enquiry goes on a document by a short name**
   (`src/domain/requests/naming.ts`), made only of the buyer's words. The request
-  keeps all of them, and one tap puts them back.
+  keeps all of them, and one tap puts them back. The assistant's lines are cut the
+  same way, and a long line already on a draft is offered the short name.
 * **The assistant makes a document from what it is told.** Nothing has to be in the
   records first: a customer, item or price nobody has saved is taken as said, and
   what was not said is blank. A customer with no address is asked about, on

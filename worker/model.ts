@@ -93,7 +93,8 @@ export function heard(answered: Answered, id: () => string): { content: Block[];
   if (choice?.message === undefined || choice.finish_reason === 'length') return null
   const { content, tool_calls: calls } = choice.message
   const used = (calls ?? []).map((call): Block => ({ type: 'tool_use', id: call.id ?? id(), name: call.function?.name ?? '', input: parsed(call.function?.arguments) }))
-  const text = (content ?? '').trim()
+  // What it thought is nobody's answer, should it ever come in with one.
+  const text = (content ?? '').replace(/<\|channel>thought[\s\S]*?<channel\|>|<think>[\s\S]*?<\/think>/g, '').trim()
   if (used.some((block) => block['input'] === null) || (text === '' && used.length === 0)) return null
   return { content: [...(text === '' ? [] : [{ type: 'text', text }]), ...used], more: used.length > 0 }
 }

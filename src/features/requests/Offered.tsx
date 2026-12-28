@@ -7,7 +7,7 @@
 import { useCompany } from '../../app/context'
 import { format } from '../../domain/locale/data/strings'
 import type { FoundOnPage, RequestPage, RequestRecord } from '../../domain/requests/types'
-import { backAt } from '../assistant/Allowance'
+import { backAt } from '../assistant/backAt'
 import { LASTING, offeredOn } from './details'
 import { Moving } from './Reading'
 

@@ -24,7 +24,7 @@ import { pageOf, pdfOf } from '../page'
 import type { AppActions } from '../store'
 import { type Wanted, foundAhead, wantedIn, wantedOn } from './ahead'
 import { type GivenFile, draftName } from './bench'
-import { logAction, sendKept, spentNow } from './connect'
+import { logAction, sendKept, toldNow } from './connect'
 import { wordsOf } from './read'
 import { CannotSave, type Desk, type Saved, keepFiles, saveCard } from './save'
 import { talkingIs } from './talking'
@@ -60,16 +60,21 @@ export interface Talk {
   readonly files: readonly Given[]
   readonly request: { readonly id: string; readonly number: string } | null
   readonly busy: boolean
+  /** What it is at, while it is busy. */
+  readonly doing: 'thinking' | 'looking' | 'preparing'
   /** The card the next message is about. */
   readonly changing: string | null
 }
 
+const OVER_MS = 30 * 60_000
 const QUIET_MS = 150_000
 /** A quotation takes four or five. Past this it is going round in circles. */
 const ROUNDS = 12
-const NOTHING: Talk = { entries: [], cards: new Map(), files: [], request: null, busy: false, changing: null }
+const NOTHING: Talk = { entries: [], cards: new Map(), files: [], request: null, busy: false, doing: 'thinking', changing: null }
 
 const ENQUIRY = /\b(rfq|rfi|quot(e|ation)|enquiry|inquiry|unit price|kindly (quote|supply))\b/i
+/** The tools that put something together, rather than look something up. */
+const MAKES = /^(create|add|apply|set|make|draft|link)_/
 const digits = (text: string): string => text.replace(/\D/g, '')
 /** Its own number is on it, so it is a paper of theirs and nobody asking for prices. */
 const ourOwn = (text: string, phone: string | undefined): boolean =>
@@ -118,7 +123,10 @@ export class Chat {
   }
   readonly now = (): Talk => this.talk
 
+  /** When anything last happened in it. */
+  movedAt = Date.now()
   private change(next: Partial<Talk>): void {
+    this.movedAt = Date.now()
     this.talk = { ...this.talk, ...next }
     for (const tell of this.watching) tell()
   }
@@ -194,7 +202,7 @@ export class Chat {
     this.asking = new AbortController()
     const { signal } = this.asking
     this.add({ kind: 'said', id: this.id('said'), text: text.trim(), names: [...files.map((file) => file.name), ...(request === null ? [] : [request.number])] })
-    this.change({ busy: true, files: [], request: null, changing: null })
+    this.change({ busy: true, doing: 'thinking', files: [], request: null, changing: null })
     const { conversation } = this
     await this.allRead()
     if (this.conversation !== conversation) return
@@ -220,6 +228,8 @@ export class Chat {
     const asked = request === null ? undefined : this.around.actions.now().requests.find(({ id }) => id === request.id)
     if (asked !== undefined) this.lookAhead(blocks, wantedOn(asked), asked.id)
     this.said.add(text)
+    // The owner said it, once and for every time.
+    this.said.add(toldNow())
     this.say([...blocks, text.trim()].map((each) => ({ type: 'text', text: each })))
     await this.answer(signal)
   }
@@ -233,7 +243,7 @@ export class Chat {
   async again(): Promise<void> {
     if (this.talk.busy || this.messages.at(-1)?.role !== 'user') return
     this.asking = new AbortController()
-    this.change({ busy: true, entries: this.talk.entries.filter((entry) => entry.kind !== 'problem') })
+    this.change({ busy: true, doing: 'thinking', entries: this.talk.entries.filter((entry) => entry.kind !== 'problem') })
     await this.answer(this.asking.signal)
   }
   stop(): void {
@@ -299,13 +309,13 @@ export class Chat {
           { quiet: QUIET_MS, most: QUIET_MS },
         )
         if (signal.aborted) return
-        spentNow(answer.spent, answer.limit)
         this.messages = [...this.messages, { role: 'assistant', content: answer.content }]
         for (const block of answer.content)
           if (block.type === 'text' && typeof block['text'] === 'string' && block['text'].trim() !== '')
             this.add({ kind: 'answer', id: this.id('answer'), text: block['text'].trim() })
         if (!answer.more) return this.change({ busy: false })
         const asked = answer.content.filter((block) => block.type === 'tool_use')
+        this.change({ doing: asked.some(({ name }) => MAKES.test(String(name))) ? 'preparing' : 'looking' })
         // All of the answers in one message, or it learns to ask for one at a time.
         this.say(
           asked.map((block) => {
@@ -454,7 +464,10 @@ export class Chat {
 let chat: Chat | null = null
 talkingIs(() => {
   const now = chat?.now()
-  return now !== undefined && (now.busy || now.entries.length > 0 || now.files.length > 0)
+  if (now === undefined || chat === null) return false
+  if (now.busy || now.files.length > 0) return true
+  // Left alone this long it is over, and does not hold back a new version for days.
+  return now.entries.length > 0 && Date.now() - chat.movedAt < OVER_MS
 })
 
 /** The one conversation there is, for this business and no other. */

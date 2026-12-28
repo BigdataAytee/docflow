@@ -117,6 +117,10 @@ export const designsFor = (business: { readonly letterhead?: string } | null | u
 export const mayUse = (id: TemplateId, business: { readonly letterhead?: string } | null | undefined): boolean =>
   business === null || business === undefined || templateById(id).letterhead !== true || business.letterhead === id
 
+/** What a new document starts on: their own paper where they have some, and any other can be chosen. */
+export const usualDesign = (business: { readonly letterhead?: string } | null | undefined): TemplateId =>
+  designsFor(business).find((each) => each.letterhead === true)?.id ?? DEFAULT_TEMPLATE
+
 export const TEMPLATE_BY_ID: Readonly<Record<TemplateId, TemplateDefinition>> =
   Object.fromEntries(TEMPLATES.map((t) => [t.id, t])) as Readonly<
     Record<TemplateId, TemplateDefinition>

@@ -9,11 +9,15 @@
  */
 import { A_DAY, type Counter, type Switched } from './counter.ts'
 import { type Answered, type Block, MODEL, type Message, costOf, heard, mostFor, offered, spoken } from './model.ts'
-import { PROMPT } from './prompt.ts'
+import { instructed } from './prompt.ts'
 import { TOOLS } from './tools.ts'
 
 /** The longest answer: a quotation of forty lines is inside it. */
 export const MAX_ANSWER_TOKENS = 6_000
+/** And what it may think before it. */
+export const MAX_THINKING_TOKENS = 6_000
+/** A page of standing instructions. */
+export const MAX_TOLD = 2_000
 /** A long conversation with files in it. */
 export const MAX_BYTES = 300_000
 
@@ -23,9 +27,11 @@ export interface Person {
   readonly user: string
   readonly company: string
   readonly owner: boolean
+  /** Only Cloudflare's own limit, and none of ours (owner, 28 Dec 2026). */
+  readonly unlimited?: boolean
 }
 /** The count is one object for everybody, somewhere else: every call to it is waited for. */
-export type Counting = { readonly [K in 'used' | 'take' | 'settle' | 'emptied' | 'isOn' | 'turn']: (...given: Parameters<Counter[K]>) => Promise<Awaited<ReturnType<Counter[K]>>> }
+export type Counting = { readonly [K in 'used' | 'take' | 'settle' | 'emptied' | 'isOn' | 'turn' | 'told' | 'tell']: (...given: Parameters<Counter[K]>) => Promise<Awaited<ReturnType<Counter[K]>>> }
 
 export interface Deps {
   /** Who holds this token, when they belong to a business. 'no_account' when this copy has no accounts. */
@@ -42,6 +48,8 @@ export interface Standing {
   readonly owner: boolean
   readonly spent: number
   readonly limit: number
+  /** What the owner wants done every time. */
+  readonly told?: string
 }
 export type Reply =
   | Standing
@@ -80,6 +88,7 @@ export async function admitted(request: Request, deps: Deps): Promise<Person | {
 
 export const standing = async (deps: Deps, { company, owner }: Person, what: Switched): Promise<Standing> => ({
   ok: true, on: await deps.count.isOn(company, what), owner, spent: await deps.count.used(), limit: A_DAY,
+  ...(what === 'assistant' ? { told: await deps.count.told(company) } : {}),
 })
 
 /** The body, when it is JSON and not too much of it. */
@@ -105,7 +114,7 @@ export async function turned(deps: Deps, person: Person, what: Switched, on: boo
 /** One question, counted before it is asked and put right after. */
 export async function counted(deps: Deps, person: Person, request: Readonly<Record<string, unknown>> & { readonly max_completion_tokens: number }, about: string, bytes: object = request): Promise<{ readonly answered: Answered; readonly spent: number } | { readonly ok: false; readonly reason: Why }> {
   const most = mostFor(bytes, request.max_completion_tokens)
-  const day = await deps.count.take(person.user, most)
+  const day = await deps.count.take(person.user, most, person.unlimited === true)
   if (day === 'too_often' || day === 'spent') return no(day)
   try {
     const answered = await deps.ask(MODEL, request, about)
@@ -130,26 +139,41 @@ export async function assistant(request: Request, deps: Deps): Promise<Reply> {
   if (request.method === 'GET') return standing(deps, person, 'assistant')
   const said = await bodyOf(request, MAX_BYTES)
   if ('ok' in said && said['ok'] === false) return said as { ok: false; reason: Why }
-  const { on, messages, about } = said as Record<string, unknown>
+  const { on, messages, about, told } = said as Record<string, unknown>
   if (typeof on === 'boolean') return turned(deps, person, 'assistant', on)
+  if (typeof told === 'string') {
+    if (!person.owner) return no('not_yours')
+    if (told.length > MAX_TOLD) return no('too_long')
+    await deps.count.tell(person.company, told.trim())
+    return standing(deps, person, 'assistant')
+  }
   if (!isConversation(messages)) return no('failed')
   if (!(await deps.count.isOn(person.company, 'assistant'))) return no('off')
 
-  const asked = await counted(
-    deps,
-    person,
-    {
-      messages: [{ role: 'system', content: PROMPT }, ...spoken(messages)],
-      tools: offered(TOOLS),
-      tool_choice: 'auto',
-      max_completion_tokens: MAX_ANSWER_TOKENS,
-      temperature: 0,
-      chat_template_kwargs: { enable_thinking: false },
-    },
-    `${person.user}:${typeof about === 'string' ? about.slice(0, 60) : ''}`,
-  )
+  const system = instructed(await deps.count.told(person.company))
+  /** It thinks first. Where that ran away with the answer, once more without. */
+  const once = (thinking: boolean) =>
+    counted(
+      deps,
+      person,
+      {
+        messages: [{ role: 'system', content: system }, ...spoken(messages)],
+        tools: offered(TOOLS),
+        tool_choice: 'auto',
+        max_completion_tokens: MAX_ANSWER_TOKENS + (thinking ? MAX_THINKING_TOKENS : 0),
+        temperature: 0,
+        chat_template_kwargs: { enable_thinking: thinking },
+      },
+      `${person.user}:${typeof about === 'string' ? about.slice(0, 60) : ''}`,
+    )
+  let asked = await once(true)
   if ('ok' in asked) return asked
-  const answer = heard(asked.answered, deps.id)
+  let answer = heard(asked.answered, deps.id)
+  if (answer === null) {
+    asked = await once(false)
+    if ('ok' in asked) return asked
+    answer = heard(asked.answered, deps.id)
+  }
   if (answer === null) return no(asked.answered.choices?.[0]?.finish_reason === 'length' ? 'cut_short' : 'failed')
   return { ok: true, ...answer, spent: asked.spent, limit: A_DAY }
 }

@@ -60,8 +60,8 @@ import { BackendBoundary } from './BackendBoundary'
 import { DemoBanner } from './DemoBanner'
 import type { Backend } from '../data/backend'
 import { LockGate } from '../features/settings/lock/LockGate'
-import { connectReader, whenSpent } from '../features/capture/online'
-import { connectAssistant, spentNow } from './assistant/connect'
+import { connectReader } from '../features/capture/online'
+import { connectAssistant } from './assistant/connect'
 import { fetchTheRest, later } from './later'
 
 // Home, the lists and the first questions come with the app; these follow it.
@@ -117,7 +117,6 @@ export interface AppProps {
 function mounted(backend: Backend) {
   // An enquiry's pictures are read by whoever this says, before any arrive.
   connectReader(backend.kind === 'account' ? (backend.pictureReader ?? null) : null)
-  whenSpent(spentNow)
   connectAssistant(backend.kind === 'account' ? (backend.assistant ?? null) : null)
   if (backend.kind === 'account') {
     return (

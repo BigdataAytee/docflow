@@ -28,6 +28,8 @@ export interface AssistantStanding {
   readonly owner: boolean
   readonly spent: number
   readonly limit: number
+  /** What the owner wants done every time, in their own words. */
+  readonly told?: string
 }
 
 export type AssistantDid =
@@ -64,6 +66,8 @@ export interface Assistant {
   standing(): Promise<AssistantStanding>
   /** For the whole business. The server refuses anybody but its owner. */
   turn(on: boolean): Promise<AssistantStanding>
+  /** What it is to do every time, for the whole business. The server refuses anybody but its owner. */
+  tell(words: string): Promise<AssistantStanding>
   log(action: AssistantAction): Promise<void>
   latest(): Promise<readonly LoggedAction[]>
 }

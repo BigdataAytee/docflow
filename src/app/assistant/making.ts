@@ -2,6 +2,7 @@
  * The tools that make something. Each one puts a card in front of the person
  * and writes nothing: that takes their tap (`save.ts`).
  */
+import { onUsual } from '../../features/documents/onPaper'
 import { designsFor } from '../../pdf/templates'
 import { addDays,  } from '../../domain/dates/calendar'
 import { type DocumentType, QUANTITY_SCALE, carriesMoney } from '../../domain/documents/types'
@@ -68,9 +69,9 @@ export function makingTools(bench: Bench, looking: Looking): Tools {
   const isKnown = (word: string): boolean => bench.said.words(word) || known.words(word)
   const isKnownPlace = (place: string): boolean => bench.said.place(place) || known.place(place)
 
-  const lineFrom = (input: LineInput, notes: string[], inFull = false): CardLine => {
+  const lineFrom = (input: LineInput, notes: string[], inFull = false, isEnquiry = false): CardLine => {
     const description = lineDescription({
-      description: inFull ? input.description : unspecified(input.description),
+      description: inFull ? input.description : unspecified(input.description, isEnquiry),
       quantityMilli: 0,
       ...(input.part_number === undefined ? {} : { itemNumber: input.part_number }),
     })
@@ -285,7 +286,7 @@ export function makingTools(bench: Bench, looking: Looking): Tools {
           id: '',
           type,
           currency: currency(),
-          lines: lines.map((line) => lineFrom(line, notes, full_wording)),
+          lines: lines.map((line) => lineFrom(line, notes, full_wording, files.length > 0 || request !== undefined)),
           markupPpm: markup_percent === undefined ? 0 : ratePpm(markup_percent, 'markup'),
           issueDate: bench.today(),
           fileIds: files,
@@ -295,7 +296,7 @@ export function makingTools(bench: Bench, looking: Looking): Tools {
           ...addressFrom(input.customer_address, to),
           ...termsFrom(input, { type }),
           ...(discount_percent === undefined || discount_percent === 0 ? {} : { discountRatePpm: ratePpm(discount_percent, 'discount') }),
-          ...(template === undefined ? {} : { templateId: template }),
+          ...(template === undefined ? onUsual(bench.now().company) : { templateId: template }),
           ...(request === undefined ? {} : { requestId: request }),
         },
         // A delivery carries no money, so a line without a price is not short of one (§G).
