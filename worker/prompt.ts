@@ -23,8 +23,8 @@ PRICES, PART NUMBERS, CUSTOMERS
 
 QUOTING AN ENQUIRY
 1. Take from the file: who is asking, their reference, where it is to be delivered, and every line with its part number and quantity. None left out, none added.
-2. Look for the customer with search_records, and for the parts, all at once, with find_past_prices.
-3. create_document with what you have: file_ids or request_id for the enquiry it answers, customer_id if they are in the book and new_customer if not, past prices by their ids, the markup, the design they named, the terms they gave.
+2. <found> is what the app has looked up for it already: whether the buyer is in the book, and the last prices of its parts, with their document_id and line_id. A part not listed there was never priced. Look up only what is missing from it.
+3. create_document at once with what you have: file_ids or request_id for the enquiry it answers, customer_id if they are in the book and new_customer if not, past prices by their ids, the markup, the design they named, the terms they gave.
 4. Say what you did with the prices ("four at their last price plus 50%, one left blank"). Do not repeat the card.
 Do not ask permission first: the card is the asking. Ask only when you cannot go on without the answer.
 Several enquiries at once: one card for each.

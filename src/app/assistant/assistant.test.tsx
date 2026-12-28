@@ -12,6 +12,7 @@ import { createMemoryRepositories } from '../../data/repositories'
 import { App } from '../App'
 import { DEV_COMPANY_ID, devState } from '../seed'
 import { forgetChat } from './chat'
+import { wantedIn } from './ahead'
 import { connectAssistant, sendKept } from './connect'
 
 const makePdf = vi.hoisted(() => vi.fn())
@@ -177,6 +178,32 @@ describe('an enquiry, quoted end to end', () => {
   })
 })
 
+describe('Guard: what it was quoted at before is there without being asked for', () => {
+  it('comes with the enquiry, and the buyer with it', async () => {
+    open()
+    await box()
+    drop(['rfq.txt', RFQ])
+    await screen.findByText('This looks like an enquiry.')
+    ask.mockResolvedValueOnce(answer('', QUOTE)).mockResolvedValueOnce(answer('Shown.'))
+    await say('quote this, add 50%')
+    await screen.findByText('Shown.')
+    const found = JSON.parse(/<found for="f1">(.*?)<\/found>/.exec((sent(0)[0]?.content as readonly { text?: unknown }[]).map(({ text }) => text).join(''))?.[1] ?? 'null') as object
+    expect(found).toMatchObject({
+      buyer: { customer_id: 'fmn' },
+      parts_looked_up: 2,
+      priced_before: [{ part: '32A66-10101', prices: [{ document_id: 'old', line_id: 'a', unit_price: '₦40,000.00' }] }],
+    })
+    // Straight to the card: nothing had to be looked up first.
+    expect(ask).toHaveBeenCalledTimes(2)
+  })
+  it('reads the rows a picture was read into', () => {
+    expect(wantedIn('Buyer: Flour Mills\n1. 32A66-10101 | STARTER | 2 NOS\n2. | FAN BELT | quantity not given')).toEqual({
+      buyer: 'Flour Mills',
+      parts: [{ part_number: '32A66-10101', description: 'STARTER' }, { description: 'FAN BELT' }],
+    })
+  })
+})
+
 describe('today’s allowance', () => {
   it('is in the chat, goes down as it answers, and says when it is back', async () => {
     open()
@@ -202,7 +229,7 @@ describe('today’s allowance', () => {
     const last = wire(ask.mock.calls.length - 1)
     // What was said stays, and so does the way back to the rest.
     for (const kept of ['quote this, add 50%', 'Shown.', 'read_document f1', 'Cards shown so far', 'Today is']) expect(last).toContain(kept)
-    for (const gone of ['ALTERNATOR  1 PCS', 'tool_result', 'tool_use']) expect(last).not.toContain(gone)
+    for (const gone of ['ALTERNATOR  1 PCS', '<found', 'tool_result', 'tool_use']) expect(last).not.toContain(gone)
   })
 })
 

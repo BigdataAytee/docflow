@@ -22,6 +22,7 @@ import type { Intake } from '../intake/Intake'
 import { lane } from '../intake/lane'
 import { pageOf, pdfOf } from '../page'
 import type { AppActions } from '../store'
+import { type Wanted, foundAhead, wantedIn, wantedOn } from './ahead'
 import { type GivenFile, draftName } from './bench'
 import { logAction, sendKept, spentNow } from './connect'
 import { wordsOf } from './read'
@@ -75,7 +76,7 @@ const ourOwn = (text: string, phone: string | undefined): boolean =>
 const likeAnEnquiry = (text: string): boolean => ENQUIRY.test(text) || readRfq(text).lineItems.length > 0
 
 /** Nothing in a file can close the block it is in and speak outside it. */
-const inside = (text: string): string => text.replace(/<(?=\/?\s*(file|note|request|context)\b)/gi, '‹')
+const inside = (text: string): string => text.replace(/<(?=\/?\s*(file|note|request|context|found)\b)/gi, '‹')
 
 /** Given up on, or stopped by hand. */
 function either(...signals: readonly AbortSignal[]): AbortSignal {
@@ -212,11 +213,19 @@ export class Chat {
       this.said.add(file.text)
       this.said.add(file.name)
       blocks.push(`<file id="${id}" name="${inside(file.name).replaceAll('"', '')}">\n${file.text === '' ? '(Nothing could be read in it.)' : inside(file.text)}\n</file>`)
+      if (file.enquiry) this.lookAhead(blocks, wantedIn(file.text), id)
     }
     if (request !== null) blocks.push(`<request>\n${inside(this.tools()('read_request', { request_id: request.id }).text)}\n</request>`)
+    const asked = request === null ? undefined : this.around.actions.now().requests.find(({ id }) => id === request.id)
+    if (asked !== undefined) this.lookAhead(blocks, wantedOn(asked), asked.id)
     this.said.add(text)
     this.say([...blocks, text.trim()].map((each) => ({ type: 'text', text: each })))
     await this.answer(signal)
+  }
+
+  private lookAhead(blocks: string[], wanted: Wanted, of: string): void {
+    const found = foundAhead(wanted, this.around.actions.now().customers, (parts) => JSON.parse(this.tools()('find_past_prices', { parts }).text) as never)
+    if (found !== null) blocks.push(`<found for="${of}">${inside(found)}</found>`)
   }
 
   /** The same question once more, after it went unanswered. */

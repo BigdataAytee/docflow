@@ -7,7 +7,7 @@
 import type { AssistantBlock, AssistantMessage } from '../../data/assistant'
 
 const blocksOf = ({ content }: AssistantMessage): readonly AssistantBlock[] => (typeof content === 'string' ? [{ type: 'text', text: content }] : content)
-const wordsOf = (blocks: readonly AssistantBlock[]): AssistantBlock[] => blocks.filter(({ type }) => type === 'text')
+const wordsOf = (blocks: readonly AssistantBlock[]): AssistantBlock[] => blocks.filter(({ type, text }) => type === 'text' && !String(text).startsWith('<found'))
 /** A person's turn begins where there are words and no answers to a tool. */
 const begins = (message: AssistantMessage): boolean => message.role === 'user' && !blocksOf(message).some(({ type }) => type === 'tool_result')
 
