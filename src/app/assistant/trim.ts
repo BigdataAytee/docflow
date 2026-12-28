@@ -1,13 +1,15 @@
 /**
  * WHAT OF A CONVERSATION IS SENT AGAIN. Every word sent is taken off the day's
- * allowance, so only the last few exchanges go in full.
- * Of those before, what was said on either side stays, and what was looked up
- * or read off a file does not: it can be looked up again.
+ * allowance, so only the last few exchanges go as they were said. What came
+ * before is in the running state (`threads.ts`), a line each, and the whole of
+ * it is never sent. What was read off a file or looked up goes in full with the
+ * question it came with and the next: after that it can be looked up again.
  */
 import type { AssistantBlock, AssistantMessage } from '../../data/assistant'
+import { WHOLE } from './threads'
 
-/** "The one before that" has to be there to be meant. */
-const KEPT_WHOLE = 4
+/** With everything it looked up. */
+const IN_FULL = 2
 
 const blocksOf = ({ content }: AssistantMessage): readonly AssistantBlock[] => (typeof content === 'string' ? [{ type: 'text', text: content }] : content)
 const wordsOf = (blocks: readonly AssistantBlock[]): AssistantBlock[] => blocks.filter(({ type, text }) => type === 'text' && !String(text).startsWith('<found'))
@@ -21,21 +23,28 @@ const short = (block: AssistantBlock): AssistantBlock => ({
     .replace(/<request>[\s\S]*?"request_id":"([^"]*)"[\s\S]*?<\/request>/g, '<request>(read_request $1 gives it again)</request>'),
 })
 
-export function trimmed(messages: readonly AssistantMessage[], cards: readonly string[]): readonly AssistantMessage[] {
-  const starts = messages.flatMap((message, index) => (begins(message) ? [index] : []))
-  const whole = starts.at(-KEPT_WHOLE) ?? 0
-  if (whole === 0) return messages
-  const before: AssistantMessage[] = []
-  for (const [at, start] of starts.entries()) {
-    if (start >= whole) break
-    const first = messages[start]
+export interface Told {
+  /** The day and the business. */
+  readonly context: string
+  /** What the conversation is about by now. Empty when there is nothing to say. */
+  readonly state: string
+}
+
+export function trimmed(messages: readonly AssistantMessage[], { context, state }: Told): readonly AssistantMessage[] {
+  const starts = messages.flatMap((message, index) => (begins(message) ? [index] : [])).slice(-WHOLE)
+  return starts.flatMap((start, at): AssistantMessage[] => {
+    const blocks = blocksOf(messages[start] as AssistantMessage)
     const rest = messages.slice(start + 1, starts[at + 1])
-    if (first === undefined) continue
+    const opens = at === 0 ? [{ type: 'text', text: context }] : []
+    if (at >= starts.length - IN_FULL) {
+      // Before the words themselves, which come last, and only with the question it was worked out for.
+      const about = at === starts.length - 1 && state !== '' ? [{ type: 'text', text: `<state>\n${state}\n</state>` }] : []
+      return [{ role: 'user', content: [...opens, ...about, ...blocks] }, ...rest]
+    }
     const said = rest.filter(({ role }) => role === 'assistant').flatMap((message) => wordsOf(blocksOf(message)))
-    before.push({ role: 'user', content: wordsOf(blocksOf(first)).map(short) }, { role: 'assistant', content: said.length === 0 ? [{ type: 'text', text: '(Done.)' }] : said })
-  }
-  const [next, ...later] = messages.slice(whole)
-  if (next === undefined) return messages
-  const note = cards.length === 0 ? [] : [{ type: 'text', text: `<note>Cards shown so far, which read_document opens: ${cards.join('; ')}.</note>` }]
-  return [...before, { role: 'user', content: [...note, ...blocksOf(next)] }, ...later]
+    return [
+      { role: 'user', content: [...opens, ...wordsOf(blocks).map(short)] },
+      { role: 'assistant', content: said.length === 0 ? [{ type: 'text', text: '(Done.)' }] : said },
+    ]
+  })
 }

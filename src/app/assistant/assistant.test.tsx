@@ -160,8 +160,9 @@ describe('an enquiry, quoted end to end', () => {
     await say('thanks')
     await screen.findByText('It is ready to issue.')
     expect(wire(3)).toContain(`document_id ${made?.id}`)
-    // The exchange before goes again as it was.
-    expect(JSON.stringify(sent(3).slice(0, sent(2).length))).toBe(wire(2))
+    // The exchange before goes again as it was, with where things stand by now.
+    expect(JSON.stringify(sent(3)).replace(/\{"type":"text","text":"<state>.*?<\/state>"\},/, '')).toContain(wire(2).slice(1, -1))
+    expect(wire(3)).toMatch(/<state>.*Worked on last.*for Flour Mills Plc.*a saved draft.*made from .*saved as a draft/)
   })
 
   it('puts in a last price only when it is tapped, with the markup on it', async () => {
@@ -239,7 +240,7 @@ describe('the day’s allowance', () => {
     }
     const last = wire(ask.mock.calls.length - 1)
     // What was said stays, and so does the way back to the rest.
-    for (const kept of ['quote this, add 50%', 'Shown.', 'read_document f1', 'Cards shown so far', 'Today is']) expect(last).toContain(kept)
+    for (const kept of ['quote this, add 50%', 'Shown.', 'made from f1', 'card_', 'not saved', 'Markup used before: 50%', 'Today is']) expect(last).toContain(kept)
     for (const gone of ['ALTERNATOR  1 PCS', '<found', 'tool_result', 'tool_use']) expect(last).not.toContain(gone)
   })
 })
@@ -965,5 +966,105 @@ describe('where it is shown', () => {
     fireEvent.click(await screen.findByRole('switch', { name: 'Assistant' }))
     await waitFor(() => expect(screen.getByRole('switch', { name: 'Assistant' })).toHaveAttribute('aria-checked', 'false'))
     expect(turn).toHaveBeenCalledWith(false)
+  })
+})
+
+describe('keeping the thread (owner, 28 Dec 2026)', () => {
+  const pump: Call = ['create_document', { type: 'quotation', new_customer: { name: 'Okoro and Sons' }, lines: [{ description: 'Pump', quantity: 2, unit_price: '9000' }] }]
+  const cement: Call = ['create_document', { type: 'invoice', new_customer: { name: 'Bola Stores' }, lines: [{ description: 'Cement', quantity: 5, unit_price: '700' }] }]
+  const does = async (text: string, call: Call | null, words: string): Promise<void> => {
+    if (call !== null) ask.mockResolvedValueOnce(answer('', call))
+    ask.mockResolvedValueOnce(answer(words))
+    await say(text)
+    await screen.findByText(words)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument())
+  }
+  const stateSent = (): string => /<state>(.*?)<\/state>/.exec(wire(ask.mock.calls.length - 1))?.[1] ?? ''
+
+  it('goes off on something else and comes back to the same card, which is still there to save', async () => {
+    const saved = open()
+    await does('quote Okoro and Sons 2 pumps at 9,000', pump, 'Quoted.')
+    await does('invoice Bola Stores for 5 cement at 700', cement, 'Billed.')
+    await does('who owes me money?', ['get_money', {}], 'Nobody.')
+    for (const text of ['one', 'two', 'three']) await does(text, null, `Said ${text}.`)
+    await does('anyway, back to that quotation', null, 'It is at ₦18,000.00.')
+    // What was said first is no longer sent, and the way back to it is.
+    expect(wire(ask.mock.calls.length - 1)).not.toContain('"quote Okoro and Sons 2 pumps at 9,000"')
+    const card = /Worked on last[^:]*: T1: QUOTATION for Okoro and Sons, Pump, ₦18,000.00, (card_\d+), not saved/.exec(stateSent())?.[1]
+    expect(card).toBeDefined()
+    expect(stateSent()).toMatch(/Set aside, nothing lost:.*T2: INVOICE for Bola Stores/)
+    await does('add 50%', ['change_document', { document_id: card, markup_percent: 50 }], 'Up by half.')
+    expect(screen.getAllByText('₦27,000.00').length).toBeGreaterThan(0)
+    // Two documents, and not a third made because the subject changed.
+    expect(screen.getAllByRole('button', { name: 'Create it' })).toHaveLength(2)
+    expect(await saved.documents()).toHaveLength(1)
+  })
+
+  it('knows a card was saved, and what a refusal really came to', async () => {
+    open()
+    await does('quote Okoro and Sons 2 pumps at 9,000', pump, 'Quoted.')
+    fireEvent.click(screen.getByRole('button', { name: 'Create it' }))
+    await screen.findByText(/is saved as a draft/)
+    await does('add 77% to the line', ['change_document', { document_id: 'nothing', markup_percent: 77 }], 'I could not.')
+    expect(stateSent()).toMatch(/T1: QUOTATION for Okoro and Sons.*a saved draft, document_id .*Last: saved as a draft/)
+    await does('thanks', null, 'Welcome.')
+    // Refused, so it is not written down as done.
+    expect(stateSent()).not.toContain('changed (')
+  })
+
+  it('carries nothing over to a new chat', async () => {
+    open()
+    await does('always use the modern design. quote Okoro and Sons 2 pumps at 9,000', ['create_document', { ...pump[1], template: 'modern' }], 'Quoted.')
+    fireEvent.click(screen.getByRole('button', { name: 'Create it' }))
+    await screen.findByText(/is saved as a draft/)
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    await does('hello', null, 'Hello.')
+    await does('hello again', null, 'Hello again.')
+    expect(stateSent()).toBe('')
+  })
+
+  it('does not write down an email that was refused as written', async () => {
+    open()
+    await does('open QUO-0001', ['read_document', { document_id: 'old' }], 'Here.')
+    await does('write the email for it', ['draft_reply_email', { document_id: 'old', subject: 'Offer', body: 'Your price is 98,765,432.10' }], 'I could not.')
+    expect(wire(ask.mock.calls.length - 1)).toContain('is_error')
+    await does('thanks', null, 'Welcome.')
+    expect(stateSent()).toContain('T1: QUOTATION for Flour Mills Plc')
+    expect(stateSent()).not.toContain('an email for it written')
+  })
+
+  it('puts on what they want every time, says so, and leaves alone what they said once', async () => {
+    open()
+    const terms: Call = ['create_document', { ...pump[1], template: 'modern', delivery_time: '3 weeks' }]
+    await does('quote Okoro and Sons 2 pumps at 9,000, modern design, delivery 3 weeks', terms, 'First.')
+    await does('quote Okoro and Sons 2 pumps at 9,000', pump, 'Second.')
+    expect(wire(ask.mock.calls.length - 1)).not.toContain('asked for it every time')
+    await does('always use the modern design and delivery 3 weeks. quote Okoro and Sons 2 pumps at 9,000', terms, 'Third.')
+    await does('quote Okoro and Sons 2 pumps at 9,000', pump, 'Fourth.')
+    expect(wire(ask.mock.calls.length - 1)).toMatch(/Put on as well, since they asked for it every time: template modern, delivery_time 3 weeks/)
+    expect(screen.getAllByText(/Delivery time: 3 weeks/).length).toBeGreaterThan(2)
+  })
+
+  it('is told who in the book a short name may be, so that it asks and does not guess', async () => {
+    open()
+    await does('quote Flour Mills 2 pumps at 9,000', ['create_document', { ...pump[1], new_customer: { name: 'Flour' } }], 'Which one?')
+    expect(wire(ask.mock.calls.length - 1)).toContain('In the book there is Flour Mills Plc (customer_id fmn)')
+  })
+
+  it('knows what was left unsaved the last time, and nothing else of it', async () => {
+    open()
+    await does('quote Okoro and Sons 2 pumps at 9,000', pump, 'Quoted.')
+    forgetChat()
+    cleanup()
+    open()
+    await does('hello', null, 'Hello.')
+    expect(stateSent()).toMatch(/T1: QUOTATION for Okoro and Sons, Pump, ₦18,000.00, card_\d+, not saved.*the last time, not saved/)
+    expect(stateSent()).not.toContain('Said before')
+    localStorage.clear()
+    forgetChat()
+    cleanup()
+    open()
+    await does('hello again', null, 'Hello again.')
+    expect(stateSent()).toBe('')
   })
 })

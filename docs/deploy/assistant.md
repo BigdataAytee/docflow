@@ -50,6 +50,13 @@ most of the wait and the cost. It does not before making or changing a document,
 unless something it sent was refused (`thinks`). Where there is no whole answer
 it is asked once more the other way.
 
+A question is about 7,600 tokens, 70 Neurons before the answer: some 7,000 are
+the instructions and the list of tools, the same every time, and 300 to 900 are
+the conversation. That part does not grow: the last three exchanges as they were
+said, and a short running state the app keeps (`src/app/assistant/threads.ts`)
+for everything before. An estimate, at four letters to a token, over a
+conversation of fourteen messages.
+
 To stop anybody using all of it: thirty questions a minute for each person
 (`A_MINUTE`).
 

@@ -2,6 +2,7 @@
  * The tools that make something. Each one puts a card in front of the person
  * and writes nothing: that takes their tap (`save.ts`).
  */
+import type { Customer } from '../../data/repositories'
 import { onUsual } from '../../features/documents/onPaper'
 import { type DocumentType, QUANTITY_SCALE, carriesMoney } from '../../domain/documents/types'
 import { label } from '../../domain/locale/profile'
@@ -28,6 +29,14 @@ interface DocumentInput extends TermsInput {
   readonly full_wording?: boolean
 }
 
+/** Whoever in the book has every word of the name that was said: "Okoro" is in "Okoro and Sons". */
+const FEW = 4
+const nearly = (name: string, customers: readonly Customer[]): readonly Customer[] => {
+  const words = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+  const said = words(name)
+  return said.length === 0 ? [] : customers.filter((each) => said.every((word) => words(each.name).includes(word))).slice(0, FEW)
+}
+
 export function makingTools(bench: Bench, looking: Looking, drafting: Drafting): Tools {
   const { profile } = bench
   const { find, findDocument, documentRow, currency } = looking
@@ -48,6 +57,9 @@ export function makingTools(bench: Bench, looking: Looking, drafting: Drafting):
       const named = new_customer ?? ((customer_id ?? '').trim() === '' ? undefined : { name: customer_id ?? '' })
       const who = held !== undefined ? { held } : named === undefined ? undefined : customerFrom(named, notes)
       if (who === undefined) notes.push('It names no customer.')
+      const near = who === undefined || 'held' in who ? [] : nearly(who.made.name, customers)
+      if (near.length > 0)
+        notes.push(`${named?.name ?? ''} is taken as somebody new. In the book there is ${near.map((each) => `${each.name} (customer_id ${each.id})`).join(' and ')}. Unless they have said already, ask in one question which they mean, and put it right with change_document customer_id.`)
       const files = file_ids ?? (before?.kind === 'document' ? before.fileIds : [])
       for (const id of files) if (!bench.files.has(id)) throw new NotLikeThat(`There is no file ${id}.`)
       const request = request_id ?? (before?.kind === 'document' ? before.requestId : undefined)

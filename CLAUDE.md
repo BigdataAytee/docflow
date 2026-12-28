@@ -44,7 +44,7 @@ Cloudflare's (`Person.unlimited`, from `companies.letterhead`, never from a name
 everybody else stops at the free 10,000 a day. It thinks before it answers
 a question, and not before making or changing a document (`thinks`, `worker/rules.ts`). What
 the owner writes under "My settings" is kept in the Worker, told to it every time
-(`instructed`) and counts as said; it never lifts a rule above. Old turns are sent short (`src/app/assistant/trim.ts`).
+(`instructed`) and counts as said; it never lifts a rule above. Old turns are not sent (ninth amendment).
 **What is sent, to Cloudflare:** what somebody types to it, the words read off the
 files they give it, and whatever its tools look up to answer, which includes
 customers' names, contact details, documents, prices and what they owe.
@@ -131,6 +131,19 @@ added to and named; a same name alone never has anything written over; nearly th
 same name is said, or asked about, never decided. A contact file is read on the
 device; a picture and pasted words go to Cloudflare as above, and are held to what
 they say.
+
+**The ninth (owner, 28 Dec 2026): the assistant keeps the thread.** Each document,
+request or contact talked of is a thread the app keeps
+(`src/app/assistant/threads.ts`), from what the tools and the person's taps really
+did and never from what the model says it did. With each question goes a short
+`<state>`: what was worked on last, what is set aside, what is wanted every time,
+what was answered already, a line for each earlier message; and the last three
+exchanges as they were said (`trim.ts`), never the whole conversation. "Back to
+that quotation" goes back to it; where two fit it asks one short question. What
+they want every time ("always", "from now on") is put on by the app, except a
+markup, which is money: the assistant puts that on and says so. An unsaved card is
+always in the state. The instructions and the tools are most of what a question
+costs: a tool that another covers is not offered (`OFFERED`, `worker/tools.ts`).
 
 **Download PDF is on every document, in every state** (owner, 28 Dec 2026), and on
 every card in the chat whose document is kept. There is one way a PDF is made

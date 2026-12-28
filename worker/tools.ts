@@ -97,6 +97,10 @@ const terms = {
   due_date: text(`When an invoice is to be paid, ${DAY}.`),
 }
 
+/** The same again, without saying it all again: every word here is paid for with every question. */
+const bare = (properties: Readonly<Record<string, Schema>>): Readonly<Record<string, Schema>> =>
+  Object.fromEntries(Object.entries(properties).map(([name, { description: _said, ...rest }]) => [name, rest]))
+
 export const TOOLS: readonly Tool[] = [
   // Reading.
   {
@@ -217,7 +221,7 @@ export const TOOLS: readonly Tool[] = [
         document_id: text('Its id, its number such as INV-0012, or the card_… you have shown.'),
         change_lines: list(lineChange, 'Lines that are there already.'),
         remove_lines: list(LINE, 'Lines to take off.'),
-        add_lines: list(line, 'New lines, put at the end.'),
+        add_lines: list(shape(bare(line.properties ?? {}), line.required), 'New lines, put at the end, each as in create_document.'),
         full_wording: FULL,
         customer_id: text('Somebody else it is for, by an id you were given.'),
         new_customer: shape(
@@ -227,7 +231,9 @@ export const TOOLS: readonly Tool[] = [
         addressed_to: text('Who and where it is addressed to on this one only, a line each, as the person said it.'),
         issue_date: text(`The date on it, ${DAY}.`),
         valid_until: text(`The day it stands until, ${DAY}.`),
-        ...terms,
+        // As in create_document.
+        ...bare(terms),
+        due_date: terms.due_date,
         driver: text('On a waybill.'),
         vehicle: text('On a waybill, the number of the vehicle.'),
         dispatch_date: text(`On a waybill, the day it leaves, ${DAY}.`),
@@ -290,3 +296,7 @@ export const TOOLS: readonly Tool[] = [
     input_schema: shape({ screen: one(SCREENS, 'Which.'), id: text('Of the document, customer or request, for those screens.') }, ['screen']),
   },
 ]
+
+/** What change_document does as well. They still work for whoever asks for them, and are not told of. */
+const COVERED = new Set(['add_line_items', 'apply_markup_or_discount', 'set_terms'])
+export const OFFERED: readonly Tool[] = TOOLS.filter(({ name }) => !COVERED.has(name))

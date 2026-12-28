@@ -6,7 +6,7 @@ import { A_DAY, A_MINUTE, Counter, type Sql } from '../../../worker/counter'
 import { type Answered, costOf, heard, mostFor, spoken } from '../../../worker/model'
 import { PROMPT } from '../../../worker/prompt'
 import { type Deps, MAX_ANSWER_TOKENS, MAX_BYTES, MAX_THINKING_TOKENS, MAX_TOLD, assistant, isConversation, thinks } from '../../../worker/rules'
-import { TEMPLATES as OFFERED, TOOLS } from '../../../worker/tools'
+import { OFFERED as LIST, TEMPLATES as OFFERED, TOOLS } from '../../../worker/tools'
 import { TEMPLATES } from '../../pdf/templates'
 
 /** What a Durable Object gives, over Node's own SQLite. */
@@ -69,7 +69,7 @@ describe('asking', () => {
     const [model, asked] = ask.mock.calls[0] as [string, { messages: unknown[]; tools: { function: { name: string } }[]; max_completion_tokens: number }]
     expect(model).toMatch(/^@cf\//)
     expect(asked.messages[0]).toEqual({ role: 'system', content: PROMPT })
-    expect(asked.tools.map((tool) => tool.function.name)).toEqual(TOOLS.map(({ name }) => name))
+    expect(asked.tools.map((tool) => tool.function.name)).toEqual(LIST.map(({ name }) => name))
     expect(asked.max_completion_tokens).toBe(MAX_ANSWER_TOKENS + MAX_THINKING_TOKENS)
   })
 

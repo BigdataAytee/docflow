@@ -24,6 +24,9 @@ import { pageOf, pdfOf } from '../page'
 import type { AppActions } from '../store'
 import { type Wanted, foundAhead, wantedIn, wantedOn } from './ahead'
 import { type GivenFile, draftName } from './bench'
+import { describing } from './describing'
+import { happened } from './happened'
+import { type Describe, Threads } from './threads'
 import { NOTHING_SHOWN, ON_SCREEN, claimsOne, documentsIn, thatOne, wantsOne, wantsToSee } from './claims'
 import { type KeptContact, contactFrom, keepContact, undoContact } from './contacts'
 import { asksBeside, askedIn, onFile, ourOwn } from './enquiry'
@@ -88,7 +91,7 @@ const MOST_CONTACTS = 10
 /** The tools that put something together, rather than look something up. */
 const MAKES = /^(create|change|add|apply|set|make|draft|link)_/
 /** Nothing in a file can close the block it is in and speak outside it. */
-const inside = (text: string): string => text.replace(/<(?=\/?\s*(file|note|request|context|found)\b)/gi, '‹')
+const inside = (text: string): string => text.replace(/<(?=\/?\s*(file|note|request|context|found|state)\b)/gi, '‹')
 
 /** Given up on, or stopped by hand. */
 function either(...signals: readonly AbortSignal[]): AbortSignal {
@@ -103,6 +106,10 @@ export class Chat {
   private messages: AssistantMessage[] = []
   private notes: string[] = []
   private said = new Said()
+  /** What it is about by now, so that nothing is lost by talking of something else. */
+  private threads = new Threads()
+  /** That, as it stood when they last asked. */
+  private state = ''
   private run: ReturnType<typeof benchTools> | null = null
   private readonly files = new Map<string, Given>()
   private readonly saved = new Map<string, string>()
@@ -177,7 +184,10 @@ export class Chat {
   }
   /** Not wanted. They stay in the conversation, and are not asked about again. */
   leaveUnsaved(): void {
-    for (const { id } of this.unsaved()) this.declined.add(id)
+    for (const { id } of this.unsaved()) {
+      this.declined.add(id)
+      this.notes.push(`The person does not want ${id} saved.`)
+    }
     this.change({})
   }
   /** Left when the app was last closed: in front of them again, as they were. */
@@ -187,6 +197,7 @@ export class Chat {
     for (const each of cards) {
       const card = { ...each, id: this.id('card') }
       this.talk = { ...this.talk, cards: new Map([...this.talk.cards, [card.id, card]]), entries: [...this.talk.entries, { kind: 'card', id: card.id, state: 'shown' }] }
+      this.threads.touched({ on: [], now: card.id, made: true, did: `shown as ${card.id} the last time, not saved` })
     }
     this.change({})
   }
@@ -196,6 +207,8 @@ export class Chat {
     this.messages = []
     this.notes = []
     this.said = new Said()
+    this.threads = new Threads()
+    this.state = ''
     this.run = null
     this.files.clear()
     this.saved.clear()
@@ -271,6 +284,7 @@ export class Chat {
       this.entry(id, { state: 'saved', kept, problem: undefined })
       if (kept.on === undefined || kept.changes.length > 0)
         this.log({ did: 'customer_added', subjectType: 'customer', subjectId: kept.customerId, label: kept.on === undefined ? name : this.around.strings.assistant.contact.logged.replace('{name}', name) })
+      this.threads.touched({ on: [kept.customerId], now: kept.customerId, did: 'saved in the customers' })
       const what = kept.on === undefined ? 'a new customer' : kept.changes.length === 0 ? 'in the book already, with nothing new' : `in the book already by the same ${kept.on}, and updated`
       const said = `Contact saved: customer_id ${kept.customerId}, ${name}, ${what}. The person has Edit and Undo on it.${kept.like === undefined ? '' : ` ${kept.like} is in the book too, and may be the same: ask.`}`
       this.notes.push(said)
@@ -385,7 +399,7 @@ export class Chat {
     const asks = [...(words === null || !ask ? [] : [words.id]), ...files.flatMap(({ id }) => (this.files.get(id)?.enquiry === true ? [id] : []))].filter((id) => !this.requestOfFile.has(id) && !this.left.has(id))
     for (const id of asks) this.add({ kind: 'ask', id: this.id('ask'), fileIds: [id] })
 
-    const blocks: string[] = this.messages.length === 0 ? [this.context()] : []
+    const blocks: string[] = []
     for (const note of this.notes) blocks.push(`<note>${inside(note)}</note>`)
     this.notes = []
     if (changing !== null) blocks.push(`<note>This is about ${changing}.</note>`)
@@ -408,6 +422,12 @@ export class Chat {
     this.wants = wantsOne(left)
     this.seeing = !this.wants && wantsToSee(left) ? left : null
     this.up.clear()
+    this.threads.said(left, this.describe())
+    // Given with the question, so it is what the question is about.
+    for (const { id } of files) this.threads.touched({ on: [id], now: id })
+    if (request !== null) this.threads.touched({ on: [request.id], now: request.id })
+    if (changing !== null) this.threads.touched({ on: [changing], now: changing, made: true })
+    this.state = this.threads.state(this.describe())
     await this.answer(signal)
   }
 
@@ -486,15 +506,29 @@ export class Chat {
     return this.run
   }
 
-  /** Every card there has been, in a few words each, for once the showing of it is no longer sent. */
-  private shown(): string[] {
-    const { entries, cards } = this.talk
-    return entries.flatMap((entry) => {
-      const card = entry.kind === 'card' ? cards.get(entry.id) : undefined
-      if (card?.kind !== 'document' || (entry.kind === 'card' && entry.state === 'replaced')) return []
-      const saved = this.saved.get(card.id)
-      return [`${card.id}, ${card.type}${card.lines[0] === undefined ? '' : ` of ${card.lines[0].description}`}${saved === undefined ? '' : `, saved as document_id ${saved}`}`]
+  private describe(): Describe {
+    const { actions, profile } = this.around
+    return describing({
+      data: actions.now(),
+      profile,
+      cards: this.talk.cards,
+      saved: this.saved,
+      files: this.files,
+      isWaiting: (id) => this.talk.entries.some((entry) => entry.kind === 'card' && entry.id === id && entry.state === 'shown' && !this.declined.has(id)),
+      numberOf: (document) => this.reference(document),
     })
+  }
+
+  /** What they asked for every time, on a new document that does not say otherwise. */
+  private withUsual(name: string, sent: unknown): { readonly input: unknown; readonly carried: string } {
+    if (name !== 'create_document' || typeof sent !== 'object' || sent === null) return { input: sent, carried: '' }
+    const given = sent as Readonly<Record<string, unknown>>
+    const missing = Object.entries(this.threads.wantedOn(given['type'])).filter(([each]) => given[each] === undefined)
+    if (missing.length === 0) return { input: sent, carried: '' }
+    return {
+      input: { ...given, ...Object.fromEntries(missing) },
+      carried: `\nPut on as well, since they asked for it every time: ${missing.map(([each, value]) => `${each} ${value}`).join(', ')}. Say so in a few words.`,
+    }
   }
 
   /** Saved documents as the pages they are, without waiting to be told to. */
@@ -512,7 +546,7 @@ export class Chat {
       for (let round = 0; round < ROUNDS; round += 1) {
         const answer = await whileMoving<AssistantAnswer>(
           (late, moved) =>
-            this.around.assistant.ask(trimmed(this.messages, this.shown()), either(late, signal), this.conversation, (soFar) => {
+            this.around.assistant.ask(trimmed(this.messages, { context: this.context(), state: inside(this.state) }), either(late, signal), this.conversation, (soFar) => {
               moved()
               // It may be about to say it has made what it has not, and that is found out only at the end.
               if (signal.aborted || (this.wants && this.talk.cards.size === before)) return
@@ -544,17 +578,26 @@ export class Chat {
           if (block.type === 'text' && typeof block['text'] === 'string' && block['text'].trim() !== '')
             this.add({ kind: 'answer', id: this.id('answer'), text: block['text'].trim() })
         this.change({ saying: '' })
-        if (!answer.more) return this.change({ busy: false })
+        if (!answer.more) {
+          this.threads.answered(words)
+          return this.change({ busy: false })
+        }
         const asked = answer.content.filter((block) => block.type === 'tool_use')
         this.change({ doing: asked.some(({ name }) => MAKES.test(String(name))) ? 'preparing' : 'looking' })
         // All of the answers in one message, or it learns to ask for one at a time.
         const results: AssistantBlock[] = []
         for (const block of asked) {
-            const { text: at, failed, later } = this.tools()(String(block['name']), block['input'])
+            const name = String(block['name'])
+            const { input, carried } = this.withUsual(name, block['input'])
+            const { text: at, failed, later } = this.tools()(name, input)
             // What really became of it, and not that it was asked for.
-            const text = later === undefined ? at : await later
+            const became = later === undefined ? at : await later
             if (signal.aborted) return
-            const found = failed === true ? [] : documentsIn(String(block['name']), text)
+            const text = failed === true ? became : `${became}${carried}`
+            const did = failed === true ? null : happened(name, input, became)
+            if (did !== null) this.threads.touched(did)
+            if (did?.made === true) this.threads.used(input as Readonly<Record<string, unknown>>)
+            const found = failed === true ? [] : documentsIn(name, text)
             if (found.length > 0) this.seen = found
             const isUp = this.seeing !== null && found.length > 0 && this.putUp(found)
             results.push({ type: 'tool_result', tool_use_id: block['id'], content: isUp ? `${text}\n${ON_SCREEN}` : text, ...(failed === true ? { is_error: true } : {}) })
@@ -606,6 +649,7 @@ export class Chat {
       this.saved.set(cardId, saved.id)
       this.entry(cardId, { state: 'saved', saved })
       this.answered()
+      this.threads.touched({ on: [cardId], now: saved.id, made: saved.kind === 'document', did: saved.kind === 'document' ? 'saved as a draft' : 'saved' })
       this.notes.push(`The person pressed the button on ${cardId}. It is saved: ${saved.kind}_id ${saved.id}, ${saved.name}${saved.kind === 'document' ? ', a draft, with no number until it is issued' : ''}.`)
       // Behind it, so that it is there when they want it.
       if (saved.kind === 'document') this.pdf(saved.id)
@@ -643,6 +687,7 @@ export class Chat {
     try {
       const request = await keepFiles(this.desk(), entry.fileIds)
       if (request === undefined) throw new CannotSave('gone')
+      this.threads.touched({ on: entry.fileIds, now: request.id, did: `kept as request ${request.number}` })
       this.notes.push(`The person added ${entry.fileIds.join(', ')} to Requests: request_id ${request.id}, ${request.number}.`)
       this.answered()
     } catch (cause) {

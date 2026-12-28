@@ -11,7 +11,7 @@ import { A_DAY, type Counter, type Switched } from './counter.ts'
 import { type Answered, type Block, MODEL, type Message, costOf, heard, mostFor, offered, spoken } from './model.ts'
 import type { Tell } from './live.ts'
 import { instructed } from './prompt.ts'
-import { TOOLS } from './tools.ts'
+import { OFFERED } from './tools.ts'
 
 /** The longest answer: a quotation of forty lines is inside it. */
 export const MAX_ANSWER_TOKENS = 6_000
@@ -182,7 +182,7 @@ export async function assistant(request: Request, deps: Deps, tell?: Tell): Prom
       person,
       {
         messages: [{ role: 'system', content: system }, ...spoken(messages)],
-        tools: offered(TOOLS),
+        tools: offered(OFFERED),
         tool_choice: 'auto',
         max_completion_tokens: MAX_ANSWER_TOKENS + (thinking ? MAX_THINKING_TOKENS : 0),
         temperature: 0,
