@@ -119,7 +119,7 @@ describe('What each backend hands over', () => {
       ),
     ]) {
       expect(Object.keys(backend.repositories)
-          .filter((key) => key !== 'publicPages' && key !== 'putBack')
+          .filter((key) => key !== 'publicPages' && key !== 'putBack' && key !== 'kept' && key !== 'waiting')
           .sort()).toEqual([
         'account',
         'assets',

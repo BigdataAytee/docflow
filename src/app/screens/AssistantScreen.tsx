@@ -52,7 +52,7 @@ function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What i
   const box = useRef<HTMLTextAreaElement>(null)
   const end = useRef<HTMLDivElement>(null)
   const over = useDropped((files) => chat.give(files))
-  const { entries, files, request, busy, changing } = talk
+  const { entries, files, request, busy, changing, saying } = talk
 
   // "Ask the assistant" on a request brings it along, once.
   const brought = (location.state as { request?: string } | null)?.request
@@ -72,6 +72,11 @@ function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What i
     // A document is what they asked for: its top is what they see, and stays so while more is said under it.
     else card.scrollIntoView?.({ block: 'start' })
   }, [entries.length, busy, files.length, shownCard])
+  // Followed down as it is written, unless they have gone up to read something.
+  useLayoutEffect(() => {
+    if (saying === '' || shownCard !== null || end.current === null) return
+    if (end.current.getBoundingClientRect().top < window.innerHeight + 80) end.current.scrollIntoView?.({ block: 'end' })
+  }, [saying, shownCard])
   // As tall as what is in it, up to a third of a phone.
   useLayoutEffect(() => {
     if (box.current === null) return
@@ -167,7 +172,9 @@ function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What i
             box.current?.focus()
           }} />
         ))}
-        {busy && (
+        {/* Read out once, whole, when it is. Half a bold word is closed until the rest comes. */}
+        {saying !== '' && <div aria-hidden="true"><Answer text={saying.split('**').length % 2 === 0 ? `${saying}**` : saying} /></div>}
+        {busy && saying === '' && (
           <p role="status" className="text-sm opacity-70 motion-safe:animate-pulse">
             {s.doing[talk.doing]}
           </p>

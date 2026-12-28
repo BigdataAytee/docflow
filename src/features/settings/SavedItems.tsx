@@ -19,12 +19,16 @@ import { format } from '../../domain/locale/data/strings'
 import type { SavedItem } from '../../data/repositories'
 import { formatMoney } from '../customers/formatMoney'
 
-export function SavedItems({ onRemove }: { onRemove?: (id: string) => Promise<void> }) {
+/** `held`: the ones the app has already. Without them it asks for its own. */
+export function SavedItems({ onRemove, held }: { onRemove?: (id: string) => Promise<void>; held?: readonly SavedItem[] }) {
   const { companyId, repositories, strings } = useCompany()
-  const [items, setItems] = useState<SavedItem[] | null>(null)
+  const [read, setItems] = useState<SavedItem[] | null>(null)
+  const items = held ?? read
+  const asks = held === undefined
   const [lost, setLost] = useState(false)
 
   useEffect(() => {
+    if (!asks) return
     let live = true
     repositories.items.list(companyId).then(
       (rows) => live && setItems(rows),
@@ -36,7 +40,7 @@ export function SavedItems({ onRemove }: { onRemove?: (id: string) => Promise<vo
     return () => {
       live = false
     }
-  }, [companyId, repositories])
+  }, [companyId, repositories, asks])
 
   return (
     <section className="space-y-4 px-4 py-4">

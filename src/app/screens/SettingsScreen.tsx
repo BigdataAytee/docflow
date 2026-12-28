@@ -18,6 +18,8 @@ import { countryName } from '../../domain/locale/data/countries'
 import { useCompany } from '../context'
 import { useAppData } from '../store'
 import { Unavailable } from '../Unavailable'
+import { useStillReading } from '../nearby'
+import { useWaiting } from '../nearby'
 import { composeOptionsOf, designOf } from '../../features/documents/composition'
 import { LivePreview } from '../../features/documents/LivePreview'
 import { sampleDocument } from '../../features/onboarding/sampleData'
@@ -182,6 +184,11 @@ export function SettingsIndexScreen() {
   )
 }
 
+function ItemsPanel({ onRemove }: { readonly onRemove: (id: string) => Promise<void> }) {
+  const { items, missing } = useAppData()
+  return missing.includes('items') ? <Unavailable parts={['items']} /> : <SavedItems onRemove={onRemove} held={items} />
+}
+
 /**
  * The tab bar is fixed to the bottom of every page, so a panel that runs to
  * the foot of the screen puts its last control underneath it — visible, and
@@ -196,7 +203,7 @@ export function SettingsIndexScreen() {
  * forget it.
  */
 const ALONE: Readonly<Record<string, (remove: (id: string) => Promise<void>) => ReactNode>> = {
-  items: (remove) => <SavedItems onRemove={remove} />,
+  items: (remove) => <ItemsPanel onRemove={remove} />,
   appearance: () => <AppearancePanel />,
   data: () => <DataAndSyncPanel />,
   account: () => <AccountPanel />,
@@ -270,11 +277,15 @@ function SettingsPanelBody() {
   const { strings } = useCompany()
   const { company, assets, loading, actions } = useAppData()
 
+  const isReading = useStillReading(company?.id)
+
   if (!isPanel(panel)) return <Navigate to={settingsPath('region')} replace />
   if (loading) return <SkeletonList rows={4} label={strings.common.loading} />
   // The rest are read off the business. These are not, and leaving, a copy of
   // everything and signing out must be there whatever else is not.
   if (panel !== undefined && Object.hasOwn(ALONE, panel)) return ALONE[panel]?.((id) => actions.removeItem(id)) ?? null
+  // Nothing is written over from a form filled in with what it used to say.
+  if (isReading) return <SkeletonList rows={4} label={strings.common.loading} />
   if (company === null) return <Unavailable parts={['company']} />
 
   const region = company.localeRegion
@@ -551,17 +562,19 @@ function DataAndSyncPanel() {
   const { documents, actions } = useAppData()
   const navigate = useNavigate()
   const { putBack } = repositories
+  const waiting = useWaiting()
 
   // Asked of the store, by the reader that makes the backup: nothing it would
   // have written means nothing here that putting one back could disturb.
   const [empty, setEmpty] = useState(false)
   useEffect(() => {
+    if (putBack === undefined) return
     let here = true
     void holdsNothing(repositories, companyId).then((answer) => here && setEmpty(answer), () => undefined)
     return () => {
       here = false
     }
-  }, [repositories, companyId, documents.length])
+  }, [putBack, repositories, companyId, documents.length])
 
   // §G's "storage used", counted by the store from what the company holds.
   const [assetBytes, setAssetBytes] = useState(0)
@@ -578,8 +591,8 @@ function DataAndSyncPanel() {
 
   return (
     <DataAndSync
-      pendingCount={0}
-      failedCount={0}
+      pendingCount={waiting.pending}
+      failedCount={waiting.failed.length}
       documentCount={documents.length}
       assetBytes={assetBytes}
       onExport={() => runExport(repositories, companyId, saveFile)}

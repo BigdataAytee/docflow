@@ -13,6 +13,7 @@
  */
 
 import { useOnline } from '../useOnline'
+import { useWaiting } from '../nearby'
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 
 import { useSessionActions } from '../session-context'
@@ -67,6 +68,7 @@ import { capturePorts } from '../../features/capture/ports'
 export function HomeScreen({ now = new Date() }: { now?: Date }) {
   const { strings } = useCompany()
   const online = useOnline()
+  const waiting = useWaiting()
   const data = useAppData()
   const { company, customers, documents, creditNotes, assets, requests, caughtUpSkipped, loading, missing } = data
   const payments = paymentsKnown(data)
@@ -299,8 +301,9 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
         : {})}
       now={now}
       online={online}
-      pendingCount={0}
-      failedCount={0}
+      pendingCount={waiting.pending}
+      failedCount={waiting.failed.length}
+      updating={data.asOf !== null}
       outstanding={payments === null || noDocuments ? null : outstandingByCurrency(stats, payments, creditNotes)}
       // The calendar DAY, so the month boundary is the company's own (§V).
       received={lost('payments') ? null : receivedThisMonth(data.payments, today)}

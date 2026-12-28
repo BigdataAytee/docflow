@@ -57,13 +57,19 @@ export async function insertOnce(
   ctx: MutationContext,
   row: Row,
 ): Promise<Row> {
-  const payload = { ...row, company_id: companyId, idempotency_key: ctx.idempotencyKey }
+  const payload = { ...row, ...(ctx.id === undefined ? {} : { id: ctx.id }), company_id: companyId, idempotency_key: ctx.idempotencyKey }
 
   const written = await db
     .from(table)
     .upsert(payload, { onConflict: 'company_id,idempotency_key', ignoreDuplicates: true })
     .select()
     .maybeSingle()
+  if (written.error?.code === '23505' && ctx.id !== undefined) {
+    // It is there under its own id, and has been changed since: the first
+    // answer was lost. A clash with anything else finds nothing, and says so.
+    const { data } = await db.from(table).select('*').eq('id', ctx.id).maybeSingle()
+    if (data !== null) return data as Row
+  }
   if (written.error !== null) {
     throw new RepositoryError(`Could not write to ${table}: ${written.error.message}`)
   }
@@ -109,6 +115,17 @@ export async function currentRow(
   if (found.data === null) throw new RepositoryError(`No ${table} row ${id}.`)
   const row = found.data as Row
   return { row, alreadyApplied: row['idempotency_key'] === ctx.idempotencyKey }
+}
+
+/**
+ * The same, to something still a draft, without looking first: over a slow line
+ * that is one wait and not two. The status is in the statement, so whatever is
+ * issued is not touched. Null says that it was not a draft: then it is looked at.
+ */
+export async function updateDraftRow(db: SupabaseClient, table: string, id: string, patch: Row, ctx: MutationContext): Promise<Row | null> {
+  const { data, error } = await db.from(table).update({ ...patch, idempotency_key: ctx.idempotencyKey }).eq('id', id).eq('status', 'draft').select().maybeSingle()
+  if (error !== null) throw new RepositoryError(`Could not update ${table}: ${error.message}`)
+  return data as Row | null
 }
 
 /**

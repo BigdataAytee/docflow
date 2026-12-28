@@ -24,7 +24,8 @@ import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { useCompany } from '../context'
 import { useAppData } from '../store'
-import { Relies, Unavailable } from '../Unavailable'
+import { NotHere, Relies, Unavailable } from '../Unavailable'
+import { useStillReading } from '../nearby'
 import { HOME, documentPath, editDocumentPath, requestPath, settingsPath } from '../paths'
 import { requestBehind } from '../../domain/requests/convert'
 import { deviceId } from '../device'
@@ -1170,7 +1171,14 @@ function NewDocumentSkeleton() {
   )
 }
 
-export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: () => string }) {
+/** A draft is opened as it is in the account: what is typed on an old copy of one would be saved over the new. */
+export function BuilderScreen(props: { now?: () => string }) {
+  const { id } = useParams<{ id: string }>()
+  const { strings } = useCompany()
+  return useStillReading(id ?? '') ? <SkeletonList rows={4} label={strings.common.loading} /> : <Builder {...props} />
+}
+
+function Builder({ now = () => new Date().toISOString() }: { now?: () => string }) {
   const { id } = useParams<{ id: string }>()
   const location = useLocation()
   const justCreated = (location.state as { created?: boolean } | null)?.created === true
@@ -1624,7 +1632,7 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
   )
 
   if (loading) return <SkeletonList rows={4} label={strings.common.loading} />
-  if (record === undefined || id === undefined) return <Navigate to={HOME} replace />
+  if (record === undefined || id === undefined) return <NotHere to={HOME} />
   if (state === null) return <SkeletonList rows={4} label={strings.common.loading} />
   if (record.type === 'receipt' && (missing.includes('payments') || missing.includes('creditNotes'))) return <Unavailable parts={['payments', 'creditNotes']} />
 

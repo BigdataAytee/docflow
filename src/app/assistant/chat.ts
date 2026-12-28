@@ -69,6 +69,8 @@ export interface Talk {
   readonly files: readonly Given[]
   readonly request: { readonly id: string; readonly number: string } | null
   readonly busy: boolean
+  /** What it has said so far of an answer still being written. */
+  readonly saying: string
   /** What it is at, while it is busy. */
   readonly doing: 'thinking' | 'looking' | 'preparing'
   /** The card the next message is about. */
@@ -79,7 +81,7 @@ const OVER_MS = 30 * 60_000
 const QUIET_MS = 150_000
 /** A quotation takes four or five. Past this it is going round in circles. */
 const ROUNDS = 12
-const NOTHING: Talk = { entries: [], cards: new Map(), files: [], request: null, busy: false, doing: 'thinking', changing: null }
+const NOTHING: Talk = { entries: [], cards: new Map(), files: [], request: null, busy: false, saying: '', doing: 'thinking', changing: null }
 
 /** More than these in one file is an address book, which Customers imports. */
 const MOST_CONTACTS = 10
@@ -430,7 +432,12 @@ export class Chat {
   stop(): void {
     this.asking?.abort()
     this.asking = null
-    this.change({ busy: false })
+    const { saying } = this.talk
+    this.change({ busy: false, saying: '' })
+    // What was read of it stays, and it knows how far it got.
+    if (saying === '' || this.messages.at(-1)?.role !== 'user') return
+    this.messages = [...this.messages, { role: 'assistant', content: [{ type: 'text', text: saying }] }]
+    this.add({ kind: 'answer', id: this.id('answer'), text: saying })
   }
 
   private context(): string {
@@ -504,8 +511,14 @@ export class Chat {
     try {
       for (let round = 0; round < ROUNDS; round += 1) {
         const answer = await whileMoving<AssistantAnswer>(
-          (late) => this.around.assistant.ask(trimmed(this.messages, this.shown()), either(late, signal), this.conversation),
-          { quiet: QUIET_MS, most: QUIET_MS },
+          (late, moved) =>
+            this.around.assistant.ask(trimmed(this.messages, this.shown()), either(late, signal), this.conversation, (soFar) => {
+              moved()
+              // It may be about to say it has made what it has not, and that is found out only at the end.
+              if (signal.aborted || (this.wants && this.talk.cards.size === before)) return
+              this.change({ saying: soFar })
+            }),
+          { quiet: QUIET_MS, most: 2 * QUIET_MS },
         )
         if (signal.aborted) return
         this.messages = [...this.messages, { role: 'assistant', content: answer.content }]
@@ -530,6 +543,7 @@ export class Chat {
         for (const block of answer.content)
           if (block.type === 'text' && typeof block['text'] === 'string' && block['text'].trim() !== '')
             this.add({ kind: 'answer', id: this.id('answer'), text: block['text'].trim() })
+        this.change({ saying: '' })
         if (!answer.more) return this.change({ busy: false })
         const asked = answer.content.filter((block) => block.type === 'tool_use')
         this.change({ doing: asked.some(({ name }) => MAKES.test(String(name))) ? 'preparing' : 'looking' })
@@ -552,7 +566,7 @@ export class Chat {
       reason = cause instanceof NoAnswer ? cause.reason : cause instanceof TookTooLong ? 'slow' : 'failed'
       if (!(cause instanceof NoAnswer)) console.warn('The assistant did not answer:', cause)
     }
-    this.change({ busy: false })
+    this.change({ busy: false, saying: '' })
     this.add({ kind: 'problem', id: this.id('problem'), reason, again: ['unreachable', 'slow', 'failed', 'not_made', 'too_often', 'busy'].includes(reason) })
   }
 

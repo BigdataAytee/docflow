@@ -9,6 +9,7 @@
  */
 import { A_DAY, type Counter, type Switched } from './counter.ts'
 import { type Answered, type Block, MODEL, type Message, costOf, heard, mostFor, offered, spoken } from './model.ts'
+import type { Tell } from './live.ts'
 import { instructed } from './prompt.ts'
 import { TOOLS } from './tools.ts'
 
@@ -38,7 +39,7 @@ export interface Deps {
   readonly personOf: (token: string) => Promise<Person | null | 'no_account'>
   readonly count: Counting
   /** Asks the model once. `about` keeps one conversation on one machine, where its start is remembered. */
-  readonly ask: (model: string, request: object, about: string) => Promise<Answered>
+  readonly ask: (model: string, request: object, about: string, tell?: Tell) => Promise<Answered>
   readonly id: () => string
 }
 
@@ -135,13 +136,13 @@ export async function turned(deps: Deps, person: Person, what: Switched, on: boo
 }
 
 /** One question, counted before it is asked and put right after. */
-export async function counted(deps: Deps, person: Person, request: Readonly<Record<string, unknown>> & { readonly max_completion_tokens: number }, about: string, bytes: object = request): Promise<{ readonly answered: Answered; readonly spent: number } | { readonly ok: false; readonly reason: Why }> {
+export async function counted(deps: Deps, person: Person, request: Readonly<Record<string, unknown>> & { readonly max_completion_tokens: number }, about: string, bytes: object = request, tell?: Tell): Promise<{ readonly answered: Answered; readonly spent: number } | { readonly ok: false; readonly reason: Why }> {
   const most = mostFor(bytes, request.max_completion_tokens)
   const day = await deps.count.take(person.user, most, person.unlimited === true)
   if (day === 'too_often' || day === 'spent') return no(day)
   try {
-    const answered = await deps.ask(MODEL, request, about)
-    return { answered, spent: await deps.count.settle(day, most, costOf(answered.usage, most)) }
+    const answered = await deps.ask(MODEL, request, about, tell)
+    return { answered, spent: await deps.count.settle(day, most, costOf(answered, most, bytes)) }
   } catch (cause) {
     // Refused is not charged for. What was asked is never written down here.
     const said = `${(cause as { code?: unknown } | null)?.code ?? ''} ${cause instanceof Error ? cause.message : String(cause)}`
@@ -155,8 +156,8 @@ export async function counted(deps: Deps, person: Person, request: Readonly<Reco
   }
 }
 
-/** GET says how it stands. POST asks it something, or switches it on or off. */
-export async function assistant(request: Request, deps: Deps): Promise<Reply> {
+/** GET says how it stands. POST asks it something, or switches it on or off. `tell` hears the answer as it is written. */
+export async function assistant(request: Request, deps: Deps, tell?: Tell): Promise<Reply> {
   const person = await admitted(request, deps)
   if ('ok' in person) return person
   if (request.method === 'GET') return standing(deps, person, 'assistant')
@@ -175,7 +176,7 @@ export async function assistant(request: Request, deps: Deps): Promise<Reply> {
 
   const system = instructed(await deps.count.told(person.company))
   /** Where there was no whole answer, once more the other way: thinking can run away with it, and so can haste. */
-  const once = (thinking: boolean) =>
+  const once = (thinking: boolean, hears?: Tell) =>
     counted(
       deps,
       person,
@@ -188,12 +189,15 @@ export async function assistant(request: Request, deps: Deps): Promise<Reply> {
         chat_template_kwargs: { enable_thinking: thinking },
       },
       `${person.user}:${typeof about === 'string' ? about.slice(0, 60) : ''}`,
+      undefined,
+      hears,
     )
   const first = thinks(messages)
-  let asked = await once(first)
+  let asked = await once(first, tell)
   if ('ok' in asked) return asked
   let answer = heard(asked.answered, deps.id)
   if (answer === null) {
+    // And not as it is written, in case that is what went wrong.
     asked = await once(!first)
     if ('ok' in asked) return asked
     answer = heard(asked.answered, deps.id)

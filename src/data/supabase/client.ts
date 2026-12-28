@@ -54,6 +54,16 @@ export function isServiceRoleKey(key: string): boolean {
   }
 }
 
+/**
+ * A request nobody answers is given up on, and ended: left open, it could still
+ * arrive after the one sent in its place. A picture going up is given longer.
+ */
+const answered: typeof fetch = (input, init) => {
+  const isFile = String(input instanceof Request ? input.url : input).includes('/storage/')
+  const signal = init?.signal ?? (AbortSignal as { timeout?: (ms: number) => AbortSignal }).timeout?.(isFile ? 120_000 : 30_000)
+  return fetch(input, signal === undefined ? init : { ...init, signal })
+}
+
 export function createBrowserClient(config: SupabaseConfig): SupabaseClient {
   if (isServiceRoleKey(config.anonKey)) {
     throw new SupabaseConfigError(
@@ -62,6 +72,7 @@ export function createBrowserClient(config: SupabaseConfig): SupabaseClient {
   }
 
   return createClient(config.url, config.anonKey, {
+    global: { fetch: answered },
     auth: {
       // §Q Phase 1: sessions tolerant of long offline gaps. Supabase refresh
       // tokens do not expire while they keep being used; persisting the

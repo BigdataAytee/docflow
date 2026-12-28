@@ -8,25 +8,31 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/png" href="/icon-192.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <style>
+      body { margin: 0; background: #eef2fb }
+      #coming { box-sizing: border-box; color: #1d2452; font-family: system-ui, sans-serif; max-width: 28rem; margin: 0 auto; padding: 2.5rem 1.25rem }
+      #coming p { margin: 0 0 .75rem; font-size: 1.125rem; font-weight: 700 }
+      #coming div { display: flex; align-items: center; gap: .75rem; margin-bottom: .75rem; padding: 1rem; border-radius: 1rem; background: #fff9 }
+      #coming i, #coming b { display: block; height: 2.5rem; width: 2.5rem; border-radius: 2rem; background: #1d24521a }
+      #coming b { flex: 1; height: .875rem }
+      @media (prefers-color-scheme: dark) {
+        body { background: #141a3a }
+        #coming { color: #eef2fb }
+        #coming div { background: #ffffff14 }
+        #coming i, #coming b { background: #eef2fb1a }
+      }
+    </style>
   </head>
   <body>
     <!-- Up before the app has arrived, the shape of what follows: React takes
-         its place. A first visit over a poor connection is seconds long. -->
+         its place. Its look is in the page, because the app's own is a file
+         that has still to come, and a poor connection is seconds long. -->
     <div id="root">
-      <div class="mx-auto w-full max-w-md space-y-3 px-5 py-10" role="status" aria-label="DocFlow" aria-busy="true">
-        <p class="text-lg font-bold">DocFlow</p>
-        <div class="glass flex items-center gap-3 rounded-2xl p-4">
-          <span class="block h-10 w-10 rounded-full bg-ink/10 motion-safe:animate-pulse"></span>
-          <span class="block h-3.5 flex-1 rounded-lg bg-ink/10 motion-safe:animate-pulse"></span>
-        </div>
-        <div class="glass flex items-center gap-3 rounded-2xl p-4">
-          <span class="block h-10 w-10 rounded-full bg-ink/10 motion-safe:animate-pulse"></span>
-          <span class="block h-3.5 flex-1 rounded-lg bg-ink/10 motion-safe:animate-pulse"></span>
-        </div>
-        <div class="glass flex items-center gap-3 rounded-2xl p-4">
-          <span class="block h-10 w-10 rounded-full bg-ink/10 motion-safe:animate-pulse"></span>
-          <span class="block h-3.5 flex-1 rounded-lg bg-ink/10 motion-safe:animate-pulse"></span>
-        </div>
+      <div id="coming" role="status" aria-label="DocFlow" aria-busy="true">
+        <p>DocFlow</p>
+        <div><i></i><b></b></div>
+        <div><i></i><b></b></div>
+        <div><i></i><b></b></div>
       </div>
     </div>
     <script type="module" src="/src/boot.ts"></script>

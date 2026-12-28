@@ -30,8 +30,8 @@ export interface CustomerListProps {
   readonly onAdd?: () => void
   /** The other way in: a list they already have. */
   readonly importer?: ReactNode
-  /** How many there are now. It reads its own rows, so new ones mean asking again. */
-  readonly count?: number
+  /** The ones the app holds already. Without them it asks for its own. */
+  readonly held?: readonly Customer[]
 }
 
 const NONE: readonly CreditNote[] = []
@@ -43,15 +43,18 @@ export function CustomerList({
   onOpen,
   onAdd,
   importer,
-  count,
+  held,
 }: CustomerListProps) {
   const { companyId, repositories, strings } = useCompany()
-  const [customers, setCustomers] = useState<Customer[] | null>(null)
+  const [read, setCustomers] = useState<Customer[] | null>(null)
+  const customers = useMemo(() => (held === undefined ? read : [...held].sort((a, b) => a.name.localeCompare(b.name))), [held, read])
   const [lost, setLost] = useState(false)
   const [query, setQuery] = useState('')
   const [selectedLabels, setSelectedLabels] = useState<readonly string[]>([])
 
+  const asks = held === undefined
   useEffect(() => {
+    if (!asks) return
     let live = true
     repositories.customers.list(companyId).then(
       (rows) => live && setCustomers(rows),
@@ -63,7 +66,7 @@ export function CustomerList({
     return () => {
       live = false
     }
-  }, [companyId, repositories, count])
+  }, [companyId, repositories, asks])
 
   // The filter row exists only once labels do (Rule #1: nothing is required,
   // so nothing about labels appears for a business that never uses them).

@@ -227,8 +227,8 @@ describe('a business with no limit of ours', () => {
 describe('what it costs', () => {
   it('is never thought less than it was, and all of it when it does not say', () => {
     const request = { messages: ['ẹ'.repeat(3_000)] }
-    expect(mostFor(request, 1_000)).toBeGreaterThanOrEqual(costOf({ prompt_tokens: 3_000, completion_tokens: 1_000 }, 0))
-    expect(costOf(undefined, 77)).toBe(77)
+    expect(mostFor(request, 1_000)).toBeGreaterThanOrEqual(costOf({ usage: { prompt_tokens: 3_000, completion_tokens: 1_000 } }, 0))
+    expect(costOf({}, 77)).toBe(77)
   })
 })
 

@@ -34,6 +34,7 @@
 export interface StoredSession {
   readonly refresh_token?: unknown
   readonly access_token?: unknown
+  readonly user?: { readonly email?: unknown } | null
 }
 
 /** Reads the blob supabase-js persists. Injectable so the rule is testable. */
@@ -92,6 +93,16 @@ export function storedAccessToken(read: ReadStorage, key: string): string | null
     const parsed = JSON.parse(raw) as StoredSession | null
     const token = parsed?.access_token
     return typeof token === 'string' && token !== '' ? token : null
+  } catch {
+    return null
+  }
+}
+
+/** The address that signed in here, to show in Settings. */
+export function storedEmail(read: ReadStorage, key: string): string | null {
+  try {
+    const email = (JSON.parse(read(key) ?? 'null') as StoredSession | null)?.user?.email
+    return typeof email === 'string' && email !== '' ? email : null
   } catch {
     return null
   }

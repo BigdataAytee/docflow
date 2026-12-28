@@ -28,6 +28,7 @@ import { useRef } from 'react'
 import { createPortal } from 'react-dom'
 
 import { useCompany } from '../../app/context'
+import { useWaiting } from '../../app/nearby'
 import { useFocusOnOpen } from '../../ui'
 
 export interface SignOutSheetProps {
@@ -38,6 +39,7 @@ export interface SignOutSheetProps {
 export function SignOutSheet({ onConfirm, onCancel }: SignOutSheetProps) {
   const { strings } = useCompany()
   const a = strings.account
+  const { pending } = useWaiting()
 
   const confirmRef = useRef<HTMLButtonElement>(null)
   /*
@@ -111,6 +113,11 @@ export function SignOutSheet({ onConfirm, onCancel }: SignOutSheetProps) {
         <p className="mb-4 mt-1.5 text-center text-[11px] leading-relaxed opacity-70">
           {a.signOutBody}
         </p>
+        {pending > 0 && (
+          <p role="status" className="mb-4 rounded-xl bg-status-warn-tint px-3 py-2 text-xs text-status-warn">
+            {strings.sync.stillHere}
+          </p>
+        )}
 
         <button
           ref={confirmRef}

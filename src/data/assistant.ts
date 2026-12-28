@@ -63,8 +63,8 @@ export class NoAnswer extends Error {
 }
 
 export interface Assistant {
-  /** `about` names the conversation, so that its start is not worked through afresh each time. */
-  ask(messages: readonly AssistantMessage[], signal: AbortSignal, about: string): Promise<AssistantAnswer>
+  /** `about` names the conversation, so that its start is not worked through afresh each time. `tell` hears the words so far as they are written. */
+  ask(messages: readonly AssistantMessage[], signal: AbortSignal, about: string, tell?: (soFar: string) => void): Promise<AssistantAnswer>
   standing(): Promise<AssistantStanding>
   /** For the whole business. The server refuses anybody but its owner. */
   turn(on: boolean): Promise<AssistantStanding>

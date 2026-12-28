@@ -158,7 +158,7 @@ describe('A replayed mutation returns the record, before any guard (§M)', () =>
       frozen_labels: { printedTitle: 'Invoice' },
       idempotency_key: 'issue:doc_1',
     }
-    const h = harness([[issued]])
+    const h = harness([[], [issued]])
 
     const back = await createDocumentRepository(h.db).issue(
       'doc_1',
@@ -166,24 +166,27 @@ describe('A replayed mutation returns the record, before any guard (§M)', () =>
       ctx('issue:doc_1'),
     )
 
-    // One request: the read. The guard is never reached, and nothing is
-    // written — `assertTransition('invoice', 'issued', 'issued')` would have
+    // The write asks for a draft and finds none, so nothing is written, and
+    // what is there is read. The guard is never reached — `assertTransition('invoice', 'issued', 'issued')` would have
     // refused a document that IS issued, which the owner could not act on.
     expect(back.issuedReference).toBe('INV-0001')
-    expect(h.calls).toHaveLength(1)
-    expect(h.call(0).method).toBe('GET')
+    expect(h.call(0).params.get('status')).toBe('eq.draft')
+    expect(h.calls.map(({ method }) => method)).toEqual(['PATCH', 'GET'])
   })
 
   it('freezes reference, labels, total and status in one write', async () => {
-    const h = harness([[draftRow], [{ ...draftRow, status: 'issued', issued_reference: 'INV-0001' }]])
+    const h = harness([[{ ...draftRow, status: 'issued', issued_reference: 'INV-0001' }]])
     await createDocumentRepository(h.db).issue(
       'doc_1',
       { reference: 'INV-0001', frozenLabels: { printedTitle: 'Invoice' } as never, totalMinor: 14_500_00 },
       ctx('issue:doc_1'),
     )
 
-    expect(h.call(1).method).toBe('PATCH')
-    expect(h.call(1).body).toMatchObject({
+    // One wait on a slow line, and only what is still a draft can be found by it.
+    expect(h.calls).toHaveLength(1)
+    expect(h.call(0).method).toBe('PATCH')
+    expect(h.call(0).params.get('status')).toBe('eq.draft')
+    expect(h.call(0).body).toMatchObject({
       status: 'issued',
       issued_reference: 'INV-0001',
       frozen_labels: { printedTitle: 'Invoice' },
@@ -195,16 +198,18 @@ describe('A replayed mutation returns the record, before any guard (§M)', () =>
 
 describe('Issued documents stay immutable (Rule #5)', () => {
   it('refuses to edit an issued document, without writing anything', async () => {
-    const h = harness([[{ ...draftRow, status: 'issued', issued_reference: 'INV-0001' }]])
+    const h = harness([[], [{ ...draftRow, status: 'issued', issued_reference: 'INV-0001' }]])
 
     await expect(
       createDocumentRepository(h.db).updateDraft('doc_1', { totalMinor: 1 }, ctx('edit')),
     ).rejects.toThrow(/immutable/)
-    expect(h.calls).toHaveLength(1)
+    // Asked only of a draft, which this is not, so the database changed nothing.
+    expect(h.call(0).params.get('status')).toBe('eq.draft')
+    expect(h.calls.filter(({ method }) => method !== 'GET')).toHaveLength(1)
   })
 
   it('strips the frozen pair from a draft patch even though the type forbids it', async () => {
-    const h = harness([[draftRow], [draftRow]])
+    const h = harness([[draftRow]])
     await createDocumentRepository(h.db).updateDraft(
       'doc_1',
       // A patch arriving from sync is a plain object; Rule #5 must not depend
@@ -213,18 +218,18 @@ describe('Issued documents stay immutable (Rule #5)', () => {
       ctx('edit'),
     )
 
-    expect(h.call(1).body).not.toHaveProperty('issued_reference')
-    expect(h.call(1).body).not.toHaveProperty('frozen_labels')
-    expect(h.call(1).body).toMatchObject({ total_minor: 5 })
+    expect(h.call(0).body).not.toHaveProperty('issued_reference')
+    expect(h.call(0).body).not.toHaveProperty('frozen_labels')
+    expect(h.call(0).body).toMatchObject({ total_minor: 5 })
   })
 })
 
 describe('what is taken off a draft', () => {
   it('is taken off the account too, and what is not mentioned is left alone', async () => {
-    const h = harness([[draftRow], [draftRow]])
+    const h = harness([[draftRow]])
     await createDocumentRepository(h.db).updateDraft('doc_1', { customerId: undefined, dueDate: undefined, expectedDate: undefined, driverName: 'Musa' } as never, ctx('edit'))
-    expect(h.call(1).body).toMatchObject({ customer_id: null, due_date: null, expected_delivery_date: null, driver_name: 'Musa' })
-    for (const column of ['valid_until', 'vehicle_number', 'delivery_address', 'issue_date']) expect(h.call(1).body).not.toHaveProperty(column)
+    expect(h.call(0).body).toMatchObject({ customer_id: null, due_date: null, expected_delivery_date: null, driver_name: 'Musa' })
+    for (const column of ['valid_until', 'vehicle_number', 'delivery_address', 'issue_date']) expect(h.call(0).body).not.toHaveProperty(column)
   })
 })
 
@@ -278,20 +283,20 @@ describe('Delivery evidence seals (§P)', () => {
 })
 
 describe('A write that raced is reported, not overwritten', () => {
-  it('conditions the update on the status it read', async () => {
-    const h = harness([[draftRow], [draftRow]])
+  it('is only of something still a draft', async () => {
+    const h = harness([[draftRow]])
     await createDocumentRepository(h.db).updateDraft('doc_1', { totalMinor: 5 }, ctx('edit'))
 
-    expect(h.call(1).params.get('id')).toBe('eq.doc_1')
-    expect(h.call(1).params.get('status')).toBe('eq.draft')
+    expect(h.call(0).params.get('id')).toBe('eq.doc_1')
+    expect(h.call(0).params.get('status')).toBe('eq.draft')
   })
 
   it('says so when the row moved under the edit', async () => {
     // The conditional update matches nothing: someone else issued it first.
-    const h = harness([[draftRow], []])
+    const h = harness([[], [{ ...draftRow, status: 'issued' }]])
     await expect(
       createDocumentRepository(h.db).updateDraft('doc_1', { totalMinor: 5 }, ctx('edit')),
-    ).rejects.toThrow(/changed while this edit was being made/)
+    ).rejects.toThrow(/is issued and immutable/)
   })
 })
 

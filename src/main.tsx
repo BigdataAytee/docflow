@@ -73,5 +73,5 @@ if (import.meta.env.PROD && env.VITE_SHOWCASE !== '1') {
   // Behind the first screen, not beside it: this fetches the whole app again
   // to keep, over the same thin line. A sign-in or a customer's link has no
   // screens to follow, so it does not wait for ever.
-  void Promise.race([settled, new Promise((done) => setTimeout(done, 8_000))]).then(keepOffline)
+  void Promise.race([settled, new Promise((done) => setTimeout(done, 30_000))]).then(keepOffline)
 }

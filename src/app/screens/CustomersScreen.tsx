@@ -5,11 +5,11 @@
 import { awaitingDelivery } from '../../domain/deliveries/ledger'
 import { Awaiting } from '../AwaitingDelivery'
 import { useMemo, useState } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 
 import { SameCompany, useCompany } from '../context'
 import { type AppData, useAppData } from '../store'
-import { lacking, paymentsKnown } from '../Unavailable'
+import { NotHere, lacking, paymentsKnown } from '../Unavailable'
 import { CUSTOMERS, customerPath, documentPath, statementPath } from '../paths'
 import { CustomerList } from '../../features/customers/CustomerList'
 import { ImportCustomers } from '../../features/customers/import/ImportCustomers'
@@ -51,7 +51,7 @@ export function CustomersScreen() {
     // Clear of the menu bar, which used to lie on top of Save and Cancel.
     <div className="pb-28">
       <CustomerList
-        count={customers.length}
+        held={customers}
         invoices={invoices}
         payments={payments}
         creditNotes={creditNotes}
@@ -135,7 +135,7 @@ export function ContactScreen({ today = todayIso() }: { today?: string }) {
   }, [customerId, documents, payments, today, company, profile, strings, creditNotes])
 
   if (loading) return <SkeletonList rows={4} label={strings.common.loading} />
-  if (customer === undefined) return <Navigate to={CUSTOMERS} replace />
+  if (customer === undefined) return <NotHere to={CUSTOMERS} />
 
   if (editing) {
     // Not known to be free of papers is not free of them.
@@ -237,7 +237,7 @@ export function StatementScreen({ today = todayIso() }: { today?: string }) {
   }, [customerId, currency, documents, payments, period, creditNotes])
 
   if (loading) return <SkeletonList rows={4} label={strings.common.loading} />
-  if (statement === null || customer === undefined) return <Navigate to={CUSTOMERS} replace />
+  if (statement === null || customer === undefined) return <NotHere to={CUSTOMERS} />
 
   return (
     <div className="pb-28">

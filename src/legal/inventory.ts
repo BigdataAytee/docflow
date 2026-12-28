@@ -245,6 +245,18 @@ export const STORAGE_KEYS: readonly StorageKey[] = [
     lifetime: 'Until you clear your browser data for DocFlow',
   },
   {
+    key: 'docflow-last',
+    purpose: 'With an account: your records as they were last loaded, so the app opens at once on a slow connection',
+    essential: true,
+    lifetime: 'Until you sign out',
+  },
+  {
+    key: 'docflow.waiting.',
+    purpose: 'With an account: changes you have made that have not reached it yet, so none is lost',
+    essential: true,
+    lifetime: 'Until they reach your account',
+  },
+  {
     key: 'docflow-shared',
     purpose: 'Holds a picture you shared to DocFlow from another app until it becomes a request, then it is removed',
     essential: true,

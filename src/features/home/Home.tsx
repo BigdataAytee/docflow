@@ -50,6 +50,8 @@ export interface HomeProps {
   readonly online: boolean
   readonly pendingCount: number
   readonly failedCount: number
+  /** What is shown is the copy kept here, and newer is on its way. */
+  readonly updating?: boolean
   /** Null is not known, here and below, and is said so. It is never nothing. */
   readonly outstanding: ReadonlyMap<CurrencyCode, Money> | null
   readonly received: ReadonlyMap<CurrencyCode, Money> | null
@@ -267,6 +269,7 @@ export function Home({
   online,
   pendingCount,
   failedCount,
+  updating = false,
   outstanding,
   received,
   counts,
@@ -330,12 +333,14 @@ export function Home({
             online={online}
             pendingCount={pendingCount}
             failedCount={failedCount}
+            updating={updating}
             labels={{
               saved_local: strings.sync.savedLocal,
               waiting: strings.sync.waiting,
               uploaded: strings.sync.uploaded,
               no_connection: strings.sync.noConnection,
               needs_review: strings.sync.needsReview,
+              updating: strings.sync.updating,
             }}
           />
 

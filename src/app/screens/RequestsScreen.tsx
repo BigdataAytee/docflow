@@ -16,6 +16,7 @@ import { ChainCard } from '../../features/documents/ChainCard'
 import { useCallback, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
+import { NotHere } from '../Unavailable'
 import { useCompany } from '../context'
 import { useAppData } from '../store'
 import { useIntake } from '../intake/Intake'
@@ -179,7 +180,9 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
   if (request === undefined) {
     return (
       <div className="px-4 py-10">
-        <PageHeader title={strings.nav.notFound} subtitle={strings.nav.notFoundBody} />
+        <NotHere>
+          <PageHeader title={strings.nav.notFound} subtitle={strings.nav.notFoundBody} />
+        </NotHere>
       </div>
     )
   }

@@ -8,11 +8,12 @@
  * money.
  */
 import { Component, type ReactNode, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 
 import { format } from '../domain/locale/data/strings'
-import { EmptyState } from '../ui'
+import { EmptyState, SkeletonList } from '../ui'
 import { useCompany } from './context'
+import { useStillReading } from './nearby'
 import { HOME } from './paths'
 import { type AppData, type Part, useAppData } from './store'
 
@@ -45,6 +46,13 @@ export function TryAgain() {
       {trying ? strings.common.loading : strings.common.retry}
     </button>
   )
+}
+
+/** Not in the records: somewhere else then, but only once the account has said so too. */
+export function NotHere({ to, children }: { readonly to?: string; readonly children?: ReactNode }) {
+  const { strings } = useCompany()
+  if (useStillReading()) return <SkeletonList rows={4} label={strings.common.loading} />
+  return to === undefined ? children : <Navigate to={to} replace />
 }
 
 /** In place of what could not be loaded. */

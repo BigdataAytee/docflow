@@ -27,6 +27,7 @@ import { CompanyProvider, useCompany } from './context'
 import { AppDataProvider, type Part, useAppData } from './store'
 import { PaletteProvider } from './PaletteHost'
 import { AccountNotice } from './AccountNotice'
+import { NearNotice } from './NearNotice'
 import { Relies, ScreenGuard, TryAgain } from './Unavailable'
 import { ReviewProvider } from './ReviewHost'
 import { LeavingChat } from './LeavingChat'
@@ -65,24 +66,25 @@ import { connectReader } from '../features/capture/online'
 import { connectAssistant } from './assistant/connect'
 import { fetchTheRest, later } from './later'
 
-// Home, the lists and the first questions come with the app; these follow it.
-const builder = later(() => import('./screens/BuilderScreen'))
-const BuilderScreen = builder('BuilderScreen')
-const NewDocumentScreen = builder('NewDocumentScreen')
-const DocumentScreen = later(() => import('./screens/DocumentScreen'))('DocumentScreen')
-const customers = later(() => import('./screens/CustomersScreen'))
+// Home, the lists and the first questions come with the app; these follow it,
+// the smallest a tap from Home first.
+const customers = later(() => import('./screens/CustomersScreen'), true)
 const CustomersScreen = customers('CustomersScreen')
 const ContactScreen = customers('ContactScreen')
 const StatementScreen = customers('StatementScreen')
-const requests = later(() => import('./screens/RequestsScreen'))
+const requests = later(() => import('./screens/RequestsScreen'), true)
 const RequestsScreen = requests('RequestsScreen')
 const RequestScreen = requests('RequestScreen')
+const DocumentScreen = later(() => import('./screens/DocumentScreen'), true)('DocumentScreen')
+const builder = later(() => import('./screens/BuilderScreen'), true)
+const BuilderScreen = builder('BuilderScreen')
+const NewDocumentScreen = builder('NewDocumentScreen')
 const AnalyticsScreen = later(() => import('./screens/AnalyticsScreen'))('AnalyticsScreen')
 const settings = later(() => import('./screens/SettingsScreen'))
 const SettingsIndexScreen = settings('SettingsIndexScreen')
 const SettingsPanelScreen = settings('SettingsPanelScreen')
 const DeliveriesScreen = later(() => import('./screens/DeliveriesScreen'))('DeliveriesScreen')
-const AssistantScreen = later(() => import('./screens/AssistantScreen'))('AssistantScreen')
+const AssistantScreen = later(() => import('./screens/AssistantScreen'), true)('AssistantScreen')
 const WelcomeScreen = later(() => import('./screens/WelcomeScreen'))('WelcomeScreen')
 
 export interface AppProps {
@@ -292,6 +294,7 @@ function LocaleFromCompany({
           <ReviewProvider>
             <LockGate>
               <AccountNotice />
+              <NearNotice />
               {children}
             </LockGate>
           </ReviewProvider>
@@ -338,9 +341,9 @@ function LoadError() {
  * length of a read, every launch.
  */
 function FirstRunGate({ children }: { children: ReactNode }) {
-  const { company, documents, loading, missing } = useAppData()
+  const { company, documents, loading, missing, asOf } = useAppData()
   // Unread is not unnamed: it would ask a trading business to set itself up.
-  if (loading || missing.includes('company') || missing.includes('documents')) return children
+  if (loading || asOf !== null || missing.includes('company') || missing.includes('documents')) return children
   const onboard = shouldOnboard({
     companyName: company?.name,
     dismissed: onboardingDismissed(),

@@ -32,6 +32,7 @@ import {
   type ExpenseRepository,
   type ItemRepository,
   type LinkTokenRepository,
+  type News,
   type ShareEventRepository,
   type RequestRepository,
   RepositoryError,
@@ -209,6 +210,38 @@ export function createCreditNoteRepository(db: SupabaseClient): CreditNoteReposi
   }
 }
 
+const MOST_NAMED = 100
+
+/**
+ * Rows that carry pictures, without fetching the ones already on the device:
+ * a list of marks first, then whatever has a new one (owner, 28 Dec 2026).
+ */
+async function newsOf<T extends { readonly id: string }>(
+  db: SupabaseClient,
+  table: string,
+  companyId: string,
+  marks: readonly string[],
+  known: ReadonlyMap<string, string>,
+  narrowed: Parameters<typeof listOf>[4],
+  whole: (row: Row) => T | Promise<T>,
+): Promise<News<T>> {
+  const markOf = (row: Row): readonly [string, string] => [String(row['id']), marks.map((mark) => String(row[mark] ?? '')).join(' ')]
+  if (known.size === 0) {
+    const rows = await listOf(db, table, companyId, (row) => row, narrowed)
+    return { all: rows.map(markOf), fresh: await Promise.all(rows.map(whole)) }
+  }
+  const listed = await narrowed?.(db.from(table).select(['id', ...marks].join(', ')).eq('company_id', companyId) as never)
+  const all = (orThrow(`Could not list ${table}`, listed as never) as Row[]).map(markOf)
+  const wanted = all.flatMap(([id, now]) => (known.get(id) === now ? [] : [id]))
+  if (wanted.length === 0) return { all, fresh: [] }
+  // Too many to name in one address.
+  if (wanted.length > MOST_NAMED) return newsOf(db, table, companyId, marks, new Map(), narrowed, whole)
+  // The marks of the rows as they came, which may be newer than the list's.
+  const rows = await listOf(db, table, companyId, (row) => row, (request) => request.in('id', wanted))
+  const later = new Map(rows.map(markOf))
+  return { all: all.map(([id, now]) => [id, later.get(id) ?? now] as const), fresh: await Promise.all(rows.map(whole)) }
+}
+
 /** `files` is where the pictures go. Left out, they are kept in the row. */
 export function createAssetRepository(db: SupabaseClient, files?: FileStore): AssetRepository {
   const keyOf = (row: Row): string | null => (typeof row['remote_storage_key'] === 'string' ? row['remote_storage_key'] : null)
@@ -229,6 +262,8 @@ export function createAssetRepository(db: SupabaseClient, files?: FileStore): As
       (request) => (drawnOnly ? request.neq('kind', 'request_page') : request).order('created_at', { ascending: false }),
     )
   return {
+    // Never changed once kept, so its id is its mark.
+    news: (companyId, known) => newsOf(db, 'assets', companyId, [], known, (request) => request.neq('kind', 'request_page').order('created_at', { ascending: false }), whole),
     listDrawn: async (companyId) => Promise.all((await rows(companyId, true)).map(whole)),
     // From the rows alone: finding out how much there is must not fetch it.
     bytes: async (companyId) =>
@@ -345,6 +380,10 @@ export function createLinkTokenRepository(db: SupabaseClient): LinkTokenReposito
  */
 export function createRequestRepository(db: SupabaseClient): RequestRepository {
   return {
+    // Every write leaves its own key on the row. The other two the database
+    // takes away by itself, when a quotation or a customer is deleted.
+    news: (companyId, known) =>
+      newsOf(db, 'requests', companyId, ['idempotency_key', 'quotation_id', 'customer_id'], known, (request) => request.order('received_at', { ascending: false }).order('id', { ascending: false }), toRequest),
     list: (companyId) =>
       listOf(db, 'requests', companyId, toRequest, (request) =>
         request.order('received_at', { ascending: false }).order('id', { ascending: false }),

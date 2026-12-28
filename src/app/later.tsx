@@ -13,7 +13,7 @@ import { useCompany } from './context'
 
 type Screens = Readonly<Record<string, ComponentType<never>>>
 
-const all: (() => Promise<unknown>)[] = []
+const all: { readonly load: () => Promise<unknown>; readonly soon: boolean }[] = []
 
 let isUp = (): void => undefined
 /** Settles once a screen is up and the others are here. Nothing big is fetched before it. */
@@ -21,18 +21,23 @@ export const settled = new Promise<void>((done) => {
   isUp = done
 })
 
-/** Everything not here yet. Called once the first screen is up. */
+/**
+ * Everything not here yet, once the first screen is up: what Home leads to, one
+ * after the other, and then the rest. All at once, over a poor connection, the
+ * one somebody taps arrives with the last of them.
+ */
 export async function fetchTheRest(): Promise<void> {
   // One that fails is asked for again when it is opened, and says so then.
-  await Promise.all(all.map((load) => load().catch(() => undefined)))
+  for (const { load } of all.filter(({ soon }) => soon)) await load().catch(() => undefined)
+  await Promise.all(all.map(({ load }) => load().catch(() => undefined)))
   isUp()
 }
 
-/** `load` is one `import()`; the answer is that module's screens, by name. */
-export function later<M extends Screens>(load: () => Promise<M>): <K extends keyof M & string>(name: K) => M[K] {
+/** `load` is one `import()`; the answer is that module's screens, by name. `soon`: a tap away from Home. */
+export function later<M extends Screens>(load: () => Promise<M>, soon = false): <K extends keyof M & string>(name: K) => M[K] {
   let held: M | null = null
   const fetched = async (): Promise<M> => (held ??= await load())
-  all.push(fetched)
+  all.push({ load: fetched, soon })
   return <K extends keyof M & string>(name: K): M[K] => {
     function Later(props: object) {
       const [screens, setScreens] = useState(held)

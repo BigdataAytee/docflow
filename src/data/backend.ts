@@ -99,13 +99,15 @@ export async function createBackend(
 
   // One import, so the client, the repositories and the session land in a
   // single chunk rather than three that must arrive before anything renders.
-  const [{ createBrowserClient, readConfig }, { createSupabaseRepositories }, { createSupabaseSession }, { createPictureReader }, { createAssistant }] =
+  const [{ createBrowserClient, readConfig }, { createSupabaseRepositories }, { createSupabaseSession }, { createPictureReader }, { createAssistant }, { near, leavingNothing }, { onDevice }] =
     await Promise.all([
       import('./supabase/client'),
       import('./supabase/repositories'),
       import('./supabase/session'),
       import('./supabase/pictureReader'),
       import('./supabase/assistant'),
+      import('./near'),
+      import('./near/kept'),
     ])
 
   // `readConfig` and `createBrowserClient` throw rather than returning
@@ -113,10 +115,11 @@ export async function createBackend(
   // into the anon slot, which would ship BYPASSRLS to every browser. A
   // configured-but-broken project must fail loudly here.
   const client = createBrowserClient(readConfig(env))
+  const repositories = near(createSupabaseRepositories(client), onDevice())
   return {
     kind: 'account',
-    session: createSupabaseSession(client, env),
-    repositories: createSupabaseRepositories(client),
+    session: leavingNothing(createSupabaseSession(client, env), repositories),
+    repositories,
     pictureReader: createPictureReader(client),
     assistant: createAssistant(client),
   }

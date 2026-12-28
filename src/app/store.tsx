@@ -50,6 +50,7 @@ import { DOCUMENT_TYPES, type DocumentType } from '../domain/documents/types'
 import { madeFrom, onSamePaper, onUsual } from '../features/documents/onPaper'
 import { type CaughtUp, runCatchUp } from '../features/recurring/run'
 import { todayIso } from '../domain/dates/calendar'
+import { useKeeping, useSending } from './nearby'
 import { startRepeating } from '../features/recurring/schedule'
 import { inTime } from '../web/inTime'
 import { type LinkKind, linkFor, mintToken } from '../features/links/token'
@@ -100,6 +101,10 @@ export interface AppData {
   readonly missing: readonly Part[]
   /** Only when nothing at all could be read. */
   readonly error: string | null
+  /** When what is shown was read, if it is the copy kept on this device. Null: it is what the account has. */
+  readonly asOf: string | null
+  /** The account was asked for newer and nobody answered. */
+  readonly unreached: boolean
 }
 
 export interface AppActions {
@@ -252,6 +257,8 @@ const EMPTY: AppData = {
   loading: true,
   missing: [],
   error: null,
+  asOf: null,
+  unreached: false,
   requests: [],
 }
 
@@ -281,7 +288,7 @@ async function catchUpSafely(
 }
 
 /** What is read separately, so that saving one thing re-reads one thing. */
-export type Part = Exclude<keyof AppData, 'loading' | 'missing' | 'error' | 'caughtUpSkipped'>
+export type Part = Exclude<keyof AppData, 'loading' | 'missing' | 'error' | 'caughtUpSkipped' | 'asOf' | 'unreached'>
 
 export const PARTS: readonly Part[] = [
   'company', 'customers', 'documents', 'payments', 'items', 'expenses',
@@ -319,8 +326,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   // cannot overwrite it — the sort of bug that shows only on a bad connection.
   const asked = useRef(0)
   const shown = useRef<Partial<Record<Part, number>>>({})
-  /** The last single request put in place, which a list read before it lacks. */
-  const placed = useRef(0)
+  /** The last single row put in place, which a list read before it lacks. */
+  const placed = useRef<Partial<Record<Part, number>>>({})
 
   /** The day the repeats were last caught up. */
   const caughtUpOn = useRef('')
@@ -355,11 +362,16 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           }
         }),
       )
-      const late = parts.includes('requests') && placed.current > mine
-      const news = rows.filter(([part]) => mine > (shown.current[part] ?? 0) && !(late && part === 'requests'))
+      const late = parts.filter((part) => (placed.current[part] ?? 0) > mine)
+      const news = rows.filter(([part]) => mine > (shown.current[part] ?? 0) && !late.includes(part))
       const fresh = news.filter(([, row]) => row !== undefined)
       const kept = (part: Part): boolean =>
         shown.current[part] !== undefined && (looking || (part !== 'payments' && part !== 'creditNotes'))
+      // Nobody answered at all: the copy kept here stays, and says how old it is.
+      if (latest.current.asOf !== null && rows.every(([, row]) => row === undefined)) {
+        setData((current) => ({ ...current, unreached: true }))
+        return
+      }
       const lost = news.flatMap(([part, row]) => (row === undefined && !kept(part) ? [part] : []))
       for (const [part] of fresh) shown.current[part] = mine
       if (news.length > 0) {
@@ -372,12 +384,14 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
             // Null is this feature's own word for "there are no repeats here".
             ...(missing.includes('recurrences') ? { recurrences: null } : {}),
             loading: false,
+            // One thing saved and read back says nothing about the rest.
+            ...(looking ? { asOf: null, unreached: false } : {}),
             missing,
             error: PARTS.every((part) => missing.includes(part)) ? 'nothing could be read' : null,
           }
         })
       }
-      if (late) await read(['requests'])
+      if (late.length > 0) await read(late)
     },
     [companyId, repositories, setData],
   )
@@ -386,15 +400,37 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     // The catch-up runs BEFORE the read, not after: §L4's drafts are part of
     // what the app has, so the first render should already show them rather
     // than the list growing a moment later. Its failure stops nothing.
+    //
+    // Not over a network: there it is several trips there and back before
+    // anything is shown, so it follows, and only where something repeats.
     const today = todayIso()
+    if (repositories.waiting !== undefined) {
+      await read(PARTS)
+      const { recurrences, asOf, missing } = latest.current
+      if (asOf !== null || missing.includes('documents') || (recurrences ?? []).length === 0) return
+      const { created, skipped } = await catchUpSafely(repositories, companyId)
+      caughtUpOn.current = today
+      setData((current) => ({ ...current, caughtUpSkipped: skipped }))
+      if (created.length > 0) await read(['documents'])
+      return
+    }
     const caughtUp = await catchUpSafely(repositories, companyId)
     caughtUpOn.current = today
     await read(PARTS, { caughtUpSkipped: caughtUp.skipped })
-  }, [companyId, repositories, read])
+  }, [companyId, repositories, read, setData])
+
+  useSending(repositories, companyId, read)
+  useKeeping(repositories, companyId, data, PARTS)
 
   useEffect(() => {
     void load()
-  }, [load])
+    // What was read last time, on the screen while this time's is on its way.
+    void repositories.kept?.last(companyId).then((held) => {
+      if (held === null || !latest.current.loading || held.parts['company'] === undefined) return
+      const missing = PARTS.filter((part) => !(part in held.parts))
+      setData((current) => ({ ...current, ...Object.fromEntries(Object.entries(held.parts).filter(([part]) => (PARTS as readonly string[]).includes(part))), missing, asOf: held.at, loading: false }))
+    })
+  }, [load, repositories, companyId, setData])
 
   /**
    * RE-READ WHEN THE APP COMES BACK TO THE FRONT (§M, §P).
@@ -427,10 +463,12 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
     globalThis.addEventListener?.('visibilitychange', again)
     globalThis.addEventListener?.('focus', again)
+    globalThis.addEventListener?.('online', again)
 
     return () => {
       globalThis.removeEventListener?.('visibilitychange', again)
       globalThis.removeEventListener?.('focus', again)
+      globalThis.removeEventListener?.('online', again)
     }
   }, [load, repositories])
 
@@ -444,49 +482,63 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       idempotencyKey: `${what}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
     })
 
-    const after = async <T,>(result: T, ...parts: Part[]): Promise<T> => {
-      await read(parts)
-      return result
+    /** One new or changed row, on the screen now. The rest of its list has not moved. */
+    const put = <P extends 'customers' | 'documents' | 'payments' | 'items' | 'expenses' | 'shares' | 'creditNotes' | 'assets' | 'requests'>(part: P, id: string, row: AppData[P][number] | null): void => {
+      placed.current[part] = asked.current += 1
+      setData((current) => {
+        const list = current[part] as readonly { readonly id: string }[]
+        return {
+          ...current,
+          [part]: row === null ? list.filter((held) => held.id !== id) : list.some((held) => held.id === id) ? list.map((held) => (held.id === id ? row : held)) : [row, ...list],
+        }
+      })
+    }
+    const isNear = repositories.waiting !== undefined
+    const newRow = (what: string): MutationContext => ({ ...key(what), ...(isNear ? { id: crypto.randomUUID() } : {}) })
+    /**
+     * After a write: here everything is read back, which costs nothing. Over a
+     * network the row the write answered with is put in its place, and only
+     * what the server may have changed beside it is read, behind.
+     */
+    const wrote = async <P extends Parameters<typeof put>[0]>(part: P, id: string, row: AppData[P][number] | null, ...beside: Part[]): Promise<void> => {
+      if (!isNear) return read([part, ...beside])
+      put(part, id, row as never)
+      if (beside.length > 0) void read(beside)
     }
 
     /** One request changed is one request replaced, not three hundred re-read. */
-    const place = (id: string, record: RequestRecord | null): void => {
-      placed.current = asked.current += 1
-      setData((current) => ({
-        ...current,
-        requests:
-          record === null
-            ? current.requests.filter((held) => held.id !== id)
-            : current.requests.some((held) => held.id === id)
-              ? current.requests.map((held) => (held.id === id ? record : held))
-              : [record, ...current.requests],
-      }))
-    }
+    const place = (id: string, record: RequestRecord | null): void => put('requests', id, record)
+    /** A document that came back from a write. */
+    const wroteDocument = (row: DocumentRecord): Promise<void> => wrote('documents', row.id, row)
 
     return {
       now: () => latest.current,
       reload: load,
       async updateCompany(patch) {
         const write = async (): Promise<void> => {
-          if (typeof patch !== 'function') {
-            await repositories.companies.update(companyId, patch, key('company'))
-            return
+          const change = async (): Promise<Partial<Company>> => {
+            if (typeof patch !== 'function') return patch
+            // Held here with every save made to it, unless it is yesterday's copy.
+            const { company, asOf } = latest.current
+            const stored = isNear && asOf === null && company !== null ? company : await repositories.companies.get(companyId)
+            if (stored === null) throw new Error(`No company ${companyId}.`)
+            return patch(stored)
           }
-          const stored = await repositories.companies.get(companyId)
-          if (stored === null) throw new Error(`No company ${companyId}.`)
-          await repositories.companies.update(companyId, patch(stored), key('company'))
+          const company = await repositories.companies.update(companyId, await change(), key('company'))
+          if (!isNear) return
+          placed.current.company = asked.current += 1
+          setData((current) => ({ ...current, company }))
         }
         // One at a time, and a failed save must not stop the next.
         const mine = companySaves.current.then(write, write)
         companySaves.current = mine
         await mine
-        await read(['company'])
+        if (!isNear) await read(['company'])
       },
       async addCustomer(customer) {
-        return after(
-          await repositories.customers.create({ ...customer, companyId }, key('customer.create')),
-          'customers',
-        )
+        const created = await repositories.customers.create({ ...customer, companyId }, newRow('customer.create'))
+        await wrote('customers', created.id, created)
+        return created
       },
       async addCustomers(fresh, added) {
         const waiting = [...fresh]
@@ -509,32 +561,29 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         if (failed !== undefined) throw failed.reason
       },
       async updateCustomer(id, patch) {
-        await repositories.customers.update(id, patch, key('customer.update'))
-        await read(['customers'])
+        await wrote('customers', id, await repositories.customers.update(id, patch, key('customer.update')))
       },
       async removeCustomer(id) {
         await repositories.customers.remove(companyId, id, key('customer.remove'))
-        await read(['customers', 'requests'])
+        await wrote('customers', id, null, 'requests')
       },
       async discardDraft(id) {
         await repositories.documents.discardDraft(id, key('document.discard'))
-        await read(['documents', 'requests'])
+        await wrote('documents', id, null, 'requests')
       },
       async removeItem(id) {
         await repositories.items.remove(id, key('item.remove'))
-        await read(['items'])
+        await wrote('items', id, null)
       },
       async replaceExpense(expense) {
-        await repositories.expenses.replace(expense, key('expense.replace'))
-        await read(['expenses'])
+        await wrote('expenses', expense.id, await repositories.expenses.replace(expense, key('expense.replace')))
       },
       async removeExpense(id) {
         await repositories.expenses.remove(id, key('expense.remove'))
-        await read(['expenses'])
+        await wrote('expenses', id, null)
       },
       async createDraft(type, currency, signatureAssetId) {
-        return after(
-          await repositories.documents.createDraft(
+        const created = await repositories.documents.createDraft(
             {
               companyId,
               type,
@@ -559,57 +608,49 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
               ...onUsual(latest.current.company),
               ...(signatureAssetId === undefined ? {} : { signatureAssetId }),
             },
-            key('document.create'),
-          ),
-          'documents',
-        )
+            newRow('document.create'),
+          )
+        await wroteDocument(created)
+        return created
       },
       async createDraftWithKey(draft, idempotencyKey) {
-        return after(
-          await repositories.documents.createDraft(
+        const created = await repositories.documents.createDraft(
             { ...onUsual(latest.current.company), ...onSamePaper(latest.current.documents.find(({ id }) => id === madeFrom(draft)), draft, latest.current.company), companyId },
             // The key is the operation's own identity (§M), not a fresh one:
             // the same conversion, or the same payment's receipt, is one
             // document however many times it is asked for.
             { idempotencyKey },
-          ),
-          'documents',
-        )
+          )
+        await wroteDocument(created)
+        return created
       },
       async updateDraft(id, patch) {
-        await repositories.documents.updateDraft(id, patch, key('document.update'))
-        await read(['documents'])
+        await wroteDocument(await repositories.documents.updateDraft(id, patch, key('document.update')))
       },
       async issue(id, issued) {
-        await repositories.documents.issue(id, issued, key('document.issue'))
-        await read(['documents'])
+        await wroteDocument(await repositories.documents.issue(id, issued, key('document.issue')))
       },
       async noteDelivery(id, lineId, note) {
-        await repositories.documents.noteDelivery(id, lineId, note, key('document.note'))
-        await read(['documents'])
+        await wroteDocument(await repositories.documents.noteDelivery(id, lineId, note, key('document.note')))
       },
       async setNothingToDeliver(id, nothing) {
-        await repositories.documents.setNothingToDeliver(id, nothing, key('document.nothing'))
-        await read(['documents'])
+        await wroteDocument(await repositories.documents.setNothingToDeliver(id, nothing, key('document.nothing')))
       },
       async transition(id, to) {
-        await repositories.documents.transition(id, to, key('document.transition'))
-        await read(['documents'])
+        await wroteDocument(await repositories.documents.transition(id, to, key('document.transition')))
       },
       async signDelivery(id, evidence) {
-        await repositories.documents.signDelivery(id, evidence, key('document.sign'))
-        await read(['documents'])
+        await wroteDocument(await repositories.documents.signDelivery(id, evidence, key('document.sign')))
       },
       async recordPayment(payment, idempotencyKey) {
-        return after(
-          await repositories.payments.record(
+        const paid = await repositories.payments.record(
             payment,
             idempotencyKey === undefined
               ? key('payment.record')
               : { idempotencyKey },
-          ),
-          'payments',
-        )
+          )
+        await wrote('payments', paid.id, paid)
+        return paid
       },
       async reversePayment(paymentId) {
         await repositories.payments.reverse(paymentId, key('payment.reverse'))
@@ -617,16 +658,21 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       },
       async rememberItem(item) {
         // Only a help for next time: the line it came from is on the document.
-        try {
-          await repositories.items.remember({ ...item, companyId }, key('item.remember'))
-          await read(['items'])
-        } catch (cause) {
-          console.warn('The item was not remembered:', cause)
+        const remember = async (): Promise<void> => {
+          try {
+            const held = await repositories.items.remember({ ...item, companyId }, key('item.remember'))
+            await wrote('items', held.id, held)
+          } catch (cause) {
+            console.warn('The item was not remembered:', cause)
+          }
         }
+        // So nobody stands waiting for it over a network.
+        if (isNear) void remember()
+        else await remember()
       },
       async addExpense(expense) {
-        await repositories.expenses.create({ ...expense, companyId }, key('expense.create'))
-        await read(['expenses'])
+        const created = await repositories.expenses.create({ ...expense, companyId }, newRow('expense.create'))
+        await wrote('expenses', created.id, created)
       },
       async startRepeat(documentId, issueDate) {
         // The domain decides what a schedule IS — the day of month, the start
@@ -652,8 +698,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       async recordShare(event) {
         // The document has gone out already. A note of it that fails undoes nothing.
         try {
-          await repositories.shares.record({ ...event, companyId }, key('share.record'))
-          await read(['shares'])
+          const noted = await repositories.shares.record({ ...event, companyId }, newRow('share.record'))
+          await wrote('shares', noted.id, noted)
         } catch (cause) {
           console.warn('The share was not noted:', cause)
         }
@@ -664,7 +710,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           key('asset.store'),
         )
         // A page of an enquiry is never held here, so there is nothing to show.
-        return kind === 'request_page' ? stored : after(stored, 'assets')
+        if (kind !== 'request_page') await wrote('assets', stored.id, stored)
+        return stored
       },
       async mintPublicLink(documentId, kind, baseUrl) {
         const minted = await mintToken()
@@ -687,14 +734,12 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         return url
       },
       async attachDeliveryPhoto(id, assetId) {
-        await repositories.documents.attachDeliveryPhoto(id, assetId, key('document.photo'))
-        await read(['documents'])
+        await wroteDocument(await repositories.documents.attachDeliveryPhoto(id, assetId, key('document.photo')))
       },
       async issueCreditNote(note, idempotencyKey) {
-        return after(
-          await repositories.credits.issue({ ...note, companyId }, { idempotencyKey }),
-          'creditNotes',
-        )
+        const issued = await repositories.credits.issue({ ...note, companyId }, { idempotencyKey })
+        await wrote('creditNotes', issued.id, issued)
+        return issued
       },
       async addRequest(request) {
         // The NUMBER comes back from the store, which minted it inside the

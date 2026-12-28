@@ -8,9 +8,9 @@ import { askWorker } from './worker'
 const LATEST = 50
 
 export function createAssistant(client: SupabaseClient): Assistant {
-  const call = <T,>(body?: object, signal?: AbortSignal): Promise<T> => askWorker<T>(client, '/api/assistant', (reason) => new NoAnswer(reason), body, signal)
+  const call = <T,>(body?: object, signal?: AbortSignal, tell?: (soFar: string) => void): Promise<T> => askWorker<T>(client, '/api/assistant', (reason) => new NoAnswer(reason), body, signal, tell)
   return {
-    ask: (messages, signal, about) => call<AssistantAnswer>({ messages, about }, signal),
+    ask: (messages, signal, about, tell) => call<AssistantAnswer>({ messages, about }, signal, tell),
     standing: () => call<AssistantStanding>(),
     turn: (on) => call<AssistantStanding>({ on }),
     tell: (told) => call<AssistantStanding>({ told }),

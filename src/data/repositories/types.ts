@@ -463,6 +463,8 @@ export interface MutationContext {
   readonly idempotencyKey: string
   readonly actorId?: string
   readonly deviceId?: string
+  /** The id a new row is to have, when it is shown before the server has seen it. */
+  readonly id?: string
 }
 
 export interface CompanyRepository {
@@ -664,7 +666,17 @@ export interface AssetRecord {
   readonly createdAt: string
 }
 
+/** What changed in a list since it was last read, for rows with pictures in them. */
+export interface News<T> {
+  /** Every row there is, in order, with a mark that changes when it does. */
+  readonly all: readonly (readonly [id: string, mark: string])[]
+  /** Those whose mark is not the one that was known. */
+  readonly fresh: readonly T[]
+}
+
 export interface AssetRepository {
+  /** Over a network: `listDrawn`, without what is held here already. */
+  news?(companyId: string, known: ReadonlyMap<string, string>): Promise<News<AssetRecord>>
   /** Every image, pictures of enquiries and all: for a backup, not for a screen. */
   list(companyId: string): Promise<AssetRecord[]>
   /**
@@ -763,6 +775,8 @@ export interface AccountRepository {
  * never asked.
  */
 export interface RequestRepository {
+  /** Over a network: `list`, without what is held here already. */
+  news?(companyId: string, known: ReadonlyMap<string, string>): Promise<News<RequestRecord>>
   list(companyId: string): Promise<RequestRecord[]>
   get(companyId: string, id: string): Promise<RequestRecord | null>
   /** The number is assigned here; pass everything else. */
@@ -821,6 +835,40 @@ export interface Repositories {
   readonly assets: AssetRepository
   readonly linkTokens: LinkTokenRepository
   readonly requests: RequestRepository
+  /** With an account: the records as they were last read, kept on this device. */
+  readonly kept?: Kept
+  /** With an account: what is shown already and has not reached it yet. */
+  readonly waiting?: Waiting
+}
+
+export interface Last {
+  /** When the newest of it was read. */
+  readonly at: string
+  readonly parts: Readonly<Record<string, unknown>>
+}
+export interface Kept {
+  last(company: string): Promise<Last | null>
+  put(company: string, parts: Readonly<Record<string, unknown>>): Promise<void>
+  clear(): Promise<void>
+}
+
+export interface Standing {
+  readonly pending: number
+  /** What the account would not take. */
+  readonly failed: readonly { readonly change: { readonly table: string; readonly id: string }; readonly why: string }[]
+}
+export interface Waiting {
+  open(company: string): void
+  close(): void
+  standing(): Standing
+  subscribe(tell: () => void): () => void
+  /** Everything made before now has been answered. */
+  empty(): Promise<void>
+  retry(): void
+  /** Gives up on what was refused. */
+  drop(): void
+  /** Whether this page itself made or changed it, so that nothing newer is on its way. */
+  isMine(id: string): boolean
 }
 
 export class RepositoryError extends Error {}

@@ -9,9 +9,10 @@ import { DurableObject } from 'cloudflare:workers'
 
 import { ACCOUNT_FILE, people } from './account.ts'
 import { Counter, type Sql, type Switched } from './counter.ts'
+import { asksLive, gathered, live } from './live.ts'
 import type { Answered } from './model.ts'
 import { pictures } from './read.ts'
-import { type Counting, type Deps, assistant, no } from './rules.ts'
+import { type Counting, type Deps, type Reply, assistant, no } from './rules.ts'
 
 interface Env {
   readonly AI: { run(model: string, request: object, options?: object): Promise<unknown> }
@@ -58,21 +59,32 @@ let personOf: Deps['personOf'] | null = null
 const HEADERS = { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, { waitUntil }: { waitUntil(work: Promise<unknown>): void }): Promise<Response> {
     const { origin, pathname } = new URL(request.url)
     const answer = { '/api/assistant': assistant, '/api/read': pictures }[pathname]
     if (answer === undefined || !['GET', 'POST'].includes(request.method)) return new Response('Not found', { status: 404 })
     personOf ??= people(() => env.ASSETS.fetch(`${origin}${ACCOUNT_FILE}`))
-    const said = await answer(request, {
+    const deps: Deps = {
       personOf,
       count: env.COUNT.getByName('all'),
-      ask: async (model, asked, about) => (await env.AI.run(model, asked, { extraHeaders: { 'x-session-affinity': about } })) as Answered,
+      ask: async (model, asked, about, tell) => {
+        const said = await env.AI.run(model, tell === undefined ? asked : { ...asked, stream: true, stream_options: { include_usage: true } }, { extraHeaders: { 'x-session-affinity': about } })
+        return tell !== undefined && said instanceof ReadableStream ? gathered(said, tell) : (said as Answered)
+      },
       id: () => `call_${crypto.randomUUID()}`,
-    }).catch((cause: unknown) => {
+    }
+    const failed = (cause: unknown): Reply => {
       // No count, no asking.
       console.warn('Nothing was answered:', cause instanceof Error ? cause.message : cause)
       return no('failed')
-    })
+    }
+    if (answer === assistant && asksLive(request)) {
+      const { body, done } = live((tell) => assistant(request, deps, tell).catch(failed))
+      // Counted right even when whoever asked has gone.
+      waitUntil(done)
+      return new Response(body, { headers: { ...HEADERS, 'content-type': 'text/event-stream' } })
+    }
+    const said = await answer(request, deps).catch(failed)
     return new Response(JSON.stringify(said), { headers: HEADERS })
   },
 }

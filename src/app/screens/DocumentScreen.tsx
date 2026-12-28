@@ -17,11 +17,11 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { useCompany } from '../context'
 import { useAppData } from '../store'
-import { PartlyUnavailable, lacking } from '../Unavailable'
+import { NotHere, PartlyUnavailable, lacking } from '../Unavailable'
 import { HOME, documentPath, editDocumentPath, listPath, newDocumentPath } from '../paths'
 import { useGoBack } from '../useGoBack'
 import {
@@ -304,7 +304,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
   )
 
   if (loading) return <SkeletonList rows={4} label={strings.common.loading} />
-  if (record === undefined || id === undefined) return <Navigate to={HOME} replace />
+  if (record === undefined || id === undefined) return <NotHere to={HOME} />
 
   const labels = displayLabels(profile, record.type, record.frozenLabels)
   const context = { profile, strings, today }

@@ -240,6 +240,24 @@ person is told, the picture is kept, and they can try again or type it in.
 Pictures are opened and packed in `src/web/draw`, never on the page: there
 `toBlob` waits for an idle moment that a slow phone does not have.
 
+### A slow line, and one that goes
+
+**With an account the app opens on what was read last** (owner, 28 Dec 2026):
+`src/data/near` keeps a copy of the records on the device (`docflow-last`), shows
+it at once and reads behind it; when nobody answers it says how old it is. The
+copy is gone at sign-out. **What only changes words is shown at once and sent
+behind** (`queue.ts`): kept on the device until the server has it, tried again
+further and further apart, sent once whatever happens to the answer, and a refusal
+is said on every screen. **What is final or is money is never shown before the
+server has said so**: issuing, a payment, a signature, a credit; and never over
+an earlier change that was refused. The assistant's answer is read as it is
+written (`worker/live.ts`), except one that may claim a document it has not made.
+
+A screen uses the lists the store holds and never asks for its own: on Slow 3G
+that is two seconds each. Budgets, in `tools/browser/slow.test.ts` (run it alone):
+something on the screen in 3 s and under 500 kB before Home is usable, a screen or
+a save in 1 s, back again in 2 s. `cut.test.ts` takes the line away mid-save.
+
 ### One part fails, one part is missing
 
 **A table that cannot be read costs its own section and nothing else.** The store

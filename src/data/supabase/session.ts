@@ -18,7 +18,7 @@ import { authRedirectTo } from '../../features/auth/redirect'
 import { readConfig } from './client'
 import { createAuthService } from './auth'
 import { accountState, companyFromToken, createCompany } from './account'
-import { browserStorage, storedAccessToken } from './persisted'
+import { browserStorage, storedAccessToken, storedEmail } from './persisted'
 
 /** That a reset link was followed and no password chosen yet: a reload must not lose it. */
 const CHOOSING = 'docflow.newPassword'
@@ -109,6 +109,17 @@ export function createSupabaseSession(
   }
 
   return {
+    /*
+     * The page opens on it at once and `current` is asked behind it: over a
+     * poor connection an old token is seconds of waiting to be renewed. It
+     * authorises nothing; the server judges every request by itself.
+     */
+    remembered() {
+      const companyId = arrival.kind === 'none' && !choosing.is() ? companyFromStorage() : null
+      const email = storedEmail(browserStorage, 'docflow.auth')
+      return companyId === null ? null : { kind: 'ready', companyId, ...(email === null ? {} : { email }) }
+    },
+
     async current(): Promise<SessionStage> {
       await arrived
       const state = await auth.currentState()

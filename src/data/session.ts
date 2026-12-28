@@ -52,6 +52,8 @@ export interface NewBusiness {
 }
 
 export interface SessionService {
+  /** Who this browser was left signed in as, before anybody has been asked. */
+  remembered?(): SessionStage | null
   current(): Promise<SessionStage>
   /** Sign-in, sign-out and token refresh all arrive here. */
   onChange(listener: () => void): () => void

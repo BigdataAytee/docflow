@@ -25,7 +25,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { type DocumentRepository, type DocumentType, RepositoryError, withDeliveryNote, withNothingToDeliver } from '../repositories'
 import { assertTransition, isDraft, isEvidenceSealed } from '../../domain/documents/lifecycle'
 import { type Row, fromDocument, toDocument } from './rows'
-import { currentRow, insertOnce, updateUnchanged } from './mutate'
+import { currentRow, insertOnce, updateDraftRow, updateUnchanged } from './mutate'
 import { anyColumnLike, searchable } from './search'
 
 export function createDocumentRepository(db: SupabaseClient): DocumentRepository {
@@ -89,20 +89,18 @@ export function createDocumentRepository(db: SupabaseClient): DocumentRepository
     },
 
     async updateDraft(id, patch, ctx) {
-      const { row, alreadyApplied } = await currentRow(db, 'documents', id, ctx)
-      if (alreadyApplied) return toDocument(row)
-
-      const doc = shapeOf(row)
-      if (!isDraft(doc.status)) {
-        throw new RepositoryError(
-          `${doc.type} ${id} is issued and immutable — correct it by void, credit note or reissue (v6 §C).`,
-        )
-      }
       // The frozen pair is stripped even though the type forbids it: a patch
       // arriving from sync is a plain object, and Rule #5 must not depend on
       // the caller having been typechecked.
       const { issued_reference: _r, frozen_labels: _l, ...safe } = fromDocument(patch)
-      return toDocument(await updateUnchanged(db, 'documents', row, safe, ctx))
+      const written = await updateDraftRow(db, 'documents', id, safe, ctx)
+      if (written !== null) return toDocument(written)
+
+      const { row, alreadyApplied } = await currentRow(db, 'documents', id, ctx)
+      if (alreadyApplied) return toDocument(row)
+      throw new RepositoryError(
+        `${shapeOf(row).type} ${id} is issued and immutable — correct it by void, credit note or reissue (v6 §C).`,
+      )
     },
 
     async discardDraft(id) {
@@ -171,30 +169,24 @@ export function createDocumentRepository(db: SupabaseClient): DocumentRepository
     },
 
     async issue(id, issued, ctx) {
-      const { row, alreadyApplied } = await currentRow(db, 'documents', id, ctx)
-      if (alreadyApplied) return toDocument(row)
-
-      const doc = shapeOf(row)
-      assertTransition(doc.type, doc.status, 'issued')
-
       // Reference, labels, total and status in one write, because they freeze
       // together (§M). A reference written without the labels beside it would
       // be a document whose printed title could still change under it.
-      return toDocument(
-        await updateUnchanged(
-          db,
-          'documents',
-          row,
-          {
-            status: 'issued',
-            issued_reference: issued.reference,
-            frozen_labels: issued.frozenLabels,
-            total_minor: issued.totalMinor,
-            ...(issued.stillToFollow === undefined ? {} : { still_to_follow: issued.stillToFollow }),
-          },
-          ctx,
-        ),
-      )
+      const frozen = {
+        status: 'issued',
+        issued_reference: issued.reference,
+        frozen_labels: issued.frozenLabels,
+        total_minor: issued.totalMinor,
+        ...(issued.stillToFollow === undefined ? {} : { still_to_follow: issued.stillToFollow }),
+      }
+      const written = await updateDraftRow(db, 'documents', id, frozen, ctx)
+      if (written !== null) return toDocument(written)
+
+      const { row, alreadyApplied } = await currentRow(db, 'documents', id, ctx)
+      if (alreadyApplied) return toDocument(row)
+      const doc = shapeOf(row)
+      assertTransition(doc.type, doc.status, 'issued')
+      throw new RepositoryError(`${doc.type} ${id} changed while it was being issued. Reopen it and try again.`)
     },
 
     async noteDelivery(id, lineId, note, ctx) {

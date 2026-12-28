@@ -81,7 +81,7 @@ describe('The storage note matches the keys the app really sets', () => {
       .map((file) => readFileSync(file, 'utf8'))
       .join('\n')
     const kept = new Set(
-      [...source.matchAll(/['"`](docflow(?:\.[\w.]+|-(?:records|shared|app|engines)))/g)].map((match) => match[1]),
+      [...source.matchAll(/['"`](docflow(?:\.[\w.]+|-(?:records|shared|app|engines|last)))/g)].map((match) => match[1]),
     )
     expect([...kept].sort()).toEqual(STORAGE_KEYS.map(({ key }) => key).sort())
   })

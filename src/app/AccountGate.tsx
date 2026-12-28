@@ -40,7 +40,7 @@ export interface AccountGateProps {
 }
 
 export function AccountGate({ session, children }: AccountGateProps) {
-  const [stage, setStage] = useState<Stage>({ kind: 'resolving' })
+  const [stage, setStage] = useState<Stage>(() => session.remembered?.() ?? { kind: 'resolving' })
 
   /*
    * What the project has enabled, or `null` while nobody has answered.

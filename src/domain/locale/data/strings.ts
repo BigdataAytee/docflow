@@ -279,6 +279,15 @@ export interface UiStrings {
     readonly waiting: string
     readonly uploaded: string
     readonly needsReview: string
+    /** What was read last time is on the screen, and newer is being asked for. */
+    readonly updating: string
+    /** Nobody answered: the records are as they were then. */
+    readonly asOf: string
+    readonly refused: string
+    readonly leaveOut: string
+    readonly leaveOutSure: string
+    /** Said before signing out, over changes not in the account yet. */
+    readonly stillHere: string
   }
   readonly logo: {
     readonly create: string
@@ -1860,6 +1869,12 @@ const EN: UiStrings = {
     uploaded: 'Saved to your account',
     noConnection: 'No connection',
     needsReview: 'Needs review',
+    updating: 'Checking for changes',
+    asOf: 'Your account could not be reached. These are your records as they were on {when}.',
+    refused: 'A change you made was not accepted, so it is not in your account: {what}.',
+    leaveOut: 'Leave it out',
+    leaveOutSure: 'Tap again to leave it out',
+    stillHere: 'Some changes have not reached your account yet. They stay on this device until you sign in here again.',
   },
   logo: {
     create: 'Create a logo',
