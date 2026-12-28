@@ -41,4 +41,6 @@ with an empty app, so set the custom domain before anyone uses it.
 
 A new version is fetched when the app is opened, or come back to, with a
 connection, and takes over by itself: the page moves on to it the next time it
-is on Home with nothing being typed or open.
+is on Home with nothing being typed or open. Where a browser still shows an old
+one, open `/read/7.0.0/update` on the same address: it lets go of the old copy of
+the app, not of any record (`tools/update.ts`).
