@@ -17,8 +17,8 @@ The owner's audit: everything agreed, checked against what is there.
   (`docs/deploy/cloudflare.md`), or `main` brought up to it: `main` is still the
   app of 14 September.
 * **The assistant's button** was drawn only once a server said it was ready, so
-  with no key it was nowhere, with no reason given. It is on Home now, and says
-  what is missing (`docs/deploy/assistant.md`).
+  with no key it was nowhere, with no reason given. It is on Home now, and since
+  27 December there is no key to be without (`docs/deploy/assistant.md`).
 * **Signing in** was rebuilt for the web: `docs/deploy/sign-in.md` has every
   dashboard setting. A reset link had never led to a new password.
 * **Voice** is the browser's own service; the 58 MB listening model is gone.
@@ -502,8 +502,9 @@ payment, the discount and the design, which an account used to lose; and
 `0037_assistant`: what the
 assistant has cost, its switch and its log. `0036_document_terms` is what one
 document says under its totals. `0035_picture_reads` counts the pictures
-Google has read this month. None of the last ten
-has been applied anywhere. `0034_requests` creates the enquiry inbox the owner asked for
+Google has read this month. They are applied on the
+owner's project at least as far as `0041` (seen from outside, 27 December 2026);
+`0035` and most of `0037` are no longer used. `0034_requests` creates the enquiry inbox the owner asked for
 on 22 Dec 2026, with its own RLS policy, the same cross-company link trigger
 `0021` uses, and the per-company numbering mark. `0021_recurrences` is applied on the
 remote (`migration list` shows `local 0021 -> remote 0021`) and its RLS suite
@@ -2903,7 +2904,7 @@ still unproven, which is a different thing from finished.
 
 | # | What | Which gate | What it is waiting for |
 | --- | --- | --- | --- |
-| S1 | The deploy: twenty migrations, five edge functions with `--no-verify-jwt` (except `read-picture` and `assistant`, which want somebody signed in), both keys rotated | §Q Phase 5 | **Done 2026-09-15** for the first three. Still to push: the migrations after 0029, `read-picture` and `assistant` |
+| S1 | The deploy: twenty migrations, four edge functions with `--no-verify-jwt` (except `read-picture`, which wants somebody signed in), both keys rotated | §Q Phase 5 | **Done 2026-09-15** for the first three. Still to push: the migrations after 0041 |
 | S2 | Paystack test-mode credentials, and the webhook path end to end | §Q Phase 5 | A merchant account nobody here can open |
 | S3 | `npm run pentest` against a live instance | §Q Phase 7 | Written, proved adversarial against a permissive fake, never run for real. The secrets half does run today, in CI |
 | S4 | The two-company denial suite against the HOSTED project | §Q Phase 1 *(self-imposed)* | **Done 2026-09-15**, `gate:hosted:api`: two real users, A cannot read or write B, anonymous sees nothing, the client cannot upgrade its own plan. Real JWTs against the real project |
@@ -4817,24 +4818,24 @@ backup was made, its number may be used again afterwards.
 ## The assistant (25 Dec 2026)
 
 The owner's third amendment, in `CLAUDE.md`. Eighteen tools, listed in
-`supabase/functions/assistant/tools.ts`; setting it up is in
-`docs/deploy/assistant.md`.
+`worker/tools.ts`. Moved on 27 December from a key and a function on Supabase to
+Cloudflare's own models, in the Worker that serves the app: what is where, the
+model and what it costs are in `docs/deploy/assistant.md`.
 
 * **Where things are.** The conversation is `src/app/assistant/chat.ts`; what a
-  tool does, `reading.ts` and `making.ts`; what a tap saves, `save.ts`. The key,
-  the instructions and the limit are on the server.
+  tool does, `reading.ts` and `making.ts`; what a tap saves, `save.ts`. The
+  instructions and the count are in `worker/`.
 * **Nothing is saved without a tap**, and then as a draft. The page on the card
   is the one the document prints, and its total is `computeTotals`'. A last
   price is offered and never put in; a part number or a price nobody said is
   refused. A line with no price prints blank now, on any draft, not as nought.
 * **What it costs** is held back before each question and settled after it, so
-  the month's limit cannot be passed. The running cost, the switch and
-  everything it did are in Settings → Data & sync.
+  the day's free allowance cannot be passed. What is left is in the chat; the
+  switch and everything it did are in Settings → Data & sync.
 * **The conversation is not kept** after the app is closed.
 * **Checked** by `assistant.test.tsx` and `tools/browser/assistant.test.ts`, an
   enquiry's PDF to a saved draft and its own PDF in a real browser against a
-  stand-in account. Not tried against a real model: that needs a key and a
-  deployed project.
+  stand-in account.
 
 ## Goods owed, beside money owed (26 Dec 2026)
 

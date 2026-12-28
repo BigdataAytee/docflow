@@ -79,9 +79,9 @@ const engine = async (request) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event
   const { origin, pathname } = new URL(request.url)
-  // The account's server is never answered for: an old balance served as a
-  // new one is worse than none.
-  if (origin !== self.location.origin) return
+  // The account's server is never answered for, nor the Worker the assistant
+  // is in: an old balance served as a new one is worse than none.
+  if (origin !== self.location.origin || pathname.startsWith('/api/')) return
   if (request.method === 'POST' && pathname === '/share') {
     event.respondWith(takeShare(request))
   } else if (request.method !== 'GET') {

@@ -149,11 +149,11 @@ export const PROCESSORS: readonly Processor[] = [
     where: 'Per Google Cloud’s own terms',
   },
   {
-    name: 'Anthropic',
+    name: 'Cloudflare',
     switchedOff: true,
-    role: 'Answering what you ask the assistant',
-    sees: 'What you type to the assistant, the words read off files you give it, and the records it looks up to answer: names and contact details of your customers, their documents and requests, what they owe, and what has and has not been delivered to them, with your notes on why. Only when you ask it something, only when you are signed in, and never while the assistant is switched off in Settings → Data & sync. What you say aloud is turned into words by your browser’s own service, below, and only the words are sent to Anthropic',
-    where: 'Per Anthropic’s own terms, which can include keeping what is sent for up to 30 days',
+    role: 'Serving the app, and answering what you ask the assistant',
+    sees: 'That the app was opened, and from which address. When you ask the assistant something: what you type to it, the words read off files you give it, and the records it looks up to answer: names and contact details of your customers, their documents and requests, what they owe, and what has and has not been delivered to them, with your notes on why. That is only when you ask it something, only when you are signed in, and never while the assistant is switched off in Settings → Data & sync. What you say aloud is turned into words by your browser’s own service, below, and only the words are sent to Cloudflare',
+    where: 'Cloudflare’s network, worldwide. Per Cloudflare’s own terms it does not keep what the assistant is sent, or train on it. DocFlow keeps there only how much of the day’s allowance is used, your account’s number for a minute at a time, and whether the owner has switched the assistant off',
   },
   {
     name: 'The maker of your browser (Google for Chrome, Apple for Safari, Microsoft for Edge)',

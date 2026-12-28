@@ -1,18 +1,18 @@
 /** The tools that look. They answer from the records and change nothing. */
-import { addDays, localDay, monthStart,  } from '../../domain/dates/calendar'
+import { addDays, localDay, monthStart } from '../../domain/dates/calendar'
 import { awaitingDelivery, isConfirmed, ordersOf } from '../../domain/deliveries/ledger'
 import { QUANTITY_SCALE, carriesMoney } from '../../domain/documents/types'
-import { isPositive, money,  } from '../../domain/money/money'
+import { isPositive, money } from '../../domain/money/money'
 import { receivedByCurrency } from '../../domain/payments/ledger'
 import { reliedOn } from '../../domain/requests/types'
-import { type PastPrice,  } from '../../features/assistant/cards'
+import { type DocumentCard, type PastPrice, draftFrom } from '../../features/assistant/cards'
 import { formatMoney } from '../../features/customers/formatMoney'
 import { outstandingByCurrency } from '../../features/home/stats'
 import { fold, matchRequest } from '../../features/requests/match'
 import { search } from '../../features/search'
-import { billedInvoices, customerNames, statDocuments,  } from '../derive'
+import { billedInvoices, customerNames, shownTotalOf, statDocuments } from '../derive'
 import { searchIndexOf } from '../useSearchIndex'
-import { type Part, pastPrices,  } from './past'
+import { type Part, pastPrices } from './past'
 
 import { type Bench, type Looking, type Tools, MOST } from './bench'
 
@@ -30,6 +30,50 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
     customer: price.customer,
     date: price.on,
   })
+
+  const readDocument = (document_id: string) => {
+    const { documents, requests } = bench.now()
+    const document = find(documents, document_id, 'document')
+    const priced = carriesMoney(document.type)
+    const owed = owedOn(document)
+    for (const line of document.lineItems) known.add(line.description)
+    return {
+      ...documentRow(document),
+      lines: document.lineItems.map((line) => ({
+        line_id: line.id,
+        description: line.description,
+        quantity: line.quantityMilli / QUANTITY_SCALE,
+        unit: line.unit,
+        unit_price: !priced || line.unitPriceMinor === undefined ? undefined : formatMoney(money(document.currency, line.unitPriceMinor)),
+      })),
+      terms: document.terms,
+      valid_until: document.validUntil,
+      due: document.dueDate,
+      still_owed: owed === null ? undefined : formatMoney(owed),
+      request: requests.find((request) => request.quotationId === document.id)?.number,
+    }
+  }
+  /** As it stands on the screen, not saved. */
+  const cardRow = (card: DocumentCard) => {
+    const draft = draftFrom(card, '')
+    const total = shownTotalOf(draft)
+    return {
+      card: card.id,
+      type: card.type,
+      customer: card.newCustomer?.name ?? customerNames(bench.now().customers).get(card.customerId ?? ''),
+      lines: draft.lineItems.map((line) => ({
+        description: line.description,
+        quantity: line.quantityMilli / QUANTITY_SCALE,
+        unit: line.unit,
+        unit_price: line.unitPriceMinor === undefined ? undefined : formatMoney(money(card.currency, line.unitPriceMinor)),
+      })),
+      markup_percent: card.markupPpm === 0 ? undefined : card.markupPpm / 10_000,
+      terms: card.terms,
+      valid_until: card.validUntil,
+      total: total === null ? undefined : formatMoney(total),
+      status: 'not saved',
+    }
+  }
 
   return {
     search_records: ({ query = '', kinds, document_type, from, to }: { query?: string; kinds?: string[]; document_type?: string; from?: string; to?: string }) => {
@@ -90,26 +134,11 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
     },
 
     read_document: ({ document_id }: { document_id: string }) => {
-      const { documents, requests } = bench.now()
-      const document = find(documents, document_id, 'document')
-      const priced = carriesMoney(document.type)
-      const owed = owedOn(document)
-      for (const line of document.lineItems) known.add(line.description)
-      return {
-        ...documentRow(document),
-        lines: document.lineItems.map((line) => ({
-          line_id: line.id,
-          description: line.description,
-          quantity: line.quantityMilli / QUANTITY_SCALE,
-          unit: line.unit,
-          unit_price: !priced || line.unitPriceMinor === undefined ? undefined : formatMoney(money(document.currency, line.unitPriceMinor)),
-        })),
-        terms: document.terms,
-        valid_until: document.validUntil,
-        due: document.dueDate,
-        still_owed: owed === null ? undefined : formatMoney(owed),
-        request: requests.find((request) => request.quotationId === document.id)?.number,
-      }
+      const file = bench.files.get(document_id)
+      if (file !== undefined) return { file: file.name, words: file.text === '' ? 'nothing could be read in it' : file.text }
+      const card = bench.saved.has(document_id) ? undefined : bench.cards.get(document_id)
+      if (card?.kind === 'document') return cardRow(card)
+      return readDocument(bench.saved.get(document_id) ?? document_id)
     },
 
     read_request: ({ request_id }: { request_id: string }) => {

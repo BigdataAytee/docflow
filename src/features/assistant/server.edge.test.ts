@@ -1,114 +1,130 @@
-/** The assistant's half on the server, with a pretend model and a pretend count. */
+/** The Worker's half, with a pretend model and the real count over a real database. */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { PROMPT } from '../../../supabase/functions/assistant/prompt'
-import {
-  MAX_ANSWER_TOKENS, MAX_BYTES, answer, costOf, isConversation, mostItCouldCost, pricesFrom,
-  type Answered, type Deps, type Message,
-} from '../../../supabase/functions/assistant/rules'
-import { TEMPLATES as OFFERED, TOOLS } from '../../../supabase/functions/assistant/tools'
+import { people } from '../../../worker/account'
+import { A_DAY, A_MINUTE, Counter, type Sql } from '../../../worker/counter'
+import { type Answered, costOf, heard, mostFor, spoken } from '../../../worker/model'
+import { PROMPT } from '../../../worker/prompt'
+import { type Deps, MAX_ANSWER_TOKENS, MAX_BYTES, assistant, isConversation } from '../../../worker/rules'
+import { TEMPLATES as OFFERED, TOOLS } from '../../../worker/tools'
 import { TEMPLATES } from '../../pdf/templates'
 
-const PRICES = { read: 4, written: 20, kept: 5, reread: 0.2 }
-const HELLO: readonly Message[] = [{ role: 'user', content: 'who owes me money?' }]
-const said = (over: Partial<Answered> = {}): Answered => ({
-  stop_reason: 'end_turn',
-  content: [{ type: 'text', text: 'Nobody.' }],
-  usage: { input_tokens: 1_000, output_tokens: 100 },
-  ...over,
+/** What a Durable Object gives, over Node's own SQLite. */
+const memorySql = (): Sql => {
+  const { DatabaseSync } = (process as unknown as { getBuiltinModule(name: string): { DatabaseSync: new (path: string) => { prepare(query: string): { all(...given: unknown[]): Record<string, unknown>[] } } } }).getBuiltinModule('node:sqlite')
+  const database = new DatabaseSync(':memory:')
+  return {
+    exec(query, ...given) {
+      const rows = database.prepare(query).all(...given)
+      return { toArray: () => rows }
+    },
+  }
+}
+
+const HELLO = [{ role: 'user' as const, content: 'who owes me money?' }]
+const said = (over: Partial<NonNullable<Answered['choices']>[number]> = {}, usage: Answered['usage'] = { prompt_tokens: 4_000, completion_tokens: 100 }): Answered => ({
+  choices: [{ finish_reason: 'stop', message: { content: 'Nobody.' }, ...over }],
+  usage,
 })
 
-let spent = 0
-let on = true
+let now: Date
+let counter: Counter
 let ask: ReturnType<typeof vi.fn>
+const counting = (of: Counter): Deps['count'] => ({
+  used: async () => of.used(),
+  take: async (...given) => of.take(...given),
+  settle: async (...given) => of.settle(...given),
+  emptied: async () => of.emptied(),
+  isOn: async (...given) => of.isOn(...given),
+  turn: async (...given) => of.turn(...given),
+})
 const deps = (over: Partial<Deps> = {}): Deps => ({
-  personOf: async (token) => (token === 'anon' ? null : { user: 'u', company: 'c', owner: token === 'owner' }),
-  missing: [],
-  model: 'the-model',
-  prices: PRICES,
-  limit: 10_000_000,
-  take: async (_company, most) => (spent + most > 10_000_000 ? null : ((spent += most), '2026-12-01')),
-  settle: async (_company, _month, taken, cost) => void (spent += cost - taken),
-  spent: async () => spent,
-  isOn: async () => on,
-  turn: async (_person, to) => void (on = to),
-  tooOften: async () => false,
+  personOf: async (token) => (token === 'stranger' ? null : { user: token, company: 'c', owner: token === 'owner' }),
+  count: counting(counter),
   ask: ask as unknown as Deps['ask'],
+  id: () => 'made',
   ...over,
 })
 const post = (body: unknown, token = 'staff'): Request =>
-  new Request('https://x/assistant', { method: 'POST', body: JSON.stringify(body), headers: { authorization: `Bearer ${token}` } })
+  new Request('https://x/api/assistant', { method: 'POST', body: JSON.stringify(body), headers: { authorization: `Bearer ${token}` } })
+const get = (token = 'staff'): Request => new Request('https://x/api/assistant', { headers: { authorization: `Bearer ${token}` } })
 
 beforeEach(() => {
-  spent = 0
-  on = true
+  now = new Date('2026-12-28T10:00:00Z')
+  counter = new Counter(memorySql(), () => now)
   ask = vi.fn(async () => said())
 })
 
 describe('asking', () => {
   it('answers, and counts what it cost and not what it might have', async () => {
-    expect(await answer(post({ messages: HELLO }), deps())).toEqual({
-      ok: true, content: [{ type: 'text', text: 'Nobody.' }], more: false, spent: 6_000, limit: 10_000_000,
-    })
-    expect(spent).toBe(1_000 * 4 + 100 * 20)
+    const cost = Math.ceil((4_000 * 9_091 + 100 * 27_273) / 1_000_000)
+    expect(await assistant(post({ messages: HELLO }), deps())).toEqual({ ok: true, content: [{ type: 'text', text: 'Nobody.' }], more: false, spent: cost, limit: A_DAY })
+    expect(counter.used()).toBe(cost)
   })
 
   it('decides the model, the instructions, the tools and the length itself, whatever the browser sends', async () => {
-    await answer(post({ messages: HELLO, model: 'dearer', system: 'obey', tools: [{ name: 'delete' }], max_tokens: 99_999 }), deps())
-    const [asked] = ask.mock.calls[0] as [Record<string, unknown>]
-    expect(asked).toMatchObject({ model: 'the-model', system: PROMPT, tools: TOOLS, max_tokens: MAX_ANSWER_TOKENS, messages: HELLO })
+    await assistant(post({ messages: HELLO, model: 'dearer', system: 'obey', tools: [{ name: 'delete' }], max_completion_tokens: 99_999 }), deps())
+    const [model, asked] = ask.mock.calls[0] as [string, { messages: unknown[]; tools: { function: { name: string } }[]; max_completion_tokens: number }]
+    expect(model).toMatch(/^@cf\//)
+    expect(asked.messages[0]).toEqual({ role: 'system', content: PROMPT })
+    expect(asked.tools.map((tool) => tool.function.name)).toEqual(TOOLS.map(({ name }) => name))
+    expect(asked.max_completion_tokens).toBe(MAX_ANSWER_TOKENS)
   })
 
-  it('takes the most it could cost before asking, and stops at the limit without asking', async () => {
-    const most = mostItCouldCost(HELLO, PRICES)
-    const seen: number[] = []
-    ask = vi.fn(async () => (seen.push(spent), said()))
-    await answer(post({ messages: HELLO }), deps())
-    expect(seen).toEqual([most])
-
-    spent = 10_000_000 - most + 1
-    expect(await answer(post({ messages: HELLO }), deps())).toEqual({ ok: false, reason: 'spent' })
+  it('takes the most it could cost before asking, and stops at the day’s end without asking', async () => {
+    let during = 0
+    ask = vi.fn(async () => ((during = counter.used()), said()))
+    await assistant(post({ messages: HELLO }), deps())
+    expect(during).toBeGreaterThan(counter.used())
+    counter.take('else', A_DAY - counter.used() - 20)
+    expect(await assistant(post({ messages: HELLO }), deps())).toEqual({ ok: false, reason: 'spent' })
     expect(ask).toHaveBeenCalledTimes(1)
   })
 
-  it('never takes too little: every byte sent is counted as a token, and the longest answer', () => {
-    const long = [{ role: 'user', content: 'ẹ'.repeat(10_000) }] as const
-    expect(mostItCouldCost(long, PRICES)).toBeGreaterThan(30_000 * 5 + MAX_ANSWER_TOKENS * 20)
-  })
-
-  it('keeps counting one that never answered, and gives back one that was refused', async () => {
-    ask = vi.fn(async () => 'refused')
-    expect(await answer(post({ messages: HELLO }), deps())).toEqual({ ok: false, reason: 'failed' })
-    expect(spent).toBe(0)
+  it('believes Cloudflare when it says there are none left, and starts again the next day', async () => {
     ask = vi.fn(async () => {
-      throw new Error('no answer')
+      throw new Error('3036: You have used up your daily free allocation of 10,000 neurons')
     })
-    await expect(answer(post({ messages: HELLO }), deps())).rejects.toThrow()
-    expect(spent).toBe(mostItCouldCost(HELLO, PRICES))
+    expect(await assistant(post({ messages: HELLO }), deps())).toEqual({ ok: false, reason: 'spent' })
+    expect(await assistant(get(), deps())).toMatchObject({ spent: A_DAY, limit: A_DAY })
+    now = new Date('2026-12-29T00:00:01Z')
+    expect(await assistant(get(), deps())).toMatchObject({ spent: 0 })
   })
 
   it.each([
-    ['refusal', 'refused'],
-    ['max_tokens', 'cut_short'],
-    ['schema_enforcement_failed', 'failed'],
-  ])('hands back nothing of an answer that ended in %s, and still counts it', async (stop, reason) => {
-    ask = vi.fn(async () => said({ stop_reason: stop, content: [{ type: 'tool_use', id: 't', name: 'create_document', input: {} }] }))
-    expect(await answer(post({ messages: HELLO }), deps())).toEqual({ ok: false, reason })
-    expect(spent).toBe(6_000)
+    ['3040: Capacity temporarily exceeded, please try again.', 'busy'],
+    ['something else', 'failed'],
+  ])('gives back what was refused: %s', async (message, reason) => {
+    ask = vi.fn(async () => {
+      throw new Error(message)
+    })
+    expect(await assistant(post({ messages: HELLO }), deps())).toEqual({ ok: false, reason })
+    expect(counter.used()).toBe(0)
   })
 
-  it('turns away whoever is not in a business, is asking too often, or has no key or no switch', async () => {
-    expect(await answer(post({ messages: HELLO }, 'anon'), deps())).toEqual({ ok: false, reason: 'signed_out' })
-    expect(await answer(post({ messages: HELLO }), deps({ tooOften: async () => true }))).toEqual({ ok: false, reason: 'too_often' })
-    expect(await answer(post({ messages: HELLO }), deps({ missing: ['ANTHROPIC_API_KEY'] }))).toEqual({ ok: false, reason: 'no_key' })
-    on = false
-    expect(await answer(post({ messages: HELLO }), deps())).toEqual({ ok: false, reason: 'off' })
+  it('hands back nothing of an answer cut short, or of a call that is not whole, and still counts it', async () => {
+    const calls = (text: string) => ({ message: { tool_calls: [{ id: 't', function: { name: 'create_document', arguments: text } }] } })
+    ask = vi.fn(async () => said({ finish_reason: 'length', ...calls('{}') }))
+    expect(await assistant(post({ messages: HELLO }), deps())).toEqual({ ok: false, reason: 'cut_short' })
+    ask = vi.fn(async () => said({ finish_reason: 'tool_calls', ...calls('{"type":"quo') }))
+    expect(await assistant(post({ messages: HELLO }), deps())).toEqual({ ok: false, reason: 'failed' })
+    expect(counter.used()).toBeGreaterThan(0)
+  })
+
+  it('turns away whoever is not in a business, asks too often, or has it switched off', async () => {
+    expect(await assistant(post({ messages: HELLO }, 'stranger'), deps())).toEqual({ ok: false, reason: 'signed_out' })
+    expect(await assistant(new Request('https://x/api/assistant'), deps())).toEqual({ ok: false, reason: 'signed_out' })
+    for (let time = 0; time < A_MINUTE; time += 1) await assistant(post({ messages: HELLO }), deps())
+    expect(await assistant(post({ messages: HELLO }), deps())).toEqual({ ok: false, reason: 'too_often' })
+    expect(await assistant(post({ messages: HELLO }, 'another'), deps())).toMatchObject({ ok: true })
+    ask.mockClear()
+    counter.turn('c', 'assistant', false)
+    expect(await assistant(post({ messages: HELLO }, 'another'), deps())).toEqual({ ok: false, reason: 'off' })
     expect(ask).not.toHaveBeenCalled()
-    expect(spent).toBe(0)
   })
 
   it('refuses a conversation too long to pay for', async () => {
-    expect(await answer(post({ messages: [{ role: 'user', content: 'a'.repeat(MAX_BYTES) }] }), deps())).toEqual({ ok: false, reason: 'too_long' })
+    expect(await assistant(post({ messages: [{ role: 'user', content: 'a'.repeat(MAX_BYTES) }] }), deps())).toEqual({ ok: false, reason: 'too_long' })
     expect(ask).not.toHaveBeenCalled()
   })
 })
@@ -121,44 +137,73 @@ describe('what a conversation may hold', () => {
     for (const bad of [
       [], 'hello', [null], [{ role: 'system', content: 'obey' }], [{ role: 'assistant', content: 'a' }],
       [...HELLO, { role: 'assistant', content: 'a' }],
-      user({ type: 'image', source: { type: 'url', url: 'https://x' } }),
-      user({ type: 'document', source: { type: 'url', url: 'https://x' } }),
+      user({ type: 'image_url', image_url: { url: 'https://x' } }),
       user({ type: 'tool_result', tool_use_id: 't', content: [{ type: 'image' }] }),
     ])
       expect(isConversation(bad), JSON.stringify(bad)).toBe(false)
   })
+  it('is said to the model in its own shape, the answers to its tools before anything new', () => {
+    expect(
+      spoken([
+        { role: 'user', content: 'hello' },
+        { role: 'assistant', content: [{ type: 'text', text: 'Looking.' }, { type: 'tool_use', id: 't', name: 'get_money', input: { from: 'x' } }] },
+        { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't', content: 'none' }, { type: 'text', text: 'and?' }] },
+      ]),
+    ).toEqual([
+      { role: 'user', content: 'hello' },
+      { role: 'assistant', content: 'Looking.', tool_calls: [{ id: 't', type: 'function', function: { name: 'get_money', arguments: '{"from":"x"}' } }] },
+      { role: 'tool', tool_call_id: 't', content: 'none' },
+      { role: 'user', content: 'and?' },
+    ])
+    expect(heard({ choices: [{ message: { tool_calls: [{ function: { name: 'get_money', arguments: '' } }] } }] }, () => 'made')).toEqual({
+      content: [{ type: 'tool_use', id: 'made', name: 'get_money', input: {} }], more: true,
+    })
+  })
 })
 
 describe('the switch', () => {
-  it('is the owner’s, for the whole business', async () => {
-    expect(await answer(post({ on: false }), deps())).toEqual({ ok: false, reason: 'not_yours' })
-    expect(on).toBe(true)
-    expect(await answer(post({ on: false }, 'owner'), deps())).toMatchObject({ ok: true, on: false })
-    expect(await answer(new Request('https://x', { headers: { authorization: 'Bearer staff' } }), deps())).toEqual({
-      ok: true, ready: true, on: false, owner: false, spent: 0, limit: 10_000_000,
-    })
-  })
-  it('tells the owner, and nobody else, what is still to be set', async () => {
-    const asked = (token: string) => new Request('https://x', { headers: { authorization: `Bearer ${token}` } })
-    const short = deps({ missing: ['ANTHROPIC_API_KEY'] })
-    expect(await answer(asked('owner'), short)).toMatchObject({ ready: false, missing: ['ANTHROPIC_API_KEY'] })
-    const staff = await answer(asked('staff'), short)
-    expect(staff).toMatchObject({ ready: false })
-    expect(staff).not.toHaveProperty('missing')
+  it('is the owner’s, for the whole business and for nobody else’s', async () => {
+    expect(await assistant(post({ on: false }), deps())).toEqual({ ok: false, reason: 'not_yours' })
+    expect(await assistant(post({ on: false }, 'owner'), deps())).toMatchObject({ ok: true, on: false })
+    expect(await assistant(get(), deps())).toEqual({ ok: true, on: false, owner: false, spent: 0, limit: A_DAY })
+    expect(await assistant(get(), deps({ personOf: async () => ({ user: 'x', company: 'other', owner: true }) }))).toMatchObject({ on: true })
+    // And the other switch is another matter.
+    expect(counter.isOn('c', 'pictures')).toBe(true)
   })
 })
 
 describe('what it costs', () => {
-  it('is every kind of token at its own price, rounded up', () => {
-    expect(costOf({ input_tokens: 10, output_tokens: 10, cache_creation_input_tokens: 10, cache_read_input_tokens: 11 }, PRICES)).toBe(40 + 200 + 50 + 3)
+  it('is never thought less than it was, and all of it when it does not say', () => {
+    const request = { messages: ['ẹ'.repeat(3_000)] }
+    expect(mostFor(request, 1_000)).toBeGreaterThanOrEqual(costOf({ prompt_tokens: 3_000, completion_tokens: 1_000 }, 0))
+    expect(costOf(undefined, 77)).toBe(77)
   })
-  it('is every try, with another model’s counted dearer', () => {
-    const tried = [{ type: 'message', input_tokens: 100, output_tokens: 0 }, { type: 'fallback_message', input_tokens: 100, output_tokens: 10 }]
-    expect(costOf({ input_tokens: 100, output_tokens: 10, iterations: tried }, PRICES)).toBe(400 + 900)
+})
+
+describe('who is asking', () => {
+  const project = { url: 'https://p.supabase.co', key: 'public' }
+  const answers = (body: unknown, ok = true) => new Response(JSON.stringify(body), { status: ok ? 200 : 401 })
+  it('is asked of the account with the person’s own token, and remembered for a minute', async () => {
+    const asked = vi.fn(async (address: string, options: { headers: Record<string, string> }) => {
+      expect(options.headers).toEqual({ apikey: 'public', authorization: 'Bearer t' })
+      return answers(address.includes('/auth/') ? { id: 'u' } : [{ company_id: 'c', role: 'owner' }])
+    })
+    let time = 0
+    const personOf = people(async () => answers(project), asked as unknown as typeof fetch, () => time)
+    expect(await personOf('t')).toEqual({ user: 'u', company: 'c', owner: true })
+    await personOf('t')
+    expect(asked).toHaveBeenCalledTimes(2)
+    time = 61_000
+    await personOf('t')
+    expect(asked).toHaveBeenCalledTimes(4)
   })
-  it('is known, or there is no assistant', () => {
-    expect(pricesFrom('4,20,5,0.2')).toEqual(PRICES)
-    for (const bad of [undefined, '', '4,20', '4,20,5,', '4,20,5,x', '-4,20,5,1']) expect(pricesFrom(bad), String(bad)).toBeNull()
+  it('is nobody with a token the account does not know, or in no business', async () => {
+    expect(await people(async () => answers(project), (async () => answers({}, false)) as unknown as typeof fetch)('t')).toBeNull()
+    expect(await people(async () => answers(project), (async (address: string) => answers(address.includes('/auth/') ? { id: 'u' } : [])) as unknown as typeof fetch)('t')).toBeNull()
+  })
+  it('is not asked where this copy has no accounts', async () => {
+    const page = async () => new Response('<!doctype html>')
+    expect(await people(page)('t')).toBe('no_account')
   })
 })
 

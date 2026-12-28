@@ -8,10 +8,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 
 import { format } from '../../domain/locale/data/strings'
+import { Allowance } from '../../features/assistant/Allowance'
 import { HoldToTalk } from '../../features/assistant/HoldToTalk'
 import { NotSetUp } from '../../features/assistant/NotSetUp'
 import { capturePorts } from '../../features/capture/ports'
 import { useDropped } from '../../features/requests/useDropped'
+import type { AssistantStanding } from '../../data/assistant'
 import { Icon, PageHeader } from '../../ui'
 import { CardEntry, pathOf } from '../assistant/Cards'
 import type { Chat, Entry, Talk } from '../assistant/chat'
@@ -29,11 +31,11 @@ export function AssistantScreen() {
   const held = useChat()
   // The owner switched it off; a link kept from before leads home.
   if (!known.shown) return <Navigate to={HOME} replace />
-  if (held !== null && known.usable) return <Conversation {...held} />
+  if (held !== null && known.usable) return <Conversation {...held} standing={known.standing} />
   return <NotSetUp known={known} />
 }
 
-function Conversation({ chat, talk }: { chat: Chat; talk: Talk }) {
+function Conversation({ chat, talk, standing }: { chat: Chat; talk: Talk; standing: AssistantStanding | null }) {
   const { strings } = useCompany()
   const navigate = useNavigate()
   const location = useLocation()
@@ -239,6 +241,7 @@ function Conversation({ chat, talk }: { chat: Chat; talk: Talk }) {
               </button>
             )}
           </form>
+          {standing !== null && <Allowance {...standing} />}
         </div>
       </div>
     </div>

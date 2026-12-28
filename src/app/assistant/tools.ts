@@ -4,7 +4,7 @@
  * What the model sends is checked against the tool, and against what was
  * really said (`said.ts`). Anything wrong is told to it, so it can put it right.
  */
-import { TOOLS } from '../../../supabase/functions/assistant/tools'
+import { TOOLS } from '../../../worker/tools'
 import { wrongWith } from '../../features/assistant/check'
 import type { Part } from '../store'
 import { lacking } from '../Unavailable'

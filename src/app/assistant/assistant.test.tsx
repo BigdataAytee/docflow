@@ -31,15 +31,15 @@ const answer = (text: string, ...calls: readonly Call[]): AssistantAnswer => ({
     ...calls.map(([name, input], index) => ({ type: 'tool_use', id: `t${index}`, name, input })),
   ],
   more: calls.length > 0,
-  spent: 120_000,
-  limit: 10_000_000,
+  spent: 120,
+  limit: 10_000,
 })
 
 const ask = vi.fn<Assistant['ask']>()
 const log = vi.fn<Assistant['log']>()
 const standing = vi.fn<Assistant['standing']>()
 const turn = vi.fn<Assistant['turn']>()
-const READY = { ready: true, on: true, owner: true, spent: 0, limit: 10_000_000 }
+const READY = { on: true, owner: true, spent: 0, limit: 10_000 }
 
 function open(path = '/assistant') {
   const state = devState()
@@ -147,7 +147,7 @@ describe('an enquiry, quoted end to end', () => {
     await say('thanks')
     await screen.findByText('It is ready to issue.')
     expect(wire(3)).toContain(`document_id ${made?.id}`)
-    // Append-only: everything sent before is sent again as it was.
+    // The exchange before goes again as it was.
     expect(JSON.stringify(sent(3).slice(0, sent(2).length))).toBe(wire(2))
   })
 
@@ -174,6 +174,35 @@ describe('an enquiry, quoted end to end', () => {
     expect(await saved.documents()).toHaveLength(6)
     expect(await saved.requests()).toHaveLength(5)
     expect((await saved.customers()).filter(({ name }) => name === 'NEW MILLS LTD')).toHaveLength(1)
+  })
+})
+
+describe('today’s allowance', () => {
+  it('is in the chat, goes down as it answers, and says when it is back', async () => {
+    open()
+    await screen.findByText(/^Free today: 10,000 of 10,000 left, enough for about \d+ quotations$/)
+    ask.mockResolvedValueOnce(answer('Nobody.')).mockResolvedValueOnce({ ...answer('Still nobody.'), spent: 10_000 })
+    await say('who owes me money?')
+    await screen.findByText(/^Free today: 9,880 of 10,000 left/)
+    await say('and now?')
+    expect(await screen.findByText(/^Today’s free allowance is used up\. The assistant is back at \d/)).toBeInTheDocument()
+  })
+  it('is not spent on sending old files and lookups again', async () => {
+    open()
+    await box()
+    drop(['rfq.txt', RFQ])
+    await screen.findByText('This looks like an enquiry.')
+    ask.mockResolvedValueOnce(answer('', ['search_records', { query: 'Flour Mills' }])).mockResolvedValueOnce(answer('', QUOTE)).mockResolvedValue(answer('Shown.'))
+    await say('quote this, add 50%')
+    await screen.findByText('Shown.')
+    for (const text of ['one', 'two']) {
+      await say(text)
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument())
+    }
+    const last = wire(ask.mock.calls.length - 1)
+    // What was said stays, and so does the way back to the rest.
+    for (const kept of ['quote this, add 50%', 'Shown.', 'read_document f1', 'Cards shown so far', 'Today is']) expect(last).toContain(kept)
+    for (const gone of ['ALTERNATOR  1 PCS', 'tool_result', 'tool_use']) expect(last).not.toContain(gone)
   })
 })
 
@@ -253,7 +282,7 @@ describe('a file with nothing said about it', () => {
 
 describe('when it cannot answer', () => {
   it.each([
-    ['spent', 'This month’s limit for the assistant is used up, so it is resting until next month. Everything else works as always.', false],
+    ['spent', 'Today’s free allowance for the assistant is used up. It is back tomorrow. Everything else works as always.', false],
     ['off', /switched off for your business/, false],
     ['unreachable', /cannot be reached/, true],
   ])('says so plainly: %s', async (reason, words, again) => {
@@ -274,16 +303,6 @@ describe('when it cannot answer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await screen.findByText('Nobody.')
     expect(wire(1)).toBe(wire(0))
-  })
-  it('goes on with the conversation after something it would not answer', async () => {
-    open()
-    ask.mockRejectedValueOnce(new NoAnswer('refused')).mockResolvedValueOnce(answer('Nobody.'))
-    await say('something it will not touch')
-    await screen.findByText(/would not answer/)
-    await say('who owes me money?')
-    await screen.findByText('Nobody.')
-    expect(wire(1)).not.toContain('something it will not touch')
-    expect(wire(1)).toContain('Today is')
   })
   it('stops when told to, and does not go round for ever', async () => {
     open()
@@ -345,23 +364,9 @@ describe('where it is shown', () => {
     await waitFor(() => expect(localStorage.getItem('docflow.assistant')).toBe('off'))
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Assistant' })).toBeNull())
   })
-  it('is on Home with no key, and tells the owner which one is missing', async () => {
-    again({ ...READY, ready: false, missing: ['ANTHROPIC_API_KEY'] })
-    open('/')
-    fireEvent.click(await screen.findByRole('button', { name: 'Assistant' }))
-    expect(await screen.findByText('The assistant is not set up yet')).toBeInTheDocument()
-    expect(screen.getByText('ANTHROPIC_API_KEY')).toBeInTheDocument()
-    expect(screen.queryByPlaceholderText('Ask anything')).toBeNull()
-  })
-  it('sends anybody else to the owner, with no names of anything', async () => {
-    again({ ...READY, ready: false, owner: false })
-    open('/assistant')
-    expect(await screen.findByText(/Ask the owner of your business/)).toBeInTheDocument()
-    expect(screen.queryByText('ANTHROPIC_API_KEY')).toBeNull()
-  })
   it('says so when its half of the server is not there, and asks again when told to', async () => {
     connectAssistant(null)
-    standing.mockRejectedValueOnce(new Error('404')).mockResolvedValue(READY)
+    standing.mockRejectedValueOnce(new NoAnswer('unreachable')).mockResolvedValue(READY)
     connectAssistant({ ask, log, standing, turn, latest: async () => [] })
     open('/assistant')
     expect(await screen.findByText(/It did not answer/)).toBeInTheDocument()
@@ -387,11 +392,11 @@ describe('where it is shown', () => {
     expect(wire(0)).toContain('32A66-10101')
     expect(wire(0)).toContain('<request>')
   })
-  it('is switched for the business in Settings, with what it has cost', async () => {
-    standing.mockResolvedValue({ ...READY, spent: 1_234_567 })
-    turn.mockResolvedValue({ ...READY, on: false, spent: 1_234_567 })
+  it('is switched for the business in Settings, with what is left today', async () => {
+    standing.mockResolvedValue({ ...READY, spent: 1_234 })
+    turn.mockResolvedValue({ ...READY, on: false, spent: 1_234 })
     open('/settings/data')
-    await screen.findByText('$1.24 of $10.00 used this month')
+    await screen.findByText(/^Free today: 8,766 of 10,000 left/)
     fireEvent.click(screen.getByRole('switch', { name: 'Assistant' }))
     await waitFor(() => expect(screen.getByRole('switch', { name: 'Assistant' })).toHaveAttribute('aria-checked', 'false'))
     expect(turn).toHaveBeenCalledWith(false)

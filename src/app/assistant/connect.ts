@@ -1,8 +1,8 @@
 /**
  * How the assistant stands, known at once from last time and asked again
- * behind the screen. Its button is on Home even before it is set up, and then
- * says what is missing (owner, 26 Dec 2026): something built and hidden is
- * something nobody knows to turn on. Only the owner's switch hides it.
+ * behind the screen. Its button is on Home even where it cannot answer, and
+ * then says why (owner, 26 Dec 2026): something built and hidden is something
+ * nobody knows to turn on. Only the owner's switch hides it.
  */
 import { useEffect, useSyncExternalStore } from 'react'
 
@@ -56,9 +56,8 @@ export function connectAssistant(assistant: Assistant | null): void {
 }
 
 export function stands(standing: AssistantStanding): void {
-  const usable = standing.ready && standing.on
-  store(KEY, usable ? 'on' : standing.ready ? 'off' : null)
-  change({ standing, usable, shown: usable || !standing.ready, asked: 'answered' })
+  store(KEY, standing.on ? 'on' : 'off')
+  change({ standing, usable: standing.on, shown: standing.on, asked: 'answered' })
 }
 
 /** Asked at most every few minutes, unless somebody is looking at the answer. */
@@ -77,7 +76,7 @@ export async function askStanding(now = false): Promise<void> {
 
 /** What an answer cost is known as it arrives. */
 export const spentNow = (spent: number, limit: number): void => {
-  if (known.standing !== null) change({ standing: { ...known.standing, spent, limit } })
+  change({ standing: { on: true, owner: false, ...known.standing, spent, limit } })
 }
 
 const watch = (tell: () => void): (() => void) => {

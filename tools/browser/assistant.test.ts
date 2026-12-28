@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs'
 import type { BrowserContext, Page } from 'playwright'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFailed } from 'vitest'
 
-import { COMPANY, type Tables, buildForAccount, dropFile, signedIn } from './account'
+import { COMPANY, type Tables, buildForAccount, dropFile, signedIn, workerAnswers } from './account'
 import { serveSite } from './site'
 import { ENABLED, browserProfile, openPage } from './walk'
 
@@ -69,13 +69,13 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     context = await profile.start()
     await signedIn(context, tables, {
       'read-picture': () => ({ ok: true, ready: false, used: 0, limit: 0 }),
-      assistant: (body, method) => {
-        const standing = { ok: true, ready: true, on: true, owner: true, spent: 180_000, limit: 10_000_000 }
-        if (method === 'GET') return standing
-        asked.push(body as (typeof asked)[number])
-        const content = (script[asked.length - 1] ?? (() => [{ type: 'text', text: 'Done.' }]))()
-        return { ok: true, content, more: content.some((block) => block.type === 'tool_use'), spent: 180_000 + asked.length * 30_000, limit: 10_000_000 }
-      },
+    })
+    await workerAnswers(context, '/api/assistant', (body, method) => {
+      const standing = { ok: true, on: true, owner: true, spent: 1_200, limit: 10_000 }
+      if (method === 'GET') return standing
+      asked.push(body as (typeof asked)[number])
+      const content = (script[asked.length - 1] ?? (() => [{ type: 'text', text: 'Done.' }]))()
+      return { ok: true, content, more: content.some((block) => block.type === 'tool_use'), spent: 1_200 + asked.length * 80, limit: 10_000 }
     })
     ;({ page, complaints } = await openPage(context, origin))
   }, 120_000)
@@ -160,7 +160,7 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     await page.goBack()
     await page.getByText(/is saved as a draft/).waitFor()
     await page.goto(`${origin}/settings/data`)
-    await page.getByText('$0.18 of $10.00 used this month').waitFor()
+    await page.getByText('Free today: 8,800 of 10,000 left', { exact: false }).waitFor()
     await page.getByText(/^Saved .* as a draft/).waitFor()
     await page.getByRole('switch', { name: 'Assistant' }).scrollIntoViewIfNeeded()
     await shot('settings')

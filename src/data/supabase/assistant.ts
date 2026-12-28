@@ -1,24 +1,17 @@
-/** The assistant over the `assistant` edge function, which holds the key. */
+/** The assistant over the app's own Worker (`worker/`). What it did is written down in the account. */
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { NoAnswer, type Assistant, type AssistantAnswer, type AssistantDid, type AssistantStanding } from '../assistant'
-
-type Said<T> = ({ readonly ok: true } & T) | { readonly ok: false; readonly reason: string }
+import { askWorker } from './worker'
 
 const LATEST = 50
 
 export function createAssistant(client: SupabaseClient): Assistant {
-  const call = async <T,>(options: { method: 'GET' | 'POST'; body?: Record<string, unknown>; signal?: AbortSignal }): Promise<T> => {
-    const { data, error } = await client.functions.invoke<Said<T>>('assistant', options)
-    // Not deployed, no connection, or a sign-in that has run out.
-    if (error !== null || data === null) throw new NoAnswer('unreachable')
-    if (!data.ok) throw new NoAnswer(data.reason)
-    return data
-  }
+  const call = <T,>(body?: object, signal?: AbortSignal): Promise<T> => askWorker<T>(client, '/api/assistant', (reason) => new NoAnswer(reason), body, signal)
   return {
-    ask: (messages, signal) => call<AssistantAnswer>({ method: 'POST', body: { messages }, signal }),
-    standing: () => call<AssistantStanding>({ method: 'GET' }),
-    turn: (on) => call<AssistantStanding>({ method: 'POST', body: { on } }),
+    ask: (messages, signal, about) => call<AssistantAnswer>({ messages, about }, signal),
+    standing: () => call<AssistantStanding>(),
+    turn: (on) => call<AssistantStanding>({ on }),
     async log({ did, subjectType, subjectId, label }) {
       const { error } = await client
         .from('assistant_log')

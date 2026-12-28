@@ -50,8 +50,6 @@ run on a machine of your own.
 | --- | --- | --- |
 | `GOOGLE_VISION_KEY` | reading pictures of enquiries | read on the device |
 | `GOOGLE_VISION_MONTHLY_LIMIT` | the most it may read | the number in the code |
-| `ANTHROPIC_API_KEY` | the assistant | no assistant |
-| `ASSISTANT_MODEL`, `ASSISTANT_PRICES`, `ASSISTANT_MONTHLY_USD` | which model, what it costs, the most to spend | the values in the code |
 
 `SUPABASE_URL`, `SUPABASE_SECRET_KEYS` and the older `SUPABASE_SERVICE_ROLE_KEY` are
 put there by Supabase.
@@ -93,8 +91,9 @@ Speech is the browser's own service (`src/features/capture/speech.ts`): where
 there is none, there is no microphone button.
 
 Making a PDF uses no library: the browser draws and prints it (`src/pdf`,
-`src/share`). Google and Anthropic are each called from one function on the
-server, and the app works without either.
+`src/share`). Pictures are read, and the assistant answers, on
+Cloudflare's own models through the Worker in `worker/`: no key, and the app
+works without it.
 
 ## Bringing it up to date
 
@@ -104,6 +103,6 @@ address too (`src/web/engine-paths.ts`); the build stops and says so.
 
 ## What cannot be rebuilt from here
 
-The keys, the domain name, the accounts at Cloudflare, Supabase, Google and
-Anthropic, and everybody's records. Write down who holds each, somewhere other
+The keys, the domain name, the accounts at Cloudflare, Supabase and
+Google, and everybody's records. Write down who holds each, somewhere other
 than here.

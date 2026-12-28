@@ -55,6 +55,7 @@ export const offline = (): Plugin => {
           ({ path, later }) =>
             !later &&
             path !== '/_headers' &&
+            path !== '/account.json' &&
             !path.endsWith('.map') &&
             !ENGINE_PATHS.some((engine) => path.startsWith(engine)),
         )

@@ -2,7 +2,7 @@
  * Everything the assistant can do. What is not on this list it cannot do.
  *
  * Each one runs in the person's own browser, over the records already there
- * (`src/features/assistant`). Nothing here deletes, voids, issues, records a
+ * (`src/app/assistant`). Nothing here deletes, voids, issues, records a
  * payment or changes an issued document, and there must never be one that does.
  * The ones that would write show a card instead: only a person's tap saves.
  */
@@ -87,8 +87,8 @@ export const TOOLS: readonly Tool[] = [
   },
   {
     name: 'read_document',
-    description: 'One document in full: who it is for, its lines and prices, terms, totals, status and what is still owed on it.',
-    input_schema: shape({ document_id: text('Its id.') }, ['document_id']),
+    description: 'One document in full: who it is for, its lines and prices, terms, totals, status and what is still owed on it. Also opens a card you have shown, and the words of a file.',
+    input_schema: shape({ document_id: text('Its id; or card_… or f1.') }, ['document_id']),
   },
   {
     name: 'read_request',

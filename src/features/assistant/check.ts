@@ -1,5 +1,5 @@
 /** Whether what the model sent is what the tool takes. Said in words, so it can put it right. */
-import type { Schema } from '../../../supabase/functions/assistant/tools'
+import type { Schema } from '../../../worker/tools'
 
 export function wrongWith(value: unknown, schema: Schema, at = 'input'): string | null {
   switch (schema.type) {

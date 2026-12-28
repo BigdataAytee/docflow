@@ -23,23 +23,27 @@ switch is in Settings → Data & sync, and the privacy text says it. This sends
 those pictures and nothing more: "Photograph a document" stays on the
 device. What the assistant sends is in the third amendment.
 
-**The third (owner, 25 Dec 2026): there is an assistant, and it is online.** A
-chat on Home that works the app through a fixed list of tools
-(`supabase/functions/assistant/tools.ts`). It asks a model through
-`supabase/functions/assistant`, which holds the key, the instructions and a hard
-monthly limit. The tools run in the browser over the records already there. None
-of them deletes, voids, issues, takes a payment or changes an issued document;
-the ones that write show a card, and only a person's tap saves, always as a
-draft. Totals come from `computeTotals`; a price is one somebody said, one in a
-file, or one quoted before, and otherwise blank. Everything it does is logged.
-**What is sent, to Anthropic:** what somebody types to it, the words read off the
+**The third (owner, 25 Dec 2026, moved to Cloudflare 27 Dec 2026): there is an
+assistant, and it is online.** A chat on Home that works the app through a fixed
+list of tools (`worker/tools.ts`). It asks one of Cloudflare's own models through
+the Worker that serves the app (`worker/`, the `AI` binding in `wrangler.jsonc`).
+**No other AI company, and no API key of any kind, anywhere in this project**; no
+`assistant` function on Supabase. The tools run in the browser over the records
+already there. None of them deletes, voids, issues, takes a payment or changes an
+issued document; the ones that write show a card, and only a person's tap saves,
+always as a draft. Totals come from `computeTotals`; a price is one somebody
+said, one in a file, or one quoted before, and otherwise blank. Everything it
+does is logged. The free 10,000 Neurons a day are the whole budget: the count is
+kept in the Worker, what is left is shown in the chat, and past it nothing is
+asked. Old turns are sent short (`src/app/assistant/trim.ts`).
+**What is sent, to Cloudflare:** what somebody types to it, the words read off the
 files they give it, and whatever its tools look up to answer, which includes
-customers' names, contact details, documents, prices and what they owe. They may
-keep it for up to 30 days. The privacy text names them and says so
+customers' names, contact details, documents, prices and what they owe.
+Cloudflare does not keep it or learn from it. The privacy text says so
 (`src/legal/inventory.ts`); a tool that returns something new to the
 conversation means looking at that text again. The owner can switch it off for
-the business. Without it nothing else changes. Speech is
-turned into words by the browser (fourth amendment); only the words are sent.
+the business. Without it nothing else changes. Speech is turned into words by
+the browser (fourth amendment); only the words are sent.
 
 **The fourth (owner, 26 Dec 2026): three things.**
 
@@ -50,9 +54,8 @@ turned into words by the browser (fourth amendment); only the words are sent.
 * **Voice is the browser's own service** (Web Speech), and no model is shipped.
   The sound goes to the browser's maker, only after a tap on the microphone; the
   sheet and the privacy text say so.
-* **The assistant's button is on Home before it is set up**, and says plainly
-  what is missing. The names of what is missing are shown to the owner only.
-  Switched off by the owner, it is not shown.
+* **The assistant's button is on Home even where it cannot answer**, and says
+  plainly why. Switched off by the owner, it is not shown.
 
 ## The rules that are never traded away
 
@@ -126,7 +129,7 @@ npm run test:tail   # the suite, last 30 lines, EXIT CODE INTACT
 greyed out because the thing behind it does not exist, no button whose handler
 is empty. A control may be switched off only while the person can still switch
 it on (a form half filled in, a delivery not yet sent), and then it says how.
-The one exception is the assistant before it is set up (fourth amendment).
+The one exception is the assistant where it cannot answer (fourth amendment).
 `npm run test:buttons` presses everything; a new screen goes in its list.
 
 ### Nobody waits
@@ -218,6 +221,7 @@ unavoidable, `set -o pipefail` first.
 | `src/domain/documents` | Internal types, statuses, lifecycle and immutability |
 | `src/domain/payments` | The ledger: allocations, reversals, balances |
 | `src/domain/locale` | Locale profiles and the §D terminology tables |
+| `worker/` | The assistant and the reading of pictures, on Cloudflare |
 | `tools/eslint` | The Rule-4 lint rule |
 | `src/data/sqlite` | The records in this browser: SQLite in a worker |
 | `tools/browser` | Suites that need a real browser (`BROWSER=1`) |

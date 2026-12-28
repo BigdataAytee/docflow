@@ -7,7 +7,7 @@ import type { AssistantAnswer, AssistantBlock, AssistantMessage } from '../../da
 import { NoAnswer, type Assistant } from '../../data/assistant'
 import type { DocumentRecord } from '../../data/repositories'
 import type { IsoDay } from '../../domain/dates/calendar'
-import { DOCUMENT_TYPES } from '../../../supabase/functions/assistant/tools'
+import { DOCUMENT_TYPES } from '../../../worker/tools'
 import type { UiStrings } from '../../domain/locale/data/strings'
 import { displayLabels, label } from '../../domain/locale/profile'
 import type { LocaleProfile } from '../../domain/locale/profile'
@@ -27,6 +27,7 @@ import { logAction, sendKept, spentNow } from './connect'
 import { wordsOf } from './read'
 import { CannotSave, type Desk, type Saved, keepFiles, saveCard } from './save'
 import { benchTools } from './tools'
+import { trimmed } from './trim'
 
 export interface Around {
   readonly assistant: Assistant
@@ -268,13 +269,23 @@ export class Chat {
     return this.run
   }
 
+  /** Every card there has been, in a few words each, for once the showing of it is no longer sent. */
+  private shown(): string[] {
+    const { entries, cards } = this.talk
+    return entries.flatMap((entry) => {
+      const card = entry.kind === 'card' ? cards.get(entry.id) : undefined
+      if (card?.kind !== 'document' || (entry.kind === 'card' && entry.state === 'replaced')) return []
+      const saved = this.saved.get(card.id)
+      return [`${card.id}, ${card.type}${card.lines[0] === undefined ? '' : ` of ${card.lines[0].description}`}${saved === undefined ? '' : `, saved as document_id ${saved}`}`]
+    })
+  }
+
   private async answer(signal: AbortSignal): Promise<void> {
-    const before = this.messages.length
     let reason = 'rounds'
     try {
       for (let round = 0; round < ROUNDS; round += 1) {
         const answer = await whileMoving<AssistantAnswer>(
-          (late) => this.around.assistant.ask(this.messages, either(late, signal)),
+          (late) => this.around.assistant.ask(trimmed(this.messages, this.shown()), either(late, signal), this.conversation),
           { quiet: QUIET_MS, most: QUIET_MS },
         )
         if (signal.aborted) return
@@ -298,10 +309,8 @@ export class Chat {
       reason = cause instanceof NoAnswer ? cause.reason : cause instanceof TookTooLong ? 'slow' : 'failed'
       if (!(cause instanceof NoAnswer)) console.warn('The assistant did not answer:', cause)
     }
-    // What it will not answer is taken back, or it would refuse everything after it too.
-    if (reason === 'refused') this.messages = this.messages.slice(0, before - 1)
     this.change({ busy: false })
-    this.add({ kind: 'problem', id: this.id('problem'), reason, again: ['unreachable', 'slow', 'failed', 'too_often'].includes(reason) })
+    this.add({ kind: 'problem', id: this.id('problem'), reason, again: ['unreachable', 'slow', 'failed', 'too_often', 'busy'].includes(reason) })
   }
 
   // --- What a person does with a card ------------------------------------------

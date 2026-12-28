@@ -1,7 +1,9 @@
 # Putting DocFlow on Cloudflare
 
-A Worker that only serves files. `wrangler.jsonc` is its whole configuration;
-its `name` has to be the Worker's name in the dashboard. In the dashboard, open
+A Worker that serves files, and answers two addresses of its own for the
+assistant and for reading pictures (`docs/deploy/assistant.md`).
+`wrangler.jsonc` is its whole configuration, and there is no key to set; its
+`name` has to be the Worker's name in the dashboard. In the dashboard, open
 the Worker, then Settings, Build:
 
 | Setting | Value |

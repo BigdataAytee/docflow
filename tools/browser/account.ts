@@ -224,6 +224,14 @@ export async function recordsServer(
   })
 }
 
+/** The app's own Worker, which the plain file server these suites use has not got. */
+export async function workerAnswers(context: BrowserContext, path: string, run: (body: unknown, method: string) => unknown): Promise<void> {
+  await context.route(`**${path}`, (route) => {
+    const request = route.request()
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify(run(request.method() === 'POST' ? request.postDataJSON() : undefined, request.method())) })
+  })
+}
+
 /** A file dropped on the page from outside the browser. */
 export async function dropFile(page: Page, name: string, type: string, bytes: Buffer): Promise<void> {
   await page.evaluate(

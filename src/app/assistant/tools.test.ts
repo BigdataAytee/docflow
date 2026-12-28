@@ -1,7 +1,7 @@
 /** The tools over real shapes of record: what they find, what they refuse, and that they write nothing. */
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { TOOLS } from '../../../supabase/functions/assistant/tools'
+import { TOOLS } from '../../../worker/tools'
 import type { DocumentRecord } from '../../data/repositories'
 import { stringsFor } from '../../domain/locale/data/strings'
 import { defaultProfile } from '../../domain/locale/profile'

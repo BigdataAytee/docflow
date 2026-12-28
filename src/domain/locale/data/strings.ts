@@ -687,8 +687,6 @@ export interface UiStrings {
       readonly title: string
       readonly what: string
       readonly account: string
-      readonly keys: string
-      readonly staff: string
       readonly unreachable: string
       readonly rest: string
     }
@@ -768,9 +766,11 @@ export interface UiStrings {
     readonly switch: string
     readonly switchWhat: string
     readonly switchOwner: string
-    readonly cost: string
-    readonly costSpent: string
-    readonly costUnknown: string
+    readonly left: string
+    readonly leftOne: string
+    readonly leftLittle: string
+    readonly leftNone: string
+    readonly leftUnknown: string
     readonly done: string
     readonly doneNothing: string
     readonly seeAll: string
@@ -2203,16 +2203,14 @@ const EN: UiStrings = {
   assistant: {
     title: 'Assistant',
     setup: {
-      title: 'The assistant is not set up yet',
-      what: 'Once it is, it answers questions about your records and prepares quotations from enquiries.',
+      title: 'The assistant is not available',
+      what: 'It answers questions about your records and prepares quotations from enquiries.',
       account: 'It works for people signed in to an account. This copy of DocFlow has no accounts: everything is kept on this device.',
-      keys: 'These are missing. Whoever looks after DocFlow adds them in Supabase, under Edge Functions, Secrets:',
-      staff: 'Ask the owner of your business to finish setting it up.',
-      unreachable: 'It did not answer. Either there is no connection, or its part on the server, the function called “assistant”, has not been put there yet.',
+      unreachable: 'It did not answer. Check your connection and try again.',
       rest: 'Everything else works without it.',
     },
     intro: 'Ask about your records, or drop in an enquiry and say how to quote it.',
-    warning: 'What you send here, and the records it looks up, go to Anthropic to be answered. If you talk, your browser’s own service writes it down first. Check what it makes before you use it.',
+    warning: 'What you send here, and the records it looks up, are answered by Cloudflare, which already serves this app. They are not kept there or learned from. If you talk, your browser’s own service writes it down first. Check what it makes before you use it.',
     examples: ['Who owes me money?', 'What came in this month?', 'Find the request with part number '],
     placeholder: 'Ask anything',
     send: 'Send',
@@ -2285,11 +2283,13 @@ const EN: UiStrings = {
     openToIssue: 'Open it to issue it',
     goTo: 'Go there',
     switch: 'Assistant',
-    switchWhat: 'Answers questions about your records and prepares drafts, on Home. What you ask it, the files you give it and the records it looks up go to Anthropic. This turns it on or off for everybody in your business.',
+    switchWhat: 'Answers questions about your records and prepares drafts, on Home. What you ask it, the files you give it and the records it looks up go to Cloudflare to be answered, and are not kept there. This turns it on or off for everybody in your business.',
     switchOwner: 'Only the owner of the business can switch it.',
-    cost: '{spent} of {limit} used this month',
-    costSpent: 'This month’s {limit} is used up. It is back next month. Everything else works as always.',
-    costUnknown: 'What it has cost this month shows here when you are connected.',
+    left: 'Free today: {left} of {limit} left, enough for about {count} quotations',
+    leftOne: 'Free today: {left} of {limit} left, enough for about one quotation',
+    leftLittle: 'Free today: {left} of {limit} left, enough for a question or two',
+    leftNone: 'Today’s free allowance is used up. The assistant is back at {time}. Everything else works as always.',
+    leftUnknown: 'What is left of today’s free allowance shows here when you are connected.',
     done: 'What it has done',
     doneNothing: 'Nothing yet.',
     seeAll: 'See all of it',
@@ -2301,12 +2301,12 @@ const EN: UiStrings = {
     },
     problems: {
       signed_out: 'Sign in again to use the assistant.',
-      no_key: 'The assistant is not set up yet.',
+      no_account: 'The assistant works for people signed in to an account.',
       off: 'The assistant is switched off for your business. The owner can turn it on in Settings.',
-      spent: 'This month’s limit for the assistant is used up, so it is resting until next month. Everything else works as always.',
+      spent: 'Today’s free allowance for the assistant is used up. It is back tomorrow. Everything else works as always.',
       too_often: 'That is a lot of questions at once. Try again in a minute.',
       too_long: 'This conversation has grown too long. Start a new chat.',
-      refused: 'The assistant would not answer that. Say it another way.',
+      busy: 'The assistant is busy just now. Try again in a minute. Everything else works as always.',
       cut_short: 'The answer was too long to finish. Ask for less at once.',
       unreachable: 'The assistant cannot be reached. Check your connection. Everything else works as always.',
       slow: 'The assistant is taking too long. Try again.',

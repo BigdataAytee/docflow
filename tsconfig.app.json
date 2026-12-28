@@ -38,9 +38,7 @@
     "supabase/functions/_shared/serverKey.ts",
     "supabase/functions/public-link/rules.ts",
     "supabase/functions/read-picture/rules.ts",
-    "supabase/functions/assistant/prompt.ts",
-    "supabase/functions/assistant/rules.ts",
-    "supabase/functions/assistant/tools.ts",
+    "worker",
     "supabase/functions/payment-webhook/rules.ts",
     "supabase/functions/store-notifications/rules.ts"
   ],

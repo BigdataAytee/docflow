@@ -1,4 +1,4 @@
-/** What the assistant is waiting for, said plainly to the person who can do something about it. */
+/** Why the assistant cannot answer here, said plainly. */
 import { useNavigate } from 'react-router-dom'
 
 import { type Known, askStanding } from '../../app/assistant/connect'
@@ -11,17 +11,7 @@ export function WhatIsMissing({ known }: { known: Known }) {
   const { assistant, standing } = known
   if (assistant === null) return <p>{s.account}</p>
   if (standing === null) return <p>{s.unreachable}</p>
-  if (!standing.owner) return <p>{s.staff}</p>
-  return (
-    <>
-      <p>{s.keys}</p>
-      <ul className="space-y-1 font-mono text-xs font-semibold [overflow-wrap:anywhere]">
-        {(standing.missing ?? ['ANTHROPIC_API_KEY', 'ASSISTANT_MODEL', 'ASSISTANT_PRICES']).map((name) => (
-          <li key={name}>{name}</li>
-        ))}
-      </ul>
-    </>
-  )
+  return null
 }
 
 export function NotSetUp({ known }: { known: Known }) {

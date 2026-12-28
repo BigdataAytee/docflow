@@ -1,0 +1,50 @@
+/**
+ * Who is asking. Supabase is asked with the person's own token, so what comes
+ * back is what its own rules let them see: the Worker holds no key that could
+ * see more. Where the project is comes from the build (`tools/account.ts`).
+ */
+import type { Person } from './rules.ts'
+
+export const ACCOUNT_FILE = '/account.json'
+/** Somebody let go is let go within this. */
+const KNOWN_MS = 60_000
+
+interface Project {
+  readonly url: string
+  readonly key: string
+}
+
+export function people(read: () => Promise<Response>, ask: typeof fetch = (...given) => fetch(...given), now: () => number = Date.now) {
+  let project: Promise<Project | null> | null = null
+  const known = new Map<string, { readonly person: Person; readonly until: number }>()
+  const where = async (): Promise<Project | null> => {
+    try {
+      const { url, key } = (await (await read()).json()) as Partial<Project>
+      return typeof url === 'string' && url.startsWith('https://') && typeof key === 'string' ? { url, key } : null
+    } catch {
+      // The app itself is what an address with no file answers with.
+      return null
+    }
+  }
+  return async (token: string): Promise<Person | null | 'no_account'> => {
+    const held = known.get(token)
+    if (held !== undefined && held.until > now()) return held.person
+    known.delete(token)
+    project ??= where()
+    const at = await project
+    if (at === null) return 'no_account'
+    const headers = { apikey: at.key, authorization: `Bearer ${token}` }
+    const user = await ask(`${at.url}/auth/v1/user`, { headers })
+    if (!user.ok) return null
+    const { id } = (await user.json()) as { id?: unknown }
+    if (typeof id !== 'string') return null
+    const rows = await ask(`${at.url}/rest/v1/users?select=company_id,role&id=eq.${encodeURIComponent(id)}`, { headers })
+    if (!rows.ok) return null
+    const [row] = (await rows.json()) as { company_id?: unknown; role?: unknown }[]
+    if (typeof row?.company_id !== 'string') return null
+    const person: Person = { user: id, company: row.company_id, owner: row.role === 'owner' }
+    if (known.size > 500) known.clear()
+    known.set(token, { person, until: now() + KNOWN_MS })
+    return person
+  }
+}
