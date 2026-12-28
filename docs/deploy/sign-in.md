@@ -66,7 +66,7 @@ otherwise somebody can use the reset form to fill a stranger's inbox.
 ## 7. The database
 
 Sign-up needs migration 0014 or later (`create_company_for_new_user`), and the
-app needs them all. When 0001 to 0033 are there already, the rest is one paste:
-copy all of `docs/deploy/database-0034-to-0043.sql` into Supabase → SQL Editor →
+app needs them all. When 0001 to 0021 are there already, the rest is one paste:
+copy all of `docs/deploy/database-to-0043.sql` into Supabase → SQL Editor →
 New query, and Run. It is all or nothing, and says so when they are already
 there. Try it on a spare project first if this one holds records you need.

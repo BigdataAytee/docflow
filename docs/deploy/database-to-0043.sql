@@ -1,21 +1,364 @@
--- DocFlow: every database change from 0034 to 0043, to paste once into
--- Supabase, SQL Editor, New query, Run.
+-- DocFlow: every database change up to 0043, to paste once into Supabase,
+-- SQL Editor, New query, Run. For a project that has 0001 to 0021.
 --
--- It is all or nothing: if anything stops it, nothing is changed. It adds, and
--- deletes no record. Made from supabase/migrations; `src/sweeps/paste.test.ts`
--- fails when the two disagree.
+-- 0022 to 0033 may be there already, all or some: each of them says "if it is
+-- not there", so it is done again without harm. 0026 is left out: it only takes
+-- away a column nothing reads, and this file takes nothing away.
+--
+-- It is all or nothing: if anything stops it, nothing is changed. Made from
+-- supabase/migrations; `src/sweeps/paste.test.ts` fails when the two disagree.
 
 begin;
 
 do $$
 begin
-  if to_regclass('public.companies') is null then
-    raise exception 'The earlier changes, 0001 to 0033, are not in this project yet. Nothing was changed.';
+  if to_regclass('public.recurrences') is null then
+    raise exception 'The earlier changes, 0001 to 0021, are not all in this project yet. Nothing was changed.';
   end if;
   if to_regclass('public.requests') is not null then
     raise exception 'These changes, or some of them, are already here. Nothing was changed.';
   end if;
 end $$;
+
+-- ==== 0022_company_contact.sql
+-- How a customer reaches the business (§F, §I).
+--
+-- Every document the legacy app produced ends in a footer strip — phone,
+-- email, website, centred under a hairline — and ours ended in white space.
+-- A quotation with no way to reply to it is the one document nobody can act
+-- on, and §E's companies row had nowhere to put any of the three: `phone`
+-- and `email` existed on CUSTOMERS, never on the business itself.
+--
+-- All three nullable, and they stay nullable. Rule #1: no new required field,
+-- ever. An owner who fills none gets a document with no footer strip rather
+-- than a form that will not let them past — the strip prints whichever of the
+-- three are there and hides itself when none are.
+alter table public.companies add column if not exists phone text;
+alter table public.companies add column if not exists email text;
+alter table public.companies add column if not exists website text;
+
+-- ==== 0023_reference_override.sql
+-- §G's pencil: the owner's own document number.
+--
+-- "Number & dates" has carried a pencil beside the reference since the
+-- prototype, with nothing behind it. This is where what they type goes.
+--
+-- Who needs it: somebody migrating from a paper book or another app, whose
+-- next invoice has to be DR-INV-0413 because that is what follows the one
+-- they wrote last week. Without it they run two numbering systems side by
+-- side, and "invoice 412" becomes a question nobody can answer.
+--
+-- Nullable, and it stays nullable (Rule #1): almost every document uses the
+-- generated sequence, and clearing the box asks for that back.
+--
+-- UNIQUENESS IS ALREADY HANDLED and deliberately not repeated here.
+-- `documents_issued_reference_unique (company_id, type, issued_reference)`
+-- from 0002 is what stops two documents sharing a number, whether the number
+-- was generated or typed. An override that collides is refused by that
+-- constraint at the moment of issue — the only check that cannot race.
+alter table public.documents add column if not exists reference_override text;
+
+-- ==== 0024_document_rates.sql
+-- The rate this document was issued at (§D, §K, Rule #5).
+--
+-- The rates lived only on `companies`, so a document had no rate of its own
+-- and every render read whatever the company default is TODAY. Change the VAT
+-- rate in Settings and an invoice issued last year re-prints with this year's
+-- percentage beside a total that was frozen at the old one — a document that
+-- disagrees with itself.
+--
+-- Rule #5 freezes reference, totals and labels at issue. The rate belongs in
+-- that list: it is the explanation of the figure, and an explanation that
+-- drifts from what it explains is worse than none.
+--
+-- Nullable, and it stays nullable. Null means "this was issued before the
+-- column existed, or is still a draft" — the reader falls back to the company
+-- default, which is exactly what it did before.
+--
+-- PARTS PER MILLION, like every rate in §K: 7.5% is 75000. Integers, never
+-- floats, the same rule that governs amounts (Rule #3).
+alter table public.documents add column if not exists tax_rate_ppm integer;
+alter table public.documents add column if not exists wht_rate_ppm integer;
+
+-- ==== 0025_document_note.sql
+-- The NOTE TO CUSTOMER block every legacy document ends with (§I).
+--
+-- "Thank you for your continued business. Payment is due within 14 days." —
+-- the same sentence on every invoice, which is what makes it a COMPANY
+-- setting rather than something typed per document. Our pages had no such
+-- block at all, so the one place an owner says their payment terms in their
+-- own words did not exist.
+--
+-- Nullable, and it stays nullable (Rule #1). No note prints no block — never
+-- an empty heading with nothing under it.
+alter table public.companies add column if not exists document_note text;
+
+-- ==== 0027_recipient_signature.sql
+-- The recipient's own mark, which had nowhere of its own to go (§E, §I, §P).
+--
+-- `signature_asset_id` sits in this table's §E waybill group, beside
+-- `signer_name` and `signed_at` — and the app reads it as the BUSINESS's
+-- signature: the one printed at the foot of every document under the
+-- localised "DISPATCHED BY" / "AUTHORISED SIGNATURE" caption, copied onto a
+-- draft from `companies.default_signature_asset_id`.
+--
+-- Signing a delivery then wrote the CUSTOMER's drawn mark into that same
+-- column. Two consequences, both of them on the printed page:
+--
+--   · the customer's hand appeared under "DISPATCHED BY" with the business's
+--     name beneath it — a delivery note attributing the recipient's signature
+--     to the sender;
+--   · the "RECEIVED BY" block they had actually signed stayed empty, a
+--     heading over a blank rule on every signed delivery there has ever been.
+--
+-- And it destroyed the business's own mark on that document, because the two
+-- meanings shared one column.
+--
+-- Two marks, two columns. Nullable, because most documents are never signed
+-- for (Rule #1), and sealed with the rest of the delivery evidence (§P):
+-- written once with the transition to delivered, never edited after.
+alter table public.documents
+  add column if not exists signer_signature_asset_id uuid references public.assets(id);
+
+-- The signing LINK performs the same act for somebody with no account (§G,
+-- §P), so it lands in the same place. This is `apply_public_link` from 0007
+-- with one line changed — the parameter list is identical, so this replaces
+-- the function rather than overloading it, and the edge function that calls
+-- it needs no change.
+create or replace function public.apply_public_link(
+  p_document_id uuid,
+  p_status text,
+  p_signer_name text,
+  p_signer_role text,
+  p_signed_at timestamptz,
+  p_signature_asset_id uuid,
+  p_token_hash text,
+  p_consumed_at timestamptz
+) returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_current text;
+  v_type text;
+begin
+  -- Lock the document for the length of the transaction, so two customers
+  -- pressing sign at the same moment cannot both pass the checks below.
+  select status, type into v_current, v_type
+  from public.documents
+  where id = p_document_id
+  for update;
+
+  if v_current is null then
+    raise exception 'no such document';
+  end if;
+
+  -- The lifecycle, restated where the server can enforce it (§P: "the server
+  -- revalidates against this same table and rejects invalid transitions").
+  if v_type = 'quotation' then
+    if v_current not in ('issued', 'sent') or p_status not in ('accepted', 'rejected') then
+      raise exception 'not answerable';
+    end if;
+  elsif v_type = 'waybill' then
+    if v_current not in ('dispatched', 'in_transit') or p_status <> 'delivered' then
+      raise exception 'not answerable';
+    end if;
+    -- A mark with nobody behind it is not evidence, and a name with no mark
+    -- is not a signature (§P).
+    if p_signer_name is null or p_signature_asset_id is null then
+      raise exception 'incomplete evidence';
+    end if;
+  else
+    raise exception 'not answerable';
+  end if;
+
+  -- The token dies here, in the same transaction, and only if it was still
+  -- alive. A second press finds nothing to consume and the whole thing rolls
+  -- back rather than signing twice.
+  update public.document_signing_tokens
+  set consumed_at = p_consumed_at
+  where token_hash = p_token_hash
+    and document_id = p_document_id
+    and consumed_at is null
+    and expires_at > p_consumed_at;
+
+  if not found then
+    raise exception 'link already used or expired';
+  end if;
+
+  update public.documents
+  set status = p_status,
+      signer_name = coalesce(p_signer_name, signer_name),
+      signer_role = coalesce(p_signer_role, signer_role),
+      signed_at = coalesce(p_signed_at, signed_at),
+      -- THE RECIPIENT'S column, not the business's. See the header above.
+      signer_signature_asset_id =
+        coalesce(p_signature_asset_id, signer_signature_asset_id),
+      updated_at = now()
+  where id = p_document_id;
+
+  -- §P's append-only audit log: who, what, when. "public_link" rather than a
+  -- user, because there is no account behind this.
+  insert into public.audit_log (company_id, device_id, action, entity, record_id, at)
+  select company_id, 'public_link', p_status, 'document', p_document_id, p_consumed_at
+  from public.documents where id = p_document_id;
+end;
+$$;
+
+-- Restated because `create or replace` keeps the old grants only if they were
+-- not reset; saying it again costs nothing and cannot be forgotten (§P).
+revoke all on function public.apply_public_link from public, anon, authenticated;
+
+-- ==== 0028_bills_balance_of.sql
+-- Billing the remainder of a part-paid invoice (§G, §K, Rule #5).
+--
+-- A customer pays ₦50,000 against a ₦145,000 invoice. The original is issued
+-- and therefore frozen — its reference, totals and labels cannot move — so the
+-- ₦95,000 still owed has to be asked for on a new document. Until now the
+-- owner built that by hand, retyping the balance from the screen behind them.
+--
+-- ONE DEBT ASKED FOR TWICE, not two debts. Without a link the pair read as two
+-- separate charges for the same goods, to the owner and to the customer alike.
+-- Both ends name each other through this column.
+--
+-- It touches no money. The original keeps its own balance and its own
+-- allocations; nothing is settled, moved or double-counted by creating the
+-- follow-up. Nullable, because almost no invoice is one (Rule #1).
+alter table public.documents
+  add column if not exists bills_balance_of_id uuid references public.documents(id);
+
+-- Read the same way every other document link is: the owner's own rows only.
+-- No policy change is needed — `documents` is already scoped by company_id and
+-- this column adds no new reachability — but the index is worth having,
+-- because "what followed this invoice" is asked from the invoice's own screen.
+create index if not exists documents_bills_balance_of_id_idx
+  on public.documents (bills_balance_of_id)
+  where bills_balance_of_id is not null;
+
+-- ==== 0029_receipt_balance.sql
+-- What a receipt's payment left owing on the invoice it settled (§I, Rule #5).
+--
+-- A customer holding a receipt for ₦500,000 against a ₦1,000,000 invoice needs
+-- to know they still owe ₦500,000. The app knew and did not print it, so the
+-- paper answered half the question it exists to answer.
+--
+-- FROZEN AT ISSUE, which is the whole reason this is a column rather than a
+-- computation. Worked out at print time it would say something different every
+-- time the PDF was opened, as later payments arrived — so the sheet in a
+-- customer's hand and the one in their email would disagree about a figure
+-- neither of them can have changed. Rule #5 freezes the reference, the totals
+-- and the labels for exactly this reason; the balance is the same kind of fact.
+--
+-- Nullable, and the null MEANS something: a standalone receipt settles no debt
+-- and reports the state of none. Zero is different again — a debt this payment
+-- cleared, which prints "Paid in full" rather than a zero that reads as an
+-- oversight.
+alter table public.documents
+  add column if not exists balance_after_minor bigint;
+
+-- ==== 0030_receipt_picture.sql
+-- The rest of the picture a receipt has to carry (§I, Rule #5).
+--
+-- A customer holding a receipt for ₦500,000 needs to see what the bill was,
+-- what had already been paid, what they just handed over, and what is left.
+-- The amount alone answers one of those four, and `balance_after_minor` a
+-- second; these are the other two.
+--
+-- FROZEN for the same reason as the balance. Recomputed at print time, the
+-- sheet in a customer's hand and the one in their email would disagree as
+-- later payments arrived — about figures neither of them can have changed.
+--
+-- Both nullable, and the null means something: a standalone cash receipt
+-- settles no invoice and has no such picture to show.
+alter table public.documents
+  add column if not exists invoice_total_minor bigint,
+  add column if not exists paid_before_minor bigint;
+
+-- ==== 0031_item_photos.sql
+-- A picture of the goods, on the line item (§E, §G step 2, §I).
+--
+-- §E has listed "image asset id" among a line item's fields since the spec was
+-- written, §G step 2 asks for "a card with optional photo" and §I for "a
+-- thumbnail if a photo was attached". Nothing could attach one, because the
+-- line item had no such field and `assets.kind` had no such value.
+--
+-- NO COLUMN IS ADDED FOR THE LINE ITEM ITSELF. Line items are stored as JSON
+-- on both sides, so the id rides along inside `documents.line_items` and old
+-- rows simply have no photo. What needs changing is the kind a photo can be
+-- stored under: the check constraint would refuse it.
+--
+-- The constraint is dropped and rebuilt rather than widened in place, because
+-- Postgres has no "alter check". Its name is the one Postgres generated when
+-- 0007 added the column without naming it; `if exists` makes this safe on a
+-- database where that add was a no-op.
+alter table public.assets
+  drop constraint if exists assets_kind_check;
+
+alter table public.assets
+  add constraint assets_kind_check
+    check (kind in ('signature', 'delivery_photo', 'expense_photo', 'logo', 'item_photo'));
+
+-- ==== 0032_payment_links.sql
+-- The payment links a trader pasted in, and the ones one document uses (§J).
+--
+-- §J's list has always included provider methods — "Bank transfer, Paystack,
+-- Flutterwave, cash on delivery, PayPal" — and the only one a customer could
+-- actually be told how to use was the bank account. Switching the others on
+-- printed a bare name under "Other payment methods" with no address behind
+-- it: a line saying "PayPal" and nothing a customer could open.
+--
+-- JSON, like bank_fields and line_items, because the shape is a LIST whose
+-- length is the point: a trader may hold as many as they hold. A column per
+-- provider would cap that at however many providers existed the day this ran.
+--
+-- NOTHING IS CONFIGURED SERVER-SIDE. Each entry is {provider, value} where
+-- value is a link the trader already had and pasted — no keys, no tokens, no
+-- provider integration, and nothing here that a client is not allowed to
+-- write. RLS on both tables is unchanged and still company-scoped.
+alter table public.companies
+  add column if not exists payment_links jsonb;
+
+-- NULL on every existing row and on almost every new one: absent means "use
+-- whatever the business has", which is what nearly every document wants.
+-- Only a document that added a method or switched one off for itself carries
+-- a list, and an issued one keeps what it was issued with (§M, Rule #5).
+alter table public.documents
+  add column if not exists payment_links jsonb;
+
+-- ==== 0033_balance_statement.sql
+-- A balance invoice is a STATEMENT, not a second bill (§K, Rule #3, Rule #5).
+--
+-- It carries the original's items so the customer can see what they bought,
+-- states the original's frozen total, deducts every payment with the day it
+-- arrived, and asks for the remainder:
+--
+--     Cement 50kg x 20 ........ N100,000
+--     Labour 6 hrs .............. N45,000
+--     Invoice total ........ N145,000
+--     Less: paid on 21 Sep ...... -N50,000
+--     Balance due .......... N95,000
+--
+-- `billed_total_minor` is the ORIGINAL's total, frozen at its issue. The
+-- balance is that minus the deductions and is never recomputed from the
+-- carried lines: that total settled when the original was issued, and the
+-- customer is already holding a document that says so.
+--
+-- `deductions` is jsonb rather than a table for the same reason
+-- `payment_links` is: it is a frozen snapshot printed on one document, not a
+-- ledger. The ledger already has the payments; these are the copy that stops
+-- changing once the statement is issued (Rule #5), so that reopening a sent
+-- document never adds a line to it.
+--
+-- Both are NULL on every ordinary invoice and on every row that exists today.
+
+alter table documents add column if not exists billed_total_minor integer;
+alter table documents add column if not exists deductions jsonb;
+
+comment on column documents.billed_total_minor is
+  'Balance invoices: the original invoice total, frozen at the original''s issue (v6 K, Rule 5).';
+comment on column documents.deductions is
+  'Balance invoices: [{paidAt, amountMinor}] already received, frozen at issue (v6 K, Rule 3).';
 
 -- ==== 0034_requests.sql
 -- DocFlow — REQUESTS: the enquiry inbox, server side.
@@ -503,6 +846,17 @@ do $$
 begin
   if to_regclass('supabase_migrations.schema_migrations') is not null then
     insert into supabase_migrations.schema_migrations (version, name) values
+    ('0022', 'company_contact'),
+    ('0023', 'reference_override'),
+    ('0024', 'document_rates'),
+    ('0025', 'document_note'),
+    ('0027', 'recipient_signature'),
+    ('0028', 'bills_balance_of'),
+    ('0029', 'receipt_balance'),
+    ('0030', 'receipt_picture'),
+    ('0031', 'item_photos'),
+    ('0032', 'payment_links'),
+    ('0033', 'balance_statement'),
     ('0034', 'requests'),
     ('0035', 'picture_reads'),
     ('0036', 'document_terms'),

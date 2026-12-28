@@ -4884,7 +4884,9 @@ nothing can switch it.
 ## One table missing took the app down (28 Dec 2026)
 
 The live app showed "Could not find the table 'public.requests'" and nothing
-else. Two causes. `0034` to `0043` had not been applied to the hosted database;
+else. Two causes. `0034` to `0043` had not been applied to the hosted database
+(nor `0033`, which this file had only guessed at: `docs/deploy/database-to-0043.sql`
+now holds `0022` onwards and is safe over any that are there);
 and the store read every part in one go, so any one failing was shown as the
 whole app failing. `recurrences` had been excused by hand, and nothing else was.
 Now each part fails alone. The app-wide message is kept for when nothing at all
