@@ -71,9 +71,12 @@ export interface CurrencyBalance {
  * counts in this same sum. Counting both is how ₦95,000 owed came to show as
  * ₦190,000, and how the original still read unpaid after the follow-up was
  * settled. One debt, one place, at every stage (§K).
+ *
+ * What had already come in on it was billed there and nowhere else, so that
+ * part stays: ₦100,000 with ₦30,000 paid and ₦70,000 on a follow-up is
+ * ₦100,000 billed and ₦30,000 paid, not ₦70,000 and nothing.
  */
 const counts = (invoice: BilledInvoice): boolean =>
-  invoice.balanceSuperseded !== true &&
   invoice.status !== 'draft' &&
   invoice.status !== 'void'
 
@@ -98,8 +101,12 @@ export function customerBalances(
     let credited = zero(currency)
 
     for (const invoice of group) {
-      billed = add(billed, invoice.total)
-      owing = add(owing, invoiceOutstanding(invoice.id, invoice.total, payments, creditNotes))
+      const left = invoiceOutstanding(invoice.id, invoice.total, payments, creditNotes)
+      if (invoice.balanceSuperseded === true) billed = add(billed, subtract(invoice.total, left))
+      else {
+        billed = add(billed, invoice.total)
+        owing = add(owing, left)
+      }
       for (const note of creditNotes) {
         if (note.invoiceId === invoice.id && note.amount.currency === currency) {
           credited = add(credited, note.amount)
@@ -155,7 +162,7 @@ export function paymentBehaviour(
   const deltas: number[] = []
 
   for (const invoice of invoices) {
-    if (invoice.customerId !== customerId || !counts(invoice)) continue
+    if (invoice.customerId !== customerId || !counts(invoice) || invoice.balanceSuperseded === true) continue
     if (invoice.dueDate === undefined) continue
     if (isPositive(invoiceOutstanding(invoice.id, invoice.total, payments))) continue
 

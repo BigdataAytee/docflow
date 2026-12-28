@@ -84,7 +84,7 @@ import {
 import { draftChase } from '../../features/payments/chase'
 import { allocationsAgainstInvoice, invoiceOutstanding } from '../../domain/payments/ledger'
 import { TYPE_PALETTE } from '../../ui/tokens'
-import { displayLabels, labelInSentence as typeInSentence } from '../../domain/locale/profile'
+import { displayLabels, label, labelInSentence as typeInSentence } from '../../domain/locale/profile'
 import { formatMoney } from '../../features/customers/formatMoney'
 import { money } from '../../domain/money/money'
 import { format } from '../../domain/locale/data/strings'
@@ -933,7 +933,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
           <section className="rounded-2xl border border-brand/20 bg-brand-tint p-3.5">
             <p className="text-[13px] font-semibold leading-snug text-brand-ink">
               {format(strings.newReceipt.bothMade, {
-                invoiceLabel: typeInSentence(profile, 'invoice'),
+                invoiceLabel: label(profile, 'invoice'),
                 invoice:
                   documents.find((row) => row.id === cameFromQuotation.invoiceId)
                     ?.issuedReference ?? '',
@@ -971,7 +971,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
           <section className="rounded-2xl border border-brand/20 bg-brand-tint p-3.5">
             <p className="text-[13px] font-semibold leading-snug text-brand-ink">
               {format(strings.newReceipt.billedAndPaid, {
-                invoiceLabel: typeInSentence(profile, 'invoice'),
+                invoiceLabel: label(profile, 'invoice'),
                 invoice:
                   documents.find((row) => row.id === billedAlso.invoiceId)?.issuedReference ?? '',
                 owed: formatMoney(money(record.currency, billedAlso.owedMinor)),

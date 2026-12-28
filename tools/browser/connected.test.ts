@@ -124,7 +124,7 @@ describe.skipIf(!ENABLED)('records and everywhere they show', () => {
   /** The file a customer opens. */
   it('makes a real PDF of what was on the screen', async () => {
     await page.goto(`${origin}/list/invoice`)
-    await page.getByText('Part paid').waitFor()
+    await page.getByText('Balance billed').waitFor()
     await page.getByText('INV-0001').first().click()
     await button('Share PDF').click()
     const coming = page.waitForEvent('download')
@@ -141,7 +141,7 @@ describe.skipIf(!ENABLED)('records and everywhere they show', () => {
   /** Undone, the debt is back and the papers it made are cancelled. */
   it('takes a mistaken payment back everywhere', async () => {
     await page.goto(`${origin}/list/invoice`)
-    await page.getByText('Part paid').waitFor()
+    await page.getByText('Balance billed').waitFor()
     await page.getByText('INV-0001').first().click()
     await button('Undo').click()
     await button('Undo the payment').click()

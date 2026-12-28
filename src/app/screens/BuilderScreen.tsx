@@ -868,8 +868,11 @@ function NewReceiptFlow({ today = todayIso() }: { today?: string }) {
   }
 
   if (loading || company === null) return <NewDocumentSkeleton />
+  // Being billed: the chooser is not for somebody who has already said which.
+  if (openedForQuotation !== undefined && step === 'start' && problem === null) return <NewDocumentSkeleton />
 
-  if (step === 'start') {
+  // Nothing here says what went wrong, and the list of what is owed does.
+  if (step === 'start' && problem === null) {
     return (
       <div className="px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <ReceiptStart
@@ -900,7 +903,7 @@ function NewReceiptFlow({ today = todayIso() }: { today?: string }) {
     )
   }
 
-  if (step === 'owed') {
+  if (step === 'owed' || step === 'start') {
     return (
       <div className="px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <OwedPicker
@@ -917,7 +920,7 @@ function NewReceiptFlow({ today = todayIso() }: { today?: string }) {
             setInvoiceId('')
             setStep('invoice')
           }}
-          onBack={() => setStep('start')}
+          onBack={() => (openedForQuotation === undefined ? setStep('start') : navigate(documentPath(openedForQuotation)))}
         />
       </div>
     )

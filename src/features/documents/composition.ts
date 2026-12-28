@@ -25,7 +25,7 @@ import type { ComposableDocument, ComposeOptions } from '../../pdf/compose'
 import { DEFAULT_TEMPLATE, type TemplateId, templateById } from '../../pdf/templates'
 import type { DocumentDraft } from './builder'
 import { printedLine } from '../../domain/payments/links'
-import { methodName } from '../payments/methods'
+import { methodName, paidBy } from '../payments/methods'
 
 /** What this document replaces: an earlier offer, or a cancelled receipt. */
 export interface Replaces {
@@ -488,7 +488,7 @@ export function composeOptionsOf(input: ComposeOptionsInput): Omit<ComposeOption
     assetUrls: Object.fromEntries(assets.map((asset) => [asset.id, asset.dataUrl])),
     // §D: the method a receipt was paid by, in words rather than in the id the
     // ledger stores. Every id resolves, including ones since switched off.
-    paymentMethodLabel: (id: string) => methodName(strings, id),
+    paymentMethodLabel: (id: string) => paidBy(strings, id),
     // The words live in the catalogue (§S), so the page is handed the sentence
     // rather than the pieces.
     replacesLabel: (replaces: { reference: string }) => format(strings.revision.supersedes, { reference: replaces.reference }),

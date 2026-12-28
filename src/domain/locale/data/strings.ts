@@ -481,6 +481,8 @@ export interface UiStrings {
     readonly noMethodsYet: string
     readonly bankTransfer: string
     readonly paymentMethods: string
+    /** Money that has come in, wherever it was handed over. */
+    readonly cash: string
     readonly cashOnDelivery: string
     readonly cashOnDeliveryHint: string
     readonly methodOn: string
@@ -2029,6 +2031,7 @@ const EN: UiStrings = {
     noMethodsYet: 'None switched on yet',
     bankTransfer: 'Bank transfer',
     paymentMethods: 'Payment methods',
+    cash: 'Cash',
     cashOnDelivery: 'Cash on delivery',
     cashOnDeliveryHint: 'Pay the driver',
     methodOn: 'On',
@@ -3222,6 +3225,7 @@ const EN: UiStrings = {
      * the screen beneath says the split.
      */
     balance_billed: 'Balance billed',
+    replaced: 'Replaced',
     overdue: 'Late',
     expired: 'Out of date',
     money_out: 'Money out',

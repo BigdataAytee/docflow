@@ -59,6 +59,12 @@ export function methodName(strings: UiStrings, id: string): string {
 }
 
 /**
+ * How money that has come in was paid. Cash over the counter is cash: only the
+ * offer to pay the driver is called cash on delivery.
+ */
+export const paidBy = (strings: UiStrings, id: string): string => (id === 'cash_on_delivery' ? strings.settings.cash : methodName(strings, id))
+
+/**
  * The methods a payment may be recorded under.
  *
  * The list never empties. An owner who has switched everything off still has
@@ -71,5 +77,5 @@ export function availableMethods(
 ): PaymentMethod[] {
   const chosen = ALWAYS_AVAILABLE.filter((id) => enabled.includes(id))
   const ids = chosen.length === 0 ? ALWAYS_AVAILABLE : chosen
-  return ids.map((id) => ({ id, name: methodName(strings, id) }))
+  return ids.map((id) => ({ id, name: paidBy(strings, id) }))
 }

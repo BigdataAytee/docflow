@@ -201,3 +201,13 @@ describe('"Pays on average N days late" (§G)', () => {
     expect(paymentBehaviour(CUST, [a.invoice, noDue], [a.payment])).toBeNull()
   })
 })
+
+describe('Guard: what came in on a bill whose rest is billed elsewhere', () => {
+  it('is still counted as billed and as paid', () => {
+    const first = { id: 'a', customerId: 'c', status: 'issued', total: money('NGN', 10_000_000), issueDate: '2026-12-01', balanceSuperseded: true }
+    const rest = { id: 'b', customerId: 'c', status: 'issued', total: money('NGN', 7_000_000), issueDate: '2026-12-02' }
+    const payment = { id: 'p', customerId: 'c', kind: 'payment', amount: money('NGN', 3_000_000), paidAt: '2026-12-02T10:00:00Z', method: 'cash', allocations: [{ invoiceId: 'a', amount: money('NGN', 3_000_000) }] }
+    const [balance] = customerBalances('c', [first, rest], [payment as unknown as Payment])
+    expect([balance?.billed.minor, balance?.paid.minor, balance?.owing.minor]).toEqual([10_000_000, 3_000_000, 7_000_000])
+  })
+})

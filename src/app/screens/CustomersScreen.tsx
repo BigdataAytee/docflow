@@ -31,7 +31,7 @@ import { format } from '../../domain/locale/data/strings'
 import { PageHeader, SkeletonList } from '../../ui'
 import { shownReference } from '../../features/documents/draftReference'
 import { deviceId } from '../device'
-import { billedInvoices, displayStatus, shownTotalOf, statementDocuments } from '../derive'
+import { billedInvoices, displayStatus, newestFirst, shownTotalOf, statementDocuments } from '../derive'
 import { todayIso } from '../../domain/dates/calendar'
 import { localDay } from '../../domain/dates/calendar'
 
@@ -104,7 +104,7 @@ export function ContactScreen({ today = todayIso() }: { today?: string }) {
     return documents
       .filter((document) => document.customerId === customerId)
       // Newest first: §G calls it history, and the recent end is the live one.
-      .sort((a, b) => (b.issueDate ?? '').localeCompare(a.issueDate ?? '') || b.id.localeCompare(a.id))
+      .sort(newestFirst)
       .map((document) => {
         const status = displayStatus(document, payments, today, creditNotes, documents)
         /*

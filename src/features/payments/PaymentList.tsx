@@ -17,7 +17,7 @@ import type { Money } from '../../domain/money/money'
 import { money } from '../../domain/money/money'
 import { effectivePayments, type Payment } from '../../domain/payments/ledger'
 import { formatMoney } from '../customers/formatMoney'
-import { methodName } from './methods'
+import { paidBy } from './methods'
 import { localDay } from '../../domain/dates/calendar'
 
 export interface PaymentListProps {
@@ -50,7 +50,7 @@ export function PaymentList({ payments, onReceipt, onUndo }: PaymentListProps) {
                   {formatMoney(payment.amount)}
                 </span>
                 <span className="block truncate text-xs opacity-70">
-                  {showDate(localDay(payment.paidAt))} · {methodName(strings, payment.method)}
+                  {showDate(localDay(payment.paidAt))} · {paidBy(strings, payment.method)}
                   {payment.reference !== undefined && ` · ${payment.reference}`}
                 </span>
               </span>

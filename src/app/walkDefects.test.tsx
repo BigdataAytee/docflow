@@ -169,7 +169,7 @@ describe('A receipt prints the method in words, not its id (§D, Rule #4)', () =
       assets: [],
     })
     expect(options.paymentMethodLabel?.('bank_transfer')).toBe(strings.settings.bankTransfer)
-    expect(options.paymentMethodLabel?.('cash_on_delivery')).toBe(strings.settings.cashOnDelivery)
+    expect(options.paymentMethodLabel?.('cash_on_delivery')).toBe(strings.settings.cash)
     expect(
       options.paymentMethodLabel?.('bank_transfer'),
       'the page would print the id a database stores',

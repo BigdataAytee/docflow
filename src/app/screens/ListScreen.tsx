@@ -19,7 +19,7 @@ import { DOCUMENT_TYPES, type DocumentType } from '../../domain/documents/types'
 import { shownReference } from '../../features/documents/draftReference'
 import { deviceId } from '../device'
 import { format } from '../../domain/locale/data/strings'
-import { documentsOf, listRows } from '../derive'
+import { documentsOf, listRows, newestFirst } from '../derive'
 import { todayIso } from '../../domain/dates/calendar'
 
 const MONEY_IN: readonly Part[] = ['payments', 'creditNotes']
@@ -37,7 +37,7 @@ export function ListScreen({ today = todayIso() }: { today?: string }) {
 
   const rows = useMemo(() => {
     if (!isDocumentType(type)) return []
-    return listRows(documentsOf(documents, type), {
+    return listRows(documentsOf(documents, type).sort(newestFirst), {
       payments,
       customers,
       today,

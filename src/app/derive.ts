@@ -197,6 +197,27 @@ export function dueDates(documents: readonly DocumentRecord[]): Map<string, stri
  * invoice, the derived validity for an issued quotation, and the stored status
  * everywhere else.
  */
+/** Asked once for each row of a list, and the same for all of them. */
+const once = <T,>(work: (documents: readonly DocumentRecord[]) => T) => {
+  const held = new WeakMap<readonly DocumentRecord[], T>()
+  return (documents: readonly DocumentRecord[]): T => {
+    const found = held.get(documents) ?? work(documents)
+    held.set(documents, found)
+    return found
+  }
+}
+const balanceElsewhere = once(supersededBalanceIds)
+const replacedIn = once(replacedFollowUpIds)
+
+/**
+ * Newest first. Ones made on the same day go by their number, which is the
+ * order they were made in; an id is random, and only settles the rest.
+ */
+export const newestFirst = (a: DocumentRecord, b: DocumentRecord): number =>
+  (b.issueDate ?? '').localeCompare(a.issueDate ?? '') ||
+  (b.issuedReference ?? '').localeCompare(a.issuedReference ?? '', undefined, { numeric: true }) ||
+  b.id.localeCompare(a.id)
+
 export function displayStatus(
   document: DocumentRecord,
   /** Null when they could not be read: then nobody can say what is paid. */
@@ -208,6 +229,9 @@ export function displayStatus(
 ): string {
   if (document.status === 'draft' || document.status === 'void') return document.status
 
+  // A newer one has gone out in its place, so nobody is to pay, chase or answer this.
+  if (replacedIn(all).has(document.id)) return 'replaced'
+
   if (document.type === 'invoice') {
     /*
      * BILLED ELSEWHERE BEATS EVERY MONEY STATE, because it decides which
@@ -217,7 +241,7 @@ export function displayStatus(
      * chase here. The screen says the split: what came in, and where the rest
      * is being asked for.
      */
-    if (supersededBalanceIds(all).has(document.id)) return 'balance_billed'
+    if (balanceElsewhere(all).has(document.id)) return 'balance_billed'
     if (payments === null) return document.status
 
     return deriveInvoiceState({
@@ -338,6 +362,7 @@ export function listRows(
       options.payments,
       options.today,
       options.creditNotes ?? [],
+      documents,
     )
     const name = document.customerId === undefined ? undefined : names.get(document.customerId)
     const shown = options.referenceOf(document)

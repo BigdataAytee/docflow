@@ -148,6 +148,7 @@ const TONE_OF: Readonly<Record<string, StatusTone>> = {
   paid: 'good',
   overdue: 'warn',
   expired: 'bad',
+  replaced: 'neutral',
   // money direction, for analytics and expenses (§F coral is "money out")
   money_out: 'bad',
   settled: 'good',
