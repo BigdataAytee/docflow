@@ -184,8 +184,11 @@ export const TOOLS: readonly Tool[] = [
   },
   {
     name: 'create_request',
-    description: 'Offer to keep files as a request in the inbox. Saved only when they press Create it.',
-    input_schema: shape({ file_ids: list(text('Such as f1.'), 'Pages of the same enquiry together. One call for each enquiry.') }, ['file_ids']),
+    description: 'Offer to add a customer’s enquiry to Requests: files, or words the person wrote or pasted here. Saved only when they press the button.',
+    input_schema: shape({
+      file_ids: list(text('Such as f1.'), 'Pages of the same enquiry together. One call for each enquiry.'),
+      words: text('Or what the customer asked for, copied exactly from what the person wrote.'),
+    }),
   },
   {
     name: 'add_customer',

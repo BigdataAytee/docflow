@@ -5,6 +5,7 @@
  */
 import type { AssistantAction } from '../../data/assistant'
 import type { DocumentRecord } from '../../data/repositories'
+import { fingerprintOf } from '../../domain/requests/fingerprint'
 import type { RequestRecord } from '../../domain/requests/types'
 import { type Card, type DocumentCard, draftFrom, linesOf } from '../../features/assistant/cards'
 import { customerNamed } from '../../features/requests/ingest'
@@ -15,6 +16,9 @@ import type { AppActions } from '../store'
 export interface Desk {
   readonly actions: AppActions
   readonly take: Intake['take']
+  readonly takeText: Intake['takeText']
+  /** The words themselves, of what was written in the chat and is no file. */
+  readonly wordsOf: (id: string) => string | undefined
   readonly fileOf: (id: string) => File | undefined
   /** Which request a file was kept as. The same file is never kept twice. */
   readonly requestOfFile: Map<string, string>
@@ -47,8 +51,17 @@ export async function keepFiles(desk: Desk, fileIds: readonly string[]): Promise
     const file = desk.fileOf(id)
     if (file === undefined || (request !== undefined && desk.requestOfFile.get(id) === request.id)) continue
     // The pages of one enquiry stay together: the first makes it, the rest join it.
-    const [made] = await desk.take([file], request?.id)
-    if (made === undefined) throw new CannotSave('gone')
+    const words = desk.wordsOf(id)
+    const [made] = words === undefined ? await desk.take([file], request?.id) : await desk.takeText(words, request?.id)
+    if (made === undefined) {
+      // Sent before, and in Requests already: that one is the answer, not a second.
+      const print = await fingerprintOf(words === undefined ? new Uint8Array(await file.arrayBuffer()) : encodeURIComponent(words))
+      const held = print === null ? undefined : desk.actions.now().requests.find(({ pages }) => pages.some((page) => page.fingerprint === print))
+      if (held === undefined) throw new CannotSave('gone')
+      request ??= held
+      desk.requestOfFile.set(id, request.id)
+      continue
+    }
     request = made
     desk.requestOfFile.set(id, made.id)
     desk.log({ did: 'request_created', subjectType: 'request', subjectId: made.id, label: made.number })

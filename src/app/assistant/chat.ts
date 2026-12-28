@@ -14,7 +14,6 @@ import type { LocaleProfile } from '../../domain/locale/profile'
 import type { Card, DocumentCard } from '../../features/assistant/cards'
 import { Said } from '../../features/assistant/said'
 import { shownReference } from '../../features/documents/draftReference'
-import { readRfq } from '../../features/requests/rfq'
 import type { SharedFile } from '../../share/port'
 import { TookTooLong, whileMoving } from '../../web/inTime'
 import { deviceId } from '../device'
@@ -24,6 +23,7 @@ import { pageOf, pdfOf } from '../page'
 import type { AppActions } from '../store'
 import { type Wanted, foundAhead, wantedIn, wantedOn } from './ahead'
 import { type GivenFile, draftName } from './bench'
+import { askedIn, onFile } from './enquiry'
 import { logAction, sendKept, toldNow } from './connect'
 import { wordsOf } from './read'
 import { CannotSave, type Desk, type Saved, keepFiles, saveCard } from './save'
@@ -35,6 +35,7 @@ export interface Around {
   readonly assistant: Assistant
   readonly actions: AppActions
   readonly take: Intake['take']
+  readonly takeText: Intake['takeText']
   readonly profile: LocaleProfile
   readonly strings: UiStrings
   readonly today: () => IsoDay
@@ -51,6 +52,8 @@ export type Entry =
   | { readonly kind: 'answer'; readonly id: string; readonly text: string }
   | { readonly kind: 'card'; readonly id: string; readonly state: 'shown' | 'replaced' | 'saving' | 'saved'; readonly saved?: Saved; readonly problem?: string }
   | { readonly kind: 'kept'; readonly id: string; readonly saved: Saved }
+  /** Whether what came goes in Requests. It waits until it is answered. */
+  | { readonly kind: 'ask'; readonly id: string; readonly fileIds: readonly string[]; readonly busy?: boolean; readonly problem?: string }
   | { readonly kind: 'problem'; readonly id: string; readonly reason: string; readonly again: boolean }
 
 export interface Talk {
@@ -72,15 +75,8 @@ const QUIET_MS = 150_000
 const ROUNDS = 12
 const NOTHING: Talk = { entries: [], cards: new Map(), files: [], request: null, busy: false, doing: 'thinking', changing: null }
 
-const ENQUIRY = /\b(rfq|rfi|quot(e|ation)|enquiry|inquiry|unit price|kindly (quote|supply))\b/i
 /** The tools that put something together, rather than look something up. */
 const MAKES = /^(create|change|add|apply|set|make|draft|link)_/
-const digits = (text: string): string => text.replace(/\D/g, '')
-/** Its own number is on it, so it is a paper of theirs and nobody asking for prices. */
-const ourOwn = (text: string, phone: string | undefined): boolean =>
-  (phone ?? '').split(/[,;/]/).some((number) => digits(number).length >= 9 && digits(text).includes(digits(number).slice(-9)))
-const likeAnEnquiry = (text: string): boolean => ENQUIRY.test(text) || readRfq(text).lineItems.length > 0
-
 /** Nothing in a file can close the block it is in and speak outside it. */
 const inside = (text: string): string => text.replace(/<(?=\/?\s*(file|note|request|context|found)\b)/gi, '‹')
 
@@ -101,6 +97,8 @@ export class Chat {
   private readonly files = new Map<string, Given>()
   private readonly saved = new Map<string, string>()
   private readonly requestOfFile = new Map<string, string>()
+  /** Said not to be for Requests, so not asked about again. */
+  private readonly left = new Set<string>()
   private readonly reading = lane()
   private saving: Promise<void> = Promise.resolve()
   private conversation: string = crypto.randomUUID()
@@ -150,6 +148,7 @@ export class Chat {
     this.files.clear()
     this.saved.clear()
     this.requestOfFile.clear()
+    this.left.clear()
     this.conversation = crypto.randomUUID()
     this.change(NOTHING)
   }
@@ -166,11 +165,28 @@ export class Chat {
       this.reading.add(async () => {
         const text = await wordsOf(file)
         if (this.conversation !== conversation) return
-        const read: Given = { ...given, text, state: text === '' ? 'unread' : 'read', enquiry: likeAnEnquiry(text) && !ourOwn(text, this.around.actions.now().company?.phone) }
+        const read: Given = { ...given, text, state: text === '' ? 'unread' : 'read', enquiry: onFile(text, this.phone()) }
         this.files.set(id, read)
         this.change({ files: this.talk.files.map((each) => (each.id === id ? read : each)) })
       })
     }
+  }
+  private phone(): string | undefined {
+    return this.around.actions.now().company?.phone
+  }
+  /** The words in the box a customer seems to have written, copied in or typed out. */
+  asked(text: string, copied: string): string | null {
+    return askedIn(text, copied, this.phone())
+  }
+  /** Words somebody was sent, held like a file so that they can be kept like one. */
+  private words(text: string): Given {
+    const held = [...this.files.values()].find((file) => file.typed === true && file.text === text)
+    if (held !== undefined) return held
+    const [first = ''] = text.split('\n')
+    const id = `f${this.files.size + 1}`
+    const given: Given = { id, name: first.length > 40 ? `${first.slice(0, 40).trimEnd()}…` : first, file: new File([text], `${id}.txt`, { type: 'text/plain' }), text, typed: true, state: 'read', enquiry: true }
+    this.files.set(id, given)
+    return given
   }
   takeOff(id: string): void {
     this.change({ files: this.talk.files.filter((file) => file.id !== id) })
@@ -196,7 +212,11 @@ export class Chat {
 
   // --- Asking ----------------------------------------------------------------
 
-  async send(text: string): Promise<void> {
+  /**
+   * `from` is the part of it a customer wrote. Where they are not the whole of
+   * it the rest is what to do with it; `ask` is false when they were told no already.
+   */
+  async send(text: string, from: string | null = null, ask = true): Promise<void> {
     if (this.talk.busy || text.trim() === '') return
     const { files, request, changing } = this.talk
     this.asking = new AbortController()
@@ -212,11 +232,18 @@ export class Chat {
       return
     }
 
+    const words = from === null ? null : this.words(from)
+    const left = from === null ? text.trim() : text.replace(from, '').trim()
+    // Asked by the app and at once, however long the answer takes.
+    const asks = [...(words === null || !ask ? [] : [words.id]), ...files.flatMap(({ id }) => (this.files.get(id)?.enquiry === true ? [id] : []))].filter((id) => !this.requestOfFile.has(id) && !this.left.has(id))
+    for (const id of asks) this.add({ kind: 'ask', id: this.id('ask'), fileIds: [id] })
+
     const blocks: string[] = this.messages.length === 0 ? [this.context()] : []
     for (const note of this.notes) blocks.push(`<note>${inside(note)}</note>`)
     this.notes = []
     if (changing !== null) blocks.push(`<note>This is about ${changing}.</note>`)
-    for (const { id } of files) {
+    if (asks.length > 0) blocks.push('<note>The app is asking the person whether to add this to Requests. Do not ask that as well.</note>')
+    for (const { id } of [...files, ...(words === null ? [] : [words])]) {
       const file = this.files.get(id)
       if (file === undefined) continue
       this.said.add(file.text)
@@ -230,7 +257,7 @@ export class Chat {
     this.said.add(text)
     // The owner said it, once and for every time.
     this.said.add(toldNow())
-    this.say([...blocks, text.trim()].map((each) => ({ type: 'text', text: each })))
+    this.say([...blocks, left === '' ? this.around.strings.assistant.sentOn : left].map((each) => ({ type: 'text', text: each })))
     await this.answer(signal)
   }
 
@@ -278,6 +305,7 @@ export class Chat {
       cards: { get: (id: string) => this.talk.cards.get(id) },
       saved: this.saved,
       nextId: () => this.id('card'),
+      wordsOf: (text) => this.words(text).id,
       show: (card, instead) => {
         this.change({ cards: new Map([...this.talk.cards, [card.id, card]]) })
         if (instead !== undefined) this.entry(instead, { state: 'replaced' })
@@ -373,6 +401,7 @@ export class Chat {
       if (saved === null) throw new CannotSave('gone')
       this.saved.set(cardId, saved.id)
       this.entry(cardId, { state: 'saved', saved })
+      this.answered()
       this.notes.push(`The person pressed the button on ${cardId}. It is saved: ${saved.kind}_id ${saved.id}, ${saved.name}${saved.kind === 'document' ? ', a draft, with no number until it is issued' : ''}.`)
       // Behind it, so that it is there when they want it.
       if (saved.kind === 'document') this.pdf(saved.id)
@@ -400,6 +429,56 @@ export class Chat {
     }
   }
 
+  /** Yes, put it in Requests. It is not asked again, nor kept twice. */
+  async keep(askId: string): Promise<void> {
+    const entry = this.talk.entries.find((each) => each.id === askId)
+    if (entry?.kind !== 'ask' || entry.busy === true) return
+    this.entry(askId, { busy: true, problem: undefined })
+    // After a card being saved, which may be keeping the very same thing.
+    const before = this.saving
+    let done: () => void = () => undefined
+    this.saving = new Promise((next) => {
+      done = next
+    })
+    await before
+    try {
+      const request = await keepFiles(this.desk(), entry.fileIds)
+      if (request === undefined) throw new CannotSave('gone')
+      this.notes.push(`The person added ${entry.fileIds.join(', ')} to Requests: request_id ${request.id}, ${request.number}.`)
+      this.answered()
+    } catch (cause) {
+      this.entry(askId, { busy: false, problem: this.whyNot(cause) })
+    } finally {
+      done()
+    }
+  }
+  /** No, and it is not asked about again. */
+  leave(askId: string): void {
+    const entry = this.talk.entries.find(({ id }) => id === askId)
+    if (entry?.kind === 'ask') for (const id of entry.fileIds) this.left.add(id)
+    this.change({ entries: this.talk.entries.filter(({ id }) => id !== askId) })
+    this.notes.push('The person does not want that added to Requests.')
+  }
+  /** What is in Requests by now, by whichever button, says so where it was asked. */
+  private answered(): void {
+    const { requests } = this.around.actions.now()
+    this.change({
+      entries: this.talk.entries.map((entry): Entry => {
+        if (entry.kind !== 'ask') return entry
+        const request = requests.find(({ id }) => id === this.requestOfFile.get(entry.fileIds[0] ?? ''))
+        return request === undefined ? entry : { kind: 'kept', id: entry.id, saved: { kind: 'request', id: request.id, name: request.number } }
+      }),
+    })
+  }
+
+  /** From the box straight into Requests, with nothing asked of the model. */
+  async keepWords(text: string): Promise<void> {
+    const { id } = this.words(text)
+    const ask = this.id('ask')
+    this.add({ kind: 'ask', id: ask, fileIds: [id] })
+    await this.keep(ask)
+  }
+
   private whyNot(cause: unknown): string {
     const { assistant: words } = this.around.strings
     if (cause instanceof CannotSave) return cause.why === 'gone' ? words.gone : words.movedOn
@@ -407,10 +486,15 @@ export class Chat {
   }
 
   private desk(): Desk {
-    const { actions, take } = this.around
+    const { actions, take, takeText } = this.around
     return {
       actions,
       take,
+      takeText,
+      wordsOf: (id) => {
+        const file = this.files.get(id)
+        return file?.typed === true ? file.text : undefined
+      },
       fileOf: (id) => this.files.get(id)?.file,
       requestOfFile: this.requestOfFile,
       conversation: this.conversation,

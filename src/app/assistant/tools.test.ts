@@ -78,7 +78,7 @@ beforeEach(() => {
   files = new Map()
   let next = 0
   run = benchTools({
-    now: () => data, profile: defaultProfile(), strings: stringsFor('en'), today: () => '2026-12-25', said, files, cards, saved,
+    wordsOf: (text) => { files.set('w', { id: 'w', name: 'w', file: new File([text], 'w'), text, typed: true }); return 'w' }, now: () => data, profile: defaultProfile(), strings: stringsFor('en'), today: () => '2026-12-25', said, files, cards, saved,
     nextId: () => `card_${++next}`,
     show: (card) => void cards.set(card.id, card),
   })

@@ -78,9 +78,10 @@ export function makingTools(bench: Bench, looking: Looking, drafting: Drafting):
       )
     },
 
-    create_request: ({ file_ids }: { file_ids: string[] }) => {
-      const ids = file_ids
-      if (ids.length === 0) throw new NotLikeThat('Say which files.')
+    create_request: ({ file_ids = [], words = '' }: { file_ids?: string[]; words?: string }) => {
+      if (words.trim() !== '' && !bench.said.words(words)) throw new NotLikeThat('Those are not the words the person gave. Copy them exactly, all of them.')
+      const ids = [...file_ids, ...(words.trim() === '' ? [] : [bench.wordsOf(words.trim())])]
+      if (ids.length === 0) throw new NotLikeThat('Say which files, or give the words.')
       for (const id of ids) if (!bench.files.has(id)) throw new NotLikeThat(`There is no file ${id}.`)
       const card: Card = { kind: 'request', id: bench.nextId(), fileIds: ids }
       bench.show(card)

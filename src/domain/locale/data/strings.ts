@@ -722,6 +722,8 @@ export interface UiStrings {
     readonly reading: string
     readonly unread: string
     readonly enquiry: string
+    readonly notNow: string
+    readonly sentOn: string
     readonly enquiries: string
     readonly whatNow: string
     readonly saveRequest: string
@@ -2276,11 +2278,13 @@ const EN: UiStrings = {
     you: 'You',
     reading: 'Reading {name}',
     unread: 'Nothing could be read in {name}. Tell me what it says and I can go on.',
-    enquiry: 'This looks like an enquiry.',
-    enquiries: 'These look like {count} enquiries.',
+    enquiry: 'This looks like a request. Add it to your Requests?',
+    enquiries: 'These look like {count} requests. Add them to your Requests?',
+    notNow: 'No, thanks',
+    sentOn: 'This is from a customer. Do what is best with it.',
     whatNow: 'What should I do with this?',
-    saveRequest: 'Save as a request',
-    saveRequests: 'Save as {count} requests',
+    saveRequest: 'Add to Requests',
+    saveRequests: 'Add {count} to Requests',
     quoteNow: 'Quote it now',
     quoteEach: 'Quote each one',
     quoteSaid: 'Quote this enquiry.',
@@ -2318,7 +2322,7 @@ const EN: UiStrings = {
     keepsFiles: 'The enquiry is kept as a request, and the two are linked',
     answers: 'Linked to {number}, which is marked quoted',
     keepRequest: 'Keep this as a request?',
-    requestKept: 'Kept as {number}',
+    requestKept: 'In Requests, as {number}',
     addCustomer: 'Add {name} to your customers?',
     customerAdded: '{name} is in your customers',
     link: 'Attach {document} to {request}? The request is then marked quoted.',

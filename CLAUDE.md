@@ -100,6 +100,15 @@ none for a bill with money received on it, one signed for, or a bill for a balan
 a receipt's amount, customer and day stay as its payment has them. A price or a
 percentage is still one somebody said.
 
+**The seventh (owner, 28 Dec 2026): whatever looks like a customer asking for
+something, put in the chat, is asked about at once.** Files, pictures, and words
+copied, typed or spoken: "Add it to your Requests?" (`src/app/assistant/enquiry.ts`,
+worked out on the device, no question to the model). In the box before it is sent,
+and in the chat after. One tap keeps it, with only the customer's words on it; a no
+is not asked again, and the same thing is never kept twice. What the owner tells
+the assistant to do is not a request. The assistant offers the ones the app does
+not notice (`create_request` with the words).
+
 ## The rules that are never traded away
 
 1. **Simplicity first.** Nothing may be harder than the legacy app. Machinery

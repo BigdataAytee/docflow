@@ -4,7 +4,7 @@
  * Nothing here writes a record but the button on a card, and "Save as a
  * request", which puts files in the inbox as dropping them there would.
  */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 
 import { format } from '../../domain/locale/data/strings'
@@ -43,6 +43,9 @@ function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What i
   const s = strings.assistant
   const [text, setText] = useState('')
   const [settings, setSettings] = useState(false)
+  /** What was copied into the box, and what they have said is not for Requests. */
+  const [copied, setCopied] = useState('')
+  const [refused, setRefused] = useState('')
   const box = useRef<HTMLTextAreaElement>(null)
   const end = useRef<HTMLDivElement>(null)
   const over = useDropped((files) => chat.give(files))
@@ -68,10 +71,22 @@ function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What i
     box.current.style.height = `${Math.min(box.current.scrollHeight, 220)}px`
   }, [text])
 
-  const send = (what: string): void => {
-    if (busy || what.trim() === '') return
+  const from = useMemo(() => chat.asked(text, copied), [chat, text, copied])
+  const emptied = (): void => {
     setText('')
-    void chat.send(what)
+    setCopied('')
+    setRefused('')
+  }
+  const send = (what: string, words: string | null = null): void => {
+    if (busy || what.trim() === '') return
+    emptied()
+    void chat.send(what, words, words !== refused)
+  }
+  /** The enquiry goes in, and whatever else was in the box stays. */
+  const addWords = (words: string): void => {
+    emptied()
+    setText(text.replace(words, '').trim())
+    void chat.keepWords(words)
   }
   const reading = files.filter((file) => file.state === 'reading')
   const enquiries = files.filter((file) => file.enquiry)
@@ -186,11 +201,29 @@ function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What i
               </div>
             </div>
           )}
+          {from !== null && from !== refused && (
+            <div className="space-y-2 px-1">
+              <p role="status" className="text-[13px] font-medium">{s.enquiry}</p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className={CHIP} onClick={() => addWords(from)}>
+                  {s.saveRequest}
+                </button>
+                {!busy && (
+                  <button type="button" className={CHIP} onClick={() => send(`${s.quoteSaid}\n${from}`, from)}>
+                    {s.quoteNow}
+                  </button>
+                )}
+                <button type="button" className={CHIP} onClick={() => setRefused(from)}>
+                  {s.notNow}
+                </button>
+              </div>
+            </div>
+          )}
           <form
             className="flex flex-wrap items-end gap-2"
             onSubmit={(event) => {
               event.preventDefault()
-              send(text)
+              send(text, from)
             }}
           >
             <label className="tap-scale grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-ink/5 focus-within:ring-2" title={s.attach}>
@@ -217,11 +250,11 @@ function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What i
               onKeyDown={(event) => {
                 if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
                 event.preventDefault()
-                send(text)
+                send(text, from)
               }}
               onPaste={(event) => {
                 const pasted = [...event.clipboardData.files]
-                if (pasted.length === 0) return
+                if (pasted.length === 0) return setCopied(event.clipboardData.getData('text/plain'))
                 event.preventDefault()
                 chat.give(pasted)
               }}
@@ -291,6 +324,26 @@ function Row({ entry, chat, talk, onChange }: { entry: Entry; chat: Chat; talk: 
           <button type="button" className={CHIP} onClick={() => navigate(pathOf(entry.saved, documents))}>
             {s.open}
           </button>
+        </div>
+      )
+    case 'ask':
+      return (
+        <div role="status" className="raised space-y-3 rounded-2xl bg-surface p-4">
+          <p className="text-sm font-semibold">{s.enquiry}</p>
+          <p className="text-[13px] opacity-70 [overflow-wrap:anywhere]">{chat.fileNames(entry.fileIds).join(', ')}</p>
+          {entry.problem !== undefined && <p role="alert" className="text-[13px] font-medium">{entry.problem}</p>}
+          {entry.busy === true ? (
+            <p className="text-sm opacity-70">{s.saving}</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={CHIP} onClick={() => void chat.keep(entry.id)}>
+                {s.saveRequest}
+              </button>
+              <button type="button" className={CHIP} onClick={() => chat.leave(entry.id)}>
+                {s.notNow}
+              </button>
+            </div>
+          )}
         </div>
       )
     case 'problem':

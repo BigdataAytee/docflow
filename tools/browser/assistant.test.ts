@@ -129,7 +129,7 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     await page.getByRole('dialog').waitFor({ state: 'detached' })
     expect(told).toBe('Prices are valid for 14 days.')
     await dropFile(page, 'RFQ PR 0099231.pdf', 'application/pdf', rfq)
-    await page.getByText('This looks like an enquiry.').waitFor()
+    await page.getByText('This looks like a request. Add it to your Requests?').waitFor()
     await shot('dropped')
     await page.getByRole('textbox', { name: 'Ask anything' }).fill('use the Sikky template, add 50% to the prices, delivery 3 weeks, VAT not included, valid 30 days, quote this')
     await page.keyboard.press('Enter')
@@ -184,7 +184,7 @@ describe.skipIf(!ENABLED)('the assistant', () => {
 
   it('is still there after looking at something else, and shows what it did', async () => {
     await page.keyboard.press('Escape')
-    await page.getByRole('button', { name: 'Open it' }).click()
+    await button('Open it').last().click()
     await page.waitForURL(/edit/)
     await page.goBack()
     await page.getByText(/is saved as a draft/).waitFor()
@@ -223,6 +223,23 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     await shot('waybill')
     await button('Save the change').click()
     await expect.poll(() => tables['documents']?.[2]).toMatchObject({ status: 'draft', driver_name: 'Musa Bello', vehicle_number: 'LSR 482 XB', dispatch_date: null, delivery_address: null })
+
+    // What a customer wrote, copied into the box: asked about at once, and kept on a tap.
+    const wanted = 'Good afternoon, how much are these?\n2 pcs hex bolt M12\n5 pcs fan belt A42'
+    const turns = asked.length
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin })
+    await page.evaluate((words) => navigator.clipboard.writeText(words), wanted)
+    await page.getByRole('textbox', { name: 'Ask anything' }).focus()
+    await page.keyboard.press('ControlOrMeta+V')
+    await page.getByText('Add it to your Requests?').waitFor()
+    await shot('asks')
+    const before = tables['requests']?.length ?? 0
+    await button('Add to Requests').click()
+    await page.getByText(/^In Requests, as REQ-/).last().waitFor()
+    await shot('in-requests')
+    await expect.poll(() => tables['requests']?.length).toBe(before + 1)
+    expect(JSON.stringify(tables['requests']?.at(-1))).toContain('fan belt A42')
+    expect(asked, 'nothing asked of the model').toHaveLength(turns)
 
     // The draft says so too, with the way to the one that has to go first.
     await page.goto(`${origin}/edit/${String(copy?.['id'])}`)

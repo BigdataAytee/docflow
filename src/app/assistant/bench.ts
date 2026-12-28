@@ -21,6 +21,8 @@ export interface GivenFile {
   readonly name: string
   readonly file: File
   readonly text: string
+  /** Words out of the chat itself, and no file of anybody's. */
+  readonly typed?: true
 }
 
 export interface Bench {
@@ -34,6 +36,8 @@ export interface Bench {
   readonly cards: Pick<ReadonlyMap<string, Card>, 'get'>
   /** Cards somebody has said yes to, and what each one became. */
   readonly saved: ReadonlyMap<string, string>
+  /** Holds words somebody sent as if they were a file, and says which. */
+  readonly wordsOf: (text: string) => string
   readonly nextId: () => string
   /** Puts it in front of the person. `instead` is one it takes the place of. */
   show(card: Card, instead?: string): void
