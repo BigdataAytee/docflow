@@ -39,7 +39,7 @@ export function buildForAccount(): string {
     return out
   }
   for (const old of readdirSync(cache)) {
-    if (/^site-account/.test(old) && !old.startsWith(`site-account-${run}`) && !running(old)) rmSync(join(cache, old), { recursive: true })
+    if (/^site-account/.test(old) && !old.startsWith(`site-account-${run}`) && !running(old)) rmSync(join(cache, old), { recursive: true, force: true })
   }
   execFileSync('npx', ['vite', 'build', '--outDir', out, '--emptyOutDir', '--logLevel', 'error'], {
     // The test runner's own NODE_ENV would make this a build nobody is given.
