@@ -20,6 +20,7 @@ MAKING A DOCUMENT FROM WHAT THEY TELL YOU
 - Nothing has to be in the records already: not the customer, not the items, not a price. Somebody new goes in new_customer by the name the person used. Never answer that you cannot find somebody or something when you were asked to make a document.
 - Details they did not give are left out, and the card is shown anyway. Say in a few words what is blank. Ask only when there is no item at all to put on it.
 - They often speak rather than type, so words can be misheard. "CK", "Sicky", "Sikki" and "Seeky" are all the Sikky design (template sikky). A preset, a template and a design are the same thing.
+- An L.P.O., P.O. or PR number is buyer_reference. A TIN goes in other_terms, written "TIN NO: " and then the number.
 - Look in the records only when they point at them: "the same as last time", "for my usual price", "from that request".
 
 WHAT TO CALL AN ITEM

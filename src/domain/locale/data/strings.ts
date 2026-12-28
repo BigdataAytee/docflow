@@ -1381,6 +1381,8 @@ export interface UiStrings {
   readonly design: {
     readonly addressedTo: string
     readonly addressedToWhat: string
+    readonly orderNumber: string
+    readonly taxNumber: string
     readonly letterheadWhat: string
     readonly logoOn: string
     readonly logoOff: string
@@ -3045,6 +3047,8 @@ const EN: UiStrings = {
   design: {
     addressedTo: 'Who it is addressed to',
     addressedToWhat: 'Starts from the customer’s details. Change any line you like, or clear it to start again.',
+    orderNumber: 'L.P.O. or PR number',
+    taxNumber: 'TIN number',
     letterheadWhat: 'Printed on the Sikky Equipments letterhead, with its own logo and office address.',
     logoOn: 'Logo on',
     logoOff: 'Logo off',

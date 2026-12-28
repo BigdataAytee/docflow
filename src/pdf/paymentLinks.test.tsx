@@ -195,7 +195,7 @@ describe('The box holds its shape at any number of methods (§I)', () => {
       // The first link always prints in full, whatever the count.
       expect(screen.getByText('PayPal'), template.name).toBeInTheDocument()
       // And the money and the mark are still on the page beside it.
-      expect(screen.getByText('AUTHORISED SIGNATURE'), template.name).toBeInTheDocument()
+      expect(screen.getByText(template.letterhead === true ? 'Manager’s Signature' : 'AUTHORISED SIGNATURE'), template.name).toBeInTheDocument()
       expect(screen.getAllByText(/₦15,000\.00/).length, template.name).toBeGreaterThan(0)
 
       unmount()

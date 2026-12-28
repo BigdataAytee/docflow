@@ -219,6 +219,8 @@ export interface ComposableInput {
    * caller holding the documents can resolve.
    */
   readonly againstReference?: string | undefined
+  /** Waybills: the place each thing has on the order it answers. */
+  readonly serials?: readonly number[] | undefined
   /** Waybills: what is still owed after this one. Absent when it answers no order. */
   readonly stillToFollow?: ComposableDocument['stillToFollow'] | undefined
   /**
@@ -248,7 +250,7 @@ export function composableOf(input: ComposableInput): ComposableDocument {
   const written = addressedTo(draft.deliveryAddress, customer?.name ?? '')
   const address = written.address ?? customer?.address
   const letter = templateById(design.templateId).letterhead === true
-  const to = !letter ? undefined : (draft.type === 'waybill' ? written.to : draft.deliveryAddress?.trim()) || lettered(customer?.name ?? '', address)
+  const to = !letter ? undefined : (draft.type === 'waybill' ? written.to : draft.deliveryAddress?.trim()) || lettered(draft.type, customer?.name ?? '', address)
 
   const provisional = (type: DocumentType): string =>
     `${company?.numberingPrefixes?.[type] ?? numberingPrefix(profile, type)}-…`
@@ -318,6 +320,7 @@ export function composableOf(input: ComposableInput): ComposableDocument {
     ...(draft.type === 'receipt' && input.againstReference !== undefined
       ? { againstReference: input.againstReference }
       : {}),
+    ...(input.serials === undefined ? {} : { serials: input.serials }),
     ...(draft.type !== 'waybill' || input.stillToFollow === undefined ? {} : { stillToFollow: input.stillToFollow }),
     frozenLabels: input.frozenLabels,
     ...(design.discountPercent === 0

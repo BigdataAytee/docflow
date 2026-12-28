@@ -23,6 +23,7 @@ import {
   carriesItemPhotos,
   carriesMoney,
 } from '../domain/documents/types'
+import { type Particulars, particularsOf } from '../domain/documents/particulars'
 import { type Money, money } from '../domain/money/money'
 import { type DocumentTotals, computeTotals, lineTotal } from '../domain/money/totals'
 import { balanceDue } from '../domain/payments/balanceStatement'
@@ -153,6 +154,8 @@ export interface ComposableDocument {
   /** Delivery documents. */
   readonly driverName?: string
   readonly vehicleNumber?: string
+  /** The place each line has on the order a waybill answers. */
+  readonly serials?: readonly number[]
   /** What the order still owes after this one. Empty: nothing, it is complete. */
   readonly stillToFollow?: readonly { readonly description: string; readonly quantityMilli: number }[]
 }
@@ -171,6 +174,8 @@ export interface TableRow {
   readonly part?: 'heading' | 'following'
   /** Its place among the goods, from 1. */
   readonly number?: number
+  /** Its place on the order, on a waybill. Printed by the letterhead alone. */
+  readonly serial?: number
   readonly description: string
   readonly quantity: string
   readonly unit?: string
@@ -426,6 +431,8 @@ export interface PageModel {
    * under it says less than no heading (Rule #1).
    */
   readonly note: { readonly label: string; readonly body: string } | null
+  /** Out of the terms, for the letterhead, which has its own place for them. */
+  readonly particulars: Particulars
   /**
    * A BALANCE INVOICE'S STATEMENT TAIL (§K).
    *
@@ -692,6 +699,7 @@ export function composeDocument(
 
   const rows: TableRow[] = document.lineItems.map((line, index) => ({
     number: index + 1,
+    ...(document.serials?.[index] === undefined ? {} : { serial: document.serials[index] }),
     description: line.description,
     quantity: String(line.quantityMilli / QUANTITY_SCALE),
     /*
@@ -872,6 +880,7 @@ export function composeDocument(
      * already answers.
      */
     note: noteFor(document, options),
+    particulars: particularsOf(document.terms, options.note),
     subtotalLabel: options.totalsLabels?.subtotal ?? 'Subtotal',
     discountLabel:
       totals === null || totals.discount.minor === 0

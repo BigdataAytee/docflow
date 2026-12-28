@@ -1888,6 +1888,22 @@ describe('Converting a document (§G, §M)', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /Next/ })).toBeInTheDocument())
   })
 
+  it('stays on Sikky’s paper, with its order number, and only on Sikky’s', async () => {
+    for (const templateId of ['sikky', 'classic']) {
+      const user = userEvent.setup()
+      const state = renderAt('/doc/doc_quote', (state) => {
+        quote(state)
+        state.documents = state.documents.map((row) => ({ ...row, templateId, terms: 'Your reference: PR 004215\nValid 14 days' }))
+      })
+      await pressAction('Convert to…')
+      await user.click(screen.getByRole('button', { name: 'Turn into Invoice' }))
+      await waitFor(() => expect(state.documents).toHaveLength(2))
+      const made = state.documents.find((row) => row.type === 'invoice')
+      expect([made?.templateId, made?.terms]).toEqual(templateId === 'sikky' ? ['sikky', 'Your reference: PR 004215'] : [undefined, undefined])
+      cleanup()
+    }
+  })
+
   it('drops the prices on the way to a delivery (§G, §I)', async () => {
     const user = userEvent.setup()
     const state = renderAt('/doc/doc_quote', (state) => quote(state))

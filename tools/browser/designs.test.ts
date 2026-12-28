@@ -59,7 +59,8 @@ describe.skipIf(!ENABLED)('the sixteen designs on paper', () => {
   const cases = DESIGNS.map((design) => [design.name, design] as const)
   const only = (...styles: string[]) => cases.filter(([, t]) => styles.includes(t.style))
 
-  it.each(cases)('%s ends the signature on the right margin', async (_name, design) => {
+  // Sikky's two signatures stand where theirs do: `sikky.test.ts`.
+  it.each(cases.filter(([name]) => name !== 'Sikky'))('%s ends the signature on the right margin', async (_name, design) => {
     await show(design)
     const margin = (await page.locator('table').boundingBox())!
     for (const line of ['p:first-of-type', '[data-signer-business]']) {

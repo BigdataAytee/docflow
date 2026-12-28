@@ -51,7 +51,7 @@ export function documentSheets(
   continuedLabel: string,
 ): ReactElement[] {
   const model = composeDocument(document, { ...composeOptions, profile })
-  const pages = paginate(model, { rowsPerPage: rowsOn(templateById(templateId)), footerRowCost: footerCostOf(model) })
+  const pages = paginate(model, { rowsPerPage: rowsOn(templateById(templateId), model.type), footerRowCost: footerCostOf(model, templateById(templateId)) })
   return pages.map((page, index) => (
     <DocumentPage
       key={index}

@@ -18,6 +18,7 @@
  * overflow could not have been resolved by splitting it.
  */
 
+import { withoutParticulars } from '../domain/documents/particulars'
 import type { PageModel, TableRow } from './compose'
 
 export interface PrintPage {
@@ -76,9 +77,38 @@ export class PaginationError extends Error {}
  */
 export const ROWS_PER_PAGE = 16
 
-/** A letterhead and a letter's opening take the room of two rows more. */
-export const rowsOn = (template: { readonly letterhead?: true }): number =>
-  template.letterhead === true ? ROWS_PER_PAGE - 2 : ROWS_PER_PAGE
+type OnPaper = { readonly letterhead?: true } | undefined
+
+/**
+ * A letter's opening takes the room of two rows more. A bill or a waybill on a
+ * letterhead has no opening and smaller rows, so it holds more. Measured in a
+ * browser, 1 to 30 lines of each: `tools/browser/sikky.test.ts`.
+ */
+export function rowsOn(template: OnPaper, type: PageModel['type']): number {
+  if (template?.letterhead !== true) return ROWS_PER_PAGE
+  return type === 'quotation' ? ROWS_PER_PAGE - 2 : type === 'waybill' ? 20 : BILL_ROWS
+}
+const BILL_ROWS = 23
+
+/** What stands under the goods of a bill or a waybill on a letterhead, in its own rows. */
+export function letterFoot(model: Pick<PageModel, 'type' | 'note' | 'party' | 'totals' | 'balanceStatement' | 'paymentBox' | 'receiptEvidence'>): number {
+  const { totals, balanceStatement: rest, paymentBox: box, receiptEvidence: evidence } = model
+  const note = withoutParticulars(model.note?.body ?? '')
+  const sums = totals === null ? 0 : 3 + Number(totals.discount.minor > 0) + Number(totals.wht.minor > 0) + (rest === null ? 0 : 1 + rest.deductions.length)
+  return (
+    3 + // the two signatures
+    sums +
+    (model.type === 'invoice' ? 2 : 0) + // the amount written out
+    (box === null ? 0 : 2 + box.rows.length + box.links.length + (box.otherMethods.length > 0 ? 2 : 0)) +
+    (evidence === null ? 0 : 8) +
+    (note === '' ? 0 : 1 + note.split('\n').length) +
+    Math.max(0, (model.party.to ?? '').split('\n').length - 4)
+  )
+}
+
+/** Empty ruled lines under the goods of a bill, as on their own, while there is room. */
+export const emptyRowsOf = (model: Parameters<typeof letterFoot>[0], rows: readonly TableRow[]): number =>
+  Math.max(0, Math.min(9, BILL_ROWS - letterFoot(model) - rows.reduce((cost, row) => cost + costOf(row), 0)))
 
 /**
  * Row-equivalents the totals, payment box and signature occupy together.
@@ -93,8 +123,10 @@ export const FOOTER_ROW_COST = 5
  * A quotation can carry five lines of terms, and each takes a little under a
  * row. Never so many that the block could not share a page.
  */
-export const footerCostOf = (model: Pick<PageModel, 'note'>): number =>
-  Math.min(ROWS_PER_PAGE - 4, FOOTER_ROW_COST + Math.max(0, (model.note?.body.split('\n').length ?? 0) - 1))
+export function footerCostOf(model: Parameters<typeof letterFoot>[0], template?: OnPaper): number {
+  if (template?.letterhead === true && model.type !== 'quotation') return Math.min(rowsOn(template, model.type) - 2, letterFoot(model))
+  return Math.min(ROWS_PER_PAGE - 4, FOOTER_ROW_COST + Math.max(0, (model.note?.body.split('\n').length ?? 0) - 1))
+}
 
 export const PHOTO_ROW_COST = 6
 

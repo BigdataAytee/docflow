@@ -184,6 +184,20 @@ function tally(ordered: readonly LineItem[], gone: readonly LineItem[]): number[
   return delivered
 }
 
+/**
+ * The number each thing on a waybill has on the document it was made from, so
+ * a part delivery says 3, 4 and 12 as the order does. None at all when
+ * something on it is not on the order: half a set of numbers is a wrong one.
+ */
+export function serialsOf(documents: readonly GoodsDocument[], waybill: Pick<GoodsDocument, 'type' | 'convertedFromId'>, lines: readonly LineItem[]): number[] | undefined {
+  if (waybill.type !== 'waybill' || waybill.convertedFromId === undefined) return undefined
+  const from = documents.find(({ id }) => id === waybill.convertedFromId)
+  if (from === undefined) return undefined
+  const places = lines.map((line) => matching(from.lineItems, line)[0])
+  const found = places.filter((place) => place !== undefined)
+  return found.length === lines.length && new Set(found).size === found.length ? found.map((place) => place + 1) : undefined
+}
+
 const linesOf = (ordered: readonly LineItem[], gone: readonly LineItem[]): GoodsLine[] => {
   const delivered = tally(ordered, gone)
   return ordered.map((line, index) => {

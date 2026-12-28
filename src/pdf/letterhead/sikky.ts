@@ -1,19 +1,30 @@
+import type { DocumentType } from '../../domain/documents/types'
+
 /**
  * What is always on Sikky Equipments Limited's paper (owner, 28 Dec 2026:
  * "this particular PDF as it is, let it be there"). It is THEIR letterhead and
  * not a design in the business's own name, so none of it comes from Settings.
- * Only who it is to can be written over, and it starts with `ATTENTION`.
+ * Only who it is to can be written over, and it starts with `attentionOf`.
  */
-export const ATTENTION = 'The Procurement Manager'
+const ATTENTION = 'The Procurement Manager'
+/** What asks for money, or says it came, goes to who pays. */
+const ACCOUNTS = 'The Chief Accountant'
+export const attentionOf = (type: DocumentType): string => (type === 'invoice' || type === 'receipt' ? ACCOUNTS : ATTENTION)
 /** Who a letter goes to until somebody writes otherwise: the name, then the address a line at a time. */
-export function lettered(name: string, address: string | undefined): string {
+export function lettered(type: DocumentType, name: string, address: string | undefined): string {
   const lines = (address ?? '').split(/\n|(?<=\D,)\s+/).map((line) => line.trim())
-  return [ATTENTION, name, ...lines].filter((line) => line !== '').join('\n')
+  return [attentionOf(type), name, ...lines].filter((line) => line !== '').join('\n')
 }
 export const SALUTATION = 'Dear Sir,'
 /** After the word for the document, on a quotation alone. */
 export const SUBJECT = 'FOR REPLACEMENT PARTS'
 export const HEADINGS = { number: 'S/N', quantity: 'QTY', description: 'DESCRIPTION', unitPrice: 'UNIT PRICE', amount: 'AMOUNT' } as const
+
+/** Beside the address on everything but a quotation, as on their own invoices and waybills. */
+export const BESIDE = { order: 'L.P.O', date: 'Date', tin: 'TIN NO' } as const
+/** Down the ruled table of an invoice. */
+export const SUMS = { total: 'TOTAL', discount: 'DISCOUNT', vat: 'VAT', wht: 'WHT', grand: 'GRAND TOTAL', words: 'AMOUNT IN WORDS' } as const
+export const SIGNATURES = { ours: 'Manager’s Signature', theirs: 'Customer’s Signature' } as const
 
 /** The words in the artwork, for whoever copies, searches or listens to the page. */
 export const PRINTED = [

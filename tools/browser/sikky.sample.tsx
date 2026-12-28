@@ -12,13 +12,14 @@ export const paper = (type: DocumentType, count: number): string[] =>
     {
       document: composableOf({
         draft: {
-          type, currency: 'NGN', issueDate: '2026-12-04', customerId: 'cu_1',
-          lineItems: Array.from({ length: count }, (_, at) => ({ id: `l${at}`, description: GOODS[at % GOODS.length] ?? '', quantityMilli: ((at % 4) + 1) * 1000, unitPriceMinor: 4_500_000 + at * 125_000, taxable: true })),
+          type, currency: 'NGN', whtRatePpm: 20_000, terms: 'Your reference: PR 004215\nTIN NO: 12345678-0001', issueDate: '2026-12-04', customerId: 'cu_1',
+          lineItems: Array.from({ length: count }, (_, at) => ({ id: `l${at}`, description: GOODS[at % GOODS.length] ?? '', quantityMilli: ((at % 4) + 1) * 1000, unitPriceMinor: 4_500_000 + at * 125_000, taxable: true, ...(at % 3 === 0 ? { unit: 'pcs' } : {}) })),
         },
         design: { ...designOf(undefined, null), templateId: 'sikky', discountPercent: 5 },
         company: null,
         customer: { id: 'cu_1', companyId: 'co_1', name: 'Okoro & Sons Limited', kind: 'company', address: '14 Broad Street, Lagos' },
-        profile: { locale: 'EN-NG' }, reference: 'QUO-0042', status: 'draft', today: '2026-12-04',
+        profile: { locale: 'EN-NG' }, reference: { quotation: 'QUO-0042', invoice: 'INV-0042', receipt: 'REC-0042', waybill: 'WB-0042' }[type], status: 'draft', today: '2026-12-04',
+        ...(type === 'waybill' ? { serials: Array.from({ length: count }, (_, at) => at + 3) } : {}),
         payment: { amount: { currency: 'NGN', minor: 9_000_000 }, at: '2026-12-04', method: 'Bank transfer' },
       } as never),
       templateId: 'sikky',

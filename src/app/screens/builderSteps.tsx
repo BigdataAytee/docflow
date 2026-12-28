@@ -7,6 +7,7 @@
  */
 
 import { addressedTo } from '../../domain/documents/addressed'
+import { particularsOf, withParticular } from '../../domain/documents/particulars'
 import type { RequestRecord } from '../../domain/requests/types'
 import { lettered } from '../../pdf/letterhead/sikky'
 import type { AgainstOrder } from '../../features/deliveries/GoodsRows'
@@ -79,6 +80,17 @@ export interface StepBodyProps {
   /** §G: "a list icon jumps to Settings → Saved items". */
   readonly onOpenCatalogue: () => void
   readonly preview: ReactNode
+}
+
+const besideOf = ({ draft, company, onChange }: StepBodyProps) => {
+  const { order = '', tin = '' } = particularsOf(draft.terms)
+  const { tin: usualTin } = particularsOf(company?.documentNote)
+  return {
+    order,
+    tin,
+    ...(usualTin === undefined ? {} : { usualTin }),
+    onWrite: (key: 'order' | 'tin', value: string) => onChange({ terms: withParticular(draft.terms, key, value) }),
+  }
 }
 
 export function StepBody(props: StepBodyProps) {
@@ -185,10 +197,11 @@ export function StepBody(props: StepBodyProps) {
           onBrandColour={props.onBrandColour}
           preview={props.preview}
           addressed={{
-            from: lettered(customer?.name ?? '', props.draft.type === 'waybill' ? (written.address ?? customer?.address) : customer?.address),
+            from: lettered(props.draft.type, customer?.name ?? '', props.draft.type === 'waybill' ? (written.address ?? customer?.address) : customer?.address),
             written: props.draft.type === 'waybill' ? (written.to ?? '') : (props.draft.deliveryAddress ?? ''),
             onWrite: (deliveryAddress) => props.onChange({ deliveryAddress }),
           }}
+          {...(props.draft.type === 'quotation' ? {} : { particulars: besideOf(props) })}
         />
       )
     case 'review':

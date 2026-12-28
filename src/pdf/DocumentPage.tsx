@@ -12,7 +12,8 @@ import { type CSSProperties, useEffect, useState } from 'react'
 import type { PageModel, TableRow } from './compose'
 import type { PrintPage } from './paginate'
 import type { TemplateDefinition } from './templates'
-import { LetterTable, LetterTop } from './letterhead/Letterhead'
+import { LetterSigned, LetterTable, LetterTop, LetterWords } from './letterhead/Letterhead'
+import { withoutParticulars } from '../domain/documents/particulars'
 import { footOf } from './letterhead/sikky'
 import { LOGO_SCALE, fitLogo } from './logo'
 import { Dates, DocumentHeader, HEADER_DRAWS_HEADLINE, PageChrome, contentInset, headerCarriesDates, headerCarriesParty } from './DocumentHeader'
@@ -234,7 +235,12 @@ export function DocumentPage({
   const ink = template.usesBrandAccent ? accent : template.ink
   /* The two lines Sikky ends every quotation with, taken out of the note that says otherwise. */
   const foot = template.letterhead === true && page.showsFooter && model.type === 'quotation' && model.language === 'en' ? footOf(model.note?.body) : null
-  const note = model.note === null || foot === null ? model.note : { ...model.note, body: foot.rest }
+  /* Everything but a quotation is laid out as their own invoices and waybills are. */
+  const signedLetter = template.letterhead === true && model.type !== 'quotation'
+  const note =
+    model.note === null || (foot === null && !signedLetter)
+      ? model.note
+      : { ...model.note, body: foot === null ? withoutParticulars(model.note.body) : foot.rest }
 
   /*
    * ONE logo node, because two things draw it.
@@ -322,7 +328,8 @@ export function DocumentPage({
         {template.letterhead === true ? (
           <>
             <LetterTop model={model} first={page.pageNumber === 1} />
-            <LetterTable model={model} rows={page.rows} amount={(minor) => formatAmount(minor, currency)} />
+            <LetterTable model={model} page={page} amount={(minor) => formatAmount(minor, currency)} />
+            {page.showsFooter && signedLetter && <LetterWords model={model} />}
           </>
         ) : (
           <>
@@ -448,7 +455,7 @@ export function DocumentPage({
 
         {page.showsFooter && (
           <>
-            {model.totals !== null && (
+            {model.totals !== null && !signedLetter && (
               <section
                 className="mt-[12px] self-end text-[13.5px]"
                 style={{ width: `${model.totalsWidthPercent}%` }}
@@ -800,7 +807,7 @@ export function DocumentPage({
                 what somebody signs ON — the paper has to work at the gate
                 before anyone has touched it.
               */}
-              {model.receivedBy !== null && (
+              {model.receivedBy !== null && !signedLetter && (
                 <div className="flex-1" data-received-by>
                   {/*
                     The mark sits ON the rule, bottom-aligned in a fixed-height
@@ -842,7 +849,7 @@ export function DocumentPage({
                 name hung under the end of its caption. Half the width at most:
                 a long business name wraps, where it used to run off the paper.
               */}
-              <div data-signature className="ms-auto shrink-0 text-end" style={{ maxWidth: '50%' }}>
+              {!signedLetter && <div data-signature className="ms-auto shrink-0 text-end" style={{ maxWidth: '50%' }}>
                 {/*
                   §I: the actual captured signature, then a short ~76px rule,
                   then the localised caption and the signer's name. The mark
@@ -874,8 +881,9 @@ export function DocumentPage({
                     {model.signature.signerBusiness}
                   </p>
                 )}
-              </div>
+              </div>}
             </footer>
+            {signedLetter && <LetterSigned model={model} />}
           </>
         )}
 

@@ -45,7 +45,7 @@ export function ReviewStep({
   const { profile, strings } = useCompany()
 
   const model = composeDocument(document, { ...composeOptions, profile })
-  const pages = paginate(model, { rowsPerPage: rowsOn(templateById(templateId)), footerRowCost: footerCostOf(model) })
+  const pages = paginate(model, { rowsPerPage: rowsOn(templateById(templateId), model.type), footerRowCost: footerCostOf(model, templateById(templateId)) })
   const template = templateById(templateId)
   const accent = brandColour ?? TYPE_PALETTE[document.type].accent
 

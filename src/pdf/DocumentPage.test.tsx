@@ -176,7 +176,7 @@ describe('A delivery document shows no money, in every design (§V)', () => {
       expect(screen.queryByText(/₦/), template.name).not.toBeInTheDocument()
       // …and it does carry the goods and the received-by rule.
       expect(screen.getByText('Cement'), template.name).toBeInTheDocument()
-      expect(screen.getByText('RECEIVED BY'), template.name).toBeInTheDocument()
+      expect(screen.getByText(template.letterhead === true ? 'Customer’s Signature' : 'RECEIVED BY'), template.name).toBeInTheDocument()
 
       unmount()
     }
@@ -305,7 +305,7 @@ describe('Every design renders a populated page, for every type (§H)', () => {
     expect(text.length, `${templateId} printed a blank ${_name}`).toBeGreaterThan(40)
 
     // The four things that make it that document rather than a sheet of paper.
-    expect(text, `${templateId}/${_name}: no business name`).toContain('Dynamic Renaissance')
+    expect(text, `${templateId}/${_name}: no business name`).toContain(templateById(templateId).letterhead === true ? 'Sikky EQUIPMENTS LIMITED' : 'Dynamic Renaissance')
     expect(text, `${templateId}/${_name}: no reference`).toContain(document.reference)
     expect(text, `${templateId}/${_name}: no customer`).toContain('Okoro & Sons')
     expect(text, `${templateId}/${_name}: no goods`).toContain('Cement')
@@ -480,7 +480,7 @@ describe('Every document says how to reach the business (§I)', () => {
 describe('No amount prints without the word for it (§I)', () => {
   const taxed: ComposableDocument = { ...invoice, taxRate: 75_000, whtRate: 50_000 }
 
-  it.each(TEMPLATES.map((t) => [t.id] as const))('%s labels every totals line', (id) => {
+  it.each(TEMPLATES.filter((t) => t.letterhead !== true).map((t) => [t.id] as const))('%s labels every totals line', (id) => {
     cleanup()
     draw(taxed, id).render()
     const text = (screen.getByRole('article').textContent ?? '').replace(/\s+/g, ' ')
@@ -616,7 +616,7 @@ describe('A balance invoice prints its statement (§K)', () => {
     deductions: [{ paidAt: '2026-09-21', amount: { currency: 'NGN', minor: PAID } }],
   }
 
-  it.each(TEMPLATES.map((t) => [t.id] as const))('%s draws the tail', (id) => {
+  it.each(TEMPLATES.filter((t) => t.letterhead !== true).map((t) => [t.id] as const))('%s draws the tail', (id) => {
     cleanup()
     const { container } = draw(balanceDoc, id, 20).render()
     expect(

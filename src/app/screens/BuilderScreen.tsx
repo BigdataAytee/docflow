@@ -14,7 +14,8 @@
  *    reference or a label on its own.
  */
 
-import { asFollowing, leftAfter, orderOf } from '../../domain/deliveries/ledger'
+import { paperOf } from '../../features/documents/onPaper'
+import { asFollowing, leftAfter, orderOf, serialsOf } from '../../domain/deliveries/ledger'
 import type { AgainstOrder } from '../../features/deliveries/GoodsRows'
 import { rememberStep, takeStep } from '../../features/documents/builderStep'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -1099,7 +1100,8 @@ function PayInvoicePreview({
 }) {
   const { profile, strings } = useCompany()
   const { company, assets, documents } = useAppData()
-  const design = useMemo(() => designOf(undefined, company), [company])
+  // On the paper the bill was on, where that is a letterhead.
+  const design = useMemo(() => ({ ...designOf(undefined, company), ...paperOf(documents.find(({ id }) => id === invoice.id)) }), [company, documents, invoice.id])
 
   const picture = frozenPicture({
     invoiceTotal: invoice.total,
@@ -1565,6 +1567,7 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
         status: record?.status ?? 'draft',
         frozenLabels: record?.frozenLabels ?? null,
         replaces,
+        serials: state === null || record === undefined ? undefined : serialsOf(documents, record, state.draft.lineItems),
         stillToFollow:
           state?.draft.type !== 'waybill' || record === undefined ? undefined : asFollowing(leftAfter(documents, record, state.draft.lineItems)),
         // `now()` is an INSTANT; an issue date is a DAY.

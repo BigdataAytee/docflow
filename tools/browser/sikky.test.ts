@@ -41,7 +41,7 @@ describe.skipIf(!ENABLED)('Sikky on paper', () => {
         await show(html)
         const { lowest, leftmost, foot, column } = await page.evaluate(() => {
           const sheet = document.querySelector('article')!.getBoundingClientRect()
-          const inside = [...document.querySelectorAll('article p, article td, article h2')].filter((each) => each.closest('.opacity-0') === null && each.textContent !== '')
+          const inside = [...document.querySelectorAll('article p, article td, article h2, article dd')].filter((each) => each.closest('.opacity-0') === null && each.textContent !== '')
           const boxes = inside.map((each) => each.getBoundingClientRect())
           return {
             lowest: Math.max(...boxes.map(({ bottom }) => bottom)),
@@ -56,6 +56,18 @@ describe.skipIf(!ENABLED)('Sikky on paper', () => {
       }
       expect(sheets.length).toBeGreaterThan(0)
     }
+  })
+
+  it('has both signatures inside the margins', async () => {
+    await show(paper('waybill', 3)[0] ?? '')
+    const [ours, theirs, head] = await Promise.all(['[data-signs=ours]', '[data-signs=theirs]', 'article table'].map((each) => page.locator(each).boundingBox()))
+    expect(ours?.x).toBeCloseTo(head?.x ?? 0, 0)
+    expect((theirs?.x ?? 0) + (theirs?.width ?? 0)).toBeLessThanOrEqual((head?.x ?? 0) + (head?.width ?? 0))
+    expect(theirs?.x).toBeGreaterThan((ours?.x ?? 0) + (ours?.width ?? 0))
+  })
+
+  it('keeps an ordinary bill or waybill to one sheet', () => {
+    expect([paper('invoice', 5), paper('receipt', 8), paper('waybill', 14)].map((sheets) => sheets.length)).toEqual([1, 1, 1])
   })
 
   it('stands where it does on their own paper', async () => {

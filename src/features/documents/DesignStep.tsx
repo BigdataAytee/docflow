@@ -39,6 +39,8 @@ export interface DesignStepProps {
   readonly preview: React.ReactNode
   /** Who a letterhead is addressed to: what it starts from, and what was written instead. */
   readonly addressed?: { readonly from: string; readonly written: string; readonly onWrite: (text: string) => void }
+  /** The buyer's order number and the tax number, which a letterhead has a place for. */
+  readonly particulars?: { readonly order: string; readonly tin: string; readonly usualTin?: string; readonly onWrite: (key: 'order' | 'tin', value: string) => void }
   /** Colours the pill and the selected card with the document's own accent. */
   readonly type?: DocumentType
 }
@@ -67,6 +69,32 @@ function AddressedTo({ from, written, onWrite }: NonNullable<DesignStepProps['ad
   )
 }
 
+/** Typed only where it is wanted: with neither, neither is printed. */
+function Beside({ order, tin, usualTin, onWrite }: NonNullable<DesignStepProps['particulars']>) {
+  const { strings } = useCompany()
+  const [text, setText] = useState({ order, tin })
+  const write = (key: 'order' | 'tin', value: string) => {
+    setText((was) => ({ ...was, [key]: value }))
+    onWrite(key, value)
+  }
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      {(['order', 'tin'] as const).map((key) => (
+        <label key={key} className="block">
+          <span className="mb-1 block text-xs font-medium opacity-70">{key === 'order' ? strings.design.orderNumber : strings.design.taxNumber}</span>
+          <input
+            type="text"
+            value={text[key]}
+            placeholder={key === 'tin' ? usualTin : undefined}
+            onChange={(event) => write(key, event.target.value)}
+            className="sunken w-full rounded-lg px-3 py-2 text-sm"
+          />
+        </label>
+      ))}
+    </div>
+  )
+}
+
 export function DesignStep({
   selected,
   showLogo,
@@ -77,6 +105,7 @@ export function DesignStep({
   onBrandColour,
   preview,
   addressed,
+  particulars,
   type = 'invoice',
 }: DesignStepProps) {
   const { strings } = useCompany()
@@ -176,6 +205,7 @@ export function DesignStep({
       </div>
 
       {current.letterhead === true && addressed !== undefined && <AddressedTo {...addressed} />}
+      {current.letterhead === true && particulars !== undefined && <Beside {...particulars} />}
 
       {/* One continuous strip — no original/new headings (§H). */}
       <div className="-mx-3 px-3">

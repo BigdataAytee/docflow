@@ -289,7 +289,7 @@ describe('Every design is a design (§H)', () => {
        * behalf. `getAllByText` because `getByText` fails on more than one.
        */
       expect(
-        page.getAllByText('Sola Ventures').length,
+        page.getAllByText(template.letterhead === true ? 'Sikky EQUIPMENTS LIMITED' : 'Sola Ventures').length,
         `${template.name} lost the business name`,
       ).toBeGreaterThan(0)
 
@@ -427,11 +427,11 @@ describe('Every design is a design (§H)', () => {
       // same way absence does, and a delivery with no RECEIVED BY line is one
       // nobody can sign at a gate (§I).
       expect(
-        page.getByText(waybill.receivedBy!.caption),
+        page.getByText(template.letterhead === true ? 'Customer’s Signature' : waybill.receivedBy!.caption),
         `${template.name} lost the received-by rule`,
       ).toBeInTheDocument()
       expect(
-        page.getByText(waybill.signature.caption),
+        page.getByText(template.letterhead === true ? 'Manager’s Signature' : waybill.signature.caption),
         `${template.name} lost the dispatched-by caption`,
       ).toBeInTheDocument()
 
