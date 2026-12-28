@@ -72,6 +72,13 @@ describe.skipIf(!ENABLED)('a newer version', () => {
     await look(page)
     await expect.poll(() => made(page), { timeout: 15_000 }).toBe('three')
     expect(await kept(page)).toEqual(['docflow-app-two', 'docflow-app-three'])
+
+    // Here before Home is: the browser looks by itself as a page opens.
+    await page.getByText('Sola Ventures').first().waitFor()
+    deploy('four')
+    await page.reload({ waitUntil: 'commit' })
+    await look(page)
+    await expect.poll(() => made(page), { timeout: 15_000 }).toBe('four')
     expect(complaints).toEqual([])
   }, 90_000)
 })

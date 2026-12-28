@@ -27,7 +27,11 @@ const watch = (tell: () => void): (() => void) => {
 /** A newer version is here, and this page is still the one before it. */
 export const useNewerVersion = (): boolean => useSyncExternalStore(watch, () => newer)
 
-export async function keepOffline(): Promise<void> {
+/**
+ * From the page's first moment. The browser looks for a newer version by itself
+ * as a page opens, and that one can be here before Home is.
+ */
+export function listenForNewer(): void {
   if (!('serviceWorker' in navigator)) return
   const { serviceWorker } = navigator
   // The first one ever kept is this version, and nothing to move on to.
@@ -36,6 +40,11 @@ export async function keepOffline(): Promise<void> {
     if (had) arrived()
     had = true
   })
+}
+
+export async function keepOffline(): Promise<void> {
+  if (!('serviceWorker' in navigator)) return
+  const { serviceWorker } = navigator
   try {
     const kept = await serviceWorker.register('/sw.js')
     let asked = Date.now()
