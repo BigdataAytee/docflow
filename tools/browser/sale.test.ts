@@ -8,12 +8,13 @@ import { chromium } from 'playwright'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { launchOptions } from '../sweeps/serve'
+import { COMPANY, buildForAccount, signedIn, workerAnswers } from './account'
 import { serveSite } from './site'
 import { ENABLED, openPage, pdfText, setUp } from './walk'
 
 const SHOTS = process.env['KEEP_SHOTS']
 
-describe.skipIf(!ENABLED)('whole sales', () => {
+describe.skipIf(!ENABLED).each(['in this browser', 'with an account'] as const)('whole sales, %s', (where) => {
   let site: Awaited<ReturnType<typeof serveSite>>
   let browser: Browser
   let page: Page
@@ -43,12 +44,17 @@ describe.skipIf(!ENABLED)('whole sales', () => {
   }
 
   beforeAll(async () => {
-    site = await serveSite()
+    const account = where === 'with an account'
+    site = await serveSite(account ? { site: buildForAccount() } : {})
     browser = await chromium.launch(launchOptions())
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
     context.setDefaultTimeout(8_000)
+    if (account) {
+      await signedIn(context, { companies: [{ id: COMPANY, name: 'Sola Ventures', locale_region: 'NG', locale_language: 'en', currency: 'NGN' }] }, {})
+      await workerAnswers(context, '/api/*', () => ({ ok: true, on: false, owner: true, spent: 0, limit: 10_000 }))
+    }
     ;({ page, complaints } = await openPage(context, site.origin))
-    await setUp(page)
+    if (!account) await setUp(page)
     await page.goto(`${site.origin}/customers`)
     await button(/Add your first/).click()
     await page.getByLabel(/name/i).first().fill('Okoro & Sons')
@@ -61,7 +67,7 @@ describe.skipIf(!ENABLED)('whole sales', () => {
     await page.getByLabel(/Account name/).fill('Sola Ventures')
     await button('Save and close').click()
     await page.waitForTimeout(600)
-  }, 60_000)
+  }, 120_000)
   afterAll(async () => {
     await browser.close()
     await site.stop()

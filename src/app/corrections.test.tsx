@@ -51,3 +51,16 @@ describe('Guard: “They’ve paid” knows which offer it was pressed on', () =
     expect(await screen.findByText(/the line dropped/)).toBeInTheDocument()
   })
 })
+
+describe('Guard: saved items offered while a name is typed', () => {
+  it('are out of the way once somebody has gone on to how many', async () => {
+    const { repositories, show } = open('/new/invoice', [])
+    repositories.items.suggest = () => Promise.resolve([{ id: 'i', companyId: DEV_COMPANY_ID, name: 'Roofing sheets, long span', usageCount: 1 }] as never)
+    show()
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Items' }))[0] as HTMLElement)
+    fireEvent.change(await screen.findByLabelText('Description'), { target: { value: 'Roofing' } })
+    await screen.findByText('Roofing sheets, long span')
+    fireEvent.focus(screen.getByLabelText('Qty'))
+    expect(screen.queryByText('Roofing sheets, long span')).toBeNull()
+  })
+})

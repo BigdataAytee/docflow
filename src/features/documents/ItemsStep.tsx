@@ -400,7 +400,8 @@ export function ItemsStep({
           back in Description, which is what somebody adding a tenth line
           wants. It is now a shortcut rather than a toll.
         */}
-        <div className="flex items-end gap-1.5">
+        {/* The list lies over these: a tap meant for Add took somebody's old item instead. */}
+        <div className="flex items-end gap-1.5" onFocus={() => setShowSuggestions(false)}>
           {/*
             BOTH boxes are labelled, visibly.
             
