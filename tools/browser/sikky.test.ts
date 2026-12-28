@@ -80,7 +80,8 @@ describe.skipIf(!ENABLED)('Sikky on paper', () => {
     close(await at('[data-spine]'), [0.044, 0.022])
     close(await at('[data-dates]'), [0.19, 0.24])
     close(await at('[data-addressed]'), [0.19, 0.27])
-    close(await at('[data-standing]'), [0.18, 0.93])
+    // Where it stood before the two lines under it were taken out.
+    close(await at('[data-signature]'), [0.82, 0.876])
     // In its own type, on a machine that has not got it.
     expect(await page.evaluate(() => document.fonts.check('16px "DocFlow Letter"') && [...document.fonts].some((face) => face.family.includes('DocFlow Letter') && face.status === 'loaded'))).toBe(true)
   })

@@ -14,7 +14,6 @@ import type { PrintPage } from './paginate'
 import type { TemplateDefinition } from './templates'
 import { LetterSigned, LetterTable, LetterTop, LetterWords } from './letterhead/Letterhead'
 import { withoutParticulars } from '../domain/documents/particulars'
-import { footOf } from './letterhead/sikky'
 import { LOGO_SCALE, fitLogo } from './logo'
 import { Dates, DocumentHeader, HEADER_DRAWS_HEADLINE, PageChrome, contentInset, headerCarriesDates, headerCarriesParty } from './DocumentHeader'
 
@@ -233,14 +232,10 @@ export function DocumentPage({
   continuedLabel,
 }: DocumentPageProps) {
   const ink = template.usesBrandAccent ? accent : template.ink
-  /* The two lines Sikky ends every quotation with, taken out of the note that says otherwise. */
-  const foot = template.letterhead === true && page.showsFooter && model.type === 'quotation' && model.language === 'en' ? footOf(model.note?.body) : null
   /* Everything but a quotation is laid out as their own invoices and waybills are. */
   const signedLetter = template.letterhead === true && model.type !== 'quotation'
   const note =
-    model.note === null || (foot === null && !signedLetter)
-      ? model.note
-      : { ...model.note, body: foot === null ? withoutParticulars(model.note.body) : foot.rest }
+    model.note === null || !signedLetter ? model.note : { ...model.note, body: withoutParticulars(model.note.body) }
 
   /*
    * ONE logo node, because two things draw it.
@@ -887,13 +882,10 @@ export function DocumentPage({
           </>
         )}
 
-        {/* Sidebar's column has these already, and so does a letterhead. */}
-        {foot !== null && (
-          <div data-standing className="mt-[14px] shrink-0 text-[17.5px] leading-[28px]">
-            {foot.standing.map((line) => <p key={line}>{line}</p>)}
-          </div>
-        )}
+        {/* Their paper is blank here, under the signature. */}
+        {template.letterhead === true && page.showsFooter && model.type === 'quotation' && <div aria-hidden="true" data-blank-foot className="h-[70px] shrink-0" />}
 
+        {/* Sidebar's column has these already, and so does a letterhead. */}
         {template.headerStyle !== 'sidebar' && template.letterhead !== true && (
           <ContactStrip branding={model.branding} showsFooter={page.showsFooter} ink={template.ink} />
         )}

@@ -12,7 +12,7 @@ import { particularsOf, withParticular } from '../../domain/documents/particular
 import { money } from '../../domain/money/money'
 import { amountInWords } from '../../domain/money/words'
 import { madeFrom, onSamePaper } from '../../features/documents/onPaper'
-import { footOf, letterDay, lettered } from './sikky'
+import { letterDay, lettered } from './sikky'
 
 afterEach(cleanup)
 
@@ -58,7 +58,6 @@ describe('Sikky prints its own letterhead (owner, 28 Dec 2026)', () => {
     expect(paper.textContent).toContain(type === 'quotation' ? '4TH December 2026.' : 'Date: 04/12/2026')
     expect(paper.textContent).toContain('NO-7')
     expect(words(paper).includes('Dear Sir,')).toBe(type === 'quotation')
-    expect(words(paper).includes('AVAILABILITY: ALL AVAILABLE IN STOCK')).toBe(type === 'quotation')
     expect([...paper.querySelectorAll('th')].map((each) => each.textContent)).toEqual(
       type === 'waybill' ? ['S/N', 'QTY', 'DESCRIPTION'] : ['S/N', 'QTY', 'DESCRIPTION', 'UNIT PRICE', 'AMOUNT'],
     )
@@ -84,8 +83,11 @@ describe('Sikky prints its own letterhead (owner, 28 Dec 2026)', () => {
     expect(sent.querySelector('[data-addressed]')?.textContent).toBe('To: The Procurement Manager\nOkoro & Sons\nSite 4, Lekki')
   })
 
-  it('lets the terms say otherwise, once', () => {
-    expect(footOf('Your reference: 7\nDelivery time: 3 weeks')).toEqual({ standing: ['DELIVERY TIME: 3 WEEKS', 'AVAILABILITY: ALL AVAILABLE IN STOCK'], rest: 'Your reference: 7' })
+  it('says nothing of delivery at its foot, and keeps what its own terms say (owner, 28 Dec 2026)', () => {
+    expect(page('quotation').textContent).not.toMatch(/delivery time|availability|in stock/i)
+    const own = page('quotation', { terms: 'Your reference: 7\nDelivery time: 3 weeks' })
+    expect(own.querySelector('[data-note-block]')?.textContent).toContain('Delivery time: 3 weeks')
+    expect(own.textContent?.split(/delivery time/i)).toHaveLength(2)
   })
 
   it('writes the day and the address as the paper does', () => {

@@ -34,24 +34,6 @@ export const PRINTED = [
   'ATLAS COPCO, BROOMWADE, INGERSOL RAND COMPRESSORS, CATERPILLAR, FILTERS, CO2, QUARRY EQUIPMENT, FORKLIFT, INDUSTRIAL TOOLS AND LIFTING CRANES',
 ] as const
 
-/** At the foot of a quotation, unless its own terms say otherwise. */
-const STANDING = [
-  ['DELIVERY TIME', 'IMMEDIATE'],
-  ['AVAILABILITY', 'ALL AVAILABLE IN STOCK'],
-] as const
-
-/** The terms as this paper has them: its two at the foot, and the rest where notes go. */
-export function footOf(note: string | undefined): { readonly standing: readonly string[]; readonly rest: string } {
-  let lines = (note ?? '').split('\n')
-  const standing = STANDING.map(([name, usual]) => {
-    const own = lines.find((line) => line.trim().toUpperCase().startsWith(`${name}:`))
-    lines = lines.filter((line) => line !== own)
-    const said = own?.slice(own.indexOf(':') + 1).trim() ?? ''
-    return `${name}: ${said === '' ? usual : said.toUpperCase()}`
-  })
-  return { standing, rest: lines.join('\n').trim() }
-}
-
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
 /** 4, TH, December 2026: a day as it is written on this paper. */

@@ -69,8 +69,8 @@ the browser (fourth amendment); only the words are sent.
 **The fifth (owner, 28 Dec 2026): three things.**
 
 * **The Sikky design is Sikky Equipments Limited's own letterhead**, exactly as on
-  their paper (`src/pdf/letterhead/`): their logo, office, strapline and closing
-  lines. **Only their own account may use it, and there everything new starts on it**
+  their paper (`src/pdf/letterhead/`): their logo, office and strapline, and not the two
+  delivery lines that closed a quotation (taken out by the owner, 28 Dec 2026). **Only their own account may use it, and there everything new starts on it**
   (`usualDesign`, `onUsual`), until another design is chosen: `companies.letterhead` says so, set
   in the database and never from the app (0044, `designsFor`). Only the word for the document changes, and
   who it is addressed to, which starts from the customer and can be written over
