@@ -142,8 +142,8 @@ export function toCompany(row: Row): Company {
       email: text(row['email']),
       website: text(row['website']),
       documentNote: text(row['document_note']),
-      // Until 0044 has been run nobody's paper is marked, and all there is to go by is the name.
-      letterhead: 'letterhead' in row ? text(row['letterhead']) : /^\s*sikky\s+equipment/i.test(String(row['name'] ?? '')) ? 'sikky' : undefined,
+      // Marked in the database and nowhere else: never by the name somebody typed (0044).
+      letterhead: text(row['letterhead']),
       brandColour: text(row['brand_colour']),
       nameStyle: text(row['name_style']) as Company['nameStyle'],
       logoSize: text(row['logo_size']) as Company['logoSize'],
