@@ -23,6 +23,7 @@ import { pageOf, pdfOf } from '../page'
 import type { AppActions } from '../store'
 import { type Wanted, foundAhead, wantedIn, wantedOn } from './ahead'
 import { type GivenFile, draftName } from './bench'
+import { NOTHING_SHOWN, ON_SCREEN, claimsOne, documentsIn, thatOne, wantsOne, wantsToSee } from './claims'
 import { askedIn, onFile } from './enquiry'
 import { logAction, sendKept, toldNow } from './connect'
 import { wordsOf } from './read'
@@ -104,6 +105,14 @@ export class Chat {
   private conversation: string = crypto.randomUUID()
   private asking: AbortController | null = null
   private counted = 0
+  /** What was asked last is for something to be made. */
+  private wants = false
+  /** What they said, when it was to have a document in front of them. */
+  private seeing: string | null = null
+  /** The saved documents last found or opened. */
+  private seen: readonly string[] = []
+  /** The ones on the screen in answer to it. */
+  private readonly up = new Set<string>()
   private readonly madePdf = new Set<string>()
   private readonly pdfs = new Map<string, { readonly record: DocumentRecord; readonly file: Promise<SharedFile> }>()
 
@@ -149,6 +158,7 @@ export class Chat {
     this.saved.clear()
     this.requestOfFile.clear()
     this.left.clear()
+    this.seen = []
     this.conversation = crypto.randomUUID()
     this.change(NOTHING)
   }
@@ -258,6 +268,9 @@ export class Chat {
     // The owner said it, once and for every time.
     this.said.add(toldNow())
     this.say([...blocks, left === '' ? this.around.strings.assistant.sentOn : left].map((each) => ({ type: 'text', text: each })))
+    this.wants = wantsOne(left)
+    this.seeing = !this.wants && wantsToSee(left) ? left : null
+    this.up.clear()
     await this.answer(signal)
   }
 
@@ -307,6 +320,9 @@ export class Chat {
       nextId: () => this.id('card'),
       wordsOf: (text) => this.words(text).id,
       show: (card, instead) => {
+        // On the screen already, in answer to the same thing.
+        if (card.kind === 'pdf' && this.up.has(card.documentId)) return
+        if (card.kind === 'pdf') this.up.add(card.documentId)
         this.change({ cards: new Map([...this.talk.cards, [card.id, card]]) })
         if (instead !== undefined) this.entry(instead, { state: 'replaced' })
         this.add({ kind: 'card', id: card.id, state: 'shown' })
@@ -328,8 +344,17 @@ export class Chat {
     })
   }
 
+  /** Saved documents as the pages they are, without waiting to be told to. */
+  private putUp(ids: readonly string[]): boolean {
+    const held = ids.filter((id) => this.around.actions.now().documents.some((document) => document.id === id))
+    for (const id of held) if (!this.up.has(id)) this.tools()('make_pdf', { document_id: id })
+    return held.length > 0
+  }
+
   private async answer(signal: AbortSignal): Promise<void> {
     let reason = 'rounds'
+    const before = this.talk.cards.size
+    let isTold = false
     try {
       for (let round = 0; round < ROUNDS; round += 1) {
         const answer = await whileMoving<AssistantAnswer>(
@@ -338,6 +363,24 @@ export class Chat {
         )
         if (signal.aborted) return
         this.messages = [...this.messages, { role: 'assistant', content: answer.content }]
+        // It says it is made, and nothing was: told so once, and nobody is shown a document that is not there.
+        const words = answer.content.map((block) => (block.type === 'text' ? String(block['text']) : '')).join(' ')
+        if (!answer.more && this.wants && this.talk.cards.size === before && claimsOne(words)) {
+          if (!isTold) {
+            isTold = true
+            this.change({ doing: 'preparing' })
+            this.say([{ type: 'text', text: NOTHING_SHOWN }])
+            continue
+          }
+          if (!words.includes('?')) {
+            // Off the end of it, so that asking again asks for the same thing.
+            this.messages = this.messages.slice(0, -1)
+            reason = 'not_made'
+            break
+          }
+        }
+        // Answered without looking again: "display it" is still about the one just found.
+        if (!answer.more && this.seeing !== null && this.talk.cards.size === before && thatOne(this.seeing)) this.putUp(this.seen)
         for (const block of answer.content)
           if (block.type === 'text' && typeof block['text'] === 'string' && block['text'].trim() !== '')
             this.add({ kind: 'answer', id: this.id('answer'), text: block['text'].trim() })
@@ -348,7 +391,10 @@ export class Chat {
         this.say(
           asked.map((block) => {
             const { text, failed } = this.tools()(String(block['name']), block['input'])
-            return { type: 'tool_result', tool_use_id: block['id'], content: text, ...(failed === true ? { is_error: true } : {}) }
+            const found = failed === true ? [] : documentsIn(String(block['name']), text)
+            if (found.length > 0) this.seen = found
+            const isUp = this.seeing !== null && found.length > 0 && this.putUp(found)
+            return { type: 'tool_result', tool_use_id: block['id'], content: isUp ? `${text}\n${ON_SCREEN}` : text, ...(failed === true ? { is_error: true } : {}) }
           }),
         )
       }
@@ -358,7 +404,7 @@ export class Chat {
       if (!(cause instanceof NoAnswer)) console.warn('The assistant did not answer:', cause)
     }
     this.change({ busy: false })
-    this.add({ kind: 'problem', id: this.id('problem'), reason, again: ['unreachable', 'slow', 'failed', 'too_often', 'busy'].includes(reason) })
+    this.add({ kind: 'problem', id: this.id('problem'), reason, again: ['unreachable', 'slow', 'failed', 'not_made', 'too_often', 'busy'].includes(reason) })
   }
 
   // --- What a person does with a card ------------------------------------------

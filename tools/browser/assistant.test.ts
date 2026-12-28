@@ -136,9 +136,10 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     await button('Create it').waitFor()
     await page.getByText('so it is blank').waitFor()
     await shot('card')
-    // Answered where it can be read, not behind the box.
-    const [said, box] = [await page.getByText('so it is blank').boundingBox(), await page.locator('form').boundingBox()]
-    expect((said?.y ?? 0) + (said?.height ?? 0)).toBeLessThan(box?.y ?? 0)
+    // The document is what they see: its top clear of the header, and most of the page above the box.
+    const [top, bar, box] = [await page.locator('[data-card] article').first().boundingBox(), await page.locator('header').first().boundingBox(), await page.locator('form').boundingBox()]
+    expect(top?.y ?? 0).toBeGreaterThan(0)
+    expect(top?.y ?? 999, JSON.stringify([top, bar, box])).toBeLessThan((box?.y ?? 0) / 2)
 
     // The PDF's own words went, with every part number whole.
     const [first] = asked
@@ -240,6 +241,14 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     await expect.poll(() => tables['requests']?.length).toBe(before + 1)
     expect(JSON.stringify(tables['requests']?.at(-1))).toContain('fan belt A42')
     expect(asked, 'nothing asked of the model').toHaveLength(turns)
+
+    // Asked to see one, the page itself comes up, however the model answers.
+    script[asked.length] = () => [tool('read_document', { document_id: 'c0000000-0000-4000-8000-00000000d001' })]
+    script[asked.length + 1] = () => [{ type: 'text', text: 'Line 1: starter, in words.' }]
+    await ask('Display quotation 1')
+    await page.getByText('in words.').waitFor()
+    expect(await page.locator('[data-card]').last().locator('article').innerText()).toContain('STARTER ASSY')
+    await shot('displayed')
 
     // The draft says so too, with the way to the one that has to go first.
     await page.goto(`${origin}/edit/${String(copy?.['id'])}`)

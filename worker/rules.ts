@@ -79,6 +79,29 @@ export function isConversation(said: unknown): said is readonly Message[] {
   return good && (said[0] as Message).role === 'user' && (said.at(-1) as Message).role === 'user'
 }
 
+/** Asked to make or change a document: a thing to do, and nothing to puzzle over. */
+const MAKING =
+  /\b(make|create|prepare|generate|draft|write|raise|issue|do|need|want|give|send|convert|turn|change|edit|add|remove|put|take off|quote)\b[\s\S]{0,200}\b(invoice|quotation|quote|receipt|way ?bill|delivery note|pro-?forma|bill|document|price|address|line|item|terms)s?\b|\bquote (this|it|them|now|for)\b/i
+const ASKING = /^\W*(who|what|which|when|where|why|how|is|are|did|does|do (we|i|you)|has|have|show|find|list|compare)\b/i
+const MADE = /^(create|change|add|apply|set|make|link)_/
+
+/**
+ * Whether it thinks first, which is most of the wait. Not to put on paper what
+ * it was just told, nor to say what it has made: the app checks every figure
+ * itself. Once something was refused it does, and for any question.
+ */
+export function thinks(messages: readonly Message[]): boolean {
+  const blocks = (message: Message | undefined): readonly Block[] => (message === undefined ? [] : typeof message.content === 'string' ? [{ type: 'text', text: message.content }] : message.content)
+  const results = blocks(messages.at(-1)).filter(({ type }) => type === 'tool_result')
+  if (results.some((each) => each['is_error'] === true)) return true
+  const calls = blocks(messages.at(-2)).filter(({ type }) => type === 'tool_use')
+  if (results.length > 0 && calls.length > 0 && calls.every(({ name }) => MADE.test(String(name)))) return false
+  const turn = messages.filter((message) => message.role === 'user' && !blocks(message).some(({ type }) => type === 'tool_result')).at(-1)
+  // What they typed comes last, after any files and notes.
+  const said = String(blocks(turn).filter(({ type }) => type === 'text').at(-1)?.['text'] ?? '')
+  return ASKING.test(said) || !MAKING.test(said)
+}
+
 /** Who is asking, and the switch they are asking behind. */
 export async function admitted(request: Request, deps: Deps): Promise<Person | { readonly ok: false; readonly reason: Why }> {
   const token = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '')
@@ -151,7 +174,7 @@ export async function assistant(request: Request, deps: Deps): Promise<Reply> {
   if (!(await deps.count.isOn(person.company, 'assistant'))) return no('off')
 
   const system = instructed(await deps.count.told(person.company))
-  /** It thinks first. Where that ran away with the answer, once more without. */
+  /** Where there was no whole answer, once more the other way: thinking can run away with it, and so can haste. */
   const once = (thinking: boolean) =>
     counted(
       deps,
@@ -166,11 +189,12 @@ export async function assistant(request: Request, deps: Deps): Promise<Reply> {
       },
       `${person.user}:${typeof about === 'string' ? about.slice(0, 60) : ''}`,
     )
-  let asked = await once(true)
+  const first = thinks(messages)
+  let asked = await once(first)
   if ('ok' in asked) return asked
   let answer = heard(asked.answered, deps.id)
   if (answer === null) {
-    asked = await once(false)
+    asked = await once(!first)
     if ('ok' in asked) return asked
     answer = heard(asked.answered, deps.id)
   }

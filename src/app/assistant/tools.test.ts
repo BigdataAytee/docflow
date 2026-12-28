@@ -488,7 +488,7 @@ describe('what it is sent', () => {
   })
   it('is checked before anything is run', () => {
     expect(run('create_document', { type: 'poem', lines: [] }).text).toContain('must be one of')
-    expect(run('create_document', { type: 'quotation', lines: [{ description: 'x', quantity: '4' }] }).text).toBe('input.lines[0].quantity must be a number')
+    expect(run('create_document', { type: 'quotation', lines: [{ description: 'x', quantity: 'two or so' }] }).text).toBe('input.lines[0].quantity must be a number')
     expect(run('create_document', { type: 'quotation', lines: [{ description: 'x', total: 4 }] }).text).toContain('not something this takes')
   })
 })

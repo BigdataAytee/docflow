@@ -8,6 +8,7 @@ import { label } from '../../domain/locale/profile'
 import { type Card, addressOf } from '../../features/assistant/cards'
 import { Said } from '../../features/assistant/said'
 import { customerPath, documentPath, editDocumentPath, listPath, requestPath, settingsPath, ANALYTICS, CUSTOMERS, DELIVERIES, REQUESTS } from '../paths'
+import { ON_SCREEN } from './claims'
 import { type Bench, type Looking, type Tools, NotLikeThat } from './bench'
 import { type Contact, type Drafting, type LineInput, type TermsInput, SHOWN } from './drafting'
 
@@ -42,7 +43,7 @@ export function makingTools(bench: Bench, looking: Looking, drafting: Drafting):
       const notes: string[] = []
       const held = customers.find(({ id }) => id === customer_id)
       // An id that is nobody's is as often as not the name that was said, put in the wrong place.
-      const named = new_customer ?? (customer_id === undefined ? undefined : { name: customer_id })
+      const named = new_customer ?? ((customer_id ?? '').trim() === '' ? undefined : { name: customer_id ?? '' })
       const who = held !== undefined ? { held } : named === undefined ? undefined : customerFrom(named, notes)
       if (who === undefined) notes.push('It names no customer.')
       const files = file_ids ?? (before?.kind === 'document' ? before.fileIds : [])
@@ -127,7 +128,7 @@ export function makingTools(bench: Bench, looking: Looking, drafting: Drafting):
     make_pdf: ({ document_id }: { document_id: string }) => {
       const document = findDocument(document_id, 'saved document')
       bench.show({ kind: 'pdf', id: bench.nextId(), documentId: document.id })
-      return { status: 'The PDF is being made. The person has a button to save or share it.' }
+      return { status: ON_SCREEN }
     },
 
     link_to_request: ({ document_id, request_id }: { document_id: string; request_id: string }) => {

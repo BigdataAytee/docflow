@@ -5,7 +5,7 @@ import { people } from '../../../worker/account'
 import { A_DAY, A_MINUTE, Counter, type Sql } from '../../../worker/counter'
 import { type Answered, costOf, heard, mostFor, spoken } from '../../../worker/model'
 import { PROMPT } from '../../../worker/prompt'
-import { type Deps, MAX_ANSWER_TOKENS, MAX_BYTES, MAX_THINKING_TOKENS, MAX_TOLD, assistant, isConversation } from '../../../worker/rules'
+import { type Deps, MAX_ANSWER_TOKENS, MAX_BYTES, MAX_THINKING_TOKENS, MAX_TOLD, assistant, isConversation, thinks } from '../../../worker/rules'
 import { TEMPLATES as OFFERED, TOOLS } from '../../../worker/tools'
 import { TEMPLATES } from '../../pdf/templates'
 
@@ -268,4 +268,22 @@ describe('what it can do', () => {
     ])
   })
   it('offers every design there is', () => expect([...OFFERED].sort()).toEqual(TEMPLATES.map((template) => template.id).sort()))
+})
+
+describe('how long it thinks', () => {
+  const said = (text: string) => ({ role: 'user' as const, content: [{ type: 'text', text: '<context>Today is a day.</context>' }, { type: 'text', text }] })
+  const used = (name: string) => ({ role: 'assistant' as const, content: [{ type: 'tool_use', id: 'a', name, input: {} }] })
+  const got = (failed = false) => ({ role: 'user' as const, content: [{ type: 'tool_result', tool_use_id: 'a', content: 'x', ...(failed ? { is_error: true } : {}) }] })
+  it.each(['make an invoice for Okoro, 5 cement at 9,000', 'Quote this enquiry.', 'can you create a waybill for him', 'change the price of line 2 to 5,000', 'I need a quotation for 3 pumps'])('not at all to put on paper what it was told: %s', (text) => {
+    expect(thinks([said(text)])).toBe(false)
+  })
+  it.each(['who owes me money?', 'what did we charge Okoro for the pump on the last invoice?', 'How do I make an invoice?', 'Good morning'])('first, for anything else: %s', (text) => {
+    expect(thinks([said(text)])).toBe(true)
+  })
+  it('not to say what it has made, but always once something was refused', () => {
+    expect(thinks([said('how about one for Okoro'), used('create_document'), got()])).toBe(false)
+    expect(thinks([said('make an invoice for Okoro'), used('create_document'), got(true)])).toBe(true)
+    expect(thinks([said('make an invoice for Okoro'), used('search_records'), got()])).toBe(false)
+    expect(thinks([said('who owes me money?'), used('get_money'), got()])).toBe(true)
+  })
 })

@@ -736,6 +736,7 @@ export interface UiStrings {
     readonly create: string
     readonly save: string
     readonly change: string
+    readonly notYet: string
     readonly changing: string
     readonly saving: string
     readonly addIt: string
@@ -2293,6 +2294,7 @@ const EN: UiStrings = {
     create: 'Create it',
     save: 'Save the change',
     change: 'Change something',
+    notYet: 'Not saved yet. Press “{button}” to keep it with your documents.',
     changing: 'Say what to change',
     saving: 'Saving',
     addIt: 'Add them',
@@ -2369,6 +2371,7 @@ const EN: UiStrings = {
       too_often: 'That is a lot of questions at once. Try again in a minute.',
       too_long: 'This conversation has grown too long. Start a new chat.',
       busy: 'The assistant is busy just now. Try again in a minute. Everything else works as always.',
+      not_made: 'The document was not made. Press Try again, or say it once more.',
       cut_short: 'The answer was too long to finish. Ask for less at once.',
       unreachable: 'The assistant cannot be reached. Check your connection. Everything else works as always.',
       slow: 'The assistant is taking too long. Try again.',

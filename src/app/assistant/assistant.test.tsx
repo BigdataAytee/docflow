@@ -365,6 +365,68 @@ describe('a file with nothing said about it', () => {
   })
 })
 
+describe('a document somebody asks to see', () => {
+  const page = () => document.querySelectorAll('[data-card] article')
+  it('is put on the screen by the app as soon as it is found, whatever the model then says', async () => {
+    open()
+    ask.mockResolvedValueOnce(answer('', ['search_records', { document_type: 'quotation' }])).mockResolvedValueOnce(answer('Line 1: STARTER ASSY 24V, 1 at ₦40,000.00.'))
+    await say('Show me quotation available')
+    await screen.findByText(/Line 1/)
+    expect(page()).toHaveLength(1)
+    expect(page()[0]?.textContent).toContain('STARTER ASSY')
+    expect(screen.getByRole('button', { name: 'Save or share the PDF' })).toBeInTheDocument()
+    expect(wire(1)).toContain('Do not read it out')
+
+    // Answered from memory, with nothing looked up: still the page, and not the words alone.
+    ask.mockResolvedValueOnce(answer('This is the quotation, in words.'))
+    await say('Display it')
+    await screen.findByText(/in words/)
+    expect(page()).toHaveLength(2)
+
+    // Opened and put up, by the model and by the app: once.
+    ask.mockResolvedValueOnce(answer('', ['read_document', { document_id: 'old' }], ['make_pdf', { document_id: 'old' }])).mockResolvedValueOnce(answer('There.'))
+    await say('open quotation 1')
+    await screen.findByText('There.')
+    expect(page()).toHaveLength(3)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Open it' }).at(-1) as HTMLElement)
+    await waitFor(() => expect(document.querySelector('[role=log]')).toBeNull())
+  })
+  it('is not put up for a question about it', async () => {
+    open()
+    ask.mockResolvedValueOnce(answer('', ['read_document', { document_id: 'old' }])).mockResolvedValueOnce(answer('It is for Flour Mills.'))
+    await say('who is quotation 1 for?')
+    await screen.findByText('It is for Flour Mills.')
+    expect(page()).toHaveLength(0)
+  })
+})
+
+describe('a document it says it made', () => {
+  const MAKE: Call = ['create_document', { type: 'invoice', new_customer: 'Okoro and Sons', lines: [{ name: 'Cement', qty: '5', price: 9000 }], template: null }]
+  it('is really made: told once that nothing was shown, and the first claim is not repeated', async () => {
+    open()
+    ask.mockResolvedValueOnce(answer('I have created the invoice for Okoro.')).mockResolvedValueOnce(answer('', MAKE)).mockResolvedValueOnce(answer('Five bags at 9,000.'))
+    await say('make an invoice for Okoro and Sons, 5 cement at 9,000')
+    await screen.findByText('Five bags at 9,000.')
+    expect(wire(1)).toContain('Nothing was shown to the person')
+    expect(screen.queryByText(/I have created/)).toBeNull()
+    // Written loosely, and taken as meant, with no going back.
+    expect(screen.getAllByText('₦45,000.00').length).toBeGreaterThan(0)
+    expect(ask).toHaveBeenCalledTimes(3)
+    // And it says it is not kept until they press.
+    expect(screen.getByText(/Not saved yet\. Press “Create it”/)).toBeInTheDocument()
+  })
+  it('is not said to be there when it is not', async () => {
+    open()
+    ask.mockResolvedValue(answer('Your invoice is ready.'))
+    await say('make an invoice for Okoro and Sons, 5 cement at 9,000')
+    await screen.findByText(/The document was not made/)
+    expect(screen.queryByText('Your invoice is ready.')).toBeNull()
+    ask.mockReset().mockResolvedValueOnce(answer('', MAKE)).mockResolvedValue(answer('Done now.'))
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await screen.findByRole('button', { name: 'Create it' })
+  })
+})
+
 describe('words that look like a customer asking', () => {
   const WANTED = 'Good afternoon, do you have these?\n2 pcs hex bolt M12\n5 pcs fan belt A42'
   const ASKED = 'This looks like a request. Add it to your Requests?'

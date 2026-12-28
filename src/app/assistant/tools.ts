@@ -5,7 +5,7 @@
  * really said (`said.ts`). Anything wrong is told to it, so it can put it right.
  */
 import { TOOLS } from '../../../worker/tools'
-import { wrongWith } from '../../features/assistant/check'
+import { tidied, wrongWith } from '../../features/assistant/check'
 import type { Part } from '../store'
 import { lacking } from '../Unavailable'
 import { type Bench, lookingAt } from './bench'
@@ -38,10 +38,11 @@ export function benchTools(bench: Bench): (name: string, input: unknown) => Ran 
   const looking = lookingAt(bench)
   const drafting = draftingAt(bench, looking)
   const all = { ...readingTools(bench, looking), ...makingTools(bench, looking, drafting), ...changingTools(bench, looking, drafting) }
-  return (name, input) => {
+  return (name, sent) => {
     const tool = TOOLS.find((each) => each.name === name)
     const run = Object.hasOwn(all, name) ? all[name] : undefined
     if (tool === undefined || run === undefined) return { text: `There is no tool called ${name}.`, failed: true }
+    const input = tidied(sent, tool.input_schema)
     const wrong = wrongWith(input, tool.input_schema)
     if (wrong !== null) return { text: wrong, failed: true }
     const { missing } = bench.now()

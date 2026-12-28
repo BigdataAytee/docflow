@@ -59,11 +59,16 @@ function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What i
     navigate(location.pathname, { replace: true, state: null })
   }, [brought, chat, navigate, location.pathname])
 
+  // The document made in answer to the last thing said, and the last of them if there are several.
+  const shownCard = entries.slice(entries.map(({ kind }) => kind).lastIndexOf('said') + 1).filter((entry) => entry.kind === 'card' && ['document', 'pdf'].includes(talk.cards.get(entry.id)?.kind ?? '')).at(-1)?.id ?? null
   // The newest thing in sight, however it came.
   useLayoutEffect(() => {
     // In braces: a new Chrome answers with a promise, and an effect may not.
-    end.current?.scrollIntoView?.({ block: 'end' })
-  }, [entries.length, busy, files.length])
+    const card = shownCard === null ? null : document.querySelector(`[data-card="${shownCard}"]`)
+    if (card === null) end.current?.scrollIntoView?.({ block: 'end' })
+    // A document is what they asked for: its top is what they see, and stays so while more is said under it.
+    else card.scrollIntoView?.({ block: 'start' })
+  }, [entries.length, busy, files.length, shownCard])
   // As tall as what is in it, up to a third of a phone.
   useLayoutEffect(() => {
     if (box.current === null) return

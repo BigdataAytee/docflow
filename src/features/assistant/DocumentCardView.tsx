@@ -24,6 +24,7 @@ export function DocumentCardView({
   today,
   onUsePrice,
   onAddress,
+  children,
 }: {
   readonly card: DocumentCard
   readonly data: AppData
@@ -31,6 +32,8 @@ export function DocumentCardView({
   /** Absent once the card is saved or replaced: there is nothing left to change. */
   readonly onUsePrice?: (lineId: string) => void
   readonly onAddress?: (address: string) => void
+  /** What to do with it, straight under it: past the notes nobody looks for a button. */
+  readonly children?: ReactNode
 }) {
   const { strings, profile, showDate } = useCompany()
   const s = strings.assistant
@@ -92,6 +95,7 @@ export function DocumentCardView({
       <div className="mt-2 overflow-hidden rounded-xl border border-edge/10">
         <LivePreview document={document} templateId={design.templateId} composeOptions={composeOptions} brandColour={design.brandColour} />
       </div>
+      {children}
       {to?.wanted === true && onAddress !== undefined && (
         <label className="mt-3 block text-[13px] font-semibold">
           {format(s.askAddress, { name: to.name })}

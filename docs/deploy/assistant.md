@@ -45,9 +45,10 @@ the same allowance. The count is not shown to anybody.
 free plan that is the same 10,000 a day, refused after that and never charged. On
 the Workers Paid plan it goes on, at $0.011 for each 1,000 Neurons past them.
 
-It thinks before it answers, up to `MAX_THINKING_TOKENS`, which costs more for
-each question than an answer without. Where the thinking leaves no room for an answer it is asked once
-more without.
+It thinks before it answers a question, up to `MAX_THINKING_TOKENS`, and that is
+most of the wait and the cost. It does not before making or changing a document,
+unless something it sent was refused (`thinks`). Where there is no whole answer
+it is asked once more the other way.
 
 To stop anybody using all of it: thirty questions a minute for each person
 (`A_MINUTE`).

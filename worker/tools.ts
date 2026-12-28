@@ -263,7 +263,7 @@ export const TOOLS: readonly Tool[] = [
   // Acting.
   {
     name: 'make_pdf',
-    description: 'Make the PDF of a saved document, for the person to save or share.',
+    description: 'Put a saved document on the person’s screen: the page itself, with buttons to open it and to save or share its PDF. Use it whenever they ask to show, display, see, open, print or share one.',
     input_schema: shape({ document_id: text('Its id.') }, ['document_id']),
   },
   {

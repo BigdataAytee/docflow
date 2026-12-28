@@ -8,6 +8,7 @@ import { displayLabels, pluralLabel } from '../../domain/locale/profile'
 import type { Card } from '../../features/assistant/cards'
 import { DocumentCardView } from '../../features/assistant/DocumentCardView'
 import { formatMoney } from '../../features/customers/formatMoney'
+import { LivePreview } from '../../features/documents/LivePreview'
 import { shownReference } from '../../features/documents/draftReference'
 import type { DocumentRecord } from '../../data/repositories'
 import { shareEventFor } from '../../share/events'
@@ -17,6 +18,7 @@ import { createWebSharePort } from '../../share/web'
 import { useCompany } from '../context'
 import { totalOf } from '../derive'
 import { deviceId } from '../device'
+import { pageOf } from '../page'
 import { customerPath, documentPath, editDocumentPath, requestPath } from '../paths'
 import { useAppData } from '../store'
 import { draftName } from './bench'
@@ -77,6 +79,13 @@ function SharePdf({ chat, document, words, label }: { chat: Chat; document: Docu
       )}
     </>
   )
+}
+
+/** A saved document as it prints: the very page its own screen shows. */
+function SavedPage({ record }: { record: DocumentRecord }) {
+  const { strings, profile } = useCompany()
+  const { document, design, composeOptions } = pageOf(useAppData(), record, { profile, strings, today: todayIso() })
+  return <LivePreview document={document} templateId={design.templateId} composeOptions={composeOptions} brandColour={design.brandColour} />
 }
 
 /** The email it wrote, to be changed and sent by hand. */
@@ -143,7 +152,6 @@ export function CardEntry({ chat, card, entry, onChange }: { chat: Chat; card: C
   let yes = s.create
   switch (card.kind) {
     case 'document':
-      body = <DocumentCardView card={card} data={data} today={todayIso()} {...(state === 'shown' ? { onUsePrice: (line: string) => chat.usePrice(card.id, line), onAddress: (address: string) => chat.address(card.id, address) } : {})} />
       if (card.changes !== undefined) yes = s.save
       break
     case 'request':
@@ -170,10 +178,18 @@ export function CardEntry({ chat, card, entry, onChange }: { chat: Chat; card: C
       break
     case 'pdf':
       body = document === undefined ? <p className="text-sm">{s.gone}</p> : (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-medium">{nameOf(document)}</p>
-          <SharePdf chat={chat} document={document} label={s.pdfShare} />
-        </div>
+        <>
+          <p className="text-sm font-semibold">{nameOf(document)}</p>
+          <button type="button" aria-label={`${s.open}: ${nameOf(document)}`} onClick={() => navigate(pathOf({ kind: 'document', id: document.id, name: '' }, documents))} className="mt-2 block w-full overflow-hidden rounded-xl border border-edge/10 text-start">
+            <SavedPage record={document} />
+          </button>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <SharePdf chat={chat} document={document} label={s.pdfShare} />
+            <button type="button" onClick={() => navigate(pathOf({ kind: 'document', id: document.id, name: '' }, documents))} className={OTHER}>
+              {s.open}
+            </button>
+          </div>
+        </>
       )
       break
     case 'email':
@@ -196,11 +212,11 @@ export function CardEntry({ chat, card, entry, onChange }: { chat: Chat; card: C
     return format(card.kind === 'customer' ? s.customerAdded : s.requestKept, card.kind === 'customer' ? { name: saved.name } : { number: saved.name })
   }
 
-  return (
-    <section data-card={card.id} data-company={companyId} className={`raised rounded-2xl bg-surface p-4 ${state === 'replaced' ? 'opacity-60' : ''}`}>
-      {body}
-      {state === 'replaced' && <p className="mt-3 text-[13px] font-medium">{s.replaced}</p>}
+  const foot = (
+    <>
       {asks && live && (
+        <>
+        {card.kind === 'document' && <p className="mt-3 text-[13px] font-medium">{format(s.notYet, { button: yes })}</p>}
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" disabled={state === 'saving'} onClick={() => void chat.confirm(card.id)} className={MAIN}>
             {state === 'saving' ? s.saving : yes}
@@ -211,6 +227,7 @@ export function CardEntry({ chat, card, entry, onChange }: { chat: Chat; card: C
             </button>
           )}
         </div>
+        </>
       )}
       {entry.problem !== undefined && (
         <p role="alert" className="mt-3 text-[13px] font-medium text-status-bad">
@@ -228,6 +245,19 @@ export function CardEntry({ chat, card, entry, onChange }: { chat: Chat; card: C
           </div>
         </div>
       )}
+    </>
+  )
+  return (
+    <section data-card={card.id} data-company={companyId} className={`raised scroll-mt-28 rounded-2xl bg-surface p-4 ${state === 'replaced' ? 'opacity-60' : ''}`}>
+      {card.kind === 'document' ? (
+        <DocumentCardView card={card} data={data} today={todayIso()} {...(state === 'shown' ? { onUsePrice: (line: string) => chat.usePrice(card.id, line), onAddress: (address: string) => chat.address(card.id, address) } : {})}>
+          {foot}
+        </DocumentCardView>
+      ) : (
+        body
+      )}
+      {state === 'replaced' && <p className="mt-3 text-[13px] font-medium">{s.replaced}</p>}
+      {card.kind !== 'document' && foot}
     </section>
   )
 }

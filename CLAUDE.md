@@ -41,7 +41,8 @@ said, one in a file, or one quoted before, and otherwise blank. Everything it
 does is logged. The count of the day's Neurons is kept in the Worker and never
 shown (owner, 28 Dec 2026). Sikky's own account has no limit of ours, only
 Cloudflare's (`Person.unlimited`, from `companies.letterhead`, never from a name);
-everybody else stops at the free 10,000 a day. It thinks before it answers. What
+everybody else stops at the free 10,000 a day. It thinks before it answers
+a question, and not before making or changing a document (`thinks`, `worker/rules.ts`). What
 the owner writes under "My settings" is kept in the Worker, told to it every time
 (`instructed`) and counts as said; it never lifts a rule above. Old turns are sent short (`src/app/assistant/trim.ts`).
 **What is sent, to Cloudflare:** what somebody types to it, the words read off the
@@ -108,6 +109,11 @@ and in the chat after. One tap keeps it, with only the customer's words on it; a
 is not asked again, and the same thing is never kept twice. What the owner tells
 the assistant to do is not a request. The assistant offers the ones the app does
 not notice (`create_request` with the words).
+
+**And a document asked for is put on the screen by the app** (owner, 28 Dec 2026),
+as the page it is, with its PDF: not read out in words, and not left to the model
+(`src/app/assistant/claims.ts`). A document it says it made and did not is asked for
+again, never announced.
 
 ## The rules that are never traded away
 
