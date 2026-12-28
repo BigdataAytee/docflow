@@ -29,6 +29,7 @@ import { PaletteProvider } from './PaletteHost'
 import { AccountNotice } from './AccountNotice'
 import { Relies, ScreenGuard, TryAgain } from './Unavailable'
 import { ReviewProvider } from './ReviewHost'
+import { MoveOn } from './MoveOn'
 import { Shell } from './Shell'
 import {
   ANALYTICS, ASSISTANT, DELIVERIES,
@@ -397,7 +398,7 @@ export function AppRoutes() {
           </FirstRunGate>
         }
       >
-        <Route path={HOME} element={<HomeScreen />} />
+        <Route path={HOME} element={<><MoveOn /><HomeScreen /></>} />
         <Route path="/list/:type" element={<ListScreen />} />
         <Route path={REQUESTS} element={<Relies on={['requests']} also={['documents', 'customers']}><RequestsScreen /></Relies>} />
         <Route path={CUSTOMERS} element={<Relies on={['customers']} also={MONEY}><CustomersScreen /></Relies>} />

@@ -3,14 +3,18 @@ import { useNavigate } from 'react-router-dom'
 
 import { type Known, askStanding } from '../../app/assistant/connect'
 import { useCompany } from '../../app/context'
+import { format } from '../../domain/locale/data/strings'
 import { PageHeader, SkeletonList } from '../../ui'
 
 export function WhatIsMissing({ known }: { known: Known }) {
   const { strings } = useCompany()
   const s = strings.assistant.setup
-  const { assistant, standing } = known
+  const { assistant, standing, why } = known
   if (assistant === null) return <p>{s.account}</p>
-  if (standing === null) return <p>{s.unreachable}</p>
+  if (standing === null) {
+    if (why === 'signed_out') return <p>{s.signedOut}</p>
+    return <p>{why === null || why === 'unreachable' || why === 'slow' ? s.unreachable : format(s.refused, { why })}</p>
+  }
   return null
 }
 

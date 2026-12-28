@@ -400,6 +400,16 @@ describe('where it is shown', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await box()
   })
+  it.each([
+    ['signed_out', /could not tell who you are/],
+    ['failed', /could not start \(failed\)/],
+  ])('says why it could not start: %s', async (why, words) => {
+    connectAssistant(null)
+    standing.mockRejectedValueOnce(new NoAnswer(why)).mockResolvedValue(READY)
+    connectAssistant({ ask, log, standing, turn, latest: async () => [] })
+    open('/assistant')
+    expect(await screen.findByText(words)).toBeInTheDocument()
+  })
   it('is there without an account too, and says why it cannot answer', async () => {
     connectAssistant(null)
     open('/')

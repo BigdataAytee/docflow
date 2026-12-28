@@ -39,5 +39,6 @@ Nothing else is needed:
 on. Moving from the `workers.dev` address to your own domain later starts everybody
 with an empty app, so set the custom domain before anyone uses it.
 
-A new version is fetched the next time the app is opened with a connection,
-and takes over once every tab of the old one has been closed.
+A new version is fetched when the app is opened, or come back to, with a
+connection, and takes over by itself: the page moves on to it the next time it
+is on Home with nothing being typed or open.

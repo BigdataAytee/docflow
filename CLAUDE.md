@@ -153,6 +153,11 @@ never a plain import. A first visit is under 2 seconds on 4G
 share, and **under 2 MB** for good, workers and all: what reads a picture, a PDF
 or a barcode is fetched when one is used, never ahead.
 
+**A new version reaches a tab nobody closes.** The kept copy takes over as soon
+as it is whole, and an open page moves on to it by itself on Home, with nothing
+typed, open, being kept or being talked about (`src/app/MoveOn.tsx`,
+`tools/browser/newer.test.ts`).
+
 **And nothing is waited for for ever.** Whatever may never answer (a worker, a
 picture, a server) goes through `src/web/inTime`, and when it is given up on the
 person is told, the picture is kept, and they can try again or type it in.

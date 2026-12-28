@@ -7,7 +7,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 
 import { inTime } from '../../web/inTime'
-import type { Assistant, AssistantAction, AssistantStanding } from '../../data/assistant'
+import { type Assistant, type AssistantAction, type AssistantStanding, NoAnswer } from '../../data/assistant'
 
 const KEY = 'docflow.assistant'
 const KEPT = 'docflow.assistantLog'
@@ -21,6 +21,8 @@ export interface Known {
   readonly usable: boolean
   /** Null until it has answered, or when it did not. */
   readonly standing: AssistantStanding | null
+  /** Why it did not, in one word from whoever refused. */
+  readonly why: string | null
   readonly asked: 'not yet' | 'asking' | 'answered' | 'unreachable'
 }
 
@@ -40,7 +42,7 @@ const store = (key: string, value: string | null): void => {
   }
 }
 
-let known: Known = { assistant: null, shown: true, usable: false, standing: null, asked: 'not yet' }
+let known: Known = { assistant: null, shown: true, usable: false, standing: null, why: null, asked: 'not yet' }
 let askedAt = 0
 const watching = new Set<() => void>()
 const change = (next: Partial<Known>): void => {
@@ -52,12 +54,12 @@ export function connectAssistant(assistant: Assistant | null): void {
   if (known.assistant === assistant) return
   askedAt = 0
   const last = assistant === null ? null : stored(KEY)
-  known = { assistant, shown: last !== 'off', usable: last === 'on', standing: null, asked: 'not yet' }
+  known = { assistant, shown: last !== 'off', usable: last === 'on', standing: null, why: null, asked: 'not yet' }
 }
 
 export function stands(standing: AssistantStanding): void {
   store(KEY, standing.on ? 'on' : 'off')
-  change({ standing, usable: standing.on, shown: standing.on, asked: 'answered' })
+  change({ standing, usable: standing.on, shown: standing.on, why: null, asked: 'answered' })
 }
 
 /** Asked at most every few minutes, unless somebody is looking at the answer. */
@@ -68,9 +70,9 @@ export async function askStanding(now = false): Promise<void> {
   change({ asked: 'asking' })
   try {
     stands(await inTime(assistant.standing(), 20_000))
-  } catch {
+  } catch (cause) {
     // No connection says nothing about whether there is one.
-    change({ asked: 'unreachable' })
+    change({ asked: 'unreachable', why: cause instanceof NoAnswer ? cause.reason : 'slow' })
   }
 }
 

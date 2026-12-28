@@ -690,6 +690,9 @@ export interface UiStrings {
       readonly what: string
       readonly account: string
       readonly unreachable: string
+      readonly signedOut: string
+      /** `{why}` is the one word it gave. */
+      readonly refused: string
       readonly rest: string
     }
     readonly intro: string
@@ -2221,6 +2224,8 @@ const EN: UiStrings = {
       what: 'It answers questions about your records and prepares quotations from enquiries.',
       account: 'It works for people signed in to an account. This copy of DocFlow has no accounts: everything is kept on this device.',
       unreachable: 'It did not answer. Check your connection and try again.',
+      signedOut: 'It could not tell who you are. Sign out in Settings, sign in again, and come back.',
+      refused: 'It answered, but could not start ({why}). Try again in a minute.',
       rest: 'Everything else works without it.',
     },
     intro: 'Ask about your records, or drop in an enquiry and say how to quote it.',

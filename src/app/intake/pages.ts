@@ -24,6 +24,7 @@ import { placeWords, type ReadPage } from '../../features/requests/ingest'
 import { TookTooLong, inTime } from '../../web/inTime'
 import { lane } from './lane'
 import { LANDED, dropFile, setProgress } from './live'
+import { unsaved } from './unsaved'
 
 export interface PageWorkDeps {
   readonly actions: () => AppActions
@@ -66,7 +67,6 @@ const MOST_ASKED = 6
 const TOGETHER = 8
 
 /** Until a copy is stored a file exists nowhere else, so closing the app is asked about. */
-const unsaved = new Set<string>()
 const stay = (event: BeforeUnloadEvent): void => event.preventDefault()
 function holdOpen(pageId: string, hold: boolean): void {
   if (hold) unsaved.add(pageId)

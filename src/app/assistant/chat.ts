@@ -27,6 +27,7 @@ import { type GivenFile, draftName } from './bench'
 import { logAction, sendKept, spentNow } from './connect'
 import { wordsOf } from './read'
 import { CannotSave, type Desk, type Saved, keepFiles, saveCard } from './save'
+import { talkingIs } from './talking'
 import { benchTools } from './tools'
 import { trimmed } from './trim'
 
@@ -444,6 +445,10 @@ export class Chat {
 }
 
 let chat: Chat | null = null
+talkingIs(() => {
+  const now = chat?.now()
+  return now !== undefined && (now.busy || now.entries.length > 0 || now.files.length > 0)
+})
 
 /** The one conversation there is, for this business and no other. */
 export function chatFor(companyId: string, around: Around): Chat {

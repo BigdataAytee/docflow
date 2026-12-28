@@ -9,8 +9,10 @@
  * that does not, so one failed file fails the install and the version already
  * here carries on.
  *
- * A NEW VERSION WAITS until every tab of the old one is closed. Swapping it
- * under an open page would pull away files that page has yet to ask for.
+ * A NEW VERSION TAKES OVER AT ONCE. It used to wait until every tab of the old
+ * one was closed, and on a phone nobody closes a tab: somebody was still on an
+ * old version days after it was mended (28 Dec 2026). A page already open goes
+ * on with its own files, because the version before this one is kept beside it.
  */
 const APP = 'docflow-app-__VERSION__'
 /** Engines: megabytes, named by version, and kept across releases. */
@@ -34,15 +36,15 @@ const keep = async (cache, path) => {
 }
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(APP).then((cache) => Promise.all(FILES.map((path) => keep(cache, path)))))
+  event.waitUntil(caches.open(APP).then((cache) => Promise.all(FILES.map((path) => keep(cache, path)))).then(() => self.skipWaiting()))
 })
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
-      for (const name of await caches.keys()) {
-        if (name.startsWith('docflow-app-') && name !== APP) await caches.delete(name)
-      }
+      // Oldest first. The last of them is what a page still open was made from.
+      const before = (await caches.keys()).filter((name) => name.startsWith('docflow-app-') && name !== APP)
+      for (const name of before.slice(0, -1)) await caches.delete(name)
       const engines = await caches.open(ENGINES)
       for (const { url } of await engines.keys()) {
         if (!ENGINE_PATHS.some((path) => new URL(url).pathname.startsWith(path))) await engines.delete(url)
@@ -94,6 +96,9 @@ self.addEventListener('fetch', (event) => {
       caches.open(APP).then(async (cache) => {
         const held = await cache.match(wanted)
         if (held !== undefined) return held
+        // A page from the version before, asking for one of its own.
+        const older = pathname.startsWith('/assets/') ? await caches.match(request) : undefined
+        if (older !== undefined) return older
         const response = await fetch(request)
         // Named by its contents, so it is right for as long as it is kept.
         if (pathname.startsWith('/assets/') && isTheFile(pathname, response)) await cache.put(request, response.clone())
