@@ -79,7 +79,8 @@ describe.skipIf(!ENABLED)('a database without one of its tables', () => {
     const wrong: string[] = []
     const left = [...absent.asked]
     // Read by one page at a time: which table is gone is the whole context's.
-    for (const table of left) wrong.push(...(await walk(table)))
+    // The first is enough: each screen that never comes is eight seconds.
+    for (const table of left) if (wrong.length === 0) wrong.push(...(await walk(table)))
     expect(wrong).toEqual([])
   }, 240_000)
 })

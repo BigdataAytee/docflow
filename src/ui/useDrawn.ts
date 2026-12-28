@@ -31,7 +31,9 @@ export function useDrawn(total: number, list: string, key = ''): Drawn {
   useEffect(() => {
     if (!able || count >= total || end.current === null) return
     const watch = new IntersectionObserver(
-      ([seen]) => {
+      (entries) => {
+        // The LAST: they queue, and the first may be from before the scroll.
+        const seen = entries.at(-1)
         if (seen?.isIntersecting !== true) return
         if (key === '') reached.set(list, count + STEP)
         setShown({ key, count: count + STEP })
