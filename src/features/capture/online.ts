@@ -1,21 +1,19 @@
 /**
- * GOOGLE FIRST, THIS DEVICE WHEN IT CANNOT (the owner's decision, 23 Dec 2026).
+ * WHAT AN ENQUIRY'S PICTURE ASKS FOR (the owner's decision, 27 Dec 2026).
  *
- * The pictures of enquiries are sent to be read, because Google reads
- * handwriting and answers in a second or two whatever the phone. With no key,
- * no connection, none left this month, no account, or the switch in Settings
- * off, Tesseract reads them here as it always did, and nothing is said about
- * it: how a picture was read is machinery.
+ * The picture is sent to one of Cloudflare's own models, which reads print and
+ * handwriting and names what it found. It is only offered: a person agrees to
+ * it before any of it is on the record. The searchable words are something
+ * else, and are always read on this device (`ocr.ts`).
  *
- * Only an enquiry's pictures. "Photograph a document" promises the picture
- * never leaves the device, and goes on keeping that.
+ * Only an enquiry's pictures, and what is given to the assistant. "Photograph
+ * a document" promises the picture never leaves the device, and keeps that.
  */
-import { NotReadOnline, type PictureReader } from '../../data/pictureReader'
-import { asBlob, blobOf, openPicture } from '../../web/draw'
-import { inTime } from '../../web/inTime'
+import { NotReadOnline, type PictureReader, type SeenOnPicture } from '../../data/pictureReader'
+import { asBlob, openPicture } from '../../web/draw'
+import { TookTooLong, inTime } from '../../web/inTime'
 import type { Size } from '../../web/paint'
-import { CaptureError, type TextRecognitionPort } from './port'
-import { capturePorts } from './ports'
+import { dataUrlOf } from '../photos/resize'
 
 const KEY = 'docflow.readOnline'
 
@@ -28,39 +26,50 @@ export function readsOnline(): boolean {
 }
 
 export function setReadsOnline(on: boolean): void {
+  refused = null
   try {
     if (on) globalThis.localStorage?.removeItem(KEY)
     else globalThis.localStorage?.setItem(KEY, 'off')
   } catch {
     // Kept for this visit only.
-    refusedUntil = on ? 0 : Infinity
+    if (!on) refused = { why: 'off', until: Infinity }
   }
 }
 
 let reader: PictureReader | null = null
 /** Not asked again before this: every photo would wait to be told the same. */
-let refusedUntil = 0
+let refused: { readonly why: string; readonly until: number } | null = null
+/** By the page. The same one is asked about by a request and by the assistant, and costs once. */
+const seen = new Map<string, Promise<SeenOnPicture>>()
+const REMEMBERED = 40
 
 export function connectReader(online: PictureReader | null): void {
   if (reader === online) return
   reader = online
-  refusedUntil = 0
+  refused = null
+  seen.clear()
 }
 /** The owner has just answered for everybody: no waiting out what was refused before. */
 export const businessReads = (on: boolean): void => {
-  refusedUntil = on ? 0 : Date.now() + NOT_SOON_MS
+  refused = on ? null : { why: 'off', until: Date.now() + NOT_SOON_MS }
 }
 export const onlineReader = (): PictureReader | null => reader
 
-/** How long a phone waits for Google before reading it itself. */
-export const ONLINE_MS = 12_000
-const AFTER_A_FAILURE_MS = 60_000
-const NOT_SOON_MS = 60 * 60_000
-/** Below this Google was guessing, and nothing is filled in from guesses. */
-const GUESSING = 0.5
+/** Who hears what a reading cost, to show what is left of the day. */
+let spentNow: (spent: number, limit: number) => void = () => undefined
+export const whenSpent = (tell: typeof spentNow): void => void (spentNow = tell)
 
-export const willReadOnline = (): boolean =>
-  reader !== null && readsOnline() && Date.now() >= refusedUntil && globalThis.navigator?.onLine !== false
+/** A page of sixty rows takes the best part of this to write down. */
+export const ONLINE_MS = 60_000
+const NOT_SOON_MS = 10 * 60_000
+
+/** Why it would not be asked now, or null when it would. */
+export function notNow(): string | null {
+  if (reader === null) return 'no_account'
+  if (!readsOnline()) return 'switched_off'
+  if (refused !== null && Date.now() < refused.until) return refused.why
+  return globalThis.navigator?.onLine === false ? 'unreachable' : null
+}
 
 /**
  * What is sent: a million and a half points, which is plenty for letters and a
@@ -72,56 +81,47 @@ export function sendingSize({ width, height }: Size): Size {
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) }
 }
 
-async function toSend(picture: Blob): Promise<Blob> {
+async function toSend(picture: Blob): Promise<string> {
   const opened = await openPicture(picture)
   try {
-    const [made] = await opened.make({ from: opened.size, to: sendingSize(opened.size), type: 'image/jpeg', quality: 0.75 })
+    const [made] = await opened.make({ from: opened.size, to: sendingSize(opened.size), type: 'image/jpeg', quality: 0.8 })
     if (made === undefined) throw new Error('no canvas')
-    return asBlob(made)
+    return await dataUrlOf(asBlob(made))
   } finally {
     opened.close()
   }
 }
 
-const online: TextRecognitionPort['readImage'] = async ({ dataUrl, from, onProgress, signal }) => {
+async function ask(online: PictureReader, picture: Blob): Promise<SeenOnPicture> {
   const stop = new AbortController()
-  const end = (): void => stop.abort()
-  signal?.addEventListener('abort', end, { once: true })
   try {
-    if (reader === null) throw new NotReadOnline('no_key')
-    const picture = await toSend(from ?? blobOf(dataUrl))
-    onProgress?.(0.3)
-    const seen = await inTime(reader.read(picture, stop.signal), ONLINE_MS)
-    onProgress?.(0.95)
-    if (seen.text.trim() === '') throw new CaptureError('nothing_captured')
-    return { text: seen.text, partial: false, words: seen.words, ...(seen.sure < GUESSING ? { poor: true } : {}) }
+    const { spent, limit, ...page } = await inTime(toSend(picture).then((sent) => online.read(sent, stop.signal)), ONLINE_MS)
+    spentNow(spent, limit)
+    return page
+  } catch (cause) {
+    const why = cause instanceof NotReadOnline ? cause.reason : cause instanceof TookTooLong ? 'unreachable' : 'failed'
+    // One page it could not manage says nothing about the next.
+    if (['off', 'spent', 'no_account'].includes(why)) refused = { why, until: Date.now() + NOT_SOON_MS }
+    console.warn('A picture was not read online:', cause)
+    throw cause instanceof NotReadOnline ? cause : new NotReadOnline(why)
   } finally {
     // Given up on is let go of: it is somebody's data allowance.
     stop.abort()
-    signal?.removeEventListener('abort', end)
   }
 }
 
-/** One reader to whoever asks, whichever of the two does it. */
-export const enquiryReader: TextRecognitionPort = {
-  availability: () => capturePorts().text.availability(),
-  // Megabytes of engine are not woken for a picture somebody else will read.
-  warm: () => {
-    if (!willReadOnline()) capturePorts().text.warm?.()
-  },
-  async readImage(options) {
-    // A second look is the device's own way of being surer. Google needs none.
-    if (options.again !== true && willReadOnline()) {
-      try {
-        return await online(options)
-      } catch (cause) {
-        // It looked and there was nothing: that is an answer.
-        if (cause instanceof CaptureError || options.signal?.aborted === true) throw cause
-        const lasting = cause instanceof NotReadOnline && ['no_key', 'spent', 'signed_out', 'off'].includes(cause.reason)
-        refusedUntil = Date.now() + (lasting ? NOT_SOON_MS : AFTER_A_FAILURE_MS)
-        console.warn('Read on this device instead:', cause)
-      }
-    }
-    return capturePorts().text.readImage(options)
-  },
+/** What the picture asks for. Fails with `NotReadOnline`, saying why. `key` is the page it is. */
+export function seenOn(picture: Blob, key?: string, again = false): Promise<SeenOnPicture> {
+  if (again) refused = null
+  const held = key === undefined ? undefined : seen.get(key)
+  if (held !== undefined) return held
+  const why = notNow()
+  if (reader === null || why !== null) return Promise.reject(new NotReadOnline(why ?? 'no_account'))
+  const asked = ask(reader, picture)
+  if (key !== undefined) {
+    seen.set(key, asked)
+    asked.catch(() => seen.delete(key))
+    if (seen.size > REMEMBERED) seen.delete([...seen.keys()][0] ?? '')
+  }
+  return asked
 }

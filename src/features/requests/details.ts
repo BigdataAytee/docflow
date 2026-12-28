@@ -1,0 +1,77 @@
+/**
+ * WHAT A PICTURE WAS READ TO ASK FOR, held beside the record until a person
+ * agrees to it (owner, 27 Dec 2026: "Nothing is saved without my confirmation").
+ *
+ * Pure: a page's details go in, what to show or write comes out.
+ */
+import type { Customer } from '../../data/repositories'
+import type { SeenOnPicture } from '../../data/pictureReader'
+import type { FoundOnPage, PageDetails, RequestPage, RequestPatch, RequestRecord } from '../../domain/requests/types'
+import { withPage } from './ingest'
+import { dateFrom } from './rfq'
+
+/** The reader's own words, as this app writes such things down. A quantity it did not have stays unknown. */
+export function detailsFrom(seen: SeenOnPicture): PageDetails {
+  const deadline = seen.deadline === undefined ? {} : dateFrom(seen.deadline)
+  const found: FoundOnPage = {
+    ...(seen.buyer === undefined ? {} : { buyerName: seen.buyer }),
+    ...(seen.reference === undefined ? {} : { buyerReference: seen.reference }),
+    ...(deadline.day === undefined ? {} : { deadlineAt: deadline.day }),
+    // Shown as it is written, because nobody here knows which half is the month.
+    ...(seen.deadline !== undefined && deadline.day === undefined ? { deadlineSaid: seen.deadline } : {}),
+    ...(seen.deliveryLocation === undefined ? {} : { deliveryLocation: seen.deliveryLocation }),
+    lineItems: seen.lines.map(({ quantity, ...line }) => ({ ...line, quantityMilli: Math.round((quantity ?? 0) * 1000) })),
+  }
+  return Object.keys(found).length === 1 && found.lineItems.length === 0 ? { state: 'none' } : { state: 'offered', found }
+}
+
+const offers = (page: RequestPage): readonly FoundOnPage[] => (page.details?.state === 'offered' ? [page.details.found] : [])
+
+/** Every page's together, the first to say a thing being the one believed. Null when there is nothing to agree to. */
+export function offeredOn(request: RequestRecord): FoundOnPage | null {
+  const all = request.pages.flatMap(offers)
+  if (all.length === 0) return null
+  const empty: RequestRecord = { id: '', companyId: '', number: '', receivedAt: '', changedAt: '', lineItems: [], pages: [] }
+  const whole = all.reduce<RequestRecord>((held, found) => ({ ...held, ...withPage(held, [], { ...found, uncertain: [] }, []) }) as RequestRecord, empty)
+  const said = whole.deadlineAt === undefined ? all.find((found) => found.deadlineSaid !== undefined)?.deadlineSaid : undefined
+  return {
+    ...(whole.buyerName === undefined ? {} : { buyerName: whole.buyerName }),
+    ...(whole.buyerReference === undefined ? {} : { buyerReference: whole.buyerReference }),
+    ...(whole.deadlineAt === undefined ? {} : { deadlineAt: whole.deadlineAt }),
+    ...(said === undefined ? {} : { deadlineSaid: said }),
+    ...(whole.deliveryLocation === undefined ? {} : { deliveryLocation: whole.deliveryLocation }),
+    lineItems: whole.lineItems,
+  }
+}
+
+/** Reasons that trying again now would not change. */
+export const LASTING: readonly string[] = ['no_account', 'switched_off', 'off']
+/** Whether the picture may still say who it is from. */
+export const maySay = (details: PageDetails): boolean =>
+  details.state === 'waiting' || details.state === 'offered' || (details.state === 'unread' && !LASTING.includes(details.why))
+
+const settled = (pages: readonly RequestPage[]): readonly RequestPage[] =>
+  pages.map((page) => (page.details?.state === 'offered' ? { ...page, details: { state: 'settled' } } : page))
+
+/** Agreed to: into whatever is still blank, never over what a person put there. */
+export function agreed(request: RequestRecord, customers: readonly Customer[]): RequestPatch {
+  const found = offeredOn(request)
+  return found === null ? {} : { ...withPage(request, [], { ...found, uncertain: [] }, customers), pages: settled(request.pages) }
+}
+
+/** Not wanted. The picture and its words are as they were. */
+export const declined = (request: RequestRecord): RequestPatch => ({ pages: settled(request.pages) })
+
+/** The same as lines of words, for the assistant. */
+export function inWords(seen: SeenOnPicture): string {
+  const row = (label: string, value: string | undefined): string[] => (value === undefined ? [] : [`${label}: ${value}`])
+  return [
+    ...row('Buyer', seen.buyer),
+    ...row('Reference', seen.reference),
+    ...row('Deadline, as written', seen.deadline),
+    ...row('Deliver to', seen.deliveryLocation),
+    ...seen.lines.map((line, index) =>
+      [`${index + 1}. ${line.itemNumber ?? ''}`.trim(), line.description, line.quantity === undefined ? 'quantity not given' : `${line.quantity} ${line.unit ?? ''}`.trim()].join(' | '),
+    ),
+  ].join('\n')
+}

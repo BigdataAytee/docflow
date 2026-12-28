@@ -23,6 +23,7 @@ import { useAssistant } from '../assistant/connect'
 import { usePictures } from '../intake/pictures'
 import { useTyping } from '../intake/useTyping'
 import { ASSISTANT, REQUESTS, documentPath, editDocumentPath, requestPath } from '../paths'
+import { agreed, declined, maySay, offeredOn } from '../../features/requests/details'
 import { PageHeader } from '../../ui'
 import { format } from '../../domain/locale/data/strings'
 import { RequestList } from '../../features/requests/RequestList'
@@ -167,6 +168,9 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
   const askWho = useMemo<readonly NameOption[]>(() => {
     if (request === undefined) return []
     if (request.customerId !== undefined || request.buyerName !== undefined) return []
+    // Nor while its details are being read, wait to be agreed to, or may yet be read:
+    // the page is already saying something, and what is left would be a guess.
+    if (request.pages.some(({ details }) => details !== undefined && maySay(details))) return []
     // Nor over a page asking to have its words typed in: that may well say.
     if (request.pages.some((page) => ['waiting', 'poor', 'blank'].includes(readingOf(page)))) return []
     return likelyNames(request.pages.map(reliedOn).join('\n'), customers)
@@ -198,8 +202,10 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
     if (company === null) return
     // A contact saved since this came in is theirs by name (exactly, here:
     // nobody is guessed at on the way to something that will be sent).
-    const known = request.customerId ?? customerNamed(request.buyerName, customers)?.id
-    const answerable = known === undefined ? request : { ...request, customerId: known }
+    // The button says so: what was offered is agreed to on the way.
+    const settled = offeredOn(request) === null ? request : ((await actions.updateRequest(request.id, (stored) => agreed(stored, customers))) ?? request)
+    const known = settled.customerId ?? customerNamed(settled.buyerName, customers)?.id
+    const answerable = known === undefined ? settled : { ...settled, customerId: known }
     const built = quotationFromRequest(answerable, {
       currency: company.currency,
       lineId: (index) => `li_${request.id}_${index}`,
@@ -283,6 +289,9 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
           setAdding(true)
         }}
         onReadAgain={(page) => intake.readAgain(request.id, page)}
+        onAgree={() => void intake.agree(request.id)}
+        onDecline={() => void actions.updateRequest(request.id, declined)}
+        onAskAgain={(pages) => intake.askAgain(request.id, pages)}
         onTypeIn={(page, text) => void intake.typeIn(request.id, page.id, text)}
         onOpenFile={(file) => {
           if (file.assetId === undefined) return

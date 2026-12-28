@@ -231,6 +231,12 @@ export function detailsOf(request: RequestRecord, customerName: string | undefin
     request.receivedAt,
     // A file is asked for by its name, all the more when nothing in it could be read.
     ...new Set(request.pages.map((page) => page.file?.name)),
+    // Read off a picture and not agreed to yet: found all the same.
+    ...request.pages.flatMap(({ details }) =>
+      details?.state !== 'offered'
+        ? []
+        : [details.found.buyerName, details.found.buyerReference, details.found.deliveryLocation, ...details.found.lineItems.flatMap((line) => [line.itemNumber, line.description])],
+    ),
     ...request.lineItems.flatMap((line) => [line.itemNumber, line.description, line.unit]),
   ].filter((value): value is string => value !== undefined && value !== '')
 }

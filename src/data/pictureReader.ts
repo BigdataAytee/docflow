@@ -1,34 +1,35 @@
 /**
- * READING A PICTURE ON A SERVER, as the app sees it. Which server is the
+ * WHAT A PICTURE ASKS FOR, read online: as the app sees it. Which server is the
  * business of `src/data/supabase`; there is one only where there is an account.
+ *
+ * Only what the page says. A detail it does not have, or that could not be
+ * read, is not here, and nothing stands in for it.
  */
-export interface PictureWord {
-  readonly t: string
-  readonly x: number
-  readonly y: number
-  readonly w: number
-  readonly h: number
+export interface SeenLine {
+  readonly itemNumber?: string
+  readonly description: string
+  readonly quantity?: number
+  readonly unit?: string
+}
+export interface SeenOnPicture {
+  readonly buyer?: string
+  readonly reference?: string
+  /** As the page writes it: which half is the month is settled later, or not at all. */
+  readonly deadline?: string
+  readonly deliveryLocation?: string
+  readonly lines: readonly SeenLine[]
 }
 
-export interface ReadOnline {
-  readonly text: string
-  readonly words: readonly PictureWord[]
-  /** 0 to 1: how sure the reader was of its words. */
-  readonly sure: number
-}
-
-export interface ReadsUsed {
-  /** Whether there is a key on the server at all. */
-  readonly ready: boolean
-  /** Whether the owner lets this business use it. Absent from an older server, which means yes. */
-  readonly on?: boolean
+export interface ReaderStanding {
+  /** Whether the owner lets this business use it. */
+  readonly on: boolean
   /** Whether this person may change that. */
-  readonly owner?: boolean
-  readonly used: number
+  readonly owner: boolean
+  readonly spent: number
   readonly limit: number
 }
 
-/** `no_key`, `spent` and `off` stay true for a while; the rest are worth another try. */
+/** `off`, `spent` and `no_account` stay true for a while; the rest are worth another try. */
 export class NotReadOnline extends Error {
   constructor(readonly reason: string) {
     super(`not read online: ${reason}`)
@@ -38,8 +39,8 @@ export class NotReadOnline extends Error {
 
 export interface PictureReader {
   /** Rejects with `NotReadOnline`. */
-  read(picture: Blob, signal: AbortSignal): Promise<ReadOnline>
-  used(): Promise<ReadsUsed>
+  read(dataUrl: string, signal: AbortSignal): Promise<SeenOnPicture & { readonly spent: number; readonly limit: number }>
+  standing(): Promise<ReaderStanding>
   /** For everybody in the business. The server takes it from the owner only. */
-  turn(on: boolean): Promise<ReadsUsed>
+  turn(on: boolean): Promise<ReaderStanding>
 }

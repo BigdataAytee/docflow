@@ -68,7 +68,6 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     stop = site.stop
     context = await profile.start()
     await signedIn(context, tables, {
-      'read-picture': () => ({ ok: true, ready: false, used: 0, limit: 0 }),
     })
     await workerAnswers(context, '/api/assistant', (body, method) => {
       const standing = { ok: true, on: true, owner: true, spent: 1_200, limit: 10_000 }

@@ -13,10 +13,12 @@
 
 import type { AppActions } from '../store'
 import type { AssetRecord } from '../../data/repositories'
-import { readingOf, type RequestPage, type RequestPatch, type RequestRecord } from '../../domain/requests/types'
+import { readingOf, type PageDetails, type RequestPage, type RequestPatch, type RequestRecord } from '../../domain/requests/types'
 import { blobOf, dataUrlOf, pageCopy, type PageCopy } from '../../features/photos/resize'
 import { kindOf, lookAgain, readOther, readPicture } from '../../features/requests/files/land'
-import { willReadOnline } from '../../features/capture/online'
+import { seenOn } from '../../features/capture/online'
+import { NotReadOnline } from '../../data/pictureReader'
+import { detailsFrom } from '../../features/requests/details'
 import { openPdf, type PdfPage } from '../../features/requests/files/pdf'
 import { placeWords, type ReadPage } from '../../features/requests/ingest'
 import { TookTooLong, inTime } from '../../web/inTime'
@@ -41,6 +43,8 @@ export interface PageWork {
   keep(requestId: string, pageId: string, file: Blob, bytes: Uint8Array): void
   /** A page kept earlier and not read, or not all of it. */
   resume(requestId: string, page: RequestPage): void
+  /** Pictures nobody could say the details of, asked about again. */
+  ask(requestId: string, page: RequestPage): void
 }
 
 /** By page. A detail said to be undefined is taken off it. */
@@ -53,6 +57,10 @@ const read = (page: ReadPage) => ({ ...page, reading: page.reading, unsure: page
 const OPENED = 0.05
 /** Longer than keeping one ever takes. Past it the next file is let through. */
 const KEEP_MS = 60_000
+
+const WAITING: PageDetails = { state: 'waiting' }
+/** A scanned catalogue would use up the day. The rest are read when somebody asks. */
+const MOST_ASKED = 6
 
 /** Pages of a PDF whose pictures are written together: each write is the whole row. */
 const TOGETHER = 8
@@ -71,8 +79,9 @@ function holdOpen(pageId: string, hold: boolean): void {
 export function pageWork(deps: PageWorkDeps): PageWork {
   const keeping = lane()
   const drawing = lane()
-  // One at a time on this device; a server does not mind several.
-  const reading = lane(() => (willReadOnline() ? 4 : 1))
+  const reading = lane()
+  // Somebody else's machine does not mind several.
+  const asking = lane(() => 3)
 
   /** Null when the page is gone: its request was deleted while it was read. */
   const change = async (
@@ -106,6 +115,24 @@ export function pageWork(deps: PageWorkDeps): PageWork {
     return kept !== null
   }
 
+  /** What the picture asks for, beside the reading of its words and never waited for by it. */
+  const seek = (requestId: string, pageId: string, picture: Blob, again = false): void =>
+    asking.add(async () => {
+      const there = deps.actions().now().requests.find((held) => held.id === deps.homeOf(requestId))
+      const at = there?.pages.findIndex((page) => page.id === pageId) ?? -1
+      const page = there?.pages[at]
+      if (there === undefined || page === undefined) return
+      const [first] = there.pages.flatMap((held, index) => (held.fingerprint === page.fingerprint ? [index] : []))
+      const key = page.fingerprint === undefined ? undefined : `${page.fingerprint}:${at - (first ?? at)}`
+      let details: PageDetails
+      try {
+        details = detailsFrom(await seenOn(picture, key, again))
+      } catch (cause) {
+        details = { state: 'unread', why: cause instanceof NotReadOnline ? cause.reason : 'failed' }
+      }
+      await change(requestId, new Map([[pageId, { details }]]))
+    })
+
   const look = (requestId: string, pageId: string, dataUrl: string, from?: Blob, printed = ''): void => {
     // Its turn may be a while: until then it says it is next in line.
     setProgress(pageId, undefined)
@@ -121,8 +148,8 @@ export function pageWork(deps: PageWorkDeps): PageWork {
         const text = [seen.text, printed].filter((part) => part !== '').join('\n')
         // A scanner's stamp is not the page having been read.
         const page = seen.reading === 'blank' && text !== '' ? { text } : { ...seen, text }
-        // Nothing is filled in from words that are mostly wrong.
-        const updated = await change(requestId, new Map([[pageId, read(page)]]), page.reading === 'poor' ? printed : text)
+        // These are for searching. What it asks for is `seek`'s to say, and a person's to agree to.
+        const updated = await change(requestId, new Map([[pageId, read(page)]]), printed)
         if (updated !== null && page.unsure === true) second(requestId, pageId, dataUrl, from)
       } catch (cause) {
         await failed(requestId, pageId, cause)
@@ -154,7 +181,7 @@ export function pageWork(deps: PageWorkDeps): PageWork {
     }
     const idOf = (index: number): string => held[index]?.id ?? `${first.id}_${index + 1}`
     const wordsOf = ({ text, words, scanned }: PdfPage) =>
-      scanned ? { text, reading: 'waiting' as const } : read({ text, words: placeWords(text, words) })
+      scanned ? { text, reading: 'waiting' as const, details: WAITING } : read({ text, words: placeWords(text, words) })
     // One that has its picture is read from that, or has been.
     const waiting = held.filter((page) => page.assetId === undefined && readingOf(page) !== 'read')
     const typed = open.pages.filter((page) => !page.scanned).map((page) => page.text)
@@ -190,6 +217,7 @@ export function pageWork(deps: PageWorkDeps): PageWork {
         return kept !== null
       }
       const scans: (() => void)[] = []
+      let asked = 0
       try {
         for (const [index, page] of open.pages.entries()) {
           if (held[index]?.assetId !== undefined) continue
@@ -197,7 +225,14 @@ export function pageWork(deps: PageWorkDeps): PageWork {
           const picture = await open.picture(index)
           const { dataUrl, thumb, made } = await pageCopy(picture)
           ready.set(id, { assetId: await store(dataUrl), thumb })
-          if (page.scanned) scans.push(() => look(requestId, id, dataUrl, made, page.text))
+          if (page.scanned) {
+            scans.push(() => {
+              look(requestId, id, dataUrl, made, page.text)
+              asked += 1
+              if (asked <= MOST_ASKED) seek(requestId, id, made ?? blobOf(dataUrl))
+              else void change(requestId, new Map([[id, { details: { state: 'unread', why: 'many' } }]]))
+            })
+          }
           if (index > 0 && !page.scanned && ready.size < TOGETHER) continue
           if (!(await write())) return
           for (const scan of scans.splice(0)) scan()
@@ -209,7 +244,7 @@ export function pageWork(deps: PageWorkDeps): PageWork {
         const lost = open.pages.flatMap((page, index) => (page.scanned && held[index]?.assetId === undefined ? [idOf(index)] : []))
         const stored = await deps.actions().updateRequest(deps.homeOf(requestId), (now) => ({
           pages: now.pages.map((page) =>
-            lost.includes(page.id) && page.assetId === undefined ? { ...page, reading: 'failed' as const } : page,
+            lost.includes(page.id) && page.assetId === undefined ? { ...page, reading: 'failed' as const, details: { state: 'unread' as const, why: 'failed' } } : page,
           ),
         }))
         console.warn('A PDF was not all drawn:', cause, stored?.number)
@@ -253,6 +288,7 @@ export function pageWork(deps: PageWorkDeps): PageWork {
     }
     // A small one is read from what came: packing it again blurs small letters.
     look(requestId, pageId, copy.dataUrl, copy.smaller ? copy.made : file)
+    seek(requestId, pageId, copy.smaller ? (copy.made ?? file) : file)
     await inTime(keepPicture(requestId, pageId, copy), KEEP_MS)
     return 'done'
   }
@@ -288,13 +324,22 @@ export function pageWork(deps: PageWorkDeps): PageWork {
       })
     },
 
+    ask(requestId, page) {
+      keeping.add(async () => {
+        const picture = page.assetId === undefined ? null : await deps.assetOf(page.assetId)
+        if (picture === null) return void (await change(requestId, new Map([[page.id, { details: { state: 'unread', why: 'failed' } }]])))
+        seek(requestId, page.id, blobOf(picture.dataUrl), true)
+      })
+    },
+
     resume(requestId, page) {
       keeping.add(async () => {
         try {
           const picture = page.assetId === undefined ? null : await deps.assetOf(page.assetId)
           if (picture !== null) {
-            if (page.reading !== 'waiting' && page.unsure === true) second(requestId, page.id, picture.dataUrl)
-            else look(requestId, page.id, picture.dataUrl, undefined, page.text)
+            if (page.reading === 'waiting') look(requestId, page.id, picture.dataUrl, undefined, page.text)
+            else if (page.unsure === true) second(requestId, page.id, picture.dataUrl)
+            if (page.details?.state === 'waiting') seek(requestId, page.id, blobOf(picture.dataUrl))
             return
           }
           const original = page.file?.assetId === undefined ? null : await deps.assetOf(page.file.assetId)

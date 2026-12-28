@@ -142,18 +142,11 @@ export const PROCESSORS: readonly Processor[] = [
     where: '[[SUPABASE_REGION]]',
   },
   {
-    name: 'Google Cloud Vision',
-    switchedOff: true,
-    role: 'Reading the words on pictures of customers’ requests, and on pictures given to the assistant',
-    sees: 'The pictures you add to Requests or give to the assistant, scanned pages included, and nothing else about you or your customers, only when you are signed in and only while “Read pictures online” is on in Settings → Data & sync. The owner can switch it off there for everyone in the business. With it off, or without an account, pictures are read on your device',
-    where: 'Per Google Cloud’s own terms',
-  },
-  {
     name: 'Cloudflare',
     switchedOff: true,
-    role: 'Serving the app, and answering what you ask the assistant',
-    sees: 'That the app was opened, and from which address. When you ask the assistant something: what you type to it, the words read off files you give it, and the records it looks up to answer: names and contact details of your customers, their documents and requests, what they owe, and what has and has not been delivered to them, with your notes on why. That is only when you ask it something, only when you are signed in, and never while the assistant is switched off in Settings → Data & sync. What you say aloud is turned into words by your browser’s own service, below, and only the words are sent to Cloudflare',
-    where: 'Cloudflare’s network, worldwide. Per Cloudflare’s own terms it does not keep what the assistant is sent, or train on it. DocFlow keeps there only how much of the day’s allowance is used, your account’s number for a minute at a time, and whether the owner has switched the assistant off',
+    role: 'Serving the app, reading what a picture of an enquiry asks for, and answering what you ask the assistant',
+    sees: 'That the app was opened, and from which address. When you add a picture or a scanned page to Requests, or give one to the assistant: that picture, made smaller, to find who asked, for what, how many, where to and by when. That is only when you are signed in, and never while reading details off pictures is switched off in Settings → Data & sync. The searchable words on it are read on your own device, and “Photograph a document” is never sent. When you ask the assistant something: what you type to it, the words read off files you give it, and the records it looks up to answer: names and contact details of your customers, their documents and requests, what they owe, and what has and has not been delivered to them, with your notes on why. That is only when you ask it something, only when you are signed in, and never while the assistant is switched off in Settings → Data & sync. What you say aloud is turned into words by your browser’s own service, below, and only the words are sent to Cloudflare',
+    where: 'Cloudflare’s network, worldwide. Per Cloudflare’s own terms it does not keep the pictures or what the assistant is sent, or train on them. DocFlow keeps there only how much of the day’s allowance is used, your account’s number for a minute at a time, and whether the owner has switched either off',
   },
   {
     name: 'The maker of your browser (Google for Chrome, Apple for Safari, Microsoft for Edge)',

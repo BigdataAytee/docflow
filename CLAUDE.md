@@ -14,14 +14,19 @@ except what the amendments below change: on-device engines, no silent cloud. The
 is encryption at rest, because a browser has nowhere to keep a key the page
 could not also read.
 
-**The second (owner, 23 Dec 2026): pictures of enquiries are read by Google
-first.** Signed in, with a key on the server, a picture added to Requests, or
-given to the assistant, goes to Cloud Vision through `supabase/functions/read-picture`; without a key, a
-connection, an account or any of the month's free thousand left, Tesseract
-reads it on the device and nothing breaks. The key never reaches a browser, the
-switch is in Settings → Data & sync, and the privacy text says it. This sends
-those pictures and nothing more: "Photograph a document" stays on the
-device. What the assistant sends is in the third amendment.
+**The second (owner, 23 Dec 2026, moved to Cloudflare 27 Dec 2026): what a
+picture of an enquiry asks for is read online.** Signed in, a picture or a
+scanned page added to Requests, or given to the assistant, goes to one of
+Cloudflare's own models through the Worker (`worker/read.ts`), which answers who
+asked, their reference, the deadline, where to, and each item with its number and
+quantity. **It is offered, never saved**: it waits on the page
+(`RequestPage.details`) until a person taps to use it, and what the picture does
+not say is blank. Tesseract has one job, the searchable words of every page, on
+the device, always. A PDF with its own words goes to neither. Where it cannot be
+read (no account, switched off, the day's allowance gone) the page says so, and
+the details are typed in or asked for again. The switches are in Settings → Data
+& sync, and the privacy text says it. "Photograph a document" stays on the
+device.
 
 **The third (owner, 25 Dec 2026, moved to Cloudflare 27 Dec 2026): there is an
 assistant, and it is online.** A chat on Home that works the app through a fixed

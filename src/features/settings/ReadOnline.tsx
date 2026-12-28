@@ -1,15 +1,12 @@
 /**
- * Settings → Data & sync: whether pictures go to Google, and how many have.
- *
- * Not there at all without a server that can do it: a switch for something
- * that does not work is a dead button. The count is the owner's way of seeing
- * the free thousand run down; past it nothing is sent, so nothing is charged.
+ * Settings → Data & sync: whether pictures are sent to have their details read.
+ * Not there without an account, where nothing is ever sent. What is left of the
+ * day is on the assistant's card: it is one allowance.
  */
 import { useEffect, useState } from 'react'
 
 import { useCompany } from '../../app/context'
-import type { ReadsUsed } from '../../data/pictureReader'
-import { format } from '../../domain/locale/data/strings'
+import type { ReaderStanding } from '../../data/pictureReader'
 import { businessReads, onlineReader, readsOnline, setReadsOnline } from '../capture/online'
 
 function Switch({ on, label, disabled = false, onTurn }: { readonly on: boolean; readonly label: string; readonly disabled?: boolean; readonly onTurn: () => void }) {
@@ -36,34 +33,26 @@ function Switch({ on, label, disabled = false, onTurn }: { readonly on: boolean;
 export function ReadOnline() {
   const { strings } = useCompany()
   const reader = onlineReader()
-  const [used, setUsed] = useState<ReadsUsed | 'asking' | 'unknown'>('asking')
+  const [standing, setStanding] = useState<ReaderStanding | 'asking' | 'unknown'>('asking')
   const [on, setOn] = useState(readsOnline)
   const [changing, setChanging] = useState(false)
   const [problem, setProblem] = useState(false)
   useEffect(() => {
     if (reader === null) return
     let here = true
-    void reader.used().then(
-      (answer) => here && setUsed(answer),
-      () => here && setUsed('unknown'),
+    void reader.standing().then(
+      (answer) => here && setStanding(answer),
+      () => here && setStanding('unknown'),
     )
     return () => {
       here = false
     }
   }, [reader])
 
-  if (reader === null || used === 'asking' || (used !== 'unknown' && !used.ready)) return null
+  if (reader === null || standing === 'asking') return null
   const s = strings.dataSync
-  const share = used === 'unknown' || used.limit === 0 ? 0 : Math.min(1, used.used / used.limit)
-  const counted =
-    used === 'unknown'
-      ? s.readOnlineUnknown
-      : format(used.used >= used.limit ? s.readOnlineSpent : s.readOnlineCount, {
-          used: used.used.toLocaleString(),
-          limit: used.limit.toLocaleString(),
-        })
-  const everyone = used === 'unknown' || used.on !== false
-  const owner = used !== 'unknown' && used.owner === true
+  const everyone = standing === 'unknown' || standing.on
+  const owner = standing !== 'unknown' && standing.owner
   const turn = (next: boolean): void => {
     setChanging(true)
     setProblem(false)
@@ -72,7 +61,7 @@ export function ReadOnline() {
       .then(
         (answer) => {
           businessReads(next)
-          setUsed(answer)
+          setStanding(answer)
         },
         () => setProblem(true),
       )
@@ -102,15 +91,6 @@ export function ReadOnline() {
         <p role="alert" className="mt-2 text-xs font-medium">
           {strings.assistant.problems['unreachable']}
         </p>
-      )}
-      <p className="mt-3 text-xs font-medium tabular-nums">{counted}</p>
-      {used !== 'unknown' && (
-        <div aria-hidden className="recessed mt-1 h-1.5 overflow-hidden rounded-full">
-          <div
-            className={`h-full rounded-full ${share >= 0.9 ? 'bg-status-warn' : 'bg-brand'}`}
-            style={{ width: `${share * 100}%` }}
-          />
-        </div>
       )}
     </div>
   )

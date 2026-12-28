@@ -95,3 +95,7 @@ describe('Matching a buyer to a contact', () => {
     expect(matchCustomer('Ade', [customer('cu_1', 'Ab')])).toBeUndefined()
   })
 })
+
+it('never offers what the paper is, or where it goes, as who sent it', () => {
+  expect(likelyNames('Request for quotation\nDeliver to Apapa\nPurchase order\nBenin Fabrication Works', []).map(({ name }) => name)).toEqual(['Benin Fabrication Works'])
+})

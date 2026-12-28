@@ -192,6 +192,6 @@ describe.skipIf(!ENABLED)('the long waits', () => {
     note('typed PDF: its words found', seen.words)
     if (REPORT) return
     expect(seen.words).toBeLessThan(1_000)
-    expect(asked.filter((url) => /tesseract|read-picture/.test(url)), 'a typed PDF was sent to a reader').toEqual([])
+    expect(asked.filter((url) => /tesseract|\/api\/read/.test(url)), 'a typed PDF was sent to a reader').toEqual([])
   }, 60_000)
 })

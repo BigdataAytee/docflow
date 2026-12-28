@@ -35,7 +35,7 @@ Never set `VITE_SHOWCASE` for real use. It is the demo, and it forgets.
 
 ## The server, if there is one
 
-Postgres, with sign-in and five functions. It is Supabase, which can also be
+Postgres, with sign-in and three functions. It is Supabase, which can also be
 run on a machine of your own.
 
 1. Run every file in `supabase/migrations`, in order. They are plain SQL.
@@ -44,14 +44,7 @@ run on a machine of your own.
    over real records. Go on to the real project when all of them have run and
    step 4 passes, and take a backup of it before you start.
 2. Deploy `supabase/functions/*`.
-3. Give the functions their keys, as secrets and never in this repository:
-
-| Secret | For | Without it |
-| --- | --- | --- |
-| `GOOGLE_VISION_KEY` | reading pictures of enquiries | read on the device |
-| `GOOGLE_VISION_MONTHLY_LIMIT` | the most it may read | the number in the code |
-
-`SUPABASE_URL`, `SUPABASE_SECRET_KEYS` and the older `SUPABASE_SERVICE_ROLE_KEY` are
+3. Nothing to give them: `SUPABASE_URL`, `SUPABASE_SECRET_KEYS` and the older `SUPABASE_SERVICE_ROLE_KEY` are
 put there by Supabase.
 
 4. Prove it: `npm run test:rls` against any empty Postgres (`DATABASE_URL`)
@@ -103,6 +96,5 @@ address too (`src/web/engine-paths.ts`); the build stops and says so.
 
 ## What cannot be rebuilt from here
 
-The keys, the domain name, the accounts at Cloudflare, Supabase and
-Google, and everybody's records. Write down who holds each, somewhere other
+The keys, the domain name, the accounts at Cloudflare and Supabase, and everybody's records. Write down who holds each, somewhere other
 than here.

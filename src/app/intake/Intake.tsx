@@ -20,10 +20,11 @@ import { todayIso } from '../../domain/dates/calendar'
 import { format } from '../../domain/locale/data/strings'
 import { duplicateVerdict } from '../../domain/requests/duplicates'
 import { fingerprintOf } from '../../domain/requests/fingerprint'
-import { reliedOn, type RequestPage, type RequestRecord } from '../../domain/requests/types'
-import { enquiryReader } from '../../features/capture/online'
+import { type RequestPage, type RequestRecord } from '../../domain/requests/types'
+import { capturePorts } from '../../features/capture/ports'
 import { kindOf, nameOf } from '../../features/requests/files/land'
 import { withPage, withTyped } from '../../features/requests/ingest'
+import { agreed } from '../../features/requests/details'
 import { readRfq, readTyped } from '../../features/requests/rfq'
 import { useCompany } from '../context'
 import { useAppData } from '../store'
@@ -54,6 +55,10 @@ export interface Intake {
   take(files: readonly Blob[], into?: string): Promise<readonly RequestRecord[]>
   takeText(text: string, into?: string): Promise<readonly RequestRecord[]>
   readAgain(requestId: string, page: RequestPage): void
+  /** The details of pictures nobody could say, asked for again. */
+  askAgain(requestId: string, pages: readonly RequestPage[]): void
+  /** What was read off its pictures is right: onto the record with it. */
+  agree(requestId: string): Promise<void>
   /** What a person says is on a page. Nothing takes it away again. */
   typeIn(requestId: string, pageId: string, text: string): Promise<void>
   /** By the request that came second. */
@@ -73,8 +78,6 @@ export function useIntake(): Intake {
 
 /** Longer than a file takes, even one the phone has to fetch from its own cloud. */
 const LAND_MS = 60_000
-
-const wordsOf = (request: RequestRecord): string => request.pages.map(reliedOn).join('\n')
 
 export function IntakeProvider({ children }: { readonly children: ReactNode }) {
   const { profile, repositories, strings } = useCompany()
@@ -187,7 +190,7 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
       ...(await newPage(bytes)),
       reading: 'waiting',
       ...(kind === 'picture'
-        ? {}
+        ? { details: { state: 'waiting' as const } }
         : { file: { name: nameOf(file), type: kind === 'pdf' ? 'application/pdf' : file.type } }),
     }
     // Drawn from the file itself until there is a copy of it to draw.
@@ -204,7 +207,7 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
       setArriving(files.length)
       // Wakes while the record is written. Only for a picture: a PDF or a
       // document has its own words, and most of the time needs no reader.
-      if (files.some((file) => file.type.startsWith('image/'))) enquiryReader.warm?.()
+      if (files.some((file) => file.type.startsWith('image/'))) capturePorts().text.warm?.()
       return inTurn(async () => {
         const made: RequestRecord[] = []
         for (const file of files) {
@@ -238,6 +241,19 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
           }))
           .then(() => work.resume(requestId, { ...page, reading: 'waiting' }))
       },
+      askAgain(requestId, pages) {
+        const ids = new Set(pages.map(({ id }) => id))
+        void here.current.actions
+          .updateRequest(requestId, (stored) => ({
+            pages: stored.pages.map((held) => (ids.has(held.id) ? { ...held, details: { state: 'waiting' as const } } : held)),
+          }))
+          .then(() => pages.forEach((page) => work.ask(requestId, page)))
+      },
+      async agree(requestId) {
+        const { actions } = here.current
+        const updated = await actions.updateRequest(requestId, (stored) => agreed(stored, actions.now().customers))
+        if (updated !== null) ask(updated)
+      },
       async typeIn(requestId, pageId, text) {
         const { actions, profile } = here.current
         const updated = await actions.updateRequest(requestId, (stored) =>
@@ -257,7 +273,10 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
           const from = actions.now().requests.find((held) => held.id === requestId)
           if (from === undefined) return null
           moved.current.set(requestId, found.requestId)
-          return withPage(stored, from.pages, readRfq(wordsOf(from), here.current.profile), actions.now().customers)
+          // What was agreed to there comes across with its pages.
+          const { buyerName, buyerReference, deadlineAt, deliveryLocation, lineItems } = from
+          const known = Object.fromEntries(Object.entries({ buyerName, buyerReference, deadlineAt, deliveryLocation }).filter(([, value]) => value !== undefined))
+          return withPage(stored, from.pages, { ...known, lineItems, uncertain: [] }, actions.now().customers)
         })
         if (joined === null) return
         await actions.updateRequest(requestId, () => ({ pages: [] }))
@@ -279,7 +298,7 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
       const files = new Set<string>()
       for (const page of request.pages) {
         const undrawn = page.assetId === undefined && page.file?.type === 'application/pdf' && page.reading === undefined && page.text.trim() !== ''
-        if (page.reading !== 'waiting' && page.unsure !== true && !undrawn) continue
+        if (page.reading !== 'waiting' && page.unsure !== true && page.details?.state !== 'waiting' && !undrawn) continue
         const file = page.assetId === undefined ? page.file?.assetId : undefined
         // One PDF is opened once, however many of its pages are wanted.
         if (file !== undefined && files.has(file)) continue

@@ -30,6 +30,7 @@
 /** Quantities are milli-units, as everywhere else — 2.5 bags is 2_500. */
 export interface RequestLine {
   readonly description: string
+  /** 0 when nobody knows how many. */
   readonly quantityMilli: number
   /**
    * The buyer's own part number — `32A66-10101`, the string a trader searches
@@ -70,6 +71,31 @@ export interface RequestLine {
  */
 export type PageReading = 'waiting' | 'failed' | 'blank' | 'poor' | 'unreadable' | 'locked'
 
+/** What one page asks for, as it was read. Whatever it did not say is absent, and a quantity it did not give is 0. */
+export interface FoundOnPage {
+  readonly buyerName?: string
+  readonly buyerReference?: string
+  readonly deadlineAt?: string
+  /** A date that could be read two ways, as the page writes it. */
+  readonly deadlineSaid?: string
+  readonly deliveryLocation?: string
+  readonly lineItems: readonly RequestLine[]
+}
+
+/**
+ * How the details of a picture stand. On the RECORD, so an app closed half-way
+ * takes them up again, and nothing offered is lost before somebody has seen it.
+ *
+ * - `waiting`: being read. `unread`: nobody could, and why.
+ * - `none`: read, and nothing is asked for on it.
+ * - `offered`: read, and not agreed to by anybody yet. NOT part of the record.
+ * - `settled`: agreed to or turned down.
+ */
+export type PageDetails =
+  | { readonly state: 'waiting' | 'none' | 'settled' }
+  | { readonly state: 'unread'; readonly why: string }
+  | { readonly state: 'offered'; readonly found: FoundOnPage }
+
 /** The file a page came from, when that was not simply a picture. */
 export interface PageFile {
   readonly name: string
@@ -100,6 +126,8 @@ export interface RequestPage {
   readonly unsure?: boolean
   /** Absent on a page that was read. Ask `readingOf`, which knows older pages. */
   readonly reading?: PageReading
+  /** Only on a picture: a page with its own words is read here, at once. */
+  readonly details?: PageDetails
   readonly file?: PageFile
   /** Where each word is on the picture, so a search can point at it. */
   readonly words?: readonly PageWord[]

@@ -4,11 +4,12 @@ import { awaitingDelivery, isConfirmed, ordersOf } from '../../domain/deliveries
 import { QUANTITY_SCALE, carriesMoney } from '../../domain/documents/types'
 import { isPositive, money } from '../../domain/money/money'
 import { receivedByCurrency } from '../../domain/payments/ledger'
-import { reliedOn } from '../../domain/requests/types'
+import { type RequestLine, reliedOn } from '../../domain/requests/types'
 import { type DocumentCard, type PastPrice, draftFrom } from '../../features/assistant/cards'
 import { formatMoney } from '../../features/customers/formatMoney'
 import { outstandingByCurrency } from '../../features/home/stats'
 import { fold, matchRequest } from '../../features/requests/match'
+import { offeredOn } from '../../features/requests/details'
 import { search } from '../../features/search'
 import { billedInvoices, customerNames, shownTotalOf, statDocuments } from '../derive'
 import { searchIndexOf } from '../useSearchIndex'
@@ -144,10 +145,18 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
     read_request: ({ request_id }: { request_id: string }) => {
       const { requests, customers } = bench.now()
       const request = find(requests, request_id, 'request')
-      const words = request.pages.map(reliedOn).join('\n\n')
-      const details = [request.buyerName, request.buyerReference, request.deliveryLocation]
+      const offered = offeredOn(request)
+      // The names off a picture are surer than the words this device made out on it.
+      const words = request.pages.filter((page) => page.details?.state !== 'offered').map(reliedOn).join('\n\n')
+      const details = [request.buyerName, request.buyerReference, request.deliveryLocation, offered?.buyerName, offered?.buyerReference, offered?.deliveryLocation]
+      const lineRow = (line: RequestLine) => ({
+        part_number: line.itemNumber,
+        description: line.description,
+        quantity: line.quantityMilli === 0 ? 'not given' : line.quantityMilli / QUANTITY_SCALE,
+        unit: line.unit,
+      })
       for (const text of [words, ...details]) if (text !== undefined) bench.said.add(text)
-      for (const line of request.lineItems) bench.said.add(`${line.itemNumber ?? ''} ${line.description} ${line.quantityMilli / QUANTITY_SCALE}`)
+      for (const line of [...request.lineItems, ...(offered?.lineItems ?? [])]) bench.said.add(`${line.itemNumber ?? ''} ${line.description} ${line.quantityMilli / QUANTITY_SCALE}`)
       return {
         request_id: request.id,
         number: request.number,
@@ -158,14 +167,20 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
         customer: customerNames(customers).get(request.customerId ?? ''),
         their_reference: request.buyerReference,
         deliver_to: request.deliveryLocation,
-        lines: request.lineItems.map((line) => ({
-          part_number: line.itemNumber,
-          description: line.description,
-          quantity: line.quantityMilli / QUANTITY_SCALE,
-          unit: line.unit,
-        })),
+        lines: request.lineItems.map(lineRow),
+        ...(offered === null
+          ? {}
+          : {
+              read_off_the_picture: {
+                from: offered.buyerName,
+                their_reference: offered.buyerReference,
+                deadline: offered.deadlineAt ?? offered.deadlineSaid,
+                deliver_to: offered.deliveryLocation,
+                lines: offered.lineItems.map(lineRow),
+              },
+            }),
         quotation_id: request.quotationId,
-        ...(request.pages.some((page) => page.reading === 'waiting') ? { still_being_read: true } : {}),
+        ...(request.pages.some((page) => page.reading === 'waiting' || page.details?.state === 'waiting') ? { still_being_read: true } : {}),
         ...(request.pages.some((page) => page.unsure || page.reading === 'poor') ? { some_words_doubtful: true } : {}),
         words,
       }

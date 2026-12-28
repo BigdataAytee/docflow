@@ -880,6 +880,20 @@ export interface UiStrings {
     readonly fileUnreadableShort: string
     readonly fileUnreadable: string
     readonly readAgain: string
+    readonly offerReading: string
+    readonly offerTitle: string
+    readonly offerWhat: string
+    readonly offerUse: string
+    readonly offerLeave: string
+    readonly offerUseAndQuote: string
+    readonly offerShort: string
+    readonly offerMissing: string
+    readonly offerNoQuantity: string
+    readonly offerDeadline: string
+    readonly offerNone: string
+    readonly offerAgain: string
+    /** By why nobody could say. */
+    readonly offerProblems: Readonly<Record<string, string>>
     readonly searchMissed: string
     readonly searchReading: string
     readonly fileUnnamed: string
@@ -1558,9 +1572,6 @@ export interface UiStrings {
     readonly readOnlineAll: string
     readonly readOnlineAllWhat: string
     readonly readOnlineOff: string
-    readonly readOnlineCount: string
-    readonly readOnlineSpent: string
-    readonly readOnlineUnknown: string
     readonly noAccountToSyncTo: string
     readonly storageTitle: string
     readonly storageDocuments: string
@@ -2435,7 +2446,7 @@ const EN: UiStrings = {
       'Saved. There are no printed words on it. If it is written by hand, type the lines that matter and a search will find them.',
     poor: 'Photo saved',
     poorBody:
-      'The app can’t read handwriting or blurred print, so type the lines that matter and a search will find them.',
+      'Its words are hard to make out here, so a search may miss them. Type the lines that matter and it will not.',
     typeIn: 'Type the details in myself',
     typeInLabel: 'What it says',
     typeInHint: '20 bags of cement',
@@ -2448,6 +2459,28 @@ const EN: UiStrings = {
     fileUnreadableShort: 'File kept, not read',
     fileUnreadable: 'This file is kept, but this kind cannot be read here, so a search will not find what is in it.',
     readAgain: 'Try reading it again',
+    /* What a picture asks for, before anybody has agreed to it. */
+    offerReading: 'Reading what they asked for…',
+    offerTitle: 'Is this right?',
+    offerWhat: 'Read off the picture. Nothing is added until you say so, and you can change any of it after.',
+    offerUse: 'Yes, use this',
+    offerLeave: 'No, leave it out',
+    offerUseAndQuote: 'Use this and quote',
+    offerShort: 'Check the details',
+    offerMissing: 'Not found on it: {what}.',
+    offerNoQuantity: 'How many is not clear',
+    offerDeadline: 'It says “{said}”, which could be two dates. Type the right one in below.',
+    offerNone: 'Nothing they want to buy was found on it. Type it in if there is something.',
+    offerAgain: 'Read the details now',
+    offerProblems: {
+      no_account: 'The picture is saved and can be searched. Its details are only read for you when you are signed in, so type in what matters.',
+      switched_off: 'The picture is saved and can be searched. Reading details off pictures is switched off on this device, in Settings, Data & sync.',
+      off: 'The picture is saved and can be searched. The owner has switched off reading details off pictures.',
+      spent: 'The picture is saved and can be searched. Today’s free reading is used up. It is back at {time}, or type in what matters.',
+      many: 'This is a long file, so the details of {count} of its pages have not been read yet.',
+      unreachable: 'The picture is saved. Its details could not be read, because the reader did not answer.',
+      failed: 'The picture is saved. Its details could not be read this time.',
+    },
     searchMissed: 'Not searched, because their words were never read: {count}. They are marked in the list.',
     searchReading: 'Still being read, so not searched yet: {count}.',
     fileUnnamed: 'File',
@@ -3128,15 +3161,12 @@ const EN: UiStrings = {
   dataSync: {
     title: 'Data & sync',
     uploadState: 'Upload state',
-    readOnline: 'Read pictures online',
+    readOnline: 'Read details off pictures',
     readOnlineWhat:
-      'Pictures added to Requests or given to the assistant go to Google to be read, handwriting too. Switched off, they are read on this device, which is slower and cannot read handwriting.',
+      'Pictures added to Requests, or given to the assistant, are sent to Cloudflare to find who asked, for what and by when. It uses the same free daily allowance as the assistant. Nothing is added to a request until you agree. Finding words by searching never needs it.',
     readOnlineAll: 'For everyone in the business',
-    readOnlineAllWhat: 'Switched off, nobody’s pictures go to Google, whatever their own device says.',
-    readOnlineOff: 'The owner has switched this off for the whole business, so pictures are read on this device.',
-    readOnlineCount: '{used} of {limit} free readings used this month',
-    readOnlineSpent: 'All {limit} free readings are used. Until next month, pictures are read on this device.',
-    readOnlineUnknown: 'How many are used this month shows here when you are connected.',
+    readOnlineAllWhat: 'Switched off, nobody’s pictures are sent, whatever their own device says.',
+    readOnlineOff: 'The owner has switched off reading details off pictures for the whole business.',
     noAccountToSyncTo: 'There is no account on this device, so nothing is uploaded anywhere.',
     storageTitle: 'Storage on this device',
     storageDocuments: 'Documents',

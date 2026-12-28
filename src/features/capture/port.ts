@@ -2,7 +2,7 @@
  * Getting words from a voice or a picture (§N).
  *
  * WHERE EACH IS DONE. A photographed document is read on this device and
- * nowhere else. Pictures of enquiries go to Google first (`online.ts`), and
+ * nowhere else. What a picture of an enquiry asks for is read online (`online.ts`), and
  * speech goes to the browser's own service (`speech.ts`): both are the owner's
  * decisions, written in CLAUDE.md, and the privacy text says both.
  *

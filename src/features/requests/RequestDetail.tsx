@@ -29,7 +29,9 @@ import type { LinkedQuotation } from '../../domain/requests/status'
 import { readingOf, type PageFile, type RequestLine, type RequestPage, type RequestPatch, type RequestRecord } from '../../domain/requests/types'
 import { Field } from './Field'
 import { matchRequest } from './match'
-import { ReadingNote } from './Reading'
+import { ReadingNote, understood } from './Reading'
+import { Offered } from './Offered'
+import { offeredOn } from './details'
 import { PageViewer } from './PageViewer'
 import { fullPage, smallPage, type ImageOf } from './preview'
 import { Thumb } from './Thumb'
@@ -58,6 +60,11 @@ export interface RequestDetailProps {
   readonly onAddPage: () => void
   /** Another try at a page nobody managed to read. */
   readonly onReadAgain: (page: RequestPage) => void
+  /** What was read off the pictures, agreed to or turned down. */
+  readonly onAgree: () => void
+  readonly onDecline: () => void
+  /** The details of these, asked for again. */
+  readonly onAskAgain: (pages: readonly RequestPage[]) => void
   /** What a person says is on a page the reader could not make out. */
   readonly onTypeIn: (page: RequestPage, text: string) => void
   /** Hands over the file a page came from. */
@@ -83,6 +90,9 @@ export function RequestDetail({
   onAddPage,
   onReadAgain,
   onTypeIn,
+  onAgree,
+  onDecline,
+  onAskAgain,
   onOpenFile,
   onDelete,
   related,
@@ -99,7 +109,7 @@ export function RequestDetail({
   const alone = request.pages.length === 1
   /** Somebody is to copy down what this says, so all of it is shown, and large. */
   const byHand = (page: RequestPage): boolean =>
-    page.assetId !== undefined && (typing === page.id || page.reading === 'poor')
+    page.assetId !== undefined && (typing === page.id || (page.reading === 'poor' && !understood(page)))
   const previewOf = (page: RequestPage) =>
     (alone || byHand(page) ? fullPage : smallPage)(page, imageOf, strings.requests.pageMissing, strings.requests.fileUnnamed)
 
@@ -231,6 +241,8 @@ export function RequestDetail({
         {strings.requests.addPage}
       </button>
 
+      <Offered request={request} onAgree={onAgree} onDecline={onDecline} onAgain={onAskAgain} />
+
       <div className="mt-4 grid gap-3">
         <Field
           label={strings.requests.buyer}
@@ -290,8 +302,8 @@ export function RequestDetail({
                 />
                 <Field
                   label={strings.items.quantity}
-                  value={String(line.quantityMilli / 1000)}
-                  placeholder="0"
+                  value={line.quantityMilli === 0 ? '' : String(line.quantityMilli / 1000)}
+                  placeholder={strings.requests.offerNoQuantity}
                   onSave={(next) => {
                     const amount = Number(next.replace(',', '.'))
                     if (Number.isFinite(amount) && amount > 0) {
@@ -343,7 +355,7 @@ export function RequestDetail({
               the trade — and the button that makes one has to say what this
               business calls it.
             */}
-            {format(strings.requests.createQuotation, {
+            {format(offeredOn(request) === null ? strings.requests.createQuotation : strings.requests.offerUseAndQuote, {
               label: labelInSentence(profile, 'quotation'),
             })}
           </button>

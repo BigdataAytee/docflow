@@ -133,7 +133,8 @@ describe('Guard — the request is there before a word has been read', () => {
 
     asked[0]?.answer({ text: 'Delivery Location: Agbara\nRFQ 80743' })
     await waitFor(() => expect(screen.queryByRole('progressbar')).toBeNull())
-    expect(await screen.findByText('Agbara')).toBeInTheDocument()
+    // For searching, and only that: nothing is filled in from this device's own reading.
+    expect((await saved())[0]?.deliveryLocation).toBeUndefined()
     expect((await saved())[0]?.pages[0]?.text).toContain('Agbara')
   })
 })
@@ -308,7 +309,7 @@ describe('Guard — a note written by hand', () => {
   const POOR = { text: '2O bogs af cernent\nFrom: Olcoro\n40 pcs ruds', poor: true }
 
   it.each([
-    ['mostly wrong', POOR, /can’t read handwriting/],
+    ['mostly wrong', POOR, /hard to make out here/],
     ['nothing at all', { text: '' }, /If it is written by hand, type the lines that matter/],
   ])('is saved and says so when the reader makes of it %s', async (_, seen, said) => {
     const { saved } = await note(seen)
@@ -347,7 +348,7 @@ describe('Guard — a note written by hand', () => {
       }),
     )
     expect(screen.getByText('Typed in by you')).toBeInTheDocument()
-    expect(screen.queryByText(/can’t read handwriting/)).toBeNull()
+    expect(screen.queryByText(/hard to make out here/)).toBeNull()
 
     // Corrected: the item it made is corrected with it, not added to.
     await user.click(screen.getByRole('button', { name: 'Change what I typed' }))

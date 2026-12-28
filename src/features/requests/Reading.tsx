@@ -23,6 +23,10 @@ export function unreadOf(request: RequestRecord): PageReading | undefined {
   return WORST.find((state) => states.includes(state))
 }
 
+/** Whether the picture gave its details, or is about to: then its small print is nobody's problem. */
+export const understood = (page: RequestPage): boolean =>
+  page.details?.state === 'waiting' || page.details?.state === 'offered' || page.details?.state === 'settled'
+
 /** Kept, and nothing went wrong: said plainly, never in the colour of a fault. */
 const calm = (state: PageReading): boolean => state === 'blank' || state === 'poor'
 
@@ -87,8 +91,11 @@ function ReadingBar({ pageId }: { readonly pageId: string }) {
 /** On a row of the list: a few words, coloured only when something is wrong. */
 export function UnreadBadge({ request }: { readonly request: RequestRecord }) {
   const { strings } = useCompany()
+  if (request.pages.some((page) => page.details?.state === 'offered')) {
+    return <span className="rounded-full border border-edge/10 px-2 py-0.5 text-[11px] font-semibold">{strings.requests.offerShort}</span>
+  }
   const state = unreadOf(request)
-  if (state === undefined) return null
+  if (state === undefined || (calm(state) && request.pages.every((page) => readingOf(page) !== state || understood(page)))) return null
   if (state === 'waiting') {
     const page = request.pages.find((held) => readingOf(held) === 'waiting')
     return page === undefined ? null : <ReadingShort pageId={page.id} />
@@ -194,7 +201,7 @@ export function ReadingNote({ page, onRetry, onType, typing, onTyping }: Reading
       </div>
     )
   }
-  if (state === 'read') return null
+  if (state === 'read' || (calm(state) && understood(page))) return null
   const kept = (page.assetId ?? page.file?.assetId) !== undefined
   const said = {
     failed: kept ? s.notReadBody : s.notKeptBody,

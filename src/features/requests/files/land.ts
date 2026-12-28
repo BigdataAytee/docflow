@@ -8,7 +8,7 @@
  */
 
 import type { PageReading } from '../../../domain/requests/types'
-import { enquiryReader } from '../../capture/online'
+import { capturePorts } from '../../capture/ports'
 import { CaptureError } from '../../capture/port'
 import { isHeic } from '../../photos/heic'
 import { whileMoving, type Patience } from '../../../web/inTime'
@@ -44,7 +44,7 @@ export async function readPicture(
   try {
     const { text, unsure, poor, words } = await whileMoving(
       (signal, moved) =>
-        enquiryReader.readImage({
+        capturePorts().text.readImage({
           dataUrl,
           everything: true,
           signal,
@@ -78,7 +78,7 @@ export async function readPicture(
 export const lookAgain = (dataUrl: string, from: Blob | undefined): Promise<string> =>
   whileMoving(
     (signal, moved) =>
-      enquiryReader.readImage({
+      capturePorts().text.readImage({
         dataUrl,
         everything: true,
         again: true,

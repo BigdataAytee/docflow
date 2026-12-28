@@ -364,7 +364,7 @@ describe('What the code says is checked, not remembered', () => {
 
   it('names everybody who reads what a person gives it, for the store forms', () => {
     const { declares } = checkLocalAi()
-    for (const name of ['Google Cloud Vision', 'Cloudflare']) expect(declares).toContain(name)
+    for (const name of ['Cloudflare']) expect(declares).toContain(name)
     expect(declares).not.toMatch(/no (audio, )?image or text/i)
   })
 

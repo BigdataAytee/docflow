@@ -68,6 +68,8 @@ const SHOUTY_LABEL =
 /** What a business calls itself. These lines go first. */
 const BUSINESS =
   /\b(?:plc|ltd|limited|inc|llc|llp|gmbh|company|co|enterprises?|ventures|holdings|industries|group|& sons|mills|hardware|stores)\b/i
+/** What the paper is, or where to: `Request for quotation`, `Deliver to Apapa`. */
+const A_HEADING = /^(?:request for|deliver|purchase (?:order|requisition)|enquiry|inquiry|invitation|terms|item|description|qty|quantity)\b/i
 /** Said to somebody, not somebody's name; and what a person does, not who they are. */
 const NOT_A_NAME =
   /^(?:kindly|please|dear|thanks|thank|regards|best|for|to|we|this)\b|\b(?:manager|officer|department|director|assistant|urgently|address)\b|[!?;:]/i
@@ -91,7 +93,7 @@ export function likelyNames(text: string, customers: readonly Customer[]): NameO
     if (letters < line.length * 0.6) continue
     const key = line.toLocaleLowerCase()
     const business = BUSINESS.test(line)
-    if (NOT_A_NAME.test(line) || (!business && line.includes(','))) continue
+    if (NOT_A_NAME.test(line) || A_HEADING.test(line) || (!business && line.includes(','))) continue
     if (seen.has(key)) continue
     seen.add(key)
     ;(business ? businesses : people).push({ name: line })

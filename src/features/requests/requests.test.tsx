@@ -25,6 +25,8 @@ import type { RequestRecord } from '../../domain/requests/types'
 import { fingerprintOf } from '../../domain/requests/fingerprint'
 import { queueFiles } from '../../web/share-target'
 import { blobOf } from '../photos/resize'
+import { connectReader } from '../capture/online'
+import { readRfq } from './rfq'
 
 /*
  * THE PHONE'S TWO HALVES, STOOD IN FOR.
@@ -70,6 +72,10 @@ vi.mock('../photos/resize', async (importOriginal) => ({
   }),
 }))
 
+vi.mock('../../web/draw', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../web/draw')>()),
+  openPicture: async () => ({ size: { width: 4000, height: 3000 }, make: async () => [PIXEL], close: () => undefined }),
+}))
 vi.mock('../capture/ports', () => ({
   capturePorts: () => ({
     speech: {
@@ -84,6 +90,31 @@ vi.mock('../capture/ports', () => ({
     },
   }),
 }))
+
+/** The one online, which names what the same picture asks for. What it says is only offered. */
+async function namesDetails() {
+  const { text } = await readImage()
+  const { buyerName, buyerReference, deadlineAt, deliveryLocation, lineItems } = readRfq(text)
+  return {
+    ...(buyerName === undefined ? {} : { buyer: buyerName }),
+    ...(buyerReference === undefined ? {} : { reference: buyerReference }),
+    ...(deadlineAt === undefined ? {} : { deadline: deadlineAt }),
+    ...(deliveryLocation === undefined ? {} : { deliveryLocation }),
+    lines: lineItems.map(({ quantityMilli, ...line }) => ({ ...line, quantity: quantityMilli / 1000 })),
+    spent: 0,
+    limit: 10_000,
+  }
+}
+/** The one tap that puts it on the record. */
+const agree = async (): Promise<void> => {
+  fireEvent.click(await screen.findByRole('button', { name: 'Yes, use this' }))
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Yes, use this' })).toBeNull())
+}
+
+beforeEach(() => {
+  connectReader(null)
+  connectReader({ read: namesDetails, standing: () => Promise.reject(new Error('not asked')), turn: () => Promise.reject(new Error('not asked')) })
+})
 
 /** What the phone's share sheet does. */
 const queueShared = (dataUrl: string): void =>
@@ -190,7 +221,7 @@ async function addAnotherPage(user: ReturnType<typeof userEvent.setup>) {
   await user.upload(input as HTMLInputElement, new File(['x'], 'p2.png', { type: 'image/png' }))
 }
 
-describe('Guard — one picture makes a complete record, with nothing else asked', () => {
+describe('Guard — one picture makes a complete record, with one tap to agree to it', () => {
   it('numbers it, dates it, labels it, reads it and shows it', async () => {
     const user = userEvent.setup()
     shrink.mockResolvedValue(PIXEL)
@@ -201,6 +232,7 @@ describe('Guard — one picture makes a complete record, with nothing else asked
 
     // The finished request, not a form and not a preview.
     expect(await screen.findByRole('heading', { name: 'REQ-0001' })).toBeInTheDocument()
+    await agree()
     const rows = await repositories.requests.list(DEV_COMPANY_ID)
     expect(rows).toHaveLength(1)
     const saved = rows[0]
@@ -286,6 +318,7 @@ describe('Guard — the one question, and only when nobody is named', () => {
     await dropIn(user)
     await screen.findByRole('heading', { name: 'REQ-0001' })
 
+    await agree()
     // One question, with answers lifted off the picture and from the contacts
     // already stored. No field anywhere in it.
     const prompt = await screen.findByRole('dialog', { name: 'Who is this from?' })
@@ -338,6 +371,7 @@ describe('Guard — the one question, and only when nobody is named', () => {
 
     await dropIn(user)
     await screen.findByRole('heading', { name: 'REQ-0001' })
+    await agree()
     const prompt = await screen.findByRole('dialog', { name: 'Who is this from?' })
     await user.click(within(prompt).getByRole('button', { name: /Leave it blank/ }))
 
@@ -420,6 +454,7 @@ describe('Guard — a repeated buyer reference asks instead of duplicating', () 
 
     await dropIn(user)
 
+    await agree()
     expect(await screen.findByText(/REQ-0001 already has reference T-4471/)).toBeInTheDocument()
     // Its own record from the start: an app closed on the question loses nothing.
     expect(await repositories.requests.list(DEV_COMPANY_ID)).toHaveLength(2)
@@ -437,6 +472,7 @@ describe('Guard — a repeated buyer reference asks instead of duplicating', () 
     const { repositories } = renderAt('/requests', withRequest(stored()))
 
     await dropIn(user)
+    await agree()
     await screen.findByText(/REQ-0001 already has reference T-4471/)
     await user.click(screen.getByRole('button', { name: /Add to REQ-0001/ }))
 
@@ -461,6 +497,7 @@ describe('Guard — several pages hang on one request', () => {
     const { repositories } = renderAt('/requests/req_seed', withRequest(stored()))
 
     await addAnotherPage(user)
+    await agree()
 
     await waitFor(async () => {
       const saved = await repositories.requests.get(DEV_COMPANY_ID, 'req_seed')
@@ -717,6 +754,7 @@ describe('Guard — it survives being thrown away and reopened', () => {
     const { repositories } = renderAt('/requests')
     await dropIn(user)
     await screen.findByRole('heading', { name: 'REQ-0001' })
+    await agree()
 
     cleanup()
     const rows = await repositories.requests.list(DEV_COMPANY_ID)
@@ -859,7 +897,7 @@ describe('Guard — none of it touches the network', () => {
 })
 
 describe('Guard — a screenshot shared in from another app', () => {
-  it('becomes a finished request with no tap at all', async () => {
+  it('becomes a request with no tap at all, and a finished one with the one to agree', async () => {
     readImage.mockResolvedValue({ text: RFQ, partial: false })
     const { repositories } = renderAt('/requests')
     await screen.findByText('No enquiries yet')
@@ -869,6 +907,7 @@ describe('Guard — a screenshot shared in from another app', () => {
     queueShared(PIXEL)
 
     expect(await screen.findByRole('heading', { name: 'REQ-0001' })).toBeInTheDocument()
+    await agree()
     await waitFor(async () => {
       const saved = (await repositories.requests.list(DEV_COMPANY_ID))[0]
       expect(saved?.buyerReference).toBe('T-4471')
@@ -905,9 +944,12 @@ describe('Guard — saving is the default, and Done is just leaving', () => {
 
     await dropIn(user)
     await screen.findByRole('heading', { name: 'REQ-0001' })
+    // One button, which says that it takes what was read along with it.
+    expect(await screen.findByRole('button', { name: 'Use this and quote' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Create quotation' })).toBeNull()
+    await waitFor(async () => expect((await repositories.requests.list(DEV_COMPANY_ID))[0]?.pages[0]?.text).not.toBe(''))
     const before = await repositories.requests.list(DEV_COMPANY_ID)
     expect(before).toHaveLength(1)
-    expect(screen.getByRole('button', { name: 'Create quotation' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Done' }))
 
@@ -1119,6 +1161,7 @@ describe('Guard — every door is checked the same way', () => {
       withRequest(seed)(state)
     })
     await addAnotherPage(user)
+    await agree()
     await waitFor(async () => {
       const saved = await repositories.requests.get(DEV_COMPANY_ID, 'req_seed')
       expect(saved?.pages).toHaveLength(2)

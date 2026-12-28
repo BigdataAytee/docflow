@@ -494,7 +494,7 @@ both work, and `gate:hosted:local` is gone.
 printed on the goods, kept with the saved item. Before it `0042_request_pages`: the
 database refused every picture of an enquiry, so nobody signed in could have kept
 one. Before it `0041_picture_switch`: the
-owner's one switch over sending pictures to Google. Before it `0040_nothing_to_deliver`: an
+owner's one switch over sending pictures to be read, no longer used. Before it `0040_nothing_to_deliver`: an
 invoice no waybill will ever come of, and `0039_deliveries`: what a
 waybill said was still to follow, and why something ordered has not gone.
 Before it, `0038_document_whole`: a receipt's
@@ -2904,7 +2904,7 @@ still unproven, which is a different thing from finished.
 
 | # | What | Which gate | What it is waiting for |
 | --- | --- | --- | --- |
-| S1 | The deploy: twenty migrations, four edge functions with `--no-verify-jwt` (except `read-picture`, which wants somebody signed in), both keys rotated | §Q Phase 5 | **Done 2026-09-15** for the first three. Still to push: the migrations after 0041 |
+| S1 | The deploy: twenty migrations, three edge functions with `--no-verify-jwt`, both keys rotated | §Q Phase 5 | **Done 2026-09-15** for the first three. Still to push: the migrations after 0041 |
 | S2 | Paystack test-mode credentials, and the webhook path end to end | §Q Phase 5 | A merchant account nobody here can open |
 | S3 | `npm run pentest` against a live instance | §Q Phase 7 | Written, proved adversarial against a permissive fake, never run for real. The secrets half does run today, in CI |
 | S4 | The two-company denial suite against the HOSTED project | §Q Phase 1 *(self-imposed)* | **Done 2026-09-15**, `gate:hosted:api`: two real users, A cannot read or write B, anonymous sees nothing, the client cannot upgrade its own plan. Real JWTs against the real project |
@@ -4805,9 +4805,10 @@ backup was made, its number may be used again afterwards.
   (`src/web/draw`), and on the page where a thread is refused. HEIC is converted
   on arrival. Every wait ends, says so, keeps the picture and offers Try again
   and typing it in.
-* **Google first** for pictures of enquiries (the amendment in `CLAUDE.md`).
-  `read-picture`, migration `0035`, `docs/deploy/google-vision.md`. Not tried
-  against Google: that needs a key and a deployed project.
+* **Pictures are read online.** First by Google; since 27 December by one of
+  Cloudflare's own models, which names what is asked for instead of handing back
+  words to guess at (the second amendment in `CLAUDE.md`). Nothing is on the
+  record until a person agrees. Tesseract makes the searchable words and no more.
 * **The first visit** downloaded the whole offline copy beside itself, every
   screen before any, and four scripts one after another. On one shared line:
   4G 2,480 ms to 1,450; a poor 1.6 Mbps 10,925 to 4,700, of which most is the
