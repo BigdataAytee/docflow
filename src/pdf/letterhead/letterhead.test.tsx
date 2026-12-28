@@ -147,8 +147,10 @@ describe('Their invoice and their waybill (owner, 28 Dec 2026)', () => {
     const from = { id: 'q', type: 'quotation', templateId: 'sikky', terms, deliveryAddress: 'The Procurement Manager\nOkoro & Sons\nPlot 9' } as never
     const draft = { type: 'invoice', status: 'draft', currency: 'NGN', lineItems: [], totalMinor: 0, convertedFromId: 'q' } as const
     expect(madeFrom(draft)).toBe('q')
-    expect(onSamePaper(from, draft)).toEqual({ ...draft, templateId: 'sikky', terms: 'Your reference: PR 004215\nTIN NO: 12345678-0001', deliveryAddress: 'The Chief Accountant\nOkoro & Sons\nPlot 9' })
-    expect(onSamePaper({ ...(from as object), templateId: 'classic' } as never, draft)).toEqual(draft)
+    expect(onSamePaper(from, draft, { letterhead: 'sikky' } as never)).toEqual({ ...draft, templateId: 'sikky', terms: 'Your reference: PR 004215\nTIN NO: 12345678-0001', deliveryAddress: 'The Chief Accountant\nOkoro & Sons\nPlot 9' })
+    expect(onSamePaper({ ...(from as object), templateId: 'classic' } as never, draft, { letterhead: 'sikky' } as never)).toEqual(draft)
+    expect(onSamePaper(from, draft, { id: 'c' } as never), 'somebody else').toEqual(draft)
+    expect(onSamePaper(null, { ...draft, templateId: 'sikky' }, { id: 'c' } as never), 'a copy').toEqual(draft)
   })
 
   it('reads and writes the two lines however they were typed', () => {

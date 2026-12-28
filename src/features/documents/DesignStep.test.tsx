@@ -8,7 +8,9 @@ import userEvent from '@testing-library/user-event'
 
 import { CompanyProvider } from '../../app/context'
 import { createMemoryRepositories, emptyState } from '../../data/repositories'
-import { TEMPLATES } from '../../pdf/templates'
+import { TEMPLATES, designsFor } from '../../pdf/templates'
+import type { Company, DocumentRecord } from '../../data/repositories'
+import { designOf } from './composition'
 import { DesignStep } from './DesignStep'
 
 function setup(over: Partial<React.ComponentProps<typeof DesignStep>> = {}) {
@@ -34,7 +36,7 @@ function setup(over: Partial<React.ComponentProps<typeof DesignStep>> = {}) {
 
 describe('One continuous strip of sixteen (§H)', () => {
   it('offers every design, with no original/new headings', () => {
-    setup()
+    setup({ designs: designsFor({ letterhead: 'sikky' }) })
     for (const template of TEMPLATES) {
       expect(screen.getByRole('button', { name: new RegExp(template.name) })).toBeInTheDocument()
     }
@@ -107,6 +109,16 @@ describe('The live preview is the caller’s, shared with Settings (§H)', () =>
   })
 })
 
+describe('A letterhead is its own business’s only (owner, 28 Dec 2026)', () => {
+  it('is not offered to anybody else, and the other fifteen are', () => {
+    setup()
+    expect(screen.queryByRole('button', { name: /Sikky/ })).toBeNull()
+    expect(document.querySelectorAll('[data-template]')).toHaveLength(15)
+    expect(designsFor({ letterhead: 'sikky' })).toHaveLength(16)
+    expect(designsFor({ letterhead: 'classic' })).toHaveLength(15)
+  })
+})
+
 describe('A letterhead has one part to write (owner, 28 Dec 2026)', () => {
   const from = 'The Procurement Manager\nOkoro & Sons'
   it('starts from the customer and hands over what is written', async () => {
@@ -130,5 +142,16 @@ describe('A letterhead has one part to write (owner, 28 Dec 2026)', () => {
   it('is not on any other design', () => {
     setup({ addressed: { from, written: '', onWrite: vi.fn() } })
     expect(screen.queryByLabelText(/Who it is addressed to/)).toBeNull()
+  })
+})
+
+describe('A draft left on somebody else’s letterhead', () => {
+  const at = (status: string) => ({ templateId: 'sikky', status }) as DocumentRecord
+  const business = (letterhead?: string) => ({ id: 'c', ...(letterhead === undefined ? {} : { letterhead }) }) as Company
+  it('opens on the usual design, while one already issued stays as it was printed', () => {
+    expect(designOf(at('draft'), business()).templateId).toBe('classic')
+    expect(designOf(at('draft'), business('sikky')).templateId).toBe('sikky')
+    expect(designOf(at('issued'), business()).templateId).toBe('sikky')
+    expect(designOf(at('draft'), null).templateId, 'not known yet').toBe('sikky')
   })
 })

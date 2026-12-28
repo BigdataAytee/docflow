@@ -12,7 +12,7 @@
  * address comes from the pinned route table, and never from either.
  */
 
-import { TEMPLATES } from '../pdf/templates'
+import { designsFor } from '../pdf/templates'
 import type { DocumentType } from '../domain/documents/types'
 import type { LocaleId, TerminologyTable } from '../domain/locale/types'
 import { type PageHead, headFor } from './seo'
@@ -39,7 +39,7 @@ export const escapeHtml = (value: string): string =>
     .replaceAll("'", '&#39;')
 
 function galleryHtml(): string {
-  const cards = TEMPLATES.map((template) => {
+  const cards = designsFor(null).map((template) => {
     const tag = template.isNew ? '<span class="new">NEW</span>' : ''
     return (
       `<li class="swatch" style="background:${escapeHtml(template.paper)};` +

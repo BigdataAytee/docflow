@@ -566,7 +566,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       async createDraftWithKey(draft, idempotencyKey) {
         return after(
           await repositories.documents.createDraft(
-            { ...onSamePaper(latest.current.documents.find(({ id }) => id === madeFrom(draft)), draft), companyId },
+            { ...onSamePaper(latest.current.documents.find(({ id }) => id === madeFrom(draft)), draft, latest.current.company), companyId },
             // The key is the operation's own identity (§M), not a fresh one:
             // the same conversion, or the same payment's receipt, is one
             // document however many times it is asked for.

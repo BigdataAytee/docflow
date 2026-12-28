@@ -18,3 +18,8 @@ it('is every change from 0022 to 0043 but the one that takes away, in order, and
     expect(pasted).toContain(`('${name.slice(0, 4)}', '${name.slice(5, -4)}')`)
   }
 })
+
+it('gives the letterhead with the same change the migrations hold', () => {
+  const file = readFileSync(join(process.cwd(), 'docs/deploy/sikky-letterhead.sql'), 'utf8')
+  expect(file).toContain(readFileSync(join(FROM, '0044_letterhead.sql'), 'utf8').trimEnd())
+})

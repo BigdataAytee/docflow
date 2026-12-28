@@ -2,6 +2,7 @@
  * The tools that make something. Each one puts a card in front of the person
  * and writes nothing: that takes their tap (`save.ts`).
  */
+import { designsFor } from '../../pdf/templates'
 import { addDays,  } from '../../domain/dates/calendar'
 import { type DocumentType, QUANTITY_SCALE, carriesMoney } from '../../domain/documents/types'
 import { label } from '../../domain/locale/profile'
@@ -122,6 +123,12 @@ export function makingTools(bench: Bench, looking: Looking): Tools {
     }
   }
 
+  /** A letterhead is one business's own: nobody else is given it, whatever they call it. */
+  const designOnly = (template: string | undefined): void => {
+    if (template !== undefined && !designsFor(bench.now().company).some(({ id }) => id === template))
+      throw new NotLikeThat(`This business has no design called ${template}. Leave template out, and say so.`)
+  }
+
   /** A term said again takes the place of the one before it; the rest stay as they are. */
   const termsFrom = (input: TermsInput, card: Pick<DocumentCard, 'terms' | 'type'>): Partial<DocumentCard> => {
     const words = strings.assistant.terms
@@ -236,6 +243,7 @@ export function makingTools(bench: Bench, looking: Looking): Tools {
   return {
     create_document: (input: DocumentInput) => {
       const { type, customer_id, new_customer, lines, markup_percent, discount_percent, template, file_ids, request_id, replaces_card } = input
+      designOnly(template)
       const { customers, requests } = bench.now()
       const before = replaces_card === undefined ? undefined : bench.cards.get(replaces_card)
       if (replaces_card !== undefined && before?.kind !== 'document') throw new NotLikeThat(`${replaces_card} is not a card with a document on it.`)
@@ -316,6 +324,7 @@ export function makingTools(bench: Bench, looking: Looking): Tools {
 
     set_terms: ({ draft_id, template, ...terms }: TermsInput & { draft_id: string; template?: string }) => {
       const { card, instead } = draftAt(draft_id)
+      designOnly(template)
       return showDocument({ ...card, ...termsFrom(terms, card), ...(template === undefined ? {} : { templateId: template }) }, [], instead)
     },
 

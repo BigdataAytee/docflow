@@ -490,7 +490,9 @@ gate:hosted" silently did nothing. One script now, with
 `--env-file-if-exists=.env`: exported shell variables and a gitignored `.env`
 both work, and `gate:hosted:local` is gone.
 
-**Forty-three migrations** are written. `0043_item_barcode` is the newest: what is
+**Forty-four migrations** are written. `0044_letterhead` says whose the Sikky letterhead is
+(`docs/deploy/sikky-letterhead.sql` is run before the app that reads it goes live).
+`0043_item_barcode` came before it: what is
 printed on the goods, kept with the saved item. Before it `0042_request_pages`: the
 database refused every picture of an enquiry, so nobody signed in could have kept
 one. Before it `0041_picture_switch`: the
@@ -660,7 +662,7 @@ not start until they are.
 
 | §Q clause | Result |
 | --- | --- |
-| Two seeded companies cannot read or write each other | ✅ verified, local Postgres — 21 tests in `supabase/tests/rls.test.ts`, blocking in CI |
+| Two seeded companies cannot read or write each other | ✅ verified, local Postgres — 23 tests in `supabase/tests/rls.test.ts`, blocking in CI |
 | Money and transition property tests pass | ✅ verified — 134 tests across `src/domain/{money,documents,payments}`, blocking in CI |
 | Label resolution passes its own property test; no hardcoded type name survives the lint rule | ✅ verified, both halves — 67 tests in `src/domain/locale`, plus the lint rule |
 | Encrypted SQLite opens on device | ⏸ **deferred to Phase 4** — needs the native shell and a physical device |

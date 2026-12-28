@@ -48,7 +48,7 @@ const give = (id: string, text: string): void => {
 
 beforeEach(() => {
   data = {
-    company: { id: 'c', name: 'Sikky Ventures', localeRegion: 'NG', localeLanguage: 'en', currency: 'NGN' },
+    company: { id: 'c', name: 'Sikky Ventures', localeRegion: 'NG', localeLanguage: 'en', currency: 'NGN', letterhead: 'sikky' },
     customers: [
       { id: 'fmn', companyId: 'c', kind: 'company', name: 'Flour Mills Plc', labels: [] },
       { id: 'gs', companyId: 'c', kind: 'company', name: 'Golden Sugar', labels: [] },
@@ -202,6 +202,16 @@ describe('a document from nothing but what somebody said (owner, 28 Dec 2026)', 
     expect(made.total).toBe('₦14,900.00')
     expect(made.notes).toBeUndefined()
     expect(last()).toMatchObject({ type: 'invoice', templateId: 'sikky', newCustomer: { name: 'Bola Ade Ventures', address: '7 Marina Road, Lagos' } })
+  })
+  it('gives nobody else’s letterhead to a business that has none, whatever it is called', () => {
+    const { letterhead: _none, ...other } = data.company!
+    data = { ...data, company: { ...other, name: 'Sikky Equipments Limited' } }
+    hear('quotation for Bola Ade, one sewage pump, Sikky preset')
+    const given = { type: 'quotation', new_customer: { name: 'Bola Ade' }, lines: [{ description: 'Sewage pump', quantity: 1 }] }
+    expect(run('create_document', { ...given, template: 'sikky' })).toMatchObject({ failed: true })
+    ask('create_document', given)
+    expect(run('set_terms', { draft_id: last().id, template: 'sikky' })).toMatchObject({ failed: true })
+    expect(cards.size).toBe(1)
   })
   it('takes a name put where an id goes for the name it is', () => {
     hear('quotation for Bola Ade, one sewage pump')

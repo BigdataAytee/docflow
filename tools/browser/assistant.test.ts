@@ -38,7 +38,7 @@ describe.skipIf(!ENABLED)('the assistant', () => {
   let origin: string
   const asked: { messages: { role: string; content: { type: string; text?: string; content?: string }[] }[] }[] = []
   const tables: Tables = {
-    companies: [{ id: COMPANY, name: 'Sikky Ventures', locale_region: 'NG', locale_language: 'en', currency: 'NGN', address: '12 Creek Road, Apapa', phone: '0803 000 0000' }],
+    companies: [{ id: COMPANY, name: 'Sikky Ventures', letterhead: 'sikky', locale_region: 'NG', locale_language: 'en', currency: 'NGN', address: '12 Creek Road, Apapa', phone: '0803 000 0000' }],
     customers: [{ id: 'c0000000-0000-4000-8000-00000000f001', company_id: COMPANY, kind: 'company', name: 'Flour Mills Plc', labels: [] }],
     documents: [
       document('c0000000-0000-4000-8000-00000000d001', { issued_reference: 'QUO-0001', customer_id: 'c0000000-0000-4000-8000-00000000f001', line_items: [item('a', '32A66-10101 – STARTER ASSY 24V', 4_000_000), item('b', 'MD-332-1 – FUEL PIPE NO 1', 700_000)] }),

@@ -15,7 +15,9 @@ import { serveSite } from './site'
 import { ENABLED, openPage, pdfText, setUp } from './walk'
 
 /* By its path: it belongs to the app, not to the tools. */
-const { TEMPLATES } = (await import(join(process.cwd(), 'src/pdf/templates.ts'))) as { readonly TEMPLATES: readonly { readonly name: string }[] }
+const { designsFor } = (await import(join(process.cwd(), 'src/pdf/templates.ts'))) as { readonly designsFor: (business: null) => readonly { readonly name: string }[] }
+/* What anybody has. The letterhead is made into a file in `assistant.test.ts`, by the business it belongs to. */
+const TEMPLATES = designsFor(null)
 
 const KEEP = process.env['KEEP_SHOTS']
 const TYPES = ['quotation', 'invoice', 'receipt', 'waybill'] as const
@@ -86,7 +88,7 @@ describe.skipIf(!ENABLED)('every design as a PDF', () => {
     const coming = page.waitForEvent('download')
     await button('Save the PDF').click()
     const path = (await (await coming).path()) as string
-    expect(TEMPLATES).toHaveLength(16)
+    expect(TEMPLATES).toHaveLength(15)
     if (KEEP !== undefined) copyFileSync(path, `${KEEP}/paper-${name}.pdf`)
     const words = pdfText(path)
     for (const word of ['Okoro & Sons', 'Sola Ventures', { quotation: 'QUO-', invoice: 'INV-', receipt: 'REC-', waybill: 'WAY-' }[type]]) expect(words).toContain(word)

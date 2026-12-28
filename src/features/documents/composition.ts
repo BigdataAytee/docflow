@@ -24,7 +24,7 @@ import { addressedTo } from '../../domain/documents/addressed'
 import { lettered } from '../../pdf/letterhead/sikky'
 import { money, percentToPpm, ppmToPercent } from '../../domain/money/money'
 import type { ComposableDocument, ComposeOptions } from '../../pdf/compose'
-import { DEFAULT_TEMPLATE, type TemplateId, templateById } from '../../pdf/templates'
+import { DEFAULT_TEMPLATE, type TemplateId, mayUse, templateById } from '../../pdf/templates'
 import type { DocumentDraft } from './builder'
 import { printedLine } from '../../domain/payments/links'
 import { methodName, paidBy } from '../payments/methods'
@@ -54,8 +54,11 @@ export const DEFAULT_BRAND_COLOUR = '#2b3fd6'
  * what it resolves to, rather than a guess about what was chosen.
  */
 export function designOf(record: DocumentRecord | undefined, company: Company | null): Design {
+  const chosen = templateIdOf(record?.templateId)
+  // An issued one stays as it was printed; a draft does not go out on another business's letterhead.
+  const templateId = record?.status === 'draft' && !mayUse(chosen, company) ? DEFAULT_TEMPLATE : chosen
   return {
-    templateId: templateIdOf(record?.templateId),
+    templateId,
     showLogo: record?.showLogo ?? true,
     brandColour: record?.brandColour ?? company?.brandColour ?? DEFAULT_BRAND_COLOUR,
     discountPercent:

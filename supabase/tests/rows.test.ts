@@ -243,7 +243,7 @@ describe('Every mapped field has a column that exists (§E)', () => {
       totalMinor: 5_000_000_000, billedTotalMinor: 5_000_000_000, balanceAfterMinor: 4_000_000_000, invoiceTotalMinor: 5_000_000_000, paidBeforeMinor: 1_000_000_000,
       stillToFollow: [{ description: 'Alternator', quantityMilli: quantity(1) }], deliveryNotes: { li_1: 'Waiting for the supplier' }, nothingToDeliver: true,
       deductions: [{ paidAt: '2026-09-05', amountMinor: 100 }],
-      templateId: 'sikky', showLogo: false, brandColour: '#123456', discountRatePpm: 50_000, taxRatePpm: 75_000, whtRatePpm: 50_000,
+      templateId: 'elegant', showLogo: false, brandColour: '#123456', discountRatePpm: 50_000, taxRatePpm: 75_000, whtRatePpm: 50_000,
       recurrenceKey: 'monthly:2026-09', terms: 'Delivery time: 3 weeks', referenceOverride: 'INV-77', issuedReference: 'INV-0077',
       frozenLabels: { printedTitle: 'INVOICE', partyLabel: 'Bill to', signatureCaption: 'SIGNED', language: 'en' },
     }

@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { LAUNCH_LOCALES, TERMINOLOGY_TABLES } from '../domain/locale/data/terminology'
-import { TEMPLATES } from '../pdf/templates'
+import { designsFor } from '../pdf/templates'
 import { hasCopyFor } from './copy'
 import { escapeHtml, pageHtml, renderPage } from './page'
 import { legalPages } from './legalPages'
@@ -144,11 +144,12 @@ describe('What the site refuses to publish', () => {
 })
 
 describe('The page shows the real product (§T)', () => {
-  it('renders the gallery from the sixteen designs the app ships', () => {
+  it('renders the gallery from the designs anybody may use, and nobody’s letterhead', () => {
     const page = html('invoice-maker/index.html')
 
-    expect(TEMPLATES).toHaveLength(16)
-    for (const template of TEMPLATES) {
+    expect(designsFor(null)).toHaveLength(15)
+    expect(page).not.toContain('Sikky')
+    for (const template of designsFor(null)) {
       expect(page, `${template.name} is missing from the gallery`).toContain(
         escapeHtml(template.name),
       )

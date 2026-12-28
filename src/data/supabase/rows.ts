@@ -142,6 +142,7 @@ export function toCompany(row: Row): Company {
       email: text(row['email']),
       website: text(row['website']),
       documentNote: text(row['document_note']),
+      letterhead: text(row['letterhead']),
       brandColour: text(row['brand_colour']),
       nameStyle: text(row['name_style']) as Company['nameStyle'],
       logoSize: text(row['logo_size']) as Company['logoSize'],

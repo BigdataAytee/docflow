@@ -10,6 +10,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { AccountError, companyFromToken, createCompany } from './account'
+import { fromCompany, toCompany } from './rows'
 import { harness } from './harness'
 
 const ACME = '11111111-1111-1111-1111-111111111111'
@@ -124,4 +125,9 @@ describe('Creating the first company (§R)', () => {
     const h = harness([{ error: { message: 'A business needs a name.' } }])
     await expect(createCompany(h.db, { ...input, name: '' })).rejects.toThrow(AccountError)
   })
+})
+
+it('reads whose letterhead it is from the database and never sends it', () => {
+  expect(toCompany({ id: 'c', letterhead: 'sikky' }).letterhead).toBe('sikky')
+  expect(fromCompany({ letterhead: 'sikky' })).toEqual({})
 })

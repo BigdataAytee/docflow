@@ -1888,18 +1888,22 @@ describe('Converting a document (§G, §M)', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /Next/ })).toBeInTheDocument())
   })
 
-  it('stays on Sikky’s paper, with its order number, and only on Sikky’s', async () => {
-    for (const templateId of ['sikky', 'classic']) {
+  it('stays on Sikky’s paper, with its order number, only for Sikky and only from Sikky’s', async () => {
+    for (const [templateId, letterhead] of [['sikky', 'sikky'], ['classic', 'sikky'], ['sikky', undefined]] as const) {
       const user = userEvent.setup()
       const state = renderAt('/doc/doc_quote', (state) => {
         quote(state)
         state.documents = state.documents.map((row) => ({ ...row, templateId, terms: 'Your reference: PR 004215\nValid 14 days' }))
+        if (letterhead !== undefined) state.companies = state.companies.map((row) => ({ ...row, letterhead }))
       })
       await pressAction('Convert to…')
       await user.click(screen.getByRole('button', { name: 'Turn into Invoice' }))
       await waitFor(() => expect(state.documents).toHaveLength(2))
       const made = state.documents.find((row) => row.type === 'invoice')
-      expect([made?.templateId, made?.terms]).toEqual(templateId === 'sikky' ? ['sikky', 'Your reference: PR 004215'] : [undefined, undefined])
+      expect([made?.templateId, made?.terms]).toEqual(templateId === letterhead ? ['sikky', 'Your reference: PR 004215'] : [undefined, undefined])
+      // And in the builder it is there to choose for Sikky, and for nobody else.
+      while (document.querySelector('[data-template="classic"]') === null) await user.click(await screen.findByRole('button', { name: 'Next' }))
+      expect(document.querySelectorAll('[data-template="sikky"]')).toHaveLength(letterhead === 'sikky' ? 1 : 0)
       cleanup()
     }
   })

@@ -106,6 +106,17 @@ const SIX_NEW: readonly TemplateDefinition[] = [
 
 export const TEMPLATES: readonly TemplateDefinition[] = [...ORIGINAL_TEN, ...SIX_NEW]
 
+/**
+ * What a business may choose. A letterhead is somebody's own paper, so it is
+ * there for whoever the database says owns it and for nobody else (0044).
+ */
+export const designsFor = (business: { readonly letterhead?: string } | null | undefined): readonly TemplateDefinition[] =>
+  TEMPLATES.filter((each) => each.letterhead !== true || each.id === business?.letterhead)
+
+/** False only for somebody else's letterhead. Before the business is known, nothing is taken away. */
+export const mayUse = (id: TemplateId, business: { readonly letterhead?: string } | null | undefined): boolean =>
+  business === null || business === undefined || templateById(id).letterhead !== true || business.letterhead === id
+
 export const TEMPLATE_BY_ID: Readonly<Record<TemplateId, TemplateDefinition>> =
   Object.fromEntries(TEMPLATES.map((t) => [t.id, t])) as Readonly<
     Record<TemplateId, TemplateDefinition>

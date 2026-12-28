@@ -74,6 +74,11 @@ export interface Company {
    * field, ever" means no note simply prints no block.
    */
   readonly documentNote?: string
+  /**
+   * The letterhead this business owns, and so may use. Said in the database and
+   * only read here: the app never sends it (0044).
+   */
+  readonly letterhead?: string
   readonly currency: string
   readonly numberingPrefixes: Partial<Record<DocumentType, string>>
   readonly bankFields: Record<string, string>

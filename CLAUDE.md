@@ -66,7 +66,8 @@ the browser (fourth amendment); only the words are sent.
 
 * **The Sikky design is Sikky Equipments Limited's own letterhead**, exactly as on
   their paper (`src/pdf/letterhead/`): their logo, office, strapline and closing
-  lines, whoever's business picks it. Only the word for the document changes, and
+  lines. **Only their own account may use it**: `companies.letterhead` says so, set
+  in the database and never from the app (0044, `designsFor`). Only the word for the document changes, and
   who it is addressed to, which starts from the customer and can be written over
   (`deliveryAddress`, `src/domain/documents/addressed.ts`).
   Its invoice, receipt and waybill are laid out as theirs are: number, L.P.O.,

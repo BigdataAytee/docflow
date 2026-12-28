@@ -6,6 +6,7 @@
  * `stepNames` does, through the locale layer.
  */
 
+import { designsFor } from '../../pdf/templates'
 import { addressedTo } from '../../domain/documents/addressed'
 import { particularsOf, withParticular } from '../../domain/documents/particulars'
 import type { RequestRecord } from '../../domain/requests/types'
@@ -188,6 +189,7 @@ export function StepBody(props: StepBodyProps) {
           // The pill and the chosen card take the DOCUMENT's colour, so the
           // design strip belongs to the thing being built (§F).
           type={props.draft.type}
+          designs={designsFor(props.company)}
           selected={props.templateId}
           showLogo={props.showLogo}
           brandColours={BRAND_COLOURS}

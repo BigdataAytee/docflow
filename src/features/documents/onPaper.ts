@@ -3,10 +3,10 @@
  * who it goes to, the order number and the tax number. From every other design
  * nothing is carried, as before (owner, 28 Dec 2026: "only that").
  */
-import type { DocumentRecord } from '../../data/repositories'
+import type { Company, DocumentRecord } from '../../data/repositories'
 import { particularsOf, withParticular } from '../../domain/documents/particulars'
 import { attentionOf } from '../../pdf/letterhead/sikky'
-import { type TemplateId, templateById } from '../../pdf/templates'
+import { type TemplateId, mayUse, templateById } from '../../pdf/templates'
 import { templateIdOf } from './composition'
 
 type Draft = Omit<DocumentRecord, 'id' | 'companyId' | 'issuedReference' | 'frozenLabels'>
@@ -21,10 +21,14 @@ export function paperOf(document: Pick<DocumentRecord, 'templateId'> | undefined
 export const madeFrom = (draft: Partial<Draft>): string | undefined =>
   draft.supersedesId ?? draft.convertedFromId ?? draft.linkedInvoiceId ?? draft.billsBalanceOfId
 
-export function onSamePaper(from: DocumentRecord | null | undefined, draft: Draft): Draft {
+export function onSamePaper(from: DocumentRecord | null | undefined, draft: Draft, business: Company | null): Draft {
+  if (draft.templateId !== undefined && !mayUse(templateIdOf(draft.templateId), business)) {
+    const { templateId: _theirs, ...rest } = draft
+    return rest
+  }
   if (from === null || from === undefined || draft.templateId !== undefined) return draft
   const paper = paperOf(from)
-  if (paper.templateId === undefined) return draft
+  if (paper.templateId === undefined || !mayUse(paper.templateId, business)) return draft
   const { order, tin } = particularsOf(from.terms)
   const terms = draft.terms ?? withParticular(withParticular(undefined, 'tin', tin ?? ''), 'order', order ?? '')
   // Where a delivery went is not who a bill is for.

@@ -45,7 +45,7 @@ const READY = { on: true, owner: true, spent: 0, limit: 10_000 }
 function open(path = '/assistant') {
   const state = devState()
   const [company] = state.companies
-  if (company !== undefined) state.companies[0] = { ...company, name: 'Sikky Ventures', phone: '0809 111 2222, +234 803 555 0101' }
+  if (company !== undefined) state.companies[0] = { ...company, name: 'Sikky Ventures', letterhead: 'sikky', phone: '0809 111 2222, +234 803 555 0101' }
   state.customers = [{ id: 'fmn', companyId: DEV_COMPANY_ID, kind: 'company', name: 'Flour Mills Plc', labels: [] }] as never
   state.documents = [
     {

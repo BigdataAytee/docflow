@@ -24,10 +24,12 @@ import { useEffect, useRef, useState } from 'react'
 import { useCompany } from '../../app/context'
 import { TYPE_PALETTE } from '../../ui'
 import type { DocumentType } from '../../domain/documents/types'
-import { TEMPLATES, type TemplateId, templateById } from '../../pdf/templates'
+import { type TemplateDefinition, type TemplateId, designsFor, templateById } from '../../pdf/templates'
 import { TemplateThumb } from './TemplateThumb'
 
 export interface DesignStepProps {
+  /** What this business may choose; without it, what any business may. */
+  readonly designs?: readonly TemplateDefinition[]
   readonly selected: TemplateId
   readonly showLogo: boolean
   readonly brandColours: readonly string[]
@@ -96,6 +98,7 @@ function Beside({ order, tin, usualTin, onWrite }: NonNullable<DesignStepProps['
 }
 
 export function DesignStep({
+  designs = designsFor(null),
   selected,
   showLogo,
   brandColours,
@@ -213,7 +216,7 @@ export function DesignStep({
           ref={strip}
           className="flex snap-x snap-proximity gap-[7px] overflow-x-auto px-0.5 pb-2 pt-1"
         >
-          {TEMPLATES.map((template) => {
+          {designs.map((template) => {
             const chosen = template.id === selected
             return (
               <li key={template.id} className="shrink-0 snap-center">

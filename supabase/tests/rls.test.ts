@@ -55,6 +55,26 @@ afterAll(async () => {
   await db?.end()
 })
 
+describe('a letterhead is its own business’s only (0044)', () => {
+  const make = (company: string) => db.query(`insert into public.documents (company_id, type, status, currency, template_id) values ($1, 'invoice', 'draft', 'NGN', 'sikky') returning id`, [company])
+
+  it('cannot be taken from the app, by name or by asking', async () => {
+    await expect(asCompany(db, RIVAL, () => db.query(`update public.companies set letterhead = 'sikky' where id = $1`, [RIVAL]))).rejects.toThrow(/not set from the app/)
+    await expect(asCompany(db, RIVAL, () => db.query(`update public.companies set name = 'Sikky Equipments Limited' where id = $1`, [RIVAL]).then(() => make(RIVAL)))).rejects.toThrow(/another business/)
+  })
+
+  it('is used by the one the database says, who can still change everything else', async () => {
+    await db.query('set role service_role')
+    await db.query(`update public.companies set letterhead = 'sikky' where id = $1`, [ACME])
+    await db.query('reset role')
+    const made = await asCompany(db, ACME, async () => {
+      await db.query(`update public.companies set phone = '0803' where id = $1`, [ACME])
+      return make(ACME)
+    })
+    expect(made.rowCount).toBe(1)
+  })
+})
+
 describe('RLS is enabled AND forced on every table (§P)', () => {
   it('leaves no table in public without both', async () => {
     const { rows } = await db.query<{ table: string; enabled: boolean; forced: boolean }>(
