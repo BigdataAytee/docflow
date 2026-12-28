@@ -282,12 +282,148 @@ describe('changing what was shown', () => {
     ask('apply_markup_or_discount', { draft_id: last().id, markup_percent: 50 })
     expect(draftFrom(last(), 'c')).toMatchObject({ id: 'mine', lineItems: [{ id: 'z', unitPriceMinor: 1500, taxable: false, imageAssetId: 'pic' }, { unitPriceMinor: 150_000 }] })
   })
-  it('never changes one that has been issued', () => {
-    for (const [name, input] of [['add_line_items', { lines: [{ description: 'Pump' }] }], ['apply_markup_or_discount', { markup_percent: 50 }], ['set_terms', { delivery_time: '3 weeks' }]] as const) {
-      const ran = run(name, { draft_id: 'old', ...input })
-      expect(ran.failed, name).toBe(true)
-      expect(ran.text).toContain('issued')
+  it('never changes one that has been issued: every tool shows a corrected copy instead', () => {
+    const before = JSON.stringify(data)
+    for (const [name, input] of [['add_line_items', { draft_id: 'old', lines: [{ description: 'Pump' }] }], ['apply_markup_or_discount', { draft_id: 'old', markup_percent: 50 }], ['set_terms', { draft_id: 'old', delivery_time: '3 weeks' }], ['change_document', { document_id: 'old', delivery_time: '3 weeks' }]] as const) {
+      expect(ask(name, input).corrected_copy, name).toContain('QUO-0001 stays exactly as it is')
+      expect(last().changes, name).toBeUndefined()
+      expect(draftFrom(last(), 'c'), name).toMatchObject({ id: last().id, status: 'draft', issuedReference: null, frozenLabels: null, supersedesId: 'old', customerId: 'fmn' })
     }
+    expect(JSON.stringify(data)).toBe(before)
+  })
+})
+
+describe('any document, changed by saying so (owner, 28 Dec 2026)', () => {
+  const change = (document_id: string, input: object) => ask('change_document', { document_id, ...input })
+  const refused = (document_id: string, input: object): string => {
+    const shown = cards.size
+    const ran = run('change_document', { document_id, ...input })
+    expect(ran.failed, ran.text).toBe(true)
+    expect(cards.size).toBe(shown)
+    return ran.text
+  }
+  const put = (...more: DocumentRecord[]): void => void (data = { ...data, documents: [...data.documents, ...more] })
+  const now = () => draftFrom(last(), 'c')
+  const draft = (over: Partial<DocumentRecord> = {}) =>
+    document({ id: 'mine', status: 'draft', issuedReference: null, customerId: 'fmn', lineItems: [line('x', 'Hose', 100_000), { ...line('y', 'Pump', 200_000), unit: 'pcs' }, line('z', 'Belt', 300_000)], ...over })
+
+  it('changes, removes, moves and adds lines, by the numbers on the page', () => {
+    put(draft())
+    hear('make the pump 45,000 and 7 of them, call it Water pump, take off the hose, put the belt first, 10 percent more on it, and add 2 valves at 500')
+    const made = change('mine', {
+      change_lines: [{ line: 2, description: 'Water pump', quantity: 7, unit_price: '45000' }, { line: 3, move_to: 1, price_percent: 10 }],
+      remove_lines: [1],
+      add_lines: [{ description: 'Valve', quantity: 2, unit_price: '500' }],
+    })
+    expect(now().lineItems).toMatchObject([
+      { id: 'z', description: 'Belt', unitPriceMinor: 330_000 },
+      { id: 'y', description: 'Water pump', quantityMilli: 7000, unitPriceMinor: 4_500_000, unit: 'pcs' },
+      { description: 'Valve', quantityMilli: 2000, unitPriceMinor: 50_000 },
+    ])
+    expect(made.lines_now).toEqual(['1. Belt: 1, ₦3,300.00 each', '2. Water pump: 7 pcs, ₦45,000.00 each', '3. Valve: 2, ₦500.00 each'])
+    expect(made.total).toBe('₦319,300.00')
+    expect(last().changes?.id).toBe('mine')
+  })
+  it('takes no figure nobody said', () => {
+    put(draft())
+    hear('make the pump cheaper')
+    expect(refused('mine', { change_lines: [{ line: 2, unit_price: '1500' }] })).toContain('nobody said the price 1500')
+    expect(refused('mine', { change_lines: [{ line: 2, price_percent: -15 }] })).toContain('-15%')
+    expect(refused('mine', { change_lines: [{ line: 2, description: 'Pump X9000' }] })).toContain('X9000')
+    expect(refused('mine', { change_lines: [{ line: 9, quantity: 1 }] })).toContain('it has 3')
+    expect(refused('mine', { remove_lines: [1, 2, 3] })).toContain('nothing on it')
+    expect(refused('mine', { driver: 'Musa' })).toContain('Only a delivery')
+    expect(refused('mine', { addressed_to: '4 Nowhere Close' })).toContain('not an address')
+    expect(refused('mine', {})).toContain('Say what to change')
+    change('mine', { change_lines: [{ line: 2, quantity: 17 }] })
+    expect(last().lines[1]?.quantityUnsure).toBe(true)
+  })
+  it('puts a price said for one line on it as it was said, whatever the markup on the rest', () => {
+    hear('quote a pump at 1000 and a belt at 2000, add 50%. No, the pump is to be 1200. Then 20% on everything')
+    ask('create_document', { type: 'quotation', markup_percent: 50, lines: [{ description: 'Pump', quantity: 1, unit_price: '1000' }, { description: 'Belt', quantity: 1, unit_price: '2000' }] })
+    change(last().id, { change_lines: [{ line: 1, unit_price: '1200' }] })
+    expect(now().lineItems.map((each) => each.unitPriceMinor)).toEqual([120_000, 300_000])
+    ask('apply_markup_or_discount', { draft_id: last().id, markup_percent: 20 })
+    expect(now().lineItems.map((each) => each.unitPriceMinor)).toEqual([144_000, 240_000])
+  })
+  it('changes who it is to, the days on it and its terms, and takes any of them off', () => {
+    put(draft({ terms: 'Your reference: PR 1\nDelivery time: 3 weeks\nTIN NO: 111\nNo returns', validUntil: '2027-01-30', deliveryAddress: 'Flour Mills Plc\nApapa', discountRatePpm: 100_000 }))
+    hear('it is for Golden Sugar, L.P.O. 778, TIN 222, dated 20 December, no discount')
+    change('mine', { customer_id: 'gs', buyer_reference: '778', other_terms: ['TIN NO: 222'], issue_date: '2026-12-20', discount_percent: 0, take_off: ['valid_until', 'delivery_time'], take_off_terms: ['no returns'] })
+    const after = now()
+    expect(after).toMatchObject({ customerId: 'gs', issueDate: '2026-12-20', terms: 'Your reference: 778\nTIN NO: 222' })
+    // Not the first customer's address under the second one's name.
+    for (const gone of ['validUntil', 'deliveryAddress', 'discountRatePpm']) expect(after, gone).not.toHaveProperty(gone)
+    change(last().id, { take_off: ['customer', 'all_terms'] })
+    expect(now()).not.toHaveProperty('customerId')
+    expect(now()).not.toHaveProperty('terms')
+  })
+  it('puts another address on this one alone, under their name on the letterhead', () => {
+    data = { ...data, customers: data.customers.map((each) => (each.id === 'fmn' ? { ...each, address: '2 Old Dock Road, Apapa' } : each)) }
+    put(draft())
+    hear('send it to 5 Marina, Lagos instead')
+    change('mine', { customer_address: '5 Marina, Lagos' })
+    expect(now().deliveryAddress).toBe('The Procurement Manager\nFlour Mills Plc\n5 Marina,\nLagos')
+    expect(last().customerAddress).toBeUndefined()
+  })
+  it('changes a waybill: driver, vehicle, where it goes and the days', () => {
+    put(draft({ id: 'trip', type: 'waybill', driverName: 'Ali', vehicleNumber: 'KJA 1', lineItems: [line('x', 'Hose')] }))
+    hear('the driver is Musa Bello, vehicle LSR 482 XB, going to Apapa Wharf, 6 hoses')
+    change('trip', { driver: 'Musa Bello', vehicle: 'LSR 482 XB', delivery_place: 'Apapa Wharf', expected_date: '2026-12-29', change_lines: [{ line: 1, quantity: 6 }] })
+    expect(now()).toMatchObject({ type: 'waybill', driverName: 'Musa Bello', vehicleNumber: 'LSR 482 XB', deliveryAddress: 'Apapa Wharf', expectedDate: '2026-12-29', lineItems: [{ quantityMilli: 6000 }] })
+    expect(refused('trip', { change_lines: [{ line: 1, unit_price: '6' }] })).toContain('no prices')
+    change(last().id, { take_off: ['driver', 'delivery_place'] })
+    expect(now()).not.toHaveProperty('driverName')
+    expect(now()).not.toHaveProperty('deliveryAddress')
+  })
+  it('is found by its number however it is said, and read with its line numbers', () => {
+    expect(ask('read_document', { document_id: 'inv 1' })).toMatchObject({ number: 'INV-0001', lines: [{ line: 1, description: 'Pump' }] })
+    expect(ask('search_records', { query: '1', document_type: 'invoice' }).rows[0]).toMatchObject({ number: 'INV-0001' })
+    expect(ask('search_records', { document_type: 'quotation' }).rows[0]).toMatchObject({ document_id: 'dollars' })
+    expect(run('read_document', { document_id: '1' }).text, 'a quotation and an invoice').toContain('More than one')
+  })
+
+  describe('one that has been issued', () => {
+    const invoice = (over: Partial<DocumentRecord> = {}) =>
+      document({ id: 'bill', type: 'invoice', customerId: 'fmn', issuedReference: 'INV-0007', totalMinor: 100_000, convertedFromId: 'old', dueDate: '2027-01-10', taxRatePpm: 75_000, lineItems: [line('x', 'Hose', 100_000)], ...over })
+
+    it('is copied with what is wrong put right, and the old one is to be cancelled first', () => {
+      put(invoice())
+      hear('the hose on invoice 7 should be 900')
+      const made = change('INV-7', { change_lines: [{ line: 1, unit_price: '900' }] })
+      expect(made).toMatchObject({ old_document_id: 'bill', corrected_copy: expect.stringContaining('cancel the old one before') })
+      expect(now()).toMatchObject({ status: 'draft', issuedReference: null, supersedesId: 'bill', convertedFromId: 'old', dueDate: '2027-01-10', issueDate: '2026-12-25', taxRatePpm: 75_000, lineItems: [{ id: 'x', unitPriceMinor: 90_000 }] })
+    })
+    it('is not made twice: the copy already begun is the one that is changed', () => {
+      put(invoice(), invoice({ id: 'again', status: 'draft', issuedReference: null, supersedesId: 'bill' }))
+      change('bill', { take_off: ['due_date'] })
+      expect(last().changes?.id).toBe('again')
+      data = { ...data, documents: data.documents.map((each) => (each.id === 'again' ? { ...each, status: 'issued', issuedReference: 'INV-0008' } : each)) }
+      expect(refused('bill', { take_off: ['due_date'] })).toContain('replaced by INV-0008')
+    })
+    it('is not asked for twice when money has come in, or part was credited, or nobody can say', () => {
+      expect(refused('owed', { take_off: ['due_date'] })).toContain('Money has been received')
+      put(invoice())
+      const { creditNotes, missing } = data
+      data = { ...data, creditNotes: [{ id: 'n', invoiceId: 'bill' }] as never }
+      expect(refused('bill', { take_off: ['due_date'] })).toContain('credited')
+      data = { ...data, creditNotes, missing: ['payments'] }
+      expect(refused('bill', { take_off: ['due_date'] })).toContain('could not be loaded')
+      data = { ...data, missing }
+      put(invoice({ id: 'rest', issuedReference: 'INV-0009', billsBalanceOfId: 'owed' }))
+      expect(refused('rest', { take_off: ['due_date'] })).toContain('rest of the money')
+    })
+    it('stands when it has been signed for', () => {
+      put(invoice({ id: 'signed', type: 'waybill', status: 'delivered', issuedReference: 'WAY-0004' }))
+      expect(refused('signed', { take_off: ['driver'] })).toContain('signed for')
+    })
+    it('keeps the money, the customer and the day on a receipt', () => {
+      put(invoice({ id: 'paper', type: 'receipt', customerId: 'gs', issuedReference: 'RCT-0001', paymentId: 'p', linkedInvoiceId: 'owed', balanceAfterMinor: 6_000_000, issueDate: '2026-12-10' }))
+      hear('receipt 1 should say 500, for Flour Mills, delivered to 5 Marina, Lagos, 10% off')
+      for (const input of [{ change_lines: [{ line: 1, unit_price: '500' }] }, { customer_id: 'fmn' }, { issue_date: '2026-12-11' }, { discount_percent: 10 }]) expect(refused('paper', input)).toContain('comes from a payment')
+      expect(change('paper', { change_lines: [{ line: 1, description: 'Rubber hose' }], addressed_to: '5 Marina, Lagos' }).corrected_copy).toContain('cancel the old one')
+      expect(now()).toMatchObject({ paymentId: 'p', linkedInvoiceId: 'owed', balanceAfterMinor: 6_000_000, issueDate: '2026-12-10', lineItems: [{ description: 'Rubber hose', unitPriceMinor: 100_000 }] })
+    })
   })
 })
 

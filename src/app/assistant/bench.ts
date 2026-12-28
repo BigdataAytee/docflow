@@ -45,6 +45,9 @@ export function draftName({ customerId, lineItems }: DocumentRecord, customers: 
   return [customers.find(({ id }) => id === customerId)?.name, what.length > 40 ? `${what.slice(0, 40).trimEnd()}…` : what].filter(Boolean).join(' · ')
 }
 
+/** A number as people say it: capitals, dashes and leading noughts aside. */
+const numberKey = (text: string): string => (text.toLowerCase().match(/[a-z]+|\d+/g) ?? []).map((part) => part.replace(/^0+(?=\d)/, '')).join('-')
+
 /** The model is told, and can put it right. */
 export class NotLikeThat extends Error {}
 
@@ -72,6 +75,17 @@ export function lookingAt(bench: Bench) {
     const row = rows.find((each) => each.id === id)
     if (row === undefined) throw new NotLikeThat(`There is no ${what} with the id ${id}. Look for it with search_records.`)
     return row
+  }
+  /** By its id, or by the number people call it by: `INV-12` is `INV-0012`. */
+  const numbered = (text: string): DocumentRecord[] => {
+    const asked = numberKey(text)
+    return !/\d/.test(asked) ? [] : bench.now().documents.filter((each) => each.status !== 'draft' && (numberKey(referenceOf(each)) === asked || (/^\d+$/.test(asked) && numberKey(referenceOf(each)).split('-').at(-1) === asked)))
+  }
+  const findDocument = (id: string, what: string): DocumentRecord => {
+    const { documents } = bench.now()
+    const [one, ...more] = documents.some((each) => each.id === id) ? [] : numbered(id)
+    if (more.length > 0) throw new NotLikeThat(`More than one is numbered ${id}. Look with search_records, and use the document_id.`)
+    return one ?? find(documents, id, what)
   }
   const documentRow = (document: DocumentRecord) => {
     const total = shownTotalOf(document)
@@ -104,6 +118,6 @@ export function lookingAt(bench: Bench) {
     return text
   }
 
-  return { known, referenceOf, statusOf, find, documentRow, owedOn, balancesOf, currency, day }
+  return { known, referenceOf, statusOf, find, findDocument, numbered, documentRow, owedOn, balancesOf, currency, day }
 }
 export type Looking = ReturnType<typeof lookingAt>

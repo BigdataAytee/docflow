@@ -21,7 +21,7 @@ const MOST_PRICES = 5
 
 export function readingTools(bench: Bench, looking: Looking): Tools {
   const { profile } = bench
-  const { known, referenceOf, find, documentRow, owedOn, balancesOf, currency, day } = looking
+  const { known, referenceOf, find, findDocument, numbered, documentRow, owedOn, balancesOf, currency, day } = looking
   const priceRow = (price: PastPrice) => ({
     document_id: price.documentId,
     line_id: price.lineId,
@@ -33,14 +33,15 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
   })
 
   const readDocument = (document_id: string) => {
-    const { documents, requests } = bench.now()
-    const document = find(documents, document_id, 'document')
+    const { requests } = bench.now()
+    const document = findDocument(document_id, 'document')
     const priced = carriesMoney(document.type)
     const owed = owedOn(document)
     for (const line of document.lineItems) known.add(line.description)
     return {
       ...documentRow(document),
-      lines: document.lineItems.map((line) => ({
+      lines: document.lineItems.map((line, at) => ({
+        line: at + 1,
         line_id: line.id,
         description: line.description,
         quantity: line.quantityMilli / QUANTITY_SCALE,
@@ -50,6 +51,13 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
       terms: document.terms,
       valid_until: document.validUntil,
       due: document.dueDate,
+      discount_percent: document.discountRatePpm ? document.discountRatePpm / 10_000 : undefined,
+      design: document.templateId,
+      [document.type === 'waybill' ? 'delivered_to' : 'addressed_to']: document.deliveryAddress === '' ? undefined : document.deliveryAddress,
+      driver: document.driverName,
+      vehicle: document.vehicleNumber,
+      dispatch_date: document.dispatchDate,
+      expected_date: document.expectedDate,
       still_owed: owed === null ? undefined : formatMoney(owed),
       request: requests.find((request) => request.quotationId === document.id)?.number,
     }
@@ -63,15 +71,26 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
       type: card.type,
       customer: card.newCustomer?.name ?? customerNames(bench.now().customers).get(card.customerId ?? ''),
       customer_address: card.customerAddress,
-      lines: draft.lineItems.map((line) => ({
+      lines: draft.lineItems.map((line, at) => ({
+        line: at + 1,
         description: line.description,
         quantity: line.quantityMilli / QUANTITY_SCALE,
         unit: line.unit,
         unit_price: line.unitPriceMinor === undefined ? undefined : formatMoney(money(card.currency, line.unitPriceMinor)),
       })),
       markup_percent: card.markupPpm === 0 ? undefined : card.markupPpm / 10_000,
+      discount_percent: card.discountRatePpm === undefined ? undefined : card.discountRatePpm / 10_000,
+      design: card.templateId,
+      date: card.issueDate,
       terms: card.terms,
       valid_until: card.validUntil,
+      due: card.dueDate,
+      [card.type === 'waybill' ? 'delivered_to' : 'addressed_to']: card.deliveryAddress,
+      driver: card.driverName,
+      vehicle: card.vehicleNumber,
+      dispatch_date: card.dispatchDate,
+      expected_date: card.expectedDate,
+      corrected_copy_of: card.corrects === undefined ? undefined : referenceOf(card.corrects.original),
       total: total === null ? undefined : formatMoney(total),
       status: 'not saved',
     }
@@ -99,6 +118,9 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
         const each = asked.split(/\s+/).map((word) => new Set(matching(word)))
         hits = entries.filter((entry) => each.every((found) => found.has(entry)))
       }
+      // The one with that very number comes before whatever else has it in it somewhere.
+      const exact = new Set(numbered(asked).map(({ id }) => id))
+      hits = [...hits, ...entries.filter((entry) => entry.kind === 'document' && exact.has(entry.id) && !hits.includes(entry))]
       const within = (date: string | undefined): boolean =>
         first === undefined && last === undefined ? true : date !== undefined && (first === undefined || date >= first) && (last === undefined || date <= last)
       const rows = hits.flatMap((entry): { date?: string | undefined }[] => {
@@ -131,7 +153,10 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
         }
         return [{ item: entry.label } as never]
       })
-      rows.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
+      const byNumber = (row: object): number => ('document_id' in row && exact.has(String(row.document_id)) ? 0 : 1)
+      const numberOf = (row: object): string => ('number' in row ? String(row.number) : '')
+      // Newest first, and of one day's the last number given.
+      rows.sort((a, b) => byNumber(a) - byNumber(b) || (b.date ?? '').localeCompare(a.date ?? '') || numberOf(b).localeCompare(numberOf(a), undefined, { numeric: true }))
       return { found: rows.length, ...(rows.length > MOST ? { shown: MOST } : {}), rows: rows.slice(0, MOST) }
     },
 

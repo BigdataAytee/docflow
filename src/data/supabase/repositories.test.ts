@@ -219,6 +219,15 @@ describe('Issued documents stay immutable (Rule #5)', () => {
   })
 })
 
+describe('what is taken off a draft', () => {
+  it('is taken off the account too, and what is not mentioned is left alone', async () => {
+    const h = harness([[draftRow], [draftRow]])
+    await createDocumentRepository(h.db).updateDraft('doc_1', { customerId: undefined, dueDate: undefined, expectedDate: undefined, driverName: 'Musa' } as never, ctx('edit'))
+    expect(h.call(1).body).toMatchObject({ customer_id: null, due_date: null, expected_delivery_date: null, driver_name: 'Musa' })
+    for (const column of ['valid_until', 'vehicle_number', 'delivery_address', 'issue_date']) expect(h.call(1).body).not.toHaveProperty(column)
+  })
+})
+
 describe('Delivery evidence seals (§P)', () => {
   const inTransit = { ...draftRow, type: 'waybill', status: 'in_transit' }
 

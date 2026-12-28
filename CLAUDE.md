@@ -35,7 +35,7 @@ the Worker that serves the app (`worker/`, the `AI` binding in `wrangler.jsonc`)
 **No other AI company, and no API key of any kind, anywhere in this project**; no
 `assistant` function on Supabase. The tools run in the browser over the records
 already there. None of them deletes, voids, issues, takes a payment or changes an
-issued document; the ones that write show a card, and only a person's tap saves,
+issued document (asked to, it shows a corrected copy: sixth amendment); the ones that write show a card, and only a person's tap saves,
 always as a draft. Totals come from `computeTotals`; a price is one somebody
 said, one in a file, or one quoted before, and otherwise blank. Everything it
 does is logged. The count of the day's Neurons is kept in the Worker and never
@@ -88,6 +88,17 @@ the browser (fourth amendment); only the words are sent.
   what was not said is blank. A customer with no address is asked about, on
   the card and in the chat, and never insisted on; the answer is kept with them. A
   copied-out specification is cut to a short name by the app, not left to the model.
+
+**The sixth (owner, 28 Dec 2026): any document can be changed by telling the chat.**
+`change_document` (`src/app/assistant/changing.ts`) works on a card, a saved draft
+or anything issued, found by its number, its customer or "the last one": lines,
+prices, customer, dates, terms, design, a waybill's driver and vehicle. What is
+issued is still never touched: the chat shows a corrected copy
+(`src/app/assistant/correct.ts`), a new draft with `supersedesId`, and the card,
+the chat and the draft itself say to cancel the first before issuing it. There is
+none for a bill with money received on it, one signed for, or a bill for a balance;
+a receipt's amount, customer and day stay as its payment has them. A price or a
+percentage is still one somebody said.
 
 ## The rules that are never traded away
 

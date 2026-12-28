@@ -278,6 +278,56 @@ describe('every other button', () => {
   })
 })
 
+describe('changing a document by saying so (owner, 28 Dec 2026)', () => {
+  it('changes a draft, clears what was taken off, and an issued one stays as it was beside its corrected copy', async () => {
+    const saved = open()
+    const before = JSON.stringify((await saved.documents()).find(({ id }) => id === 'old'))
+    ask
+      .mockResolvedValueOnce(answer('', ['change_document', { document_id: 'QUO-1', change_lines: [{ line: 1, unit_price: '35000' }], delivery_time: '2 weeks' }]))
+      .mockResolvedValueOnce(answer('The starter is now ₦35,000.00 on a corrected copy.'))
+    await say('on quotation 1 make the starter 35,000, delivery 2 weeks')
+    const create = await screen.findByRole('button', { name: 'Create it' })
+    const card = create.closest('section') as HTMLElement
+    expect(within(card).getByText('A corrected copy of QUO-0001, which stays exactly as it is')).toBeInTheDocument()
+    expect(within(card).queryByText(/^Cancel QUO-0001/), 'an offer may be made again').toBeNull()
+    expect(await saved.documents()).toHaveLength(1)
+    fireEvent.click(create)
+    await screen.findByText(/is saved as a draft/)
+    const made = (await saved.documents()).find(({ id }) => id !== 'old')
+    expect(made).toMatchObject({ status: 'draft', issuedReference: null, supersedesId: 'old', customerId: 'fmn', terms: 'Delivery time: 2 weeks', lineItems: [{ unitPriceMinor: 3_500_000 }] })
+
+    const shown = /card_\d+/.exec(wire(1))?.[0]
+    ask
+      .mockResolvedValueOnce(answer('', ['change_document', { document_id: shown, new_customer: { name: 'Bola Ade' }, take_off: ['delivery_time'], change_lines: [{ line: 1, quantity: 3 }] }]))
+      .mockResolvedValueOnce(answer('Done.'))
+    await say('make it 3, for Bola Ade, and take off the delivery time')
+    fireEvent.click(await screen.findByRole('button', { name: 'Save the change' }))
+    await screen.findByText(/is changed. It is still a draft/)
+    const [bola] = (await saved.customers()).filter(({ name }) => name === 'Bola Ade')
+    const after = (await saved.documents()).find(({ id }) => id === made?.id)
+    expect(after).toMatchObject({ customerId: bola?.id, lineItems: [{ quantityMilli: 3000, unitPriceMinor: 3_500_000 }] })
+    expect(after?.terms).toBeUndefined()
+    expect(await saved.documents()).toHaveLength(2)
+    expect(JSON.stringify((await saved.documents()).find(({ id }) => id === 'old'))).toBe(before)
+  })
+
+  it('will not make a second copy of one that was made again meanwhile', async () => {
+    const saved = open()
+    const copy: Call = ['change_document', { document_id: 'old', change_lines: [{ line: 1, quantity: 4 }] }]
+    ask.mockResolvedValueOnce(answer('', copy)).mockResolvedValueOnce(answer('One.')).mockResolvedValueOnce(answer('', copy)).mockResolvedValueOnce(answer('Two.'))
+    await say('make it 4 on quotation 1')
+    await screen.findByText('One.')
+    await say('again, 4')
+    await screen.findByText('Two.')
+    const [first, second] = screen.getAllByRole('button', { name: 'Create it' })
+    fireEvent.click(first as HTMLElement)
+    await screen.findByText(/is saved as a draft/)
+    fireEvent.click(second as HTMLElement)
+    await screen.findByText(/It has been changed or issued since this was shown/)
+    expect(await saved.documents()).toHaveLength(2)
+  })
+})
+
 describe('a file with nothing said about it', () => {
   it('is offered as a request, and kept with one tap and no question to the model', async () => {
     const saved = open()

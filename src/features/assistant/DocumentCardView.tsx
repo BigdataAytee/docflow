@@ -6,6 +6,7 @@
 import type { ReactNode } from 'react'
 
 import { shownTotalOf } from '../../app/derive'
+import { mustCancelFirst } from '../../app/assistant/correct'
 import { type PageContext, pageOf } from '../../app/page'
 import type { AppData } from '../../app/store'
 import { useCompany } from '../../app/context'
@@ -52,6 +53,12 @@ export function DocumentCardView({
 
   const facts: ReactNode[] = []
   const fact = (key: string, body: ReactNode): void => void facts.push(<li key={key}>{body}</li>)
+  if (card.corrects !== undefined) {
+    const { original } = card.corrects
+    const reference = original.issuedReference ?? ''
+    fact('corrects', format(s.corrects, { reference }))
+    if (mustCancelFirst(original)) fact('cancel', <strong className="font-semibold">{format(s.cancelFirst, { reference })}</strong>)
+  }
   if (newCustomer !== undefined) fact('new', format(s.newCustomer, { name: newCustomer.name }))
   else if (card.customerId === undefined) fact('nobody', s.noCustomer)
   if (priced && card.markupPpm > 0 && blank.length < card.lines.length) fact('markup', format(s.markup, { percent: card.markupPpm / 10_000 }))

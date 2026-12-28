@@ -754,6 +754,8 @@ export interface UiStrings {
     readonly pricedFrom: string
     readonly pricedFromSaved: string
     readonly checkQuantity: string
+    readonly corrects: string
+    readonly cancelFirst: string
     readonly newCustomer: string
     readonly noCustomer: string
     readonly askAddress: string
@@ -1325,6 +1327,7 @@ export interface UiStrings {
   }
   readonly revision: {
     readonly explain: string
+    readonly cancelFirst: string
     readonly supersedes: string
     readonly openIt: string
     readonly failed: string
@@ -2306,6 +2309,8 @@ const EN: UiStrings = {
     pricedFrom: '{line}: price from {document}, {date}',
     pricedFromSaved: '{line}: its last price',
     checkQuantity: 'Check the quantity: {line}',
+    corrects: 'A corrected copy of {reference}, which stays exactly as it is',
+    cancelFirst: 'Cancel {reference} before you issue this one',
     newCustomer: '{name} is new, and is added to your customers with this',
     noCustomer: 'No customer on it yet',
     askAddress: 'What is the address of {name}?',
@@ -2991,6 +2996,7 @@ const EN: UiStrings = {
     // Never "Rev 2" (owner, 26 Dec 2026): naming the one it replaces says which
     // is newer, in words nobody has to learn.
     explain: 'This is a new version of {reference}. The one they already have stays exactly as it is.',
+    cancelFirst: 'This is to replace {reference}, which still stands. Cancel that one before you issue this one.',
     supersedes: 'Replaces {reference}',
     openIt: 'Open it',
     failed: 'That could not be copied: {reason}',

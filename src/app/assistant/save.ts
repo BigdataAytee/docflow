@@ -9,6 +9,7 @@ import type { RequestRecord } from '../../domain/requests/types'
 import { type Card, type DocumentCard, draftFrom, linesOf } from '../../features/assistant/cards'
 import { customerNamed } from '../../features/requests/ingest'
 import type { Intake } from '../intake/Intake'
+import { replacementOf, whyNotCorrected } from './correct'
 import type { AppActions } from '../store'
 
 export interface Desk {
@@ -75,8 +76,10 @@ async function link(desk: Desk, document: DocumentRecord, requestId: string, cus
 }
 
 /** The fields a card can change, as the draft has them. */
-const changeable = ({ lineItems, terms, validUntil, dueDate, templateId, discountRatePpm, deliveryAddress }: DocumentRecord) => ({
-  lineItems, terms, validUntil, dueDate, templateId, discountRatePpm, deliveryAddress,
+const changeable = ({
+  lineItems, terms, validUntil, dueDate, templateId, discountRatePpm, deliveryAddress, customerId, issueDate, driverName, vehicleNumber, dispatchDate, expectedDate,
+}: DocumentRecord) => ({
+  lineItems, terms, validUntil, dueDate, templateId, discountRatePpm, deliveryAddress, customerId, issueDate, driverName, vehicleNumber, dispatchDate, expectedDate,
 })
 
 async function saveDocument(desk: Desk, card: DocumentCard): Promise<Saved> {
@@ -91,21 +94,32 @@ async function saveDocument(desk: Desk, card: DocumentCard): Promise<Saved> {
   }
   const named = (document: DocumentRecord): Saved => ({ kind: 'document', id: document.id, name: desk.nameOf(document) })
 
+  /** Who it is to, added to the book first when they are not in it. */
+  const whoOn = async (): Promise<string | undefined> => {
+    const id = card.newCustomer === undefined ? card.customerId : (await addCustomer(desk, card.newCustomer)).id
+    if (id !== undefined && !desk.actions.now().customers.some((each) => each.id === id)) throw new CannotSave('gone')
+    await keepAddress(id)
+    return id
+  }
+
   if (card.changes !== undefined) {
     const now = documents.find(({ id }) => id === card.changes?.id)
     // Issued, voided, thrown away or worked on since: the card is about one that is no more.
     if (now?.status !== 'draft' || JSON.stringify(changeable(now)) !== JSON.stringify(changeable(card.changes))) throw new CannotSave('moved_on')
     const draft = draftFrom(card, company.id)
-    await keepAddress(now.customerId)
-    await desk.actions.updateDraft(now.id, { ...changeable(draft), lineItems: linesOf(card) } as Partial<DocumentRecord>)
+    await desk.actions.updateDraft(now.id, { ...changeable(draft), lineItems: linesOf(card), customerId: await whoOn() } as Partial<DocumentRecord>)
     desk.log({ did: 'draft_changed', subjectType: 'document', subjectId: now.id, label: desk.nameOf(now) })
     return named(now)
   }
 
   if (card.requestId !== undefined && !requests.some(({ id }) => id === card.requestId)) throw new CannotSave('gone')
-  const customerId = card.newCustomer === undefined ? card.customerId : (await addCustomer(desk, card.newCustomer)).id
-  if (customerId !== undefined && !desk.actions.now().customers.some(({ id }) => id === customerId)) throw new CannotSave('gone')
-  await keepAddress(customerId)
+  if (card.corrects !== undefined) {
+    const { id } = card.corrects.original
+    const original = documents.find((each) => each.id === id)
+    // Paid, signed for or made again since: a copy now would be a second one.
+    if (original === undefined || original.status === 'draft' || replacementOf(original, documents) !== undefined || whyNotCorrected(original, desk.actions.now()) !== null) throw new CannotSave('moved_on')
+  }
+  const customerId = await whoOn()
   const request = card.requestId ?? (await keepFiles(desk, card.fileIds))?.id
 
   const { id: _card, companyId: _company, issuedReference: _none, frozenLabels: _yet, customerId: _shown, ...draft } = draftFrom(card, company.id, company.defaultSignatureAssetId)

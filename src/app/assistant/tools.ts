@@ -9,6 +9,8 @@ import { wrongWith } from '../../features/assistant/check'
 import type { Part } from '../store'
 import { lacking } from '../Unavailable'
 import { type Bench, lookingAt } from './bench'
+import { changingTools } from './changing'
+import { draftingAt } from './drafting'
 import { makingTools } from './making'
 import { readingTools } from './reading'
 
@@ -34,7 +36,8 @@ const NEEDS: Readonly<Record<string, readonly Part[]>> = {
 
 export function benchTools(bench: Bench): (name: string, input: unknown) => Ran {
   const looking = lookingAt(bench)
-  const all = { ...readingTools(bench, looking), ...makingTools(bench, looking) }
+  const drafting = draftingAt(bench, looking)
+  const all = { ...readingTools(bench, looking), ...makingTools(bench, looking, drafting), ...changingTools(bench, looking, drafting) }
   return (name, input) => {
     const tool = TOOLS.find((each) => each.name === name)
     const run = Object.hasOwn(all, name) ? all[name] : undefined

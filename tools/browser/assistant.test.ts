@@ -42,6 +42,8 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     customers: [{ id: 'c0000000-0000-4000-8000-00000000f001', company_id: COMPANY, kind: 'company', name: 'Flour Mills Plc', labels: [] }],
     documents: [
       document('c0000000-0000-4000-8000-00000000d001', { issued_reference: 'QUO-0001', customer_id: 'c0000000-0000-4000-8000-00000000f001', line_items: [item('a', '32A66-10101 – STARTER ASSY 24V', 4_000_000), item('b', 'MD-332-1 – FUEL PIPE NO 1', 700_000)] }),
+      document('c0000000-0000-4000-8000-00000000d003', { type: 'invoice', issued_reference: 'INV-0003', customer_id: 'c0000000-0000-4000-8000-00000000f001', total_minor: 5_700_000, terms: 'Cash only', line_items: [item('p', 'Pump', 5_000_000), item('q', 'Belt', 700_000)] }),
+      document('c0000000-0000-4000-8000-00000000d004', { type: 'waybill', status: 'draft', issued_reference: null, customer_id: 'c0000000-0000-4000-8000-00000000f001', driver_name: 'Ali', dispatch_date: '2026-02-02', delivery_address: 'Old Wharf', line_items: [{ id: 'w', description: 'Pump', quantityMilli: 1000, taxable: true }] }),
     ],
   }
   const tool = (name: string, input: object) => ({ type: 'tool_use', id: `t${asked.length}${name}`, name, input })
@@ -58,6 +60,15 @@ describe.skipIf(!ENABLED)('the assistant', () => {
       }),
     ],
     () => [{ type: 'text', text: 'Two of these you have quoted before. The alternator you have never priced, so it is blank.' }],
+    () => [
+      tool('change_document', {
+        document_id: 'inv 3', customer_address: '9 Creek Road, Apapa', due_date: '2027-01-31', take_off_terms: ['cash'],
+        change_lines: [{ line: 1, description: 'Water pump', quantity: 4, unit_price: '52000' }], remove_lines: [2],
+      }),
+    ],
+    () => [{ type: 'text', text: 'The pump is right on a corrected copy.' }],
+    () => [tool('change_document', { document_id: 'c0000000-0000-4000-8000-00000000d004', driver: 'Musa Bello', vehicle: 'LSR 482 XB', take_off: ['dispatch_date', 'delivery_place'] })],
+    () => [{ type: 'text', text: 'Musa is on it.' }],
   ]
   let told = ''
   const button = (name: string | RegExp) => page.getByRole('button', { name })
@@ -134,7 +145,7 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     for (const [number, name] of LINES) expect(first?.messages[0]?.content.map((block) => block.text).join('\n')).toMatch(new RegExp(`${number}[\\s\\S]*${name}`))
     // What it was told: the past prices, off the account's own rows.
     expect(asked[1]?.messages.at(-1)?.content.map((block) => block.content).join('\n')).toContain('₦40,000.00')
-    expect(tables['documents']).toHaveLength(1)
+    expect(tables['documents']).toHaveLength(3)
     expect(tables['requests'] ?? []).toHaveLength(0)
 
     const card = page.locator('[data-card]')
@@ -153,7 +164,7 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     await page.getByText(/is saved as a draft/).waitFor()
     await shot('saved')
 
-    const made = tables['documents']?.[1]
+    const made = tables['documents']?.[3]
     expect(made).toMatchObject({ status: 'draft', type: 'quotation', customer_id: 'c0000000-0000-4000-8000-00000000f001' })
     expect(made?.['terms']).toBe('Your reference: PR 0099231\nDelivery to: Apapa, Lagos\nDelivery time: 3 weeks\nVAT: Not included')
     expect(tables['customers']?.[0]).toMatchObject({ address: '2 Wharf Road\nApapa, Lagos' })
@@ -185,4 +196,40 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     await shot('settings')
     expect(complaints).toEqual([])
   })
+
+  it('changes a document already issued on a corrected copy, and a draft where it stands', async () => {
+    await page.goto(`${origin}/assistant`)
+    const issued = JSON.stringify(tables['documents']?.[1])
+    const ask = async (words: string): Promise<void> => {
+      await page.getByRole('textbox', { name: /Ask anything|Say what to change/ }).fill(words)
+      await page.keyboard.press('Enter')
+    }
+    await ask('on invoice 3 the pump is a water pump, 4 of them at 52,000, take off the belt and the cash line, address 9 Creek Road, Apapa, due end of January')
+    await page.getByText('on a corrected copy.').waitFor()
+    const card = page.locator('[data-card]').last()
+    await card.getByText('A corrected copy of INV-0003').waitFor()
+    await card.getByText('Cancel INV-0003 before you issue this one').waitFor()
+    expect(await card.locator('article').first().innerText()).toMatch(/9 Creek Road[\s\S]*Water pump[\s\S]*52,000[\s\S]*208,000/)
+    await shot('corrected')
+    await card.getByRole('button', { name: 'Create it' }).click()
+    await expect.poll(() => tables['documents']?.length).toBe(5)
+    const copy = tables['documents']?.[4]
+    expect(copy).toMatchObject({ status: 'draft', type: 'invoice', supersedes_id: 'c0000000-0000-4000-8000-00000000d003', due_date: '2027-01-31', line_items: [{ id: 'p', description: 'Water pump', quantityMilli: 4000, unitPriceMinor: 5_200_000 }] })
+    expect(copy?.['terms'] ?? null).toBeNull()
+    expect(JSON.stringify(tables['documents']?.[1])).toBe(issued)
+
+    await ask('on the waybill the driver is Musa Bello, vehicle LSR 482 XB, no dispatch date and no address')
+    await page.getByText('Musa is on it.').waitFor()
+    await shot('waybill')
+    await button('Save the change').click()
+    await expect.poll(() => tables['documents']?.[2]).toMatchObject({ status: 'draft', driver_name: 'Musa Bello', vehicle_number: 'LSR 482 XB', dispatch_date: null, delivery_address: null })
+
+    // The draft says so too, with the way to the one that has to go first.
+    await page.goto(`${origin}/edit/${String(copy?.['id'])}`)
+    await page.getByText('This is to replace INV-0003, which still stands.', { exact: false }).waitFor()
+    await shot('standing')
+    await page.getByText('This is to replace INV-0003').click()
+    await page.waitForURL(/d003/)
+    expect(complaints).toEqual([])
+  }, 60_000)
 })

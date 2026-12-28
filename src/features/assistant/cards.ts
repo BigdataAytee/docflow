@@ -33,6 +33,8 @@ export interface CardLine {
   readonly offer?: PastPrice
   /** What a saved draft's line holds besides, handed back untouched. */
   readonly kept?: LineItem
+  /** Said as the price it is to be, so the markup on the rest is not put on it. */
+  readonly fixed?: true
 }
 
 export type NewCustomer = Pick<Customer, 'name' | 'kind'> & Partial<Pick<Customer, 'phone' | 'email' | 'address'>>
@@ -52,6 +54,10 @@ export interface DocumentCard {
   readonly validUntil?: string
   readonly dueDate?: string
   readonly deliveryAddress?: string
+  readonly driverName?: string
+  readonly vehicleNumber?: string
+  readonly dispatchDate?: string
+  readonly expectedDate?: string
   readonly terms?: string
   readonly templateId?: string
   readonly discountRatePpm?: number
@@ -60,6 +66,8 @@ export interface DocumentCard {
   readonly requestId?: string
   /** The saved draft this changes, rather than a new one. */
   readonly changes?: DocumentRecord
+  /** The issued document this is a corrected copy of, which is not touched (Rule #5). */
+  readonly corrects?: { readonly original: DocumentRecord; readonly carried: Partial<DocumentRecord> }
 }
 
 export type Card =
@@ -83,12 +91,12 @@ export function addressOf(card: Pick<DocumentCard, 'customerId' | 'newCustomer' 
 
 /** The markup is put on here and nowhere else, in whole minor units (§V). */
 export const priceOf = (line: CardLine, markupPpm: number): number | undefined =>
-  line.baseMinor === undefined ? undefined : mulDivRoundHalfUp(line.baseMinor, PPM + markupPpm, PPM)
+  line.baseMinor === undefined || line.fixed === true ? line.baseMinor : mulDivRoundHalfUp(line.baseMinor, PPM + markupPpm, PPM)
 
 export const linesOf = (card: DocumentCard): LineItem[] =>
   card.lines.map((line) => {
     const price = card.type === 'waybill' ? undefined : priceOf(line, card.markupPpm)
-    const { unitPriceMinor: _replaced, ...kept } = line.kept ?? { taxable: true }
+    const { unitPriceMinor: _replaced, unit: _said, ...kept } = line.kept ?? { taxable: true }
     return {
       ...kept,
       id: line.id,
@@ -104,9 +112,11 @@ export const NEW_CUSTOMER = 'new-customer'
 
 /** The card as the draft it would be, which is what the preview draws and the save writes. */
 export function draftFrom(card: DocumentCard, companyId: string, signatureAssetId?: string | null): DocumentRecord {
-  const { changes } = card
-  return {
-    ...(changes ?? {
+  // What the card has is all there is: a thing taken off it is not found again underneath.
+  const {
+    customerId: _who, validUntil: _until, dueDate: _due, deliveryAddress: _to, driverName: _driver, vehicleNumber: _vehicle,
+    dispatchDate: _left, expectedDate: _expected, terms: _terms, templateId: _design, discountRatePpm: _off, ...held
+  }: DocumentRecord = card.changes ?? {
       id: card.id,
       companyId,
       status: 'draft',
@@ -115,7 +125,13 @@ export function draftFrom(card: DocumentCard, companyId: string, signatureAssetI
       totalMinor: 0,
       // What every other new document starts with.
       ...(signatureAssetId ? { signatureAssetId } : {}),
-    }),
+      ...card.corrects?.carried,
+      type: card.type,
+      currency: card.currency,
+      lineItems: [],
+    }
+  return {
+    ...held,
     type: card.type,
     currency: card.currency,
     lineItems: linesOf(card),
@@ -124,6 +140,10 @@ export function draftFrom(card: DocumentCard, companyId: string, signatureAssetI
     ...(card.validUntil === undefined ? {} : { validUntil: card.validUntil }),
     ...(card.dueDate === undefined ? {} : { dueDate: card.dueDate }),
     ...(card.deliveryAddress === undefined ? {} : { deliveryAddress: card.deliveryAddress }),
+    ...(card.driverName === undefined ? {} : { driverName: card.driverName }),
+    ...(card.vehicleNumber === undefined ? {} : { vehicleNumber: card.vehicleNumber }),
+    ...(card.dispatchDate === undefined ? {} : { dispatchDate: card.dispatchDate }),
+    ...(card.expectedDate === undefined ? {} : { expectedDate: card.expectedDate }),
     ...(card.terms === undefined ? {} : { terms: card.terms }),
     ...(card.templateId === undefined ? {} : { templateId: card.templateId }),
     ...(card.discountRatePpm === undefined ? {} : { discountRatePpm: card.discountRatePpm }),

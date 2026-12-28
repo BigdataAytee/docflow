@@ -61,6 +61,8 @@ interface Book<T extends GoodsDocument> {
   readonly byId: ReadonlyMap<string, T>
   readonly invoiceOf: ReadonlyMap<string, T>
   readonly offerOf: ReadonlyMap<string, T>
+  /** The issued invoice that took a cancelled one's place, by the cancelled one. */
+  readonly againOf: ReadonlyMap<string, T>
   readonly deliveries: Map<string, T[]>
 }
 
@@ -89,6 +91,15 @@ function orderIn<T extends GoodsDocument>(book: Book<T>, document: T): T | null 
         return first === undefined || first.id === document.id ? null : orderIn(book, first)
       }
       if (isInvoice(document)) return document
+      // Cancelled and made again: what went out on the first counts on the second.
+      const seen = new Set([document.id])
+      for (let at = document; at.status === 'void';) {
+        const again = book.againOf.get(at.id)
+        if (again === undefined || seen.has(again.id)) break
+        if (isInvoice(again)) return again
+        seen.add(again.id)
+        at = again
+      }
       // Cancelled and billed again from the same offer.
       return document.status === 'void' && from?.type === 'quotation' ? orderIn(book, from) : null
     }
@@ -113,7 +124,10 @@ function bookOf<T extends GoodsDocument>(documents: readonly T[]): Book<T> {
   const byId = new Map(documents.map((document) => [document.id, document]))
   const invoiceOf = new Map<string, T>()
   const offerOf = new Map<string, T>()
+  const againOf = new Map<string, T>()
   for (const document of documents) {
+    if (document.type === 'invoice' && document.status !== 'draft' && document.billsBalanceOfId === undefined && document.supersedesId !== undefined && document.supersedesId !== document.id)
+      againOf.set(document.supersedesId, document)
     if (isInvoice(document) && document.convertedFromId !== undefined) {
       // Billed from a delivery that went out on an offer: it bills that offer too.
       for (let from = byId.get(document.convertedFromId), hops = 0; hops < 2; hops += 1) {
@@ -131,7 +145,7 @@ function bookOf<T extends GoodsDocument>(documents: readonly T[]): Book<T> {
       if (now === undefined || depth(byId, document) > depth(byId, now)) offerOf.set(root, document)
     }
   }
-  const book: Book<T> = { byId, invoiceOf, offerOf, deliveries: new Map() }
+  const book: Book<T> = { byId, invoiceOf, offerOf, againOf, deliveries: new Map() }
   for (const document of documents) {
     if (!isDelivery(document)) continue
     const order = orderIn(book, document)

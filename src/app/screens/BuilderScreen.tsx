@@ -14,6 +14,7 @@
  *    reference or a label on its own.
  */
 
+import { mustCancelFirst } from '../assistant/correct'
 import { paperOf } from '../../features/documents/onPaper'
 import { asFollowing, leftAfter, orderOf, serialsOf } from '../../domain/deliveries/ledger'
 import type { AgainstOrder } from '../../features/deliveries/GoodsRows'
@@ -1211,6 +1212,9 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
       ? (documents.find((row) => row.id === record.supersedesId)?.issuedReference ?? undefined)
       : undefined
 
+  /** One this is to take the place of and which still stands: issuing both would ask twice. A bill for the rest is no such thing. */
+  const standing = record?.billsBalanceOfId === undefined ? documents.find((row) => row.id === record?.supersedesId && mustCancelFirst(row)) : undefined
+
   const [state, setState] = useState<BuilderState | null>(null)
   // The four design choices, together — they are stored together, they are
   // seeded together, and they freeze together at issue (§H, Rule #5).
@@ -2005,6 +2009,16 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
         <p className="glass mb-3 rounded-2xl px-4 py-3 text-xs">
           {format(strings.revision.explain, { reference: newVersionOf })}
         </p>
+      )}
+      {standing !== undefined && (
+        <button
+          type="button"
+          className="mb-3 w-full rounded-2xl bg-status-warn-tint px-4 py-3 text-start text-xs text-status-warn"
+          onClick={() => navigate(documentPath(standing.id))}
+        >
+          <span className="block font-semibold">{format(strings.revision.cancelFirst, { reference: standing.issuedReference ?? '' })}</span>
+          <span className="mt-0.5 block opacity-80">{strings.revision.openIt}</span>
+        </button>
       )}
       {enquiry !== undefined && (
         <button

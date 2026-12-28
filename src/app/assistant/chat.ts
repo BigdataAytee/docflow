@@ -74,7 +74,7 @@ const NOTHING: Talk = { entries: [], cards: new Map(), files: [], request: null,
 
 const ENQUIRY = /\b(rfq|rfi|quot(e|ation)|enquiry|inquiry|unit price|kindly (quote|supply))\b/i
 /** The tools that put something together, rather than look something up. */
-const MAKES = /^(create|add|apply|set|make|draft|link)_/
+const MAKES = /^(create|change|add|apply|set|make|draft|link)_/
 const digits = (text: string): string => text.replace(/\D/g, '')
 /** Its own number is on it, so it is a paper of theirs and nobody asking for prices. */
 const ourOwn = (text: string, phone: string | undefined): boolean =>

@@ -22,6 +22,21 @@ describe('an invoice with nothing to deliver', () => {
   })
 })
 
+describe('an invoice cancelled and made again', () => {
+  it('has what went out on the first counted on the second, and never goes round for ever', () => {
+    const first = invoice([line('a', 5)], { status: 'void' })
+    const second = invoice([line('a', 5)], { id: 'again', supersedesId: 'inv' })
+    const trip = waybill('w', [line('a', 3)])
+    expect(owed([first, second, trip], 'again')).toMatchObject({ deliveredMilli: 3000, outstandingMilli: 2000 })
+    const third = invoice([line('a', 5)], { id: 'third', supersedesId: 'again' })
+    expect(owed([first, { ...second, status: 'void' }, third, trip], 'third')?.deliveredMilli).toBe(3000)
+    // One that is only a draft has not taken its place, and a bill for the rest never does.
+    expect(owed([first, { ...second, status: 'draft' }, trip], 'inv') ?? null).toBeNull()
+    const round = [{ ...first, supersedesId: 'again' }, { ...second, status: 'void' }, trip]
+    expect(awaitingDelivery(round)).toEqual([])
+  })
+})
+
 describe('goods owed are what was ordered less what went out', () => {
   it('4 of 5 today and the fifth next week, on two waybills', () => {
     const order = invoice([line('a', 5)])

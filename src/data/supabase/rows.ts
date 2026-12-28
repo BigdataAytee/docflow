@@ -310,6 +310,11 @@ export function toDocument(row: Row): DocumentRecord {
   }
 }
 
+const CLEARED = [
+  ['customerId', 'customer_id'], ['issueDate', 'issue_date'], ['dueDate', 'due_date'], ['validUntil', 'valid_until'], ['deliveryAddress', 'delivery_address'],
+  ['driverName', 'driver_name'], ['vehicleNumber', 'vehicle_number'], ['dispatchDate', 'dispatch_date'], ['expectedDate', 'expected_delivery_date'],
+] as const
+
 export function fromDocument(patch: Partial<DocumentRecord>): Row {
   const row: Row = omitNull({
     company_id: patch.companyId,
@@ -360,6 +365,8 @@ export function fromDocument(patch: Partial<DocumentRecord>): Row {
   if ('templateId' in patch) row['template_id'] = patch.templateId ?? null
   if ('showLogo' in patch) row['show_logo'] = patch.showLogo ?? null
   if ('brandColour' in patch) row['brand_colour'] = patch.brandColour ?? null
+  // Taken off a draft again. Named with nothing in it, so it has to travel.
+  for (const [field, column] of CLEARED) if (field in patch && patch[field] === undefined) row[column] = null
   if ('discountRatePpm' in patch) row['discount_rate_ppm'] = patch.discountRatePpm ?? null
   if ('terms' in patch) row['terms'] = patch.terms ?? null
   if ('paymentLinks' in patch) row['payment_links'] = patch.paymentLinks ?? null

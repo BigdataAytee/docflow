@@ -3,7 +3,8 @@
  *
  * Each one runs in the person's own browser, over the records already there
  * (`src/app/assistant`). Nothing here deletes, voids, issues, records a
- * payment or changes an issued document, and there must never be one that does.
+ * payment or changes an issued document, and there must never be one that does:
+ * asked to change an issued one, it offers a corrected copy as a new draft.
  * The ones that would write show a card instead: only a person's tap saves.
  */
 
@@ -42,7 +43,7 @@ export const SCREENS = [
   'waybills', 'customers', 'analytics', 'saved_items', 'business_details', 'payment_details', 'tax', 'deliveries',
 ] as const
 
-const DRAFT = text('The id of a card you have shown (card_…) or of a saved draft.')
+const DRAFT = text('The id of a card you have shown (card_…) or of a document.')
 const DAY = 'as YYYY-MM-DD'
 
 const line = shape(
@@ -60,6 +61,28 @@ const line = shape(
   ['description'],
 )
 
+const LINE: Schema = { type: 'integer', description: 'Which line, counted from 1 as it is numbered on the document now (S/N).' }
+/** A line that is there already: what is left out of a change stays as it is. */
+const lineChange = shape(
+  {
+    line: LINE,
+    description: text('What to call it instead.'),
+    part_number: text('With description, when it has one: both are written again.'),
+    quantity: { type: 'number', description: 'How many it is to be, not how many more.' },
+    unit: text('Such as pcs. Empty takes it off.'),
+    unit_price: text('The new price, one the person said, in plain digits such as 45000.00. Empty leaves it blank.'),
+    price_percent: { type: 'number', description: 'Or this much on its price as it stands: 10 puts it up by 10%, -5 takes 5% off. Only one the person asked for.' },
+    price_from_document: text('Or a price quoted before: document_id from find_past_prices.'),
+    price_from_line: text('And line_id from the same row.'),
+    move_to: { type: 'integer', description: 'The place it is to have in the list.' },
+  },
+  ['line'],
+)
+export const TAKEN_OFF = [
+  'buyer_reference', 'delivery_place', 'delivery_time', 'availability', 'vat_note', 'all_terms', 'valid_until', 'due_date',
+  'customer', 'addressed_to', 'driver', 'vehicle', 'dispatch_date', 'expected_date',
+] as const
+
 const FULL: Schema = { type: 'boolean', description: 'True ONLY when the person asked for the full wording of the items. Otherwise leave it out: the app cuts a long specification to a short name.' }
 
 const terms = {
@@ -70,7 +93,7 @@ const terms = {
   vat_note: text('How VAT stands, in words, such as "Prices exclude VAT".'),
   other_terms: list(text('One short line.'), 'Anything else to print under the totals.'),
   valid_days: { type: 'integer', description: 'How many days from today it stands for.' } satisfies Schema,
-  customer_address: text('The customer’s address, as the person gave it, when they are in the book without one.'),
+  customer_address: text('The customer’s address, as the person gave it.'),
   due_date: text(`When an invoice is to be paid, ${DAY}.`),
 }
 
@@ -179,6 +202,39 @@ export const TOOLS: readonly Tool[] = [
     ),
   },
   {
+    name: 'change_document',
+    description:
+      'Change anything on any quotation, invoice, receipt or waybill: a card you have shown, a saved draft, or one already issued. Its lines, prices, quantities, customer, address, dates, terms, driver, vehicle, discount or design. Give only what is to change, all of it in one call; the rest stays as it is. Shows the changed card, saved only when they confirm. One already issued is never altered: the card is then a corrected copy, a new draft to take its place, and the answer says what to tell the person.',
+    input_schema: shape(
+      {
+        document_id: text('Its id, its number such as INV-0012, or the card_… you have shown.'),
+        change_lines: list(lineChange, 'Lines that are there already.'),
+        remove_lines: list(LINE, 'Lines to take off.'),
+        add_lines: list(line, 'New lines, put at the end.'),
+        full_wording: FULL,
+        customer_id: text('Somebody else it is for, by an id you were given.'),
+        new_customer: shape(
+          { name: text('As the person said it.'), phone: text('If given.'), email: text('If given.'), address: text('If given.') },
+          ['name'],
+        ),
+        addressed_to: text('Who and where it is addressed to on this one only, a line each, as the person said it.'),
+        issue_date: text(`The date on it, ${DAY}.`),
+        valid_until: text(`The day it stands until, ${DAY}.`),
+        ...terms,
+        driver: text('On a waybill.'),
+        vehicle: text('On a waybill, the number of the vehicle.'),
+        dispatch_date: text(`On a waybill, the day it leaves, ${DAY}.`),
+        expected_date: text(`On a waybill, the day it should arrive, ${DAY}.`),
+        markup_percent: { type: 'number', description: 'On every price. Only one the person asked for.' },
+        discount_percent: { type: 'number', description: 'Off the whole. Only one the person asked for. 0 takes it off.' },
+        template: one(TEMPLATES, 'The design.'),
+        take_off: list(one(TAKEN_OFF, 'What.'), 'Things to take off it altogether.'),
+        take_off_terms: list(text('Words of the line.'), 'Other lines of its terms to take off.'),
+      },
+      ['document_id'],
+    ),
+  },
+  {
     name: 'add_line_items',
     description: 'Add lines to a card or a saved draft. Shows the changed card; saved only when they confirm.',
     input_schema: shape({ draft_id: DRAFT, lines: list(line, 'The lines to add.'), full_wording: FULL }, ['draft_id', 'lines']),
@@ -223,7 +279,7 @@ export const TOOLS: readonly Tool[] = [
   {
     name: 'show_screen',
     description:
-      'Give the person a button to the right screen. Use it for whatever you cannot do: deleting, voiding, issuing, recording a payment, changing an issued document.',
+      'Give the person a button to the right screen. Use it for whatever you cannot do: deleting, voiding, issuing, recording a payment.',
     input_schema: shape({ screen: one(SCREENS, 'Which.'), id: text('Of the document, customer or request, for those screens.') }, ['screen']),
   },
 ]
