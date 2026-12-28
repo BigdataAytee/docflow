@@ -114,7 +114,7 @@ describe('the owner’s own flow', () => {
     // 2 × 60,000 and 6 × 10,500, by the app's own arithmetic.
     expect(made.total).toBe('₦183,000.00')
     expect(made.status).toContain('NOT saved')
-    expect(made.notes).toEqual(['32A68-00401 – ALTERNATOR: no price, and none quoted before.'])
+    expect(made.notes).toEqual(['32A68-00401 – ALTERNATOR: no price, and none quoted before.', expect.stringContaining('no address for Flour Mills Plc. Ask')])
     const draft = draftFrom(last(), 'c')
     expect(draft).toMatchObject({ status: 'draft', issuedReference: null, customerId: 'fmn', templateId: 'sikky', terms: 'Your reference: PR 0099231\nDelivery to: Apapa, Lagos' })
     expect(draft.lineItems.map((each) => [each.description, each.quantityMilli, each.unitPriceMinor])).toEqual([
@@ -123,6 +123,24 @@ describe('the owner’s own flow', () => {
       ['MD-332-1 – FUEL PIPE', 6000, 1_050_000],
     ])
     expect(JSON.stringify(data)).toBe(before)
+  })
+})
+
+describe('an item is called by a short name, whatever the model hands over', () => {
+  const SPEC = 'PUMP UNIT CENTRIFUGAL;TYPE SEWAGE,CURRENT 16.5A,POTENTIAL 220VAC,PHASE QUANTITY SINGLE,FREQUENCY 50HZ,ENCLOSURE RATING IP68,OUTLET SIZE DN80,MANUFACTURER P/N X2200F'
+  const called = (description: string, over: object = {}) => {
+    hear(description)
+    ask('create_document', { type: 'quotation', lines: [{ description, quantity: 1 }], ...over })
+    return last().lines[0]?.description
+  }
+  it('cuts a specification, keeps every word when asked, and leaves what somebody typed alone', () => {
+    expect(called(SPEC)).toBe('Sewage pump unit centrifugal, X2200F')
+    expect(called(SPEC, { full_wording: true })).toBe(SPEC)
+    expect(called('Cable copper;TYPE FLEXIBLE,CORES 4,POTENTIAL 220VAC,COLOUR BLACK AND YELLOW STRIPES,metres')).toMatch(/, metres$/)
+    const typed = 'Supply and installation of the new roof sheets on the back building, with labour'
+    expect(called(typed)).toBe(typed)
+    ask('add_line_items', { draft_id: last().id, lines: [{ description: SPEC, quantity: 1 }] })
+    expect(last().lines[1]?.description).toBe('Sewage pump unit centrifugal, X2200F')
   })
 })
 
@@ -217,6 +235,28 @@ describe('a document from nothing but what somebody said (owner, 28 Dec 2026)', 
     hear('quotation for Bola Ade, one sewage pump')
     ask('create_document', { type: 'quotation', customer_id: 'Bola Ade', lines: [{ description: 'Sewage pump', quantity: 1 }] })
     expect(last().newCustomer?.name).toBe('Bola Ade')
+  })
+})
+
+describe('the customer’s address is asked for (owner, 28 Dec 2026)', () => {
+  const lines = [{ description: 'Sewage pump', quantity: 1 }]
+  const notesOf = (of: { notes?: string[] }): string => (of.notes ?? []).join('\n')
+
+  it('asks when there is none, takes the answer, and asks no more', () => {
+    hear('quotation for Bola Ade, one sewage pump')
+    expect(notesOf(ask('create_document', { type: 'quotation', new_customer: { name: 'Bola Ade' }, lines }))).toContain('no address for Bola Ade')
+    expect(run('set_terms', { draft_id: last().id, customer_address: '9 Broad Street, Lagos' }), 'one nobody gave').toMatchObject({ failed: true })
+    hear('9 Broad Street, Lagos')
+    expect(notesOf(ask('set_terms', { draft_id: last().id, customer_address: '9 Broad Street, Lagos' }))).not.toContain('address')
+    expect(last().customerAddress).toBe('9 Broad Street, Lagos')
+    // Made again with a change: what was answered is not asked for twice.
+    expect(notesOf(ask('create_document', { type: 'invoice', new_customer: { name: 'Bola Ade' }, lines, replaces_card: last().id }))).not.toContain('address')
+    expect(last().customerAddress).toBe('9 Broad Street, Lagos')
+  })
+  it('does not ask for one it has, or on a delivery that says where', () => {
+    hear('Bola Ade, 9 Broad Street, Lagos. one sewage pump')
+    expect(notesOf(ask('create_document', { type: 'invoice', new_customer: { name: 'Bola Ade', address: '9 Broad Street, Lagos' }, lines }))).not.toContain('address')
+    expect(notesOf(ask('create_document', { type: 'waybill', new_customer: { name: 'Bola Ade' }, delivery_place: '9 Broad Street, Lagos', lines }))).not.toContain('address')
   })
 })
 

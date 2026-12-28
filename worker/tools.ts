@@ -60,6 +60,8 @@ const line = shape(
   ['description'],
 )
 
+const FULL: Schema = { type: 'boolean', description: 'True ONLY when the person asked for the full wording of the items. Otherwise leave it out: the app cuts a long specification to a short name.' }
+
 const terms = {
   buyer_reference: text('The buyer’s own reference for their enquiry.'),
   delivery_place: text('Where the goods are to go.'),
@@ -68,6 +70,7 @@ const terms = {
   vat_note: text('How VAT stands, in words, such as "Prices exclude VAT".'),
   other_terms: list(text('One short line.'), 'Anything else to print under the totals.'),
   valid_days: { type: 'integer', description: 'How many days from today it stands for.' } satisfies Schema,
+  customer_address: text('The customer’s address, as the person gave it, when they are in the book without one.'),
   due_date: text(`When an invoice is to be paid, ${DAY}.`),
 }
 
@@ -144,6 +147,7 @@ export const TOOLS: readonly Tool[] = [
           ['name'],
         ),
         lines: list(line, 'In the order of the source, none left out.'),
+        full_wording: FULL,
         markup_percent: { type: 'number', description: 'Added by the app to every price on it. Only one the person asked for.' },
         discount_percent: { type: 'number', description: 'Off the whole document. Only one the person asked for.' },
         template: one(TEMPLATES, 'The design, which people also call a preset or a template. "CK" is sikky. Leave out for the usual one.'),
@@ -177,7 +181,7 @@ export const TOOLS: readonly Tool[] = [
   {
     name: 'add_line_items',
     description: 'Add lines to a card or a saved draft. Shows the changed card; saved only when they confirm.',
-    input_schema: shape({ draft_id: DRAFT, lines: list(line, 'The lines to add.') }, ['draft_id', 'lines']),
+    input_schema: shape({ draft_id: DRAFT, lines: list(line, 'The lines to add.'), full_wording: FULL }, ['draft_id', 'lines']),
   },
   {
     name: 'apply_markup_or_discount',

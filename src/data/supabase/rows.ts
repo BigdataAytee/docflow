@@ -142,7 +142,8 @@ export function toCompany(row: Row): Company {
       email: text(row['email']),
       website: text(row['website']),
       documentNote: text(row['document_note']),
-      letterhead: text(row['letterhead']),
+      // Until 0044 has been run nobody's paper is marked, and it stands as it did before.
+      letterhead: 'letterhead' in row ? text(row['letterhead']) : 'sikky',
       brandColour: text(row['brand_colour']),
       nameStyle: text(row['name_style']) as Company['nameStyle'],
       logoSize: text(row['logo_size']) as Company['logoSize'],

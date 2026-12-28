@@ -755,6 +755,8 @@ export interface UiStrings {
     readonly checkQuantity: string
     readonly newCustomer: string
     readonly noCustomer: string
+    readonly askAddress: string
+    readonly askAddressWhat: string
     readonly keepsFiles: string
     readonly answers: string
     readonly keepRequest: string
@@ -2298,6 +2300,8 @@ const EN: UiStrings = {
     checkQuantity: 'Check the quantity: {line}',
     newCustomer: '{name} is new, and is added to your customers with this',
     noCustomer: 'No customer on it yet',
+    askAddress: 'What is the address of {name}?',
+    askAddressWhat: 'It goes on this, and is kept with their details. Leave it empty if you do not have it.',
     keepsFiles: 'The enquiry is kept as a request, and the two are linked',
     answers: 'Linked to {number}, which is marked quoted',
     keepRequest: 'Keep this as a request?',

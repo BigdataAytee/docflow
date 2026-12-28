@@ -17,11 +17,11 @@ import { ENABLED, browserProfile, openPage } from './walk'
 const SHOTS = process.env['KEEP_SHOTS']
 const LINES = [
   ['32A66-10101', 'STARTER ASSY 24V', 2],
-  ['32A68-00401', 'ALTERNATOR 24V 50A', 1],
+  ['32A68-00401', 'ALTERNATOR 24V;TYPE MARINE,CURRENT 50A,PHASE QUANTITY SINGLE,ENCLOSURE RATING IP68', 1],
   ['MD-332-1', 'FUEL PIPE NO 1', 6],
 ] as const
 const RFQ = `<body style="font:14px sans-serif"><h2>FLOUR MILLS PLC</h2><p>REQUEST FOR QUOTATION</p><p>REF: PR 0099231</p><p>Delivery location: Apapa, Lagos</p>
-<table cellpadding="6">${LINES.map(([number, name, many], at) => `<tr><td>${at + 1}</td><td>${number}</td><td>${name}</td><td>${many} PCS</td></tr>`).join('')}</table>
+<table cellpadding="6">${LINES.map(([number, name, many], at) => `<tr><td>${at + 1}</td><td>${number}</td><td style="white-space:nowrap;font-size:9px">${name}</td><td>${many} PCS</td></tr>`).join('')}</table>
 <p>Kindly quote your best price.</p></body>`
 
 const document = (id: string, over: object) => ({
@@ -108,7 +108,7 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     await dropFile(page, 'RFQ PR 0099231.pdf', 'application/pdf', rfq)
     await page.getByText('This looks like an enquiry.').waitFor()
     await shot('dropped')
-    await page.getByRole('textbox').fill('use the Sikky template, add 50% to the prices, delivery 3 weeks, VAT not included, valid 30 days, quote this')
+    await page.getByRole('textbox', { name: 'Ask anything' }).fill('use the Sikky template, add 50% to the prices, delivery 3 weeks, VAT not included, valid 30 days, quote this')
     await page.keyboard.press('Enter')
     await button('Create it').waitFor()
     await page.getByText('so it is blank').waitFor()
@@ -127,6 +127,12 @@ describe.skipIf(!ENABLED)('the assistant', () => {
 
     const card = page.locator('[data-card]')
     expect(await card.innerText()).toMatch(/₦120,000\.00[\s\S]*50% added to every price[\s\S]*2 with no price/)
+    // On their own paper, each item numbered, and called by a short name though the model copied it all out.
+    expect(await card.locator('article').first().innerText()).toMatch(/SADIKU STREET[\s\S]*S\/N[\s\S]*1\.[\s\S]*STARTER ASSY[\s\S]*2\.[\s\S]*Marine alternator 24V/)
+    expect(await card.innerText()).not.toContain('ENCLOSURE')
+    await card.getByRole('textbox', { name: /What is the address of Flour Mills Plc/ }).fill('2 Wharf Road\nApapa, Lagos')
+    await expect.poll(() => card.locator('article').first().innerText()).toContain('2 Wharf Road')
+    await shot('address')
     await button('Use ₦10,500.00').click()
     await card.getByText('1 with no price').waitFor()
     expect(await card.innerText()).toContain('₦183,000.00')
@@ -138,6 +144,7 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     const made = tables['documents']?.[1]
     expect(made).toMatchObject({ status: 'draft', type: 'quotation', customer_id: 'c0000000-0000-4000-8000-00000000f001' })
     expect(made?.['terms']).toBe('Your reference: PR 0099231\nDelivery to: Apapa, Lagos\nDelivery time: 3 weeks\nVAT: Not included')
+    expect(tables['customers']?.[0]).toMatchObject({ address: '2 Wharf Road\nApapa, Lagos' })
     expect(tables['requests']?.[0]).toMatchObject({ quotation_id: made?.['id'] })
   }, 60_000)
 

@@ -129,5 +129,7 @@ describe('Creating the first company (§R)', () => {
 
 it('reads whose letterhead it is from the database and never sends it', () => {
   expect(toCompany({ id: 'c', letterhead: 'sikky' }).letterhead).toBe('sikky')
+  expect(toCompany({ id: 'c', letterhead: null }).letterhead).toBeUndefined()
+  expect(toCompany({ id: 'c' }).letterhead, 'a database without 0044').toBe('sikky')
   expect(fromCompany({ letterhead: 'sikky' })).toEqual({})
 })

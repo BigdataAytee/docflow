@@ -143,7 +143,7 @@ export function CardEntry({ chat, card, entry, onChange }: { chat: Chat; card: C
   let yes = s.create
   switch (card.kind) {
     case 'document':
-      body = <DocumentCardView card={card} data={data} today={todayIso()} {...(state === 'shown' ? { onUsePrice: (line: string) => chat.usePrice(card.id, line) } : {})} />
+      body = <DocumentCardView card={card} data={data} today={todayIso()} {...(state === 'shown' ? { onUsePrice: (line: string) => chat.usePrice(card.id, line), onAddress: (address: string) => chat.address(card.id, address) } : {})} />
       if (card.changes !== undefined) yes = s.save
       break
     case 'request':

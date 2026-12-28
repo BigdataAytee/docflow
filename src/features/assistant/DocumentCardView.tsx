@@ -15,26 +15,33 @@ import { displayLabels } from '../../domain/locale/profile'
 import { money } from '../../domain/money/money'
 import { formatMoney } from '../customers/formatMoney'
 import { LivePreview } from '../documents/LivePreview'
-import { type DocumentCard, NEW_CUSTOMER, type PastPrice, draftFrom, priceOf } from './cards'
+import { type DocumentCard, NEW_CUSTOMER, addressOf, type PastPrice, draftFrom, priceOf } from './cards'
 
 export function DocumentCardView({
   card,
   data,
   today,
   onUsePrice,
+  onAddress,
 }: {
   readonly card: DocumentCard
   readonly data: AppData
   readonly today: string
   /** Absent once the card is saved or replaced: there is nothing left to change. */
   readonly onUsePrice?: (lineId: string) => void
+  readonly onAddress?: (address: string) => void
 }) {
   const { strings, profile, showDate } = useCompany()
   const s = strings.assistant
   const { newCustomer } = card
   const draft = draftFrom(card, data.company?.id ?? '', data.company?.defaultSignatureAssetId)
   const context: PageContext = { profile, strings, today }
-  const customers = newCustomer === undefined ? data.customers : [...data.customers, { ...newCustomer, id: NEW_CUSTOMER, companyId: draft.companyId, labels: [] }]
+  const to = addressOf(card, data.customers)
+  const given = to?.wanted === true && card.customerAddress !== undefined ? { address: card.customerAddress } : {}
+  const customers =
+    newCustomer === undefined
+      ? data.customers.map((each) => (each.id === card.customerId ? { ...each, ...given } : each))
+      : [...data.customers, { ...newCustomer, ...given, id: NEW_CUSTOMER, companyId: draft.companyId, labels: [] }]
   const { document, design, composeOptions } = pageOf({ ...data, customers }, draft, context)
   const total = shownTotalOf(draft)
   const priced = carriesMoney(card.type)
@@ -78,6 +85,18 @@ export function DocumentCardView({
       <div className="mt-2 overflow-hidden rounded-xl border border-edge/10">
         <LivePreview document={document} templateId={design.templateId} composeOptions={composeOptions} brandColour={design.brandColour} />
       </div>
+      {to?.wanted === true && onAddress !== undefined && (
+        <label className="mt-3 block text-[13px] font-semibold">
+          {format(s.askAddress, { name: to.name })}
+          <textarea
+            rows={3}
+            value={card.customerAddress ?? ''}
+            onChange={(event) => onAddress(event.target.value)}
+            className="recessed mt-1 w-full rounded-xl px-3 py-2 text-sm font-normal"
+          />
+          <span className="mt-1 block text-xs font-normal opacity-70">{s.askAddressWhat}</span>
+        </label>
+      )}
       {facts.length > 0 && <ul className="mt-3 space-y-1.5 text-[13px] [overflow-wrap:anywhere]">{facts}</ul>}
     </>
   )

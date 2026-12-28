@@ -46,6 +46,21 @@ export function shortName(description: string): string {
   return calm(name.slice(0, SHORT + 1).replace(/\s+\S*$/, '').replace(/[,;:\s]+$/, ''))
 }
 
+const MEASURE = /,\s*((?:met(?:re|er)|lit(?:re|er)|ltr|ton(?:ne)?)s?|m|kg)$/i
+/**
+ * A specification the assistant copied out whole, made a name of here rather
+ * than left to it (owner, 28 Dec 2026). A plain sentence somebody typed is
+ * theirs: only a run of facts is cut. A measure said last stays, because the
+ * unit is printed nowhere else.
+ */
+export function unspecified(description: string): string {
+  const whole = tidy(description)
+  if (whole.split(/;|,(?!\d{3}\b)/).length < 4) return whole
+  const name = shortName(whole)
+  const measure = MEASURE.exec(whole)?.[1]
+  return measure === undefined || new RegExp(`\\b${measure}$`, 'i').test(name) ? name : `${name}, ${measure}`
+}
+
 /** What it is called: as whoever read it named it, or cut from its own words. */
 export const nameOf = (line: RequestLine): string => (line.name === undefined || line.name.trim() === '' ? shortName(line.description) : line.name)
 

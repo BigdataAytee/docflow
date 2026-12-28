@@ -80,7 +80,9 @@ the browser (fourth amendment); only the words are sent.
   keeps all of them, and one tap puts them back.
 * **The assistant makes a document from what it is told.** Nothing has to be in the
   records first: a customer, item or price nobody has saved is taken as said, and
-  what was not said is blank.
+  what was not said is blank. A customer with no address is asked about, on
+  the card and in the chat, and never insisted on; the answer is kept with them. A
+  copied-out specification is cut to a short name by the app, not left to the model.
 
 ## The rules that are never traded away
 

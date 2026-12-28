@@ -339,6 +339,13 @@ export class Chat {
     this.change({ cards: new Map([...this.talk.cards, [cardId, changed]]) })
   }
 
+  /** Where the customer is, written on the card itself. */
+  address(cardId: string, customerAddress: string): void {
+    const card = this.talk.cards.get(cardId)
+    if (card?.kind !== 'document') return
+    this.change({ cards: new Map([...this.talk.cards, [cardId, { ...card, customerAddress }]]) })
+  }
+
   async confirm(cardId: string): Promise<void> {
     const card = this.talk.cards.get(cardId)
     const entry = this.talk.entries.find((each) => each.id === cardId)

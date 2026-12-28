@@ -61,7 +61,7 @@ function open(path = '/assistant') {
     customers: () => repositories.customers.list(DEV_COMPANY_ID),
   }
 }
-const box = () => screen.findByRole('textbox')
+const box = () => screen.findByRole('textbox', { name: 'Ask anything' })
 async function say(text: string): Promise<void> {
   fireEvent.change(await box(), { target: { value: text } })
   fireEvent.click(screen.getByRole('button', { name: 'Send' }))
@@ -126,6 +126,11 @@ describe('an enquiry, quoted end to end', () => {
     expect(await saved.requests()).toHaveLength(0)
     expect(log).not.toHaveBeenCalled()
 
+    // They have no address in the book: it asks, shows it on the paper, and keeps it.
+    fireEvent.change(within(card).getByRole('textbox', { name: /What is the address of Flour Mills Plc/ }), { target: { value: '2 Wharf Road\nApapa' } })
+    await waitFor(() => expect(card.querySelector('article')?.textContent).toContain('2 Wharf Road'))
+    expect((await saved.customers()).find(({ id }) => id === 'fmn')?.address, 'only on the tap').toBeUndefined()
+
     fireEvent.click(create)
     // Twice, as people do.
     fireEvent.click(create)
@@ -133,6 +138,7 @@ describe('an enquiry, quoted end to end', () => {
     const documents = await saved.documents()
     expect(documents).toHaveLength(2)
     const made = documents.find(({ id }) => id !== 'old')
+    expect((await saved.customers()).find(({ id }) => id === 'fmn')?.address).toBe('2 Wharf Road\nApapa')
     expect(made).toMatchObject({ status: 'draft', issuedReference: null, customerId: 'fmn', templateId: 'sikky', terms: 'Your reference: PR 0099231\nDelivery to: Apapa' })
     expect(made?.lineItems.map((line) => line.unitPriceMinor)).toEqual([6_000_000, undefined])
     const [request] = await saved.requests()

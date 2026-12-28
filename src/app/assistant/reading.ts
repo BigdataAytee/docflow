@@ -62,6 +62,7 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
       card: card.id,
       type: card.type,
       customer: card.newCustomer?.name ?? customerNames(bench.now().customers).get(card.customerId ?? ''),
+      customer_address: card.customerAddress,
       lines: draft.lineItems.map((line) => ({
         description: line.description,
         quantity: line.quantityMilli / QUANTITY_SCALE,

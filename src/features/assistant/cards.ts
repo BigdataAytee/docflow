@@ -46,6 +46,8 @@ export interface DocumentCard {
   readonly markupPpm: number
   readonly customerId?: string
   readonly newCustomer?: NewCustomer
+  /** Said or typed here for somebody who had none, and kept with their details when this is saved. */
+  readonly customerAddress?: string
   readonly issueDate: string
   readonly validUntil?: string
   readonly dueDate?: string
@@ -68,6 +70,16 @@ export type Card =
   | { readonly kind: 'pdf'; readonly id: string; readonly documentId: string }
   | { readonly kind: 'email'; readonly id: string; readonly documentId: string; readonly subject: string; readonly body: string }
   | { readonly kind: 'screen'; readonly id: string; readonly path: string; readonly screen: string }
+
+/**
+ * Who a card is to and whether their address has to be asked for (owner,
+ * 28 Dec 2026). A delivery that says where it goes has its address.
+ */
+export function addressOf(card: Pick<DocumentCard, 'customerId' | 'newCustomer' | 'deliveryAddress'>, customers: readonly Customer[]): { readonly name: string; readonly wanted: boolean } | null {
+  const who = card.newCustomer ?? customers.find(({ id }) => id === card.customerId)
+  if (who === undefined) return null
+  return { name: who.name, wanted: [who.address, card.deliveryAddress].every((each) => (each ?? '').trim() === '') }
+}
 
 /** The markup is put on here and nowhere else, in whole minor units (§V). */
 export const priceOf = (line: CardLine, markupPpm: number): number | undefined =>

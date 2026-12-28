@@ -9,8 +9,8 @@ import { label } from '../../domain/locale/profile'
 import { money, percentToPpm } from '../../domain/money/money'
 import { regionProfile } from '../../features/settings/region'
 import { typedMinor } from '../../domain/money/typed'
-import { lineDescription } from '../../domain/requests/naming'
-import { type Card, type CardLine, type DocumentCard, type NewCustomer, type PastPrice, draftFrom } from '../../features/assistant/cards'
+import { lineDescription, unspecified } from '../../domain/requests/naming'
+import { type Card, type CardLine, type DocumentCard, type NewCustomer, type PastPrice, addressOf, draftFrom } from '../../features/assistant/cards'
 import { Said } from '../../features/assistant/said'
 import { formatMoney } from '../../features/customers/formatMoney'
 import { customerNamed } from '../../features/requests/ingest'
@@ -37,6 +37,7 @@ interface TermsInput {
   readonly other_terms?: readonly string[]
   readonly valid_days?: number
   readonly due_date?: string
+  readonly customer_address?: string
 }
 interface Contact {
   readonly name: string
@@ -56,6 +57,7 @@ interface DocumentInput extends TermsInput {
   readonly file_ids?: readonly string[]
   readonly request_id?: string
   readonly replaces_card?: string
+  readonly full_wording?: boolean
 }
 
 const SHOWN = 'The person can see it. It is NOT saved until they press the button on it.'
@@ -66,9 +68,9 @@ export function makingTools(bench: Bench, looking: Looking): Tools {
   const isKnown = (word: string): boolean => bench.said.words(word) || known.words(word)
   const isKnownPlace = (place: string): boolean => bench.said.place(place) || known.place(place)
 
-  const lineFrom = (input: LineInput, notes: string[]): CardLine => {
+  const lineFrom = (input: LineInput, notes: string[], inFull = false): CardLine => {
     const description = lineDescription({
-      description: input.description,
+      description: inFull ? input.description : unspecified(input.description),
       quantityMilli: 0,
       ...(input.part_number === undefined ? {} : { itemNumber: input.part_number }),
     })
@@ -228,7 +230,20 @@ export function makingTools(bench: Bench, looking: Looking): Tools {
     }
   }
 
-  const showDocument = (card: DocumentCard, notes: readonly string[], instead?: string) => {
+  /** Their address as it was said, for somebody who has none yet. */
+  const addressFrom = (said: string | undefined, card: Pick<DocumentCard, 'customerId' | 'newCustomer' | 'deliveryAddress'>): Partial<DocumentCard> => {
+    if (said === undefined || said.trim() === '') return {}
+    if (!isKnownPlace(said)) throw new NotLikeThat(`"${said}" is not an address anybody gave. Ask the person for it.`)
+    const to = addressOf(card, bench.now().customers)
+    if (to === null) throw new NotLikeThat('It names no customer yet, so there is nobody to give the address to.')
+    if (!to.wanted) throw new NotLikeThat(`${to.name} has an address already. It is changed on their own page: show_screen customer.`)
+    return { customerAddress: said.trim() }
+  }
+
+  const showDocument = (card: DocumentCard, about: readonly string[], instead?: string) => {
+    const to = addressOf(card, bench.now().customers)
+    const isAsked = to?.wanted === true && (card.customerAddress ?? '').trim() === ''
+    const notes = isAsked ? [...about, `There is no address for ${to.name}. Ask the person for it, and put it on with set_terms customer_address.`] : about
     const shown = { ...card, id: bench.nextId() }
     bench.show(shown, instead)
     const total = shownTotalOf(draftFrom(shown, ''))
@@ -242,7 +257,7 @@ export function makingTools(bench: Bench, looking: Looking): Tools {
 
   return {
     create_document: (input: DocumentInput) => {
-      const { type, customer_id, new_customer, lines, markup_percent, discount_percent, template, file_ids, request_id, replaces_card } = input
+      const { type, customer_id, new_customer, lines, markup_percent, discount_percent, template, file_ids, request_id, replaces_card, full_wording } = input
       designOnly(template)
       const { customers, requests } = bench.now()
       const before = replaces_card === undefined ? undefined : bench.cards.get(replaces_card)
@@ -261,17 +276,23 @@ export function makingTools(bench: Bench, looking: Looking): Tools {
       const request = request_id ?? (before?.kind === 'document' ? before.requestId : undefined)
       if (request !== undefined && find(requests, request, 'request').quotationId !== undefined)
         notes.push(`That request has a ${label(profile, 'quotation')} already. This one would take its place on it; the other stays in the list.`)
+      const to = who === undefined ? {} : 'held' in who ? { customerId: who.held.id } : { newCustomer: who.made }
+      const kept = before?.kind === 'document' ? before.customerAddress : undefined
+      const [now, then] = [addressOf(to, customers), before?.kind === 'document' ? addressOf(before, customers) : null]
       return showDocument(
         {
           kind: 'document',
           id: '',
           type,
           currency: currency(),
-          lines: lines.map((line) => lineFrom(line, notes)),
+          lines: lines.map((line) => lineFrom(line, notes, full_wording)),
           markupPpm: markup_percent === undefined ? 0 : ratePpm(markup_percent, 'markup'),
           issueDate: bench.today(),
           fileIds: files,
-          ...(who === undefined ? {} : 'held' in who ? { customerId: who.held.id } : { newCustomer: who.made }),
+          ...to,
+          // Typed on the card this one takes the place of, for the same customer.
+          ...(kept !== undefined && now?.wanted === true && now.name === then?.name ? { customerAddress: kept } : {}),
+          ...addressFrom(input.customer_address, to),
           ...termsFrom(input, { type }),
           ...(discount_percent === undefined || discount_percent === 0 ? {} : { discountRatePpm: ratePpm(discount_percent, 'discount') }),
           ...(template === undefined ? {} : { templateId: template }),
@@ -300,10 +321,10 @@ export function makingTools(bench: Bench, looking: Looking): Tools {
       return { card: card.id, status: SHOWN }
     },
 
-    add_line_items: ({ draft_id, lines }: { draft_id: string; lines: LineInput[] }) => {
+    add_line_items: ({ draft_id, lines, full_wording }: { draft_id: string; lines: LineInput[]; full_wording?: boolean }) => {
       const { card, instead } = draftAt(draft_id)
       const notes: string[] = []
-      return showDocument({ ...card, lines: [...card.lines, ...lines.map((line) => lineFrom(line, notes))] }, notes, instead)
+      return showDocument({ ...card, lines: [...card.lines, ...lines.map((line) => lineFrom(line, notes, full_wording))] }, notes, instead)
     },
 
     apply_markup_or_discount: ({ draft_id, markup_percent, discount_percent }: { draft_id: string; markup_percent?: number; discount_percent?: number }) => {
@@ -325,7 +346,7 @@ export function makingTools(bench: Bench, looking: Looking): Tools {
     set_terms: ({ draft_id, template, ...terms }: TermsInput & { draft_id: string; template?: string }) => {
       const { card, instead } = draftAt(draft_id)
       designOnly(template)
-      return showDocument({ ...card, ...termsFrom(terms, card), ...(template === undefined ? {} : { templateId: template }) }, [], instead)
+      return showDocument({ ...card, ...termsFrom(terms, card), ...addressFrom(terms.customer_address, card), ...(template === undefined ? {} : { templateId: template }) }, [], instead)
     },
 
     make_pdf: ({ document_id }: { document_id: string }) => {

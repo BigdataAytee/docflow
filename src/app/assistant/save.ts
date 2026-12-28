@@ -82,6 +82,13 @@ const changeable = ({ lineItems, terms, validUntil, dueDate, templateId, discoun
 async function saveDocument(desk: Desk, card: DocumentCard): Promise<Saved> {
   const { company, documents, requests } = desk.actions.now()
   if (company === null) throw new CannotSave('gone')
+  // Only for somebody who still has none: an address in the book is not written over from here.
+  const keepAddress = async (id: string | undefined): Promise<void> => {
+    const address = card.customerAddress?.trim() ?? ''
+    const held = desk.actions.now().customers.find((each) => each.id === id)
+    if (address === '' || held === undefined || (held.address ?? '').trim() !== '') return
+    await desk.actions.updateCustomer(held.id, { address })
+  }
   const named = (document: DocumentRecord): Saved => ({ kind: 'document', id: document.id, name: desk.nameOf(document) })
 
   if (card.changes !== undefined) {
@@ -89,6 +96,7 @@ async function saveDocument(desk: Desk, card: DocumentCard): Promise<Saved> {
     // Issued, voided, thrown away or worked on since: the card is about one that is no more.
     if (now?.status !== 'draft' || JSON.stringify(changeable(now)) !== JSON.stringify(changeable(card.changes))) throw new CannotSave('moved_on')
     const draft = draftFrom(card, company.id)
+    await keepAddress(now.customerId)
     await desk.actions.updateDraft(now.id, { ...changeable(draft), lineItems: linesOf(card) } as Partial<DocumentRecord>)
     desk.log({ did: 'draft_changed', subjectType: 'document', subjectId: now.id, label: desk.nameOf(now) })
     return named(now)
@@ -97,6 +105,7 @@ async function saveDocument(desk: Desk, card: DocumentCard): Promise<Saved> {
   if (card.requestId !== undefined && !requests.some(({ id }) => id === card.requestId)) throw new CannotSave('gone')
   const customerId = card.newCustomer === undefined ? card.customerId : (await addCustomer(desk, card.newCustomer)).id
   if (customerId !== undefined && !desk.actions.now().customers.some(({ id }) => id === customerId)) throw new CannotSave('gone')
+  await keepAddress(customerId)
   const request = card.requestId ?? (await keepFiles(desk, card.fileIds))?.id
 
   const { id: _card, companyId: _company, issuedReference: _none, frozenLabels: _yet, customerId: _shown, ...draft } = draftFrom(card, company.id, company.defaultSignatureAssetId)
