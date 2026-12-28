@@ -158,7 +158,7 @@ describe.skipIf(!ENABLED)('whole sales', () => {
     await button('Share PDF').first().waitFor()
     await more('Cancel this document')
     await dialog().getByRole('button', { name: 'Cancel it' }).click()
-    await page.getByText('Cancelled').first().waitFor()
+    await page.getByText('Cancelled', { exact: true }).first().waitFor()
     await shot('sale-9-cancelled')
     expect(await words('/customers')).toMatch(/Owes ₦70,000\.00/)
   }, 60_000)

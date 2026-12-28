@@ -20,8 +20,9 @@ interface Design {
 }
 
 /* By its path: it is typed with the app it draws, not with the tools. */
-const { DESIGNS } = (await import(join(process.cwd(), 'tools/browser/designs.sample.tsx'))) as {
+const { DESIGNS, BARE } = (await import(join(process.cwd(), 'tools/browser/designs.sample.tsx'))) as {
   readonly DESIGNS: readonly Design[]
+  readonly BARE: readonly Design[]
 }
 
 describe.skipIf(!ENABLED)('the sixteen designs on paper', () => {
@@ -65,6 +66,30 @@ describe.skipIf(!ENABLED)('the sixteen designs on paper', () => {
       expect((await words(`[data-signature] ${line}`)).right).toBeCloseTo(margin.x + margin.width, 0)
     }
   })
+
+  /** A cut-away corner is not there to be hit, so a word under one is not either. */
+  it.each([...cases.map(([name, design]) => [name, 'long', design] as const), ...BARE.map((design) => [design.name, 'bare', design] as const)])(
+    '%s shows all of its title and its number (%s)',
+    async (_name, _kind, design) => {
+      await show(design)
+      const hidden = await page.evaluate(() => {
+        const seen = (words: string, inside: string): boolean => {
+          const node = [...document.querySelectorAll(`article ${inside} *`)].find((each) => each.children.length === 0 && each.textContent?.trim().toLowerCase() === words)
+          if (node === undefined) return false
+          const range = document.createRange()
+          range.selectNodeContents(node)
+          const { left, right, top, bottom } = range.getBoundingClientRect()
+          const at = (x: number, y: number): boolean => {
+            const hit = document.elementFromPoint(x, y)
+            return hit !== null && node.contains(hit)
+          }
+          return [left + 1, right - 1].every((x) => [top + 1, bottom - 2].every((y) => at(x, y)))
+        }
+        return ['invoice', 'inv-0042'].filter((words) => !seen(words, ''))
+      })
+      expect(hidden).toEqual([])
+    },
+  )
 
   it.each(only('gradient', 'diagonal'))('%s runs to the edge of the paper', async (_name, design) => {
     await show(design)

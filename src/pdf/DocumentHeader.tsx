@@ -781,7 +781,13 @@ export function DocumentHeader({ model, template, ink, logo, formatAmount }: Doc
              * carries ONLY the title, one line, so the shallow end has almost
              * nothing under it and the identity gets the deep end.
              */
-            clipPath: 'polygon(0 0, 100% 0, 100% 40%, 0 100%)',
+            /*
+             * Never shallower on the right than the title is tall. At 40%
+             * alone a business with no address and no logo had a short band,
+             * and the cut went through the title.
+             */
+            minHeight: '182px',
+            clipPath: 'polygon(0 0, 100% 0, 100% max(40%, 104px), 0 100%)',
           }}
         >
           {/*
@@ -800,17 +806,14 @@ export function DocumentHeader({ model, template, ink, logo, formatAmount }: Doc
             )}
             <Name model={model} className="min-w-0 flex-1" />
           </div>
-          <div className="flex shrink-0 flex-col items-end gap-[6px]">
-            <Title model={model} ink={template.paper} />
-            <Ref model={model} />
-          </div>
+          <Title model={model} ink={template.paper} />
         </header>
         {/*
-          THE FIGURE SITS BELOW THE BAND, in ink.
+          THE NUMBER AND THE FIGURE SIT BELOW THE BAND, in ink.
 
-          It was inside it, in paper white, on the shallow right-hand side —
-          and the band is only 40% deep there, so the amount fell out from
-          under its own background and printed WHITE ON WHITE. Invisible on
+          They were inside it, in paper white, on the shallow right-hand side —
+          and the band is only 40% deep there, so they fell out from
+          under their own background and printed WHITE ON WHITE. Invisible on
           the page and invisible to a bounds check, which asks whether a box
           is on the paper and never whether anybody can see what is in it.
 
@@ -818,7 +821,10 @@ export function DocumentHeader({ model, template, ink, logo, formatAmount }: Doc
           totals. Ours keeps it at the top (§I), so it goes where the band
           has ended and the ink reads.
         */}
-        <div className="-mt-[8px] mb-[12px] flex justify-end">
+        <div className="-mt-[8px] mb-[12px] flex items-end justify-between gap-[16px]">
+          <div>
+            <Ref model={model} />
+          </div>
           <Headline model={model} ink={ink} formatAmount={formatAmount} />
         </div>
         </>

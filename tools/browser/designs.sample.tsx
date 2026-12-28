@@ -1,4 +1,4 @@
-/** One long-named invoice on each of the sixteen designs, for `designs.test.ts` to measure. */
+/** One long-named invoice, and one with nothing but a short name, on each of the sixteen designs, for `designs.test.ts` to measure. */
 
 import { renderToStaticMarkup } from 'react-dom/server'
 
@@ -8,7 +8,7 @@ import { composeDocument } from '../../src/pdf/compose'
 import { paginate } from '../../src/pdf/paginate'
 import { TEMPLATES } from '../../src/pdf/templates'
 
-const model = composeDocument(
+const modelFor = (short: boolean) => composeDocument(
   {
     type: 'invoice',
     status: 'issued',
@@ -25,25 +25,25 @@ const model = composeDocument(
   {
     profile: { locale: 'EN-NG' },
     branding: {
-      name: 'Sola Ventures and Sons Trading, Haulage and General Supplies Company Limited',
+      name: short ? 'Sola Ventures' : 'Sola Ventures and Sons Trading, Haulage and General Supplies Company Limited',
       nameStyle: 'classic',
       logoSize: 'M',
       showLogo: false,
-      address: 'Lagos Abeokuta Motor Road, Ifo',
-      phone: '0803 555 0142',
+      ...(short ? {} : { address: 'Lagos Abeokuta Motor Road, Ifo', phone: '0803 555 0142' }),
     },
     columnLabels: { description: 'Description', quantity: 'Qty', amount: 'Amount', unit: 'Unit' },
   },
 )
 
+const model = modelFor(false)
 const [page] = paginate(model, { rowsPerPage: 18, footerRowCost: 4 })
 
-export const DESIGNS = TEMPLATES.map((template) => ({
+const drawn = (of: ReturnType<typeof modelFor>) => TEMPLATES.map((template) => ({
   name: template.name,
   style: template.headerStyle,
   html: renderToStaticMarkup(
     <DocumentPage
-      model={model}
+      model={of}
       template={template}
       page={page!}
       totalPages={1}
@@ -54,3 +54,7 @@ export const DESIGNS = TEMPLATES.map((template) => ({
     />,
   ),
 }))
+
+export const DESIGNS = drawn(model)
+/** Only a name: no address, no phone, no logo, as somebody on their first day. */
+export const BARE = drawn(modelFor(true))

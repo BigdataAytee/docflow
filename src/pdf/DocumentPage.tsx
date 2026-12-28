@@ -232,7 +232,8 @@ export function DocumentPage({
    * forget `showLogo`, and §F's promise is that the switch governs every
    * design rather than most of them.
    */
-  const logoNode = model.branding.showLogo ? (
+  // Nothing at all where there is none, or a design draws a frame round it.
+  const logoNode = model.branding.showLogo && model.branding.logoUrl !== undefined ? (
     <LogoHolder size={model.branding.logoSize} url={model.branding.logoUrl} />
   ) : null
 

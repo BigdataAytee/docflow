@@ -32,6 +32,7 @@ const note = (what: string, ms: number): number => {
 
 /** From the file arriving to each thing somebody sees. */
 async function adding(page: Page, file: { name: string; mimeType: string; buffer: Buffer }, words: string) {
+  const picture = file.mimeType.startsWith('image/')
   await page.getByRole('button', { name: /New request/ }).first().click()
   await page.evaluate((wanted) => {
     const seen = { sign: 0, request: 0, words: 0, stuck: 0, steps: 0, from: 0 }
@@ -48,7 +49,7 @@ async function adding(page: Page, file: { name: string; mimeType: string; buffer
       if (at !== '' && at !== bar) seen.steps += 1
       bar = at
       if (seen.request === 0 && document.querySelector('section[aria-label^="REQ-"]') !== null) seen.request = since
-      if (seen.words === 0 && seen.request > 0 && progress === null && document.querySelector('main')!.innerText.includes(wanted)) seen.words = since
+      if (seen.words === 0 && seen.request > 0 && progress === null && (wanted === '' ? seen.steps > 0 : document.querySelector('main')!.innerText.includes(wanted))) seen.words = since
       if (seen.words === 0) requestAnimationFrame(look)
     }
     const begin = (): void => {
@@ -56,14 +57,18 @@ async function adding(page: Page, file: { name: string; mimeType: string; buffer
       requestAnimationFrame(look)
     }
     document.addEventListener('change', begin, { capture: true, once: true })
-  }, words)
-  await page.getByLabel(file.mimeType.startsWith('image/') ? 'Take a photo' : 'Add a PDF or file').setInputFiles(file)
+    // A picture's words are for searching by: what it asks for is offered only by the online reader.
+  }, picture ? '' : words)
+  await page.getByLabel(picture ? 'Take a photo' : 'Add a PDF or file').setInputFiles(file)
   await page.waitForFunction(() => (window as unknown as { seen: { words: number } }).seen.words > 0, undefined, { timeout: 30_000 }).catch(async () => {
     throw new Error(`never read: ${await page.locator('main').innerText()}`)
   })
   const seen = await page.evaluate(() => (window as unknown as { seen: Record<'sign' | 'request' | 'words' | 'stuck' | 'steps', number> }).seen)
+  const number = (await page.getByRole('heading', { name: /^REQ-/ }).innerText()).trim()
   await page.goto(new URL('/requests', page.url()).href)
-  await page.getByRole('searchbox').waitFor()
+  await page.getByRole('searchbox').fill(words)
+  await page.getByRole('button', { name: new RegExp(`^Pages of ${number}`) }).waitFor()
+  await page.getByRole('searchbox').fill('')
   return seen
 }
 
