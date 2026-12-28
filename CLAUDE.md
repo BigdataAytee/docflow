@@ -35,7 +35,7 @@ the Worker that serves the app (`worker/`, the `AI` binding in `wrangler.jsonc`)
 **No other AI company, and no API key of any kind, anywhere in this project**; no
 `assistant` function on Supabase. The tools run in the browser over the records
 already there. None of them deletes, voids, issues, takes a payment or changes an
-issued document (asked to, it shows a corrected copy: sixth amendment); the ones that write show a card, and only a person's tap saves,
+issued document (asked to, it shows a corrected copy: sixth amendment); the ones that write show a card, and only a person's tap saves (a contact alone saves itself: eighth amendment),
 always as a draft. Totals come from `computeTotals`; a price is one somebody
 said, one in a file, or one quoted before, and otherwise blank. Everything it
 does is logged. The count of the day's Neurons is kept in the Worker and never
@@ -120,6 +120,17 @@ again, never announced.
 (`src/app/LeavingChat.tsx`). Closing the tab can only be the browser's own question,
 so it is written down on the device and asked about the next time. "Create it" stays:
 nothing saves itself.
+
+**The eighth (owner, 28 Dec 2026): a contact given to the chat saves itself.** A
+business card, the foot of an email, a contact file, pasted words
+(`src/features/contacts`, `src/app/assistant/contacts.ts`), or somebody named to
+the assistant (`add_customer`). It is the one thing the chat writes without a tap,
+because no money is in it: the card says what was saved, with Edit and Undo, and
+what was not found is blank. The same phone or email is the same customer, who is
+added to and named; a same name alone never has anything written over; nearly the
+same name is said, or asked about, never decided. A contact file is read on the
+device; a picture and pasted words go to Cloudflare as above, and are held to what
+they say.
 
 ## The rules that are never traded away
 

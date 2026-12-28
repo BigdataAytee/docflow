@@ -1,6 +1,7 @@
 /** The assistant over the app's own Worker (`worker/`). What it did is written down in the account. */
 import type { SupabaseClient } from '@supabase/supabase-js'
 
+import type { Contact } from '../../features/contacts/contact'
 import { NoAnswer, type Assistant, type AssistantAnswer, type AssistantDid, type AssistantStanding } from '../assistant'
 import { askWorker } from './worker'
 
@@ -13,6 +14,7 @@ export function createAssistant(client: SupabaseClient): Assistant {
     standing: () => call<AssistantStanding>(),
     turn: (on) => call<AssistantStanding>({ on }),
     tell: (told) => call<AssistantStanding>({ told }),
+    contact: async (words, signal) => (await askWorker<{ readonly contact: Contact }>(client, '/api/read', (reason) => new NoAnswer(reason), { words }, signal)).contact,
     async log({ did, subjectType, subjectId, label }) {
       const { error } = await client
         .from('assistant_log')

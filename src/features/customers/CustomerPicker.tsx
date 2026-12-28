@@ -23,7 +23,7 @@
 import { useMemo, useState } from 'react'
 
 import { useCompany } from '../../app/context'
-import { internationalDigits } from '../../domain/locale/data/dial-codes'
+import { firstNumber, internationalDigits } from '../../domain/locale/data/dial-codes'
 import { format } from '../../domain/locale/data/strings'
 import type { Customer } from '../../data/repositories'
 import type { CreditNote, Payment } from '../../domain/payments/ledger'
@@ -250,7 +250,7 @@ function Chips({
             {strings.contact.chat}
           </a>
           <a
-            href={`tel:${customer.phone ?? ''}`}
+            href={`tel:${firstNumber(customer.phone)}`}
             className="min-h-tap rounded-full bg-page px-3 py-2 text-xs font-semibold"
           >
             {strings.contact.call}

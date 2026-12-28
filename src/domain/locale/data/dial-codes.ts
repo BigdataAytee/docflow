@@ -27,9 +27,12 @@ const WITHOUT_ZERO: Readonly<Record<string, readonly [code: string, length: numb
   TN: ['216', 8], AO: ['244', 9], MZ: ['258', 9], BW: ['267', 8], GM: ['220', 7],
 }
 
+/** Somebody with two numbers is called, and written to, on the first. */
+export const firstNumber = (phone: string | undefined): string => (phone ?? '').split(/[,;/]/)[0]?.trim() ?? ''
+
 /** Digits only, country code first. Empty when there is no number at all. */
 export function internationalDigits(phone: string | undefined, region: string): string {
-  const written = phone?.trim() ?? ''
+  const written = firstNumber(phone)
   const digits = written.replace(/\D/g, '')
   if (digits === '' || written.startsWith('+')) return digits
   if (digits.startsWith('00')) return digits.slice(2)

@@ -89,3 +89,25 @@ describe('what the model wrote', () => {
     expect(said('null')).toBeUndefined()
   })
 })
+
+describe('somebody’s details', () => {
+  const CARD = '{"name":"Bola Ade","company":"Lekki Farms Ltd","phone":"0803 222 1111","email":"not one","address":null,"role":"N/A"}'
+  it('come back from words, with only what has the shape of what it says it is', async () => {
+    const { deps, used } = set(CARD)
+    expect(await pictures(post({ words: 'Bola Ade' }), deps)).toEqual({ ok: true, contact: { name: 'Bola Ade', company: 'Lekki Farms Ltd', phone: '0803 222 1111' } })
+    expect(used()).toBeGreaterThan(0)
+  })
+  it('come back from a picture of a card, and never from one that asks for things', async () => {
+    const on = async (lines: string) => ((await pictures(post({ picture: PICTURE }), set(`{"lines":${lines},"contact":${CARD}}`).deps)) as { read: object }).read
+    expect(await on('[]')).toMatchObject({ contact: { name: 'Bola Ade' } })
+    expect(await on('[{"description":"FAN BELT"}]')).not.toHaveProperty('contact')
+  })
+  it('are asked for only of a short text, by somebody known, where the assistant is on', async () => {
+    const { deps, ask } = set(CARD)
+    expect(await pictures(post({ words: 'x'.repeat(1_001) }), deps)).toEqual({ ok: false, reason: 'too_long' })
+    expect(await pictures(post({ words: 'Bola' }, 'stranger'), deps)).toEqual({ ok: false, reason: 'signed_out' })
+    await deps.count.turn('c', 'assistant', false)
+    expect(await pictures(post({ words: 'Bola' }), deps)).toEqual({ ok: false, reason: 'off' })
+    expect(ask).not.toHaveBeenCalled()
+  })
+})

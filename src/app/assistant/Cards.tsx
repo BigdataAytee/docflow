@@ -163,15 +163,6 @@ export function CardEntry({ chat, card, entry, onChange }: { chat: Chat; card: C
       )
       yes = s.keepIt
       break
-    case 'customer':
-      body = (
-        <>
-          <p className="text-sm font-medium">{format(s.addCustomer, { name: card.customer.name })}</p>
-          <p className="mt-1 whitespace-pre-line text-[13px] opacity-70">{[card.customer.phone, card.customer.email, card.customer.address].filter(Boolean).join('\n')}</p>
-        </>
-      )
-      yes = s.addIt
-      break
     case 'link':
       body = document === undefined ? <p className="text-sm">{s.gone}</p> : <p className="text-sm font-medium">{format(s.link, { document: nameOf(document), request: requestNumber })}</p>
       yes = s.attachIt
@@ -209,7 +200,7 @@ export function CardEntry({ chat, card, entry, onChange }: { chat: Chat; card: C
     if (saved === undefined) return ''
     if (card.kind === 'document') return format(card.changes === undefined ? s.created : s.changed, { type: displayLabels(profile, card.type, null).printedTitle })
     if (card.kind === 'link') return format(s.linked, { document: document === undefined ? '' : nameOf(document), request: requestNumber })
-    return format(card.kind === 'customer' ? s.customerAdded : s.requestKept, card.kind === 'customer' ? { name: saved.name } : { number: saved.name })
+    return format(s.requestKept, { number: saved.name })
   }
 
   const foot = (

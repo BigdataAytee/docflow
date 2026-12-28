@@ -19,7 +19,7 @@ const ROW = /^\d+\. ?[^\n|]*\|[^\n|]+\|/m
 
 const digits = (text: string): string => text.replace(/\D/g, '')
 /** Its own number is on it, so it is a paper of theirs and nobody asking for prices. */
-const ourOwn = (text: string, phone: string | undefined): boolean =>
+export const ourOwn = (text: string, phone: string | undefined): boolean =>
   (phone ?? '').split(/[,;/]/).some((number) => digits(number).length >= 9 && digits(text).includes(digits(number).slice(-9)))
 
 /** What is on a file or a picture. */
@@ -35,6 +35,13 @@ const listed = (text: string): number => {
   const things = readRfq(text).lineItems.filter(({ description }) => /\p{L}{3}/u.test(description) && !PLACE.test(description))
   // One line with a number in front is a date or a sum of days as often as it is goods.
   return things.length > 1 || things.some((line) => line.unit !== undefined || line.itemNumber !== undefined) ? things.length : 0
+}
+
+const GOODS = /\b\d+\s?(pcs?|pieces?|nos|units?|sets?|cartons?|ctns?|bags?|boxes|rolls?|drums?|pairs?|dozens?|kgs?|tons?|litres?|metres?|bottles?|gallons?)\b/i
+/** Whether anything is asked for beside somebody's details. Their number is not a quantity. */
+export const asksBeside = (text: string): boolean => {
+  const others = text.replace(/\S+@\S+/g, '').replace(/(?:\+|\b)\d[\d\s().-]{7,}\d\b/g, '\n')
+  return ENQUIRY.test(others) || ASKS.test(others) || ROW.test(others) || GOODS.test(others) || listed(others) > 0
 }
 
 const LEAST = 12

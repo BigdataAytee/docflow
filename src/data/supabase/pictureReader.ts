@@ -1,11 +1,13 @@
 /** The picture reader, over the Worker the app is served by. */
 import type { SupabaseClient } from '@supabase/supabase-js'
 
+import type { Contact } from '../../features/contacts/contact'
 import { NotReadOnline, type PictureReader, type ReaderStanding } from '../pictureReader'
 import { askWorker } from './worker'
 
 interface Said {
   readonly read: {
+    readonly contact?: Contact
     readonly buyer?: string
     readonly reference?: string
     readonly deadline?: string

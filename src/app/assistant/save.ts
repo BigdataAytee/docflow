@@ -150,8 +150,6 @@ export async function saveCard(desk: Desk, card: Card): Promise<Saved | null> {
   switch (card.kind) {
     case 'document':
       return saveDocument(desk, card)
-    case 'customer':
-      return addCustomer(desk, card.customer)
     case 'request': {
       const request = await keepFiles(desk, card.fileIds)
       return request === undefined ? null : { kind: 'request', id: request.id, name: request.number }

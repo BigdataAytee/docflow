@@ -25,7 +25,7 @@
 import { type ReactNode, useState } from 'react'
 
 import { useCompany } from '../../app/context'
-import { internationalDigits } from '../../domain/locale/data/dial-codes'
+import { firstNumber, internationalDigits } from '../../domain/locale/data/dial-codes'
 import { format } from '../../domain/locale/data/strings'
 import type { Customer } from '../../data/repositories'
 import { EmptyState, PageHeader, StatusBadge } from '../../ui'
@@ -210,7 +210,7 @@ export function ContactPage({
                 {strings.contact.chat}
               </a>
               <a
-                href={`tel:${customer.phone ?? ''}`}
+                href={`tel:${firstNumber(customer.phone)}`}
                 className="glass flex min-h-tap flex-1 items-center justify-center rounded-2xl text-sm font-semibold"
               >
                 {strings.contact.call}

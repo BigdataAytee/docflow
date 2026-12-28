@@ -174,6 +174,10 @@ export function draftingAt(bench: Bench, looking: Looking) {
   const customerFrom = (given: Contact, notes: string[] = []): { readonly held: { readonly id: string; readonly name: string } } | { readonly made: NewCustomer } => {
     const held = customerNamed(given.name, bench.now().customers)
     if (held !== undefined) return { held }
+    return { made: { ...contactSaid(given, notes), kind: given.kind === 'person' ? 'person' : 'company' } }
+  }
+  /** What the person really gave of somebody. */
+  const contactSaid = (given: Contact, notes: string[] = []): Omit<NewCustomer, 'kind'> => {
     const { name } = given
     if (!bench.said.name(name)) throw new NotLikeThat(`Nobody said "${name}". Call them exactly what the person called them. They need not be in the records.`)
     const isSaid = (text: string | undefined, said: (text: string) => boolean): string | undefined => {
@@ -185,13 +189,10 @@ export function draftingAt(bench: Bench, looking: Looking) {
     const email = isSaid(given.email, (text) => bench.said.words(text))
     const address = isSaid(given.address, (text) => bench.said.place(text))
     return {
-      made: {
-        name: name.trim(),
-        kind: given.kind === 'person' ? 'person' : 'company',
-        ...(phone === undefined ? {} : { phone }),
-        ...(email === undefined ? {} : { email }),
-        ...(address === undefined ? {} : { address }),
-      },
+      name: name.trim(),
+      ...(phone === undefined ? {} : { phone }),
+      ...(email === undefined ? {} : { email }),
+      ...(address === undefined ? {} : { address }),
     }
   }
 
@@ -308,6 +309,6 @@ export function draftingAt(bench: Bench, looking: Looking) {
     }
   }
 
-  return { lineFrom, ratePpm, designOnly, markedUp, termsFrom, customerFrom, addressFrom, draftAt, showDocument, isKnown, isKnownPlace, taxName }
+  return { lineFrom, ratePpm, designOnly, markedUp, termsFrom, customerFrom, contactSaid, addressFrom, draftAt, showDocument, isKnown, isKnownPlace, taxName }
 }
 export type Drafting = ReturnType<typeof draftingAt>

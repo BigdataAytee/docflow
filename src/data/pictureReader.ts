@@ -5,6 +5,8 @@
  * Only what the page says. A detail it does not have, or that could not be
  * read, is not here, and nothing stands in for it.
  */
+import type { Contact } from '../features/contacts/contact'
+
 export interface SeenLine {
   readonly itemNumber?: string
   readonly description: string
@@ -20,6 +22,8 @@ export interface SeenOnPicture {
   readonly deadline?: string
   readonly deliveryLocation?: string
   readonly lines: readonly SeenLine[]
+  /** When the picture is somebody's details and nothing else: a card, the foot of an email. */
+  readonly contact?: Contact
 }
 
 export interface ReaderStanding {

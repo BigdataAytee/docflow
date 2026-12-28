@@ -17,6 +17,8 @@ import { readingTools } from './reading'
 export interface Ran {
   readonly text: string
   readonly failed?: true
+  /** What it came to, when that takes a moment. */
+  readonly later?: Promise<string>
 }
 
 /** What each has to have read. One that answered without it would be making it up. */
@@ -49,7 +51,9 @@ export function benchTools(bench: Bench): (name: string, input: unknown) => Ran 
     const needed = lacking({ missing }, NEEDS[name] ?? (name === 'search_records' || name === 'show_screen' ? [] : WRITING))
     if (needed.length > 0) return { text: `Could not be loaded just now: ${needed.join(', ')}. This cannot be done or answered until they are. Say so, and do not guess.`, failed: true }
     try {
-      const text = JSON.stringify(run(input as never))
+      const done = run(input as never)
+      if (done instanceof Promise) return { text: '', later: done.then(String) }
+      const text = JSON.stringify(done)
       return { text: missing.length === 0 ? text : `${text}\nNot everything could be loaded (${missing.join(', ')}), so this may be incomplete. Say so.` }
     } catch (cause) {
       return { text: cause instanceof Error ? cause.message : String(cause), failed: true }

@@ -46,6 +46,7 @@ const give = (id: string, text: string): void => {
   said.add(text)
 }
 
+let contacts: [object, string | undefined][] = []
 beforeEach(() => {
   data = {
     company: { id: 'c', name: 'Sikky Ventures', localeRegion: 'NG', localeLanguage: 'en', currency: 'NGN', letterhead: 'sikky' },
@@ -73,11 +74,13 @@ beforeEach(() => {
     ],
   } as unknown as AppData
   said = new Said()
+  contacts = []
   cards = new Map()
   saved = new Map()
   files = new Map()
   let next = 0
   run = benchTools({
+    keepContact: async (contact, id) => { contacts.push([contact, id]); return 'Contact saved' },
     wordsOf: (text) => { files.set('w', { id: 'w', name: 'w', file: new File([text], 'w'), text, typed: true }); return 'w' }, now: () => data, profile: defaultProfile(), strings: stringsFor('en'), today: () => '2026-12-25', said, files, cards, saved,
     nextId: () => `card_${++next}`,
     show: (card) => void cards.set(card.id, card),
@@ -511,5 +514,23 @@ describe('when part of the records could not be read', () => {
     const ran = run('search_records', { query: 'Golden' })
     expect(ran.failed).toBeUndefined()
     expect(ran.text).toContain('Not everything could be loaded (requests)')
+  })
+})
+
+describe('keeping a contact', () => {
+  it('keeps what was said of somebody, leaves off what was not, and says what came of it', async () => {
+    hear('save Bola Ade, 0803 222 1111, he buys for Lekki Farms')
+    const kept = run('add_customer', { name: 'Lekki Farms', kind: 'company', phone: '0803 222 1111', email: 'bola@made.up', contact_person: 'Bola Ade' })
+    expect(await kept.later).toBe('Contact saved')
+    expect(contacts).toEqual([[{ company: 'Lekki Farms', phone: '0803 222 1111', role: 'Bola Ade' }, undefined]])
+  })
+  it('is not made again beside somebody of nearly the same name', async () => {
+    hear('add 0803 222 1111 for Flour Mills')
+    const refused = run('add_customer', { name: 'Flour Mills', phone: '0803 222 1111' })
+    expect(refused).toMatchObject({ failed: true, text: expect.stringContaining('customer_id fmn') })
+    expect(contacts).toEqual([])
+    await run('add_customer', { name: 'Flour Mills', phone: '0803 222 1111', customer_id: 'fmn' }).later
+    expect(contacts).toEqual([[{ company: 'Flour Mills', phone: '0803 222 1111' }, 'fmn']])
+    expect(run('add_customer', { name: 'Flour Mills', is_new: true }).failed).toBeUndefined()
   })
 })

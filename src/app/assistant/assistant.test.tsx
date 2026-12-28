@@ -42,6 +42,7 @@ const log = vi.fn<Assistant['log']>()
 const standing = vi.fn<Assistant['standing']>()
 const turn = vi.fn<Assistant['turn']>()
 const tell = vi.fn<Assistant['tell']>()
+const contact = vi.fn<Assistant['contact']>()
 const READY = { on: true, owner: true, spent: 0, limit: 10_000 }
 
 function open(path = '/assistant') {
@@ -84,9 +85,10 @@ beforeEach(() => {
   standing.mockReset().mockResolvedValue(READY)
   turn.mockReset()
   tell.mockReset()
+  contact.mockReset().mockRejectedValue(new Error('not asked for'))
   makePdf.mockReset().mockResolvedValue(new Uint8Array([37, 80, 68, 70]))
   connectAssistant(null)
-  connectAssistant({ ask, log, standing, turn, tell, latest: async () => [] })
+  connectAssistant({ ask, log, standing, turn, tell, contact, latest: async () => [] })
 })
 afterEach(() => {
   forgetChat()
@@ -362,6 +364,83 @@ describe('a file with nothing said about it', () => {
     await screen.findByText('Read.')
     expect(wire(0).match(/<\/file>/g)).toHaveLength(1)
     expect(wire(0)).not.toContain('<note>')
+  })
+})
+
+describe('a contact given to the chat', () => {
+  const CARD = 'BEGIN:VCARD\r\nVERSION:3.0\r\nN:Ade;Bola;;;\r\nFN:Bola Ade\r\nORG:Lekki Farms Ltd;Stores\r\nTITLE:Buyer\r\nTEL;TYPE=CELL:+234 803 222 1111\r\nEND:VCARD'
+  const WORDS = 'Bola Ade\nBuyer, Lekki Farms Ltd\n0803 222 1111\nbola@lekkifarms.example'
+  const paste = async (text: string) => fireEvent.paste(await box(), { clipboardData: { files: [], getData: () => text } })
+
+  it('saves itself from a contact file, with no question to the model and blanks left blank', async () => {
+    const saved = open()
+    await box()
+    drop(['bola.vcf', CARD])
+    const card = await screen.findByRole('region', { name: 'Saved to your customers' })
+    expect((await saved.customers()).at(-1)).toMatchObject({ name: 'Lekki Farms Ltd', kind: 'company', phone: '+234 803 222 1111', privateNote: 'Bola Ade, Buyer' })
+    expect((await saved.customers()).at(-1)).not.toHaveProperty('email')
+    expect(within(card).getAllByText('Not on it')).toHaveLength(2)
+    expect(ask).not.toHaveBeenCalled()
+    expect(contact).not.toHaveBeenCalled()
+    expect(log).toHaveBeenCalledWith({ did: 'customer_added', subjectType: 'customer', subjectId: expect.any(String), label: 'Lekki Farms Ltd' })
+  })
+  it('is read from what is pasted, and nothing the words do not say is kept', async () => {
+    contact.mockResolvedValue({ name: 'Bola Ade', company: 'Lekki Farms Ltd', role: 'Buyer', phone: '0803 222 1111', email: 'bola@lekkifarms.example', address: '12 Made Up Road' })
+    const saved = open()
+    await paste(WORDS)
+    await screen.findByRole('region', { name: 'Saved to your customers' })
+    expect(contact).toHaveBeenCalledWith(WORDS, expect.anything())
+    expect((await saved.customers()).at(-1)).toMatchObject({ name: 'Lekki Farms Ltd', phone: '0803 222 1111', email: 'bola@lekkifarms.example' })
+    expect((await saved.customers()).at(-1)).not.toHaveProperty('address')
+    expect(await box()).toHaveValue('')
+  })
+  it('updates whoever has the number already, says who, and Undo puts them back', async () => {
+    const saved = open()
+    await paste('Bola Ade\nLekki Farms Ltd\n0803 222 1111')
+    await screen.findByRole('region', { name: 'Saved to your customers' })
+    const [before] = (await saved.customers()).slice(-1)
+    // The same number as another phone writes it.
+    await paste('Tunde Bello\n+234-803-222-1111\ntunde@lekkifarms.example')
+    const card = await screen.findByRole('region', { name: 'Updated Lekki Farms Ltd, who you had already' })
+    expect(within(card).getByText('It has the same phone number as Lekki Farms Ltd, so no second one was made.')).toBeInTheDocument()
+    expect(await saved.customers()).toHaveLength(2)
+    expect((await saved.customers()).at(-1)).toMatchObject({ email: 'tunde@lekkifarms.example', phone: '0803 222 1111' })
+    fireEvent.click(within(card).getByRole('button', { name: 'Undo' }))
+    await screen.findByText('Lekki Farms Ltd is back as before')
+    const { email, ...rest } = (await saved.customers()).at(-1) ?? {}
+    expect(email).toBeUndefined()
+    expect(rest).toEqual(before)
+  })
+  it('is taken out again by Undo, and put right by Edit', async () => {
+    const saved = open()
+    await paste('Bola Ade\n0803 222 1111')
+    let card = await screen.findByRole('region', { name: 'Saved to your customers' })
+    fireEvent.click(within(card).getByRole('button', { name: 'Edit' }))
+    fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Bola Adewale' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    card = await screen.findByRole('region', { name: 'Saved to your customers' })
+    await within(card).findByText('Bola Adewale')
+    expect((await saved.customers()).at(-1)?.name).toBe('Bola Adewale')
+    fireEvent.click(within(card).getByRole('button', { name: 'Undo' }))
+    await screen.findByText('Taken out of your customers again')
+    expect(await saved.customers()).toHaveLength(1)
+  })
+  it('is known to the assistant in the next thing said', async () => {
+    open()
+    await paste('Bola Ade\n0803 222 1111')
+    await screen.findByRole('region', { name: 'Saved to your customers' })
+    ask.mockResolvedValue(answer('Right.'))
+    await say('make him an invoice')
+    await screen.findByText('Right.')
+    expect(wire(0)).toMatch(/Contact saved: customer_id [^,]+, Bola Ade, a new customer/)
+  })
+  it('leaves alone an address, an enquiry, and what is said to the assistant', async () => {
+    const saved = open()
+    ask.mockResolvedValue(answer('Right.'))
+    for (const text of ['Fan belt 32A68-00401 4 PCS\nBola Ade\n0803 222 1111', '12 Old Dock Road, Apapa', 'Please quote 5 pumps, call me on 0803 222 1111', 'Okoro called from 0803 222 1111 about his invoice']) await paste(text)
+    await say('Bola owes me, his number is 0803 222 1111')
+    await screen.findByText('Right.')
+    expect(await saved.customers()).toHaveLength(1)
   })
 })
 
@@ -781,7 +860,7 @@ describe('where it is shown', () => {
   const again = (now: Parameters<typeof standing.mockResolvedValue>[0]): void => {
     connectAssistant(null)
     standing.mockResolvedValue(now)
-    connectAssistant({ ask, log, standing, turn, tell, latest: async () => [] })
+    connectAssistant({ ask, log, standing, turn, tell, contact, latest: async () => [] })
   }
   it('is nowhere when the owner has switched it off, and stays so the next time', async () => {
     again({ ...READY, on: false })
@@ -793,7 +872,7 @@ describe('where it is shown', () => {
   it('says so when its half of the server is not there, and asks again when told to', async () => {
     connectAssistant(null)
     standing.mockRejectedValueOnce(new NoAnswer('unreachable')).mockResolvedValue(READY)
-    connectAssistant({ ask, log, standing, turn, tell, latest: async () => [] })
+    connectAssistant({ ask, log, standing, turn, tell, contact, latest: async () => [] })
     open('/assistant')
     expect(await screen.findByText(/It did not answer/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
@@ -805,7 +884,7 @@ describe('where it is shown', () => {
   ])('says why it could not start: %s', async (why, words) => {
     connectAssistant(null)
     standing.mockRejectedValueOnce(new NoAnswer(why)).mockResolvedValue(READY)
-    connectAssistant({ ask, log, standing, turn, tell, latest: async () => [] })
+    connectAssistant({ ask, log, standing, turn, tell, contact, latest: async () => [] })
     open('/assistant')
     expect(await screen.findByText(words)).toBeInTheDocument()
   })

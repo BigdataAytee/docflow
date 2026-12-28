@@ -736,11 +736,11 @@ export interface UiStrings {
     readonly create: string
     readonly save: string
     readonly change: string
+    readonly contact: Readonly<Record<'like' | 'saving' | 'saved' | 'updated' | 'nothingNew' | 'blank' | 'was' | 'person' | 'edit' | 'undo' | 'undone' | 'putBack' | 'inUse' | 'gone' | 'failed' | 'tooMany' | 'logged', string>> & { readonly matched: Readonly<Record<'phone' | 'email' | 'name' | 'asked', string>> }
     readonly notYet: string
     readonly leaving: Readonly<Record<'one' | 'many' | 'before' | 'save' | 'saveAll' | 'no' | 'back' | 'saved', string>>
     readonly changing: string
     readonly saving: string
-    readonly addIt: string
     readonly attachIt: string
     readonly keepIt: string
     readonly failedToSave: string
@@ -768,8 +768,6 @@ export interface UiStrings {
     readonly answers: string
     readonly keepRequest: string
     readonly requestKept: string
-    readonly addCustomer: string
-    readonly customerAdded: string
     readonly link: string
     readonly linked: string
     readonly pdfMaking: string
@@ -2295,6 +2293,31 @@ const EN: UiStrings = {
     create: 'Create it',
     save: 'Save the change',
     change: 'Change something',
+    contact: {
+      saving: 'Saving the contact',
+      saved: 'Saved to your customers',
+      updated: 'Updated {name}, who you had already',
+      nothingNew: '{name} is in your customers already, with nothing new',
+      matched: {
+        phone: 'It has the same phone number as {name}, so no second one was made.',
+        email: 'It has the same email as {name}, so no second one was made.',
+        name: 'It has the same name as {name}, so no second one was made.',
+        asked: 'Added to {name}, as you asked.',
+      },
+      like: 'You also have {name}. If they are the same, undo this one.',
+      blank: 'Not on it',
+      was: 'It was {before}',
+      person: 'Your own note',
+      edit: 'Edit',
+      undo: 'Undo',
+      undone: 'Taken out of your customers again',
+      putBack: '{name} is back as before',
+      inUse: 'It could not be taken back: something has been made for them since. You can edit it.',
+      gone: 'This one is no longer in your customers',
+      failed: 'It was not saved.',
+      tooMany: 'I saved the first {count}. For a whole address book, use Import in Customers.',
+      logged: 'new details to {name}',
+    },
     leaving: {
       one: 'Save this draft before you go?',
       many: 'Save these {count} drafts before you go?',
@@ -2308,7 +2331,6 @@ const EN: UiStrings = {
     notYet: 'Not saved yet. Press “{button}” to keep it with your documents.',
     changing: 'Say what to change',
     saving: 'Saving',
-    addIt: 'Add them',
     attachIt: 'Attach it',
     keepIt: 'Keep it',
     failedToSave: 'It was not saved. {reason}',
@@ -2336,8 +2358,6 @@ const EN: UiStrings = {
     answers: 'Linked to {number}, which is marked quoted',
     keepRequest: 'Keep this as a request?',
     requestKept: 'In Requests, as {number}',
-    addCustomer: 'Add {name} to your customers?',
-    customerAdded: '{name} is in your customers',
     link: 'Attach {document} to {request}? The request is then marked quoted.',
     linked: '{document} is attached to {request}',
     pdfMaking: 'Making the PDF',

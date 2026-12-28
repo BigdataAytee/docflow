@@ -192,7 +192,7 @@ export const TOOLS: readonly Tool[] = [
   },
   {
     name: 'add_customer',
-    description: 'Offer to add somebody to the customers. Saved only when they press Create it. Not needed before create_document, which can take a new customer.',
+    description: 'Save a contact: somebody new goes in the customers at once, and somebody there already has these details added. They can edit or undo it on the card. Not needed before create_document, which can take a new customer.',
     input_schema: shape(
       {
         name: text('As written.'),
@@ -200,6 +200,10 @@ export const TOOLS: readonly Tool[] = [
         phone: text('If given.'),
         email: text('If given.'),
         address: text('If given.'),
+        contact_person: text('Who to ask for there, if given.'),
+        role: text('What that person does there, if given.'),
+        customer_id: text('When it is for somebody in the book already.'),
+        is_new: { type: 'boolean', description: 'Only when the person said it is somebody else than the one of nearly the same name.' },
       },
       ['name'],
     ),

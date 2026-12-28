@@ -7,6 +7,7 @@ import type { LocaleProfile } from '../../domain/locale/profile'
 import type { Money } from '../../domain/money/money'
 import { invoiceOutstanding } from '../../domain/payments/ledger'
 import type { Card } from '../../features/assistant/cards'
+import type { Contact } from '../../features/contacts/contact'
 import { Said } from '../../features/assistant/said'
 import { customerBalances } from '../../features/customers/balance'
 import { formatMoney } from '../../features/customers/formatMoney'
@@ -38,6 +39,8 @@ export interface Bench {
   readonly saved: ReadonlyMap<string, string>
   /** Holds words somebody sent as if they were a file, and says which. */
   readonly wordsOf: (text: string) => string
+  /** Saves somebody's details, and says what became of it. */
+  readonly keepContact: (contact: Contact, customerId?: string) => Promise<string>
   readonly nextId: () => string
   /** Puts it in front of the person. `instead` is one it takes the place of. */
   show(card: Card, instead?: string): void

@@ -3,6 +3,8 @@
  * says how much of today's free allowance is gone, and keeps a list of what it did.
  */
 
+import type { Contact } from '../features/contacts/contact'
+
 /** A piece of a message. What the model said is handed back exactly as it came. */
 export interface AssistantBlock {
   readonly type: string
@@ -68,6 +70,8 @@ export interface Assistant {
   turn(on: boolean): Promise<AssistantStanding>
   /** What it is to do every time, for the whole business. The server refuses anybody but its owner. */
   tell(words: string): Promise<AssistantStanding>
+  /** Whose details these words are. Only what they say; the rest is absent. */
+  contact(words: string, signal: AbortSignal): Promise<Contact>
   log(action: AssistantAction): Promise<void>
   latest(): Promise<readonly LoggedAction[]>
 }

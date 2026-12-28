@@ -18,6 +18,7 @@ import { useDropped } from '../../features/requests/useDropped'
 import { Icon, PageHeader } from '../../ui'
 import { CardEntry, pathOf } from '../assistant/Cards'
 import { SaveFirst } from '../assistant/SaveFirst'
+import { ContactEntry } from '../assistant/ContactEntry'
 import type { Chat, Entry, Talk } from '../assistant/chat'
 import { useAssistant } from '../assistant/connect'
 import { useChat } from '../assistant/useChat'
@@ -270,7 +271,13 @@ function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What i
               }}
               onPaste={(event) => {
                 const pasted = [...event.clipboardData.files]
-                if (pasted.length === 0) return setCopied(event.clipboardData.getData('text/plain'))
+                if (pasted.length === 0) {
+                  const words = event.clipboardData.getData('text/plain')
+                  const contact = text.trim() === '' && !busy && files.length === 0 && changing === null ? chat.contactWords(words, true) : null
+                  if (contact === null) return setCopied(words)
+                  event.preventDefault()
+                  return void chat.takeContact(contact)
+                }
                 event.preventDefault()
                 chat.give(pasted)
               }}
@@ -328,7 +335,7 @@ function Row({ entry, chat, talk, onChange }: { entry: Entry; chat: Chat; talk: 
         <div className="ms-10 rounded-2xl rounded-ee-md bg-brand-tint px-4 py-3 text-[15px]">
           <span className="sr-only">{s.you}: </span>
           {entry.names.length > 0 && <p className="mb-1 text-xs font-medium opacity-70 [overflow-wrap:anywhere]">{entry.names.join(', ')}</p>}
-          <p className="whitespace-pre-line [overflow-wrap:anywhere]">{entry.text}</p>
+          {entry.text !== '' && <p className="whitespace-pre-line [overflow-wrap:anywhere]">{entry.text}</p>}
         </div>
       )
     case 'answer':
@@ -362,6 +369,8 @@ function Row({ entry, chat, talk, onChange }: { entry: Entry; chat: Chat; talk: 
           )}
         </div>
       )
+    case 'contact':
+      return <ContactEntry entry={entry} chat={chat} />
     case 'problem':
       return (
         <div role="alert" className="space-y-2">

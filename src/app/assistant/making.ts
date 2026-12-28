@@ -6,7 +6,9 @@ import { onUsual } from '../../features/documents/onPaper'
 import { type DocumentType, QUANTITY_SCALE, carriesMoney } from '../../domain/documents/types'
 import { label } from '../../domain/locale/profile'
 import { type Card, addressOf } from '../../features/assistant/cards'
+import { tidy } from '../../features/contacts/contact'
 import { Said } from '../../features/assistant/said'
+import { customerNamed, matchCustomer } from '../../features/requests/ingest'
 import { customerPath, documentPath, editDocumentPath, listPath, requestPath, settingsPath, ANALYTICS, CUSTOMERS, DELIVERIES, REQUESTS } from '../paths'
 import { ON_SCREEN } from './claims'
 import { type Bench, type Looking, type Tools, NotLikeThat } from './bench'
@@ -29,7 +31,7 @@ interface DocumentInput extends TermsInput {
 export function makingTools(bench: Bench, looking: Looking, drafting: Drafting): Tools {
   const { profile } = bench
   const { find, findDocument, documentRow, currency } = looking
-  const { lineFrom, ratePpm, designOnly, markedUp, termsFrom, customerFrom, addressFrom, draftAt, showDocument } = drafting
+  const { lineFrom, ratePpm, designOnly, markedUp, termsFrom, customerFrom, contactSaid, addressFrom, draftAt, showDocument } = drafting
   return {
     create_document: (input: DocumentInput) => {
       const { type, customer_id, new_customer, lines, markup_percent, discount_percent, template, file_ids, request_id, replaces_card, full_wording } = input
@@ -89,12 +91,16 @@ export function makingTools(bench: Bench, looking: Looking, drafting: Drafting):
       return { card: card.id, status: SHOWN }
     },
 
-    add_customer: (input: Contact) => {
-      const customer = customerFrom(input)
-      if ('held' in customer) return { customer_id: customer.held.id, status: `${customer.held.name} is in the book already.` }
-      const card: Card = { kind: 'customer', id: bench.nextId(), customer: customer.made }
-      bench.show(card)
-      return { card: card.id, status: SHOWN }
+    add_customer: (input: Contact & { readonly contact_person?: string; readonly role?: string; readonly customer_id?: string; readonly is_new?: boolean }) => {
+      // Only what was said of them, whether they are in the book already or not.
+      const { customers } = bench.now()
+      const held = input.customer_id === undefined ? undefined : find(customers, input.customer_id, 'customer')
+      const near = held === undefined && input.is_new !== true ? matchCustomer(input.name, customers) : undefined
+      if (near !== undefined && customerNamed(input.name, customers) === undefined)
+        throw new NotLikeThat(`${near.name} (customer_id ${near.id}) is in the book. If that is who it is, call this again with that customer_id. If the person said it is somebody else, with is_new. If you cannot tell, ask them.`)
+      const { name, ...said } = contactSaid(input)
+      const person = [input.contact_person, input.role].filter((each) => each !== undefined && bench.said.words(each)).join(', ')
+      return bench.keepContact(tidy({ ...said, ...(input.kind === 'person' ? { name } : { company: name }), ...(person === '' ? {} : { role: person }) }), held?.id)
     },
 
     add_line_items: ({ draft_id, lines, full_wording }: { draft_id: string; lines: LineInput[]; full_wording?: boolean }) => {
