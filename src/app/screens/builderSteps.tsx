@@ -6,6 +6,9 @@
  * `stepNames` does, through the locale layer.
  */
 
+import { addressedTo } from '../../domain/documents/addressed'
+import type { RequestRecord } from '../../domain/requests/types'
+import { lettered } from '../../pdf/letterhead/sikky'
 import type { AgainstOrder } from '../../features/deliveries/GoodsRows'
 import type { ReactNode } from 'react'
 
@@ -57,6 +60,8 @@ export interface StepBodyProps {
   /** False when what was paid could not be read. */
   readonly owedKnown: boolean
   readonly onChange: (patch: Partial<DocumentDraft>) => void
+  /** The request this answers, when it answers one. */
+  readonly enquiry?: RequestRecord
   readonly onAddCustomer: (customer: NewCustomer) => void
   readonly onDiscount: (percent: number) => void
   readonly onTemplate: (id: TemplateId) => void
@@ -77,6 +82,8 @@ export interface StepBodyProps {
 }
 
 export function StepBody(props: StepBodyProps) {
+  const customer = props.customers.find(({ id }) => id === props.draft.customerId)
+  const written = addressedTo(props.draft.deliveryAddress, customer?.name ?? '')
   /*
    * SWITCHED ON WHAT THE STEP IS, not on where it sits.
    *
@@ -123,6 +130,7 @@ export function StepBody(props: StepBodyProps) {
       return (
         <ItemsStep
           {...(props.against === undefined ? {} : { against: props.against })}
+          {...(props.enquiry === undefined ? {} : { enquiry: props.enquiry })}
           draft={props.draft}
           onChange={props.onChange}
           onRemember={props.onRememberItem}
@@ -176,6 +184,11 @@ export function StepBody(props: StepBodyProps) {
           onToggleLogo={props.onToggleLogo}
           onBrandColour={props.onBrandColour}
           preview={props.preview}
+          addressed={{
+            from: lettered(customer?.name ?? '', props.draft.type === 'waybill' ? (written.address ?? customer?.address) : customer?.address),
+            written: props.draft.type === 'waybill' ? (written.to ?? '') : (props.draft.deliveryAddress ?? ''),
+            onWrite: (deliveryAddress) => props.onChange({ deliveryAddress }),
+          }}
         />
       )
     case 'review':

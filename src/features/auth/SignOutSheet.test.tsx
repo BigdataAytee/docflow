@@ -114,8 +114,8 @@ describe('The sign-out confirmation', () => {
    * are on the device with export free forever. Copy that implied otherwise
    * would frighten somebody out of a safe action.
    */
-  it('says the documents stay on the phone', async () => {
+  it('says the documents stay safe', async () => {
     open()
-    expect(await screen.findByText(/documents stay on this device/i)).toBeInTheDocument()
+    expect(await screen.findByText(/records stay safe in your account/i)).toBeInTheDocument()
   })
 })

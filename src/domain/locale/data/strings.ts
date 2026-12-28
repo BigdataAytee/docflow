@@ -274,6 +274,8 @@ export interface UiStrings {
   }
   readonly sync: {
     readonly savedLocal: string
+    /** Signed in, and nothing can be saved until it is back. */
+    readonly noConnection: string
     readonly waiting: string
     readonly uploaded: string
     readonly needsReview: string
@@ -435,6 +437,11 @@ export interface UiStrings {
   }
   readonly items: {
     readonly addItem: string
+    /** The column that numbers the items on every document. */
+    readonly serial: string
+    readonly fullWording: string
+    readonly shortNames: string
+    readonly shortNamesWhat: string
     readonly description: string
     readonly quantity: string
     readonly unitPrice: string
@@ -1372,6 +1379,9 @@ export interface UiStrings {
     }
   }
   readonly design: {
+    readonly addressedTo: string
+    readonly addressedToWhat: string
+    readonly letterheadWhat: string
     readonly logoOn: string
     readonly logoOff: string
     readonly logoOnHint: string
@@ -1642,7 +1652,7 @@ const EN: UiStrings = {
       {
         question: 'How do I work without internet?',
         answer:
-          'Everything saves on this device first. Creating, viewing, sharing and recording a payment all work with the radios off; uploading happens by itself when you are back online.',
+          'With an account, everything is saved to the account, so DocFlow needs a connection and says so when there is none. Without an account, records are kept in this browser and nothing needs a connection.',
       },
       {
         question: 'When does an invoice become overdue?',
@@ -1687,7 +1697,7 @@ const EN: UiStrings = {
     signOut: 'Sign out',
     signOutTitle: 'Sign out of DocFlow?',
     signOutBody:
-      'You’ll need your email and password to get back in. Your documents stay on this device either way.',
+      'You’ll need your email and password to get back in. Your records stay safe in your account.',
     signOutConfirm: 'Sign out',
     signOutCancel: 'Stay signed in',
     businessTitle: 'Name your business',
@@ -1829,7 +1839,8 @@ const EN: UiStrings = {
   sync: {
     savedLocal: 'Saved on this device',
     waiting: 'Waiting to upload',
-    uploaded: 'Uploaded',
+    uploaded: 'Saved to your account',
+    noConnection: 'No connection',
     needsReview: 'Needs review',
   },
   logo: {
@@ -1982,6 +1993,10 @@ const EN: UiStrings = {
   },
   items: {
     addItem: 'Add an item',
+    serial: 'S/N',
+    fullWording: 'Use the full wording',
+    shortNames: 'Use short names',
+    shortNamesWhat: 'Items from a request are called by a short name.',
     description: 'Description',
     quantity: 'Qty',
     unitPrice: 'Unit price',
@@ -3028,6 +3043,9 @@ const EN: UiStrings = {
     deleteDraftWhy: 'It was never sent, so nothing else changes. This cannot be undone.',
   },
   design: {
+    addressedTo: 'Who it is addressed to',
+    addressedToWhat: 'Starts from the customer’s details. Change any line you like, or clear it to start again.',
+    letterheadWhat: 'Printed on the Sikky Equipments letterhead, with its own logo and office address.',
     logoOn: 'Logo on',
     logoOff: 'Logo off',
     logoOnHint: 'Your logo prints at the top of every design',

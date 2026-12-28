@@ -15,16 +15,16 @@ import { Home } from './Home'
 
 const NGN = (m: number) => money('NGN', m)
 
-const wrap = (node: React.ReactNode, profile: LocaleProfile = { locale: 'EN-NG' }) => {
+const wrap = (node: React.ReactNode, profile: LocaleProfile = { locale: 'EN-NG' }, isDemo = false) => {
   const repositories = createMemoryRepositories(emptyState())
   return render(
-    <CompanyProvider companyId="co_1" repositories={repositories} profile={profile} language="en">
+    <CompanyProvider companyId="co_1" repositories={repositories} profile={profile} language="en" isDemo={isDemo}>
       {node}
     </CompanyProvider>,
   )
 }
 
-const home = (over: Partial<React.ComponentProps<typeof Home>> = {}, profile?: LocaleProfile) => {
+const home = (over: Partial<React.ComponentProps<typeof Home>> = {}, profile?: LocaleProfile, isDemo?: boolean) => {
   const props: React.ComponentProps<typeof Home> = {
     businessName: 'Dynamic Renaissance Business Enterprises Ltd',
     userName: 'Sola',
@@ -43,7 +43,7 @@ const home = (over: Partial<React.ComponentProps<typeof Home>> = {}, profile?: L
     onSearch: vi.fn(),
     ...over,
   }
-  wrap(<Home {...props} />, profile)
+  wrap(<Home {...props} />, profile, isDemo)
   return props
 }
 
@@ -94,9 +94,17 @@ describe('The connectivity pill is truthful (§G, §M)', () => {
     expect(screen.getByText('Waiting to upload')).toBeInTheDocument()
   })
 
-  it('says saved on this phone when offline', () => {
-    home({ online: false, pendingCount: 3 })
+  it('says where the records are: the account, or this device when there is none', () => {
+    home()
+    expect(screen.getByText('Saved to your account')).toBeInTheDocument()
+    home({}, undefined, true)
     expect(screen.getByText('Saved on this device')).toBeInTheDocument()
+  })
+
+  it('never says saved with an account and no connection', () => {
+    home({ online: false })
+    expect(screen.getByText('No connection')).toBeInTheDocument()
+    expect(screen.queryByText(/^Saved/)).toBeNull()
   })
 })
 

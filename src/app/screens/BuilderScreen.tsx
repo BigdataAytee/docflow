@@ -2028,6 +2028,7 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
         discountPercent={design.discountPercent}
         taxLabel={taxLabel}
         problems={problems}
+        {...(enquiry === undefined ? {} : { enquiry })}
         composable={composable}
         composeOptions={composeOptions}
         {...(against === undefined ? {} : { against })}
@@ -2042,7 +2043,7 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
           // the customer on the document without anything being retyped (§G).
           void actions.addCustomer(fresh).then((created) => {
             setState((latest) =>
-              latest === null ? latest : edit(latest, { customerId: created.id }),
+              latest === null ? latest : edit(latest, { customerId: created.id, ...(latest.draft.type === 'waybill' || !latest.draft.deliveryAddress ? {} : { deliveryAddress: '' }) }),
             )
           })
         }}

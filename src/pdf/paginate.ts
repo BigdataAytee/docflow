@@ -76,6 +76,10 @@ export class PaginationError extends Error {}
  */
 export const ROWS_PER_PAGE = 16
 
+/** A letterhead and a letter's opening take the room of two rows more. */
+export const rowsOn = (template: { readonly letterhead?: true }): number =>
+  template.letterhead === true ? ROWS_PER_PAGE - 2 : ROWS_PER_PAGE
+
 /**
  * Row-equivalents the totals, payment box and signature occupy together.
  *

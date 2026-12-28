@@ -24,6 +24,7 @@
  * than hearing it once.
  */
 
+import { addressedTo } from '../domain/documents/addressed'
 import type { PublicView } from './client'
 import type { UiStrings } from '../domain/locale/data/strings'
 import { QUANTITY_SCALE } from '../domain/documents/types'
@@ -57,6 +58,7 @@ export function PublicDocumentPage({
 }) {
   const carriesMoney = view.total !== undefined
 
+  const { address } = addressedTo(view.deliveryAddress ?? undefined, view.customerName)
   return (
     <article
       aria-hidden="true"
@@ -86,9 +88,7 @@ export function PublicDocumentPage({
           <div className="min-w-0">
             <p className="font-bold uppercase tracking-wide opacity-60">{view.partyLabel}</p>
             <p className="font-semibold">{view.customerName}</p>
-            {view.deliveryAddress !== null && (
-              <p className="opacity-80">{view.deliveryAddress}</p>
-            )}
+            {address !== undefined && <p className="whitespace-pre-line opacity-80">{address}</p>}
           </div>
           <div className="shrink-0 text-end">
             <p className="tabular-nums opacity-70">{view.reference}</p>

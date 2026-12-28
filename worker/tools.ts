@@ -47,7 +47,7 @@ const DAY = 'as YYYY-MM-DD'
 
 const line = shape(
   {
-    description: text('What it is, as the source has it. Leave the part number out of this.'),
+    description: text('A short name for it in the source’s own words, such as "Sewage pump". The whole wording only when the person asks for it in full. Leave the part number out of this.'),
     part_number: text('Exactly as it is written in the source. Leave out when there is none.'),
     quantity: { type: 'number', description: 'Leave out when the source does not say.' },
     unit: text('Such as pcs, bags, m. Only when the source says. It is not printed, so when it is a measure (metres, kg, litres) end the description with it too: "Flexible cable 4x1.5mm, metres".'),
@@ -134,19 +134,19 @@ export const TOOLS: readonly Tool[] = [
   {
     name: 'create_document',
     description:
-      'Show the person a new draft quotation, invoice, receipt or waybill, as it will look and with its totals worked out by the app. It is NOT saved until they press Create it, and then as a draft. For one enquiry, one call; for five, five.',
+      'Show the person a new draft quotation, invoice, receipt or waybill, as it will look and with its totals worked out by the app. It is NOT saved until they press Create it, and then as a draft. For one enquiry, one call; for five, five. It needs only what the person said: nothing has to be in the records first.',
     input_schema: shape(
       {
         type: one(DOCUMENT_TYPES, 'waybill is the delivery document, whatever the business calls it.'),
-        customer_id: text('A customer already in the book.'),
+        customer_id: text('Only an id you were given in a result. Otherwise use new_customer: they need not be in the book.'),
         new_customer: shape(
-          { name: text('As written in the source.'), phone: text('If given.'), email: text('If given.'), address: text('If given.') },
+          { name: text('As written in the source, or as the person said it.'), phone: text('If given.'), email: text('If given.'), address: text('If given.') },
           ['name'],
         ),
         lines: list(line, 'In the order of the source, none left out.'),
         markup_percent: { type: 'number', description: 'Added by the app to every price on it. Only one the person asked for.' },
         discount_percent: { type: 'number', description: 'Off the whole document. Only one the person asked for.' },
-        template: one(TEMPLATES, 'The design. Leave out for the usual one.'),
+        template: one(TEMPLATES, 'The design, which people also call a preset or a template. "CK" is sikky. Leave out for the usual one.'),
         ...terms,
         file_ids: list(text('Such as f1.'), 'The files this answers. They are kept as a request linked to it, both ways.'),
         request_id: text('Or the request already saved that this answers.'),

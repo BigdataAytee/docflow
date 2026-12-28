@@ -158,9 +158,10 @@ export function convertDocument(
     // backdate work that is happening now.
     issueDate: localDay(on),
     ...(source.customerId === undefined ? {} : { customerId: source.customerId }),
-    ...(to === 'waybill' && source.deliveryAddress !== undefined
-      ? { deliveryAddress: source.deliveryAddress }
-      : {}),
+    // A delivery takes the address; a bill takes who the letter was addressed to.
+    ...(source.deliveryAddress === undefined || source.deliveryAddress.trim() === '' || (source.type === 'waybill' && to !== 'waybill')
+      ? {}
+      : { deliveryAddress: source.deliveryAddress }),
   }
 
   return {

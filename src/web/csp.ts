@@ -47,7 +47,8 @@ export const CSP_DIRECTIVES: readonly string[] = [
   "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
-  "font-src 'self'",
+  // `data:` for the letterhead's own type, which has to be inside the page to be drawn into a PDF.
+  "font-src 'self' data:",
   "connect-src 'self' https:",
   "object-src 'none'",
   "base-uri 'self'",

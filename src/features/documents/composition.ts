@@ -20,6 +20,8 @@ import type { Money } from '../../domain/money/money'
 import type { IsoDay } from '../../domain/dates/calendar'
 import { type LocaleProfile, numberingPrefix } from '../../domain/locale/profile'
 import { type UiStrings, format } from '../../domain/locale/data/strings'
+import { addressedTo } from '../../domain/documents/addressed'
+import { lettered } from '../../pdf/letterhead/sikky'
 import { money, percentToPpm, ppmToPercent } from '../../domain/money/money'
 import type { ComposableDocument, ComposeOptions } from '../../pdf/compose'
 import { DEFAULT_TEMPLATE, type TemplateId, templateById } from '../../pdf/templates'
@@ -241,10 +243,12 @@ export interface ComposableInput {
 export function composableOf(input: ComposableInput): ComposableDocument {
   const { draft, design, company, customer, profile, reference, status, replaces, today } = input
 
-  const address =
-    draft.type === 'waybill' && draft.deliveryAddress?.trim()
-      ? draft.deliveryAddress
-      : customer?.address
+  // A delivery goes where it was told to, which need not be the customer's own
+  // address (§E). What is written under the name on a letter is an address too.
+  const written = addressedTo(draft.deliveryAddress, customer?.name ?? '')
+  const address = written.address ?? customer?.address
+  const letter = templateById(design.templateId).letterhead === true
+  const to = !letter ? undefined : (draft.type === 'waybill' ? written.to : draft.deliveryAddress?.trim()) || lettered(customer?.name ?? '', address)
 
   const provisional = (type: DocumentType): string =>
     `${company?.numberingPrefixes?.[type] ?? numberingPrefix(profile, type)}-…`
@@ -276,8 +280,7 @@ export function composableOf(input: ComposableInput): ComposableDocument {
     lineItems: draft.lineItems,
     party: {
       name: customer?.name ?? '',
-      // A delivery goes where it was told to, which need not be the
-      // customer's own address (§E: "delivery documents show a delivery address").
+      ...(to === undefined ? {} : { to }),
       ...(address === undefined ? {} : { address }),
       ...(customer?.phone === undefined ? {} : { phone: customer.phone }),
     },
@@ -423,6 +426,7 @@ export function composeOptionsOf(input: ComposeOptionsInput): Omit<ComposeOption
       expected: strings.details.expected,
     },
     columnLabels: {
+      serial: strings.items.serial,
       description: strings.items.description,
       // A delivery's table lists what was handed over, not what was charged.
       goods: strings.items.goods,

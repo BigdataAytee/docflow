@@ -106,3 +106,29 @@ describe('The live preview is the caller’s, shared with Settings (§H)', () =>
     expect(screen.getByText('live preview here')).toBeInTheDocument()
   })
 })
+
+describe('A letterhead has one part to write (owner, 28 Dec 2026)', () => {
+  const from = 'The Procurement Manager\nOkoro & Sons'
+  it('starts from the customer and hands over what is written', async () => {
+    const onWrite = vi.fn()
+    setup({ selected: 'sikky', addressed: { from, written: '', onWrite } })
+    const box = screen.getByLabelText(/Who it is addressed to/)
+    expect(box).toHaveValue(from)
+    await userEvent.type(box, '!')
+    expect(onWrite).toHaveBeenLastCalledWith(`${from}!`)
+    // Cleared is back to where it started, and nothing written.
+    await userEvent.clear(box)
+    expect(onWrite).toHaveBeenLastCalledWith('')
+    await userEvent.tab()
+    expect(box).toHaveValue(from)
+  })
+  it('offers neither the logo nor the colours it would not print, and other designs no box', () => {
+    setup({ selected: 'sikky', addressed: { from, written: '', onWrite: vi.fn() } })
+    expect(screen.queryByRole('group', { name: 'Brand colour' })).toBeNull()
+    expect(screen.queryByText('Logo on')).toBeNull()
+  })
+  it('is not on any other design', () => {
+    setup({ addressed: { from, written: '', onWrite: vi.fn() } })
+    expect(screen.queryByLabelText(/Who it is addressed to/)).toBeNull()
+  })
+})

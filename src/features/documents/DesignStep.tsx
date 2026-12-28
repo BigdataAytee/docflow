@@ -19,7 +19,7 @@
  *   a name.
  */
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { useCompany } from '../../app/context'
 import { TYPE_PALETTE } from '../../ui'
@@ -37,8 +37,34 @@ export interface DesignStepProps {
   readonly onBrandColour: (colour: string) => void
   /** The live preview, rendered by the caller from the same shared state (§H). */
   readonly preview: React.ReactNode
+  /** Who a letterhead is addressed to: what it starts from, and what was written instead. */
+  readonly addressed?: { readonly from: string; readonly written: string; readonly onWrite: (text: string) => void }
   /** Colours the pill and the selected card with the document's own accent. */
   readonly type?: DocumentType
+}
+
+/** The one part of a letterhead that is written by hand (owner, 28 Dec 2026). */
+function AddressedTo({ from, written, onWrite }: NonNullable<DesignStepProps['addressed']>) {
+  const { strings } = useCompany()
+  const [text, setText] = useState(written === '' ? from : written)
+  return (
+    <label className="block">
+      <span className="mb-1 block text-xs font-medium opacity-70">{strings.design.addressedTo}</span>
+      <textarea
+        rows={Math.min(7, Math.max(4, text.split('\n').length))}
+        value={text}
+        onChange={(event) => {
+          setText(event.target.value)
+          onWrite(event.target.value.trim() === from.trim() ? '' : event.target.value)
+        }}
+        onBlur={() => {
+          if (text.trim() === '') setText(from)
+        }}
+        className="sunken w-full rounded-lg px-3 py-2 text-sm"
+      />
+      <span className="mt-1 block text-[10px] leading-relaxed opacity-70">{strings.design.addressedToWhat}</span>
+    </label>
+  )
 }
 
 export function DesignStep({
@@ -50,6 +76,7 @@ export function DesignStep({
   onToggleLogo,
   onBrandColour,
   preview,
+  addressed,
   type = 'invoice',
 }: DesignStepProps) {
   const { strings } = useCompany()
@@ -92,6 +119,11 @@ export function DesignStep({
           {current.name}
         </span>
 
+        {/* A letterhead has its own logo and its own colours, so neither is offered. */}
+        {current.letterhead === true ? (
+          <p className="min-w-0 flex-1 text-[10px] leading-relaxed opacity-70">{strings.design.letterheadWhat}</p>
+        ) : (
+        <>
         <div
           className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto p-0.5"
           role="group"
@@ -139,7 +171,11 @@ export function DesignStep({
           </span>
           {showLogo ? strings.design.logoOn : strings.design.logoOff}
         </button>
+        </>
+        )}
       </div>
+
+      {current.letterhead === true && addressed !== undefined && <AddressedTo {...addressed} />}
 
       {/* One continuous strip — no original/new headings (§H). */}
       <div className="-mx-3 px-3">
@@ -201,9 +237,11 @@ export function DesignStep({
         </ul>
       </div>
 
-      <p className="text-[10px] leading-relaxed opacity-70">
-        {showLogo ? strings.design.logoOnHint : strings.design.logoOffHint}
-      </p>
+      {current.letterhead !== true && (
+        <p className="text-[10px] leading-relaxed opacity-70">
+          {showLogo ? strings.design.logoOnHint : strings.design.logoOffHint}
+        </p>
+      )}
     </div>
   )
 }

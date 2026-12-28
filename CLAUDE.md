@@ -62,6 +62,20 @@ the browser (fourth amendment); only the words are sent.
 * **The assistant's button is on Home even where it cannot answer**, and says
   plainly why. Switched off by the owner, it is not shown.
 
+**The fifth (owner, 28 Dec 2026): three things.**
+
+* **The Sikky design is Sikky Equipments Limited's own letterhead**, exactly as on
+  their paper (`src/pdf/letterhead/`): their logo, office, strapline and closing
+  lines, whoever's business picks it. Only the word for the document changes, and
+  who it is addressed to, which starts from the customer and can be written over
+  (`deliveryAddress`, `src/domain/documents/addressed.ts`).
+* **An item from an enquiry goes on a document by a short name**
+  (`src/domain/requests/naming.ts`), made only of the buyer's words. The request
+  keeps all of them, and one tap puts them back.
+* **The assistant makes a document from what it is told.** Nothing has to be in the
+  records first: a customer, item or price nobody has saved is taken as said, and
+  what was not said is blank.
+
 ## The rules that are never traded away
 
 1. **Simplicity first.** Nothing may be harder than the legacy app. Machinery
@@ -229,6 +243,7 @@ unavoidable, `set -o pipefail` first.
 | `PLAN.md` | Phase status, gates, and the decisions taken so far |
 | `src/domain/money` | Exact money: minor units, totals, distribution |
 | `src/domain/documents` | Internal types, statuses, lifecycle and immutability |
+| `src/pdf/letterhead` | Sikky's paper: the artwork, the letter, its type |
 | `src/domain/payments` | The ledger: allocations, reversals, balances |
 | `src/domain/locale` | Locale profiles and the §D terminology tables |
 | `worker/` | The assistant and the reading of pictures, on Cloudflare |

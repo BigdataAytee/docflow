@@ -1,5 +1,5 @@
 /**
- * WHAT A SAVED DOCUMENT PRINTS, ON ALL SIXTEEN DESIGNS.
+ * WHAT A SAVED DOCUMENT PRINTS, ON EVERY DESIGN.
  *
  * From the record to the drawn page, because both ends can be right with
  * nothing between them: a quotation's "valid until" and a delivery's address
@@ -115,7 +115,8 @@ const DATED: readonly [DocumentType, Partial<DocumentRecord>, string[]][] = [
   ],
 ]
 
-describe.each(TEMPLATES.map((t) => [t.name, t] as const))('%s', (_name, template) => {
+// Sikky is a letter and says these its own way: `pdf/letterhead/letterhead.test.tsx`.
+describe.each(TEMPLATES.filter((t) => t.letterhead !== true).map((t) => [t.name, t] as const))('%s', (_name, template) => {
   it.each(DATED)('says what each date on a %s is, once', (type, dates, printed) => {
     expect(datesOn(print(record(type, dates), template))).toEqual(printed)
   })

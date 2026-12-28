@@ -132,7 +132,12 @@ export function RequestDetail({
 
   const editLine = (index: number, next: Partial<RequestLine>): void =>
     patch({
-      lineItems: request.lineItems.map((line, at) => (at === index ? { ...line, ...next } : line)),
+      lineItems: request.lineItems.map((line, at) => {
+        if (at !== index) return line
+        // Its short name was taken from the words that have just been changed.
+        const { name: _old, ...rest } = line
+        return { ...('description' in next ? rest : line), ...next }
+      }),
     })
 
   return (

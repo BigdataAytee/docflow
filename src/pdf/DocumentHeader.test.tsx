@@ -515,7 +515,7 @@ describe('Nothing prints in the colour of the paper unless a band is behind it (
     return false
   }
 
-  it.each(TEMPLATES.map((t) => [t.id, t.paper] as const))(
+  it.each(TEMPLATES.filter((t) => t.letterhead !== true).map((t) => [t.id, t.paper] as const))(
     '%s draws a readable headline figure',
     (id, paper) => {
       const { view, article } = draw(id)
@@ -576,6 +576,8 @@ describe('The sidebar column carries the business (§H)', () => {
 })
 
 describe('No two designs draw the same header', () => {
+  // A letterhead has none of ours: it is somebody's own paper.
+  const OWN = TEMPLATES.filter((t) => t.letterhead !== true)
   /**
    * The HEADER's markup, with the words stripped out — SHAPE, not content.
    *
@@ -597,11 +599,11 @@ describe('No two designs draw the same header', () => {
     return html
   }
 
-  it('gives every one of the sixteen its own arrangement', () => {
+  it('gives every one of the fifteen that have one its own arrangement', () => {
     const seen = new Map<string, string>()
     const clashes: string[] = []
 
-    for (const template of TEMPLATES) {
+    for (const template of OWN) {
       const shape = shapeOf(template.id)
       const first = seen.get(shape)
       if (first !== undefined) clashes.push(`${template.id} draws the same header as ${first}`)
@@ -609,7 +611,7 @@ describe('No two designs draw the same header', () => {
     }
 
     expect(clashes, clashes.join('; ')).toEqual([])
-    expect(seen.size, 'sixteen designs should produce sixteen shapes').toBe(TEMPLATES.length)
+    expect(seen.size, 'as many shapes as designs').toBe(OWN.length)
   })
 
   /**

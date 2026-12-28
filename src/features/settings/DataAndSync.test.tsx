@@ -40,7 +40,7 @@ function renderPanel(
 describe('Upload state, in words a person uses (§M)', () => {
   it('says uploaded only when nothing is pending', () => {
     renderPanel()
-    expect(screen.getByText('Uploaded')).toBeInTheDocument()
+    expect(screen.getByText('Saved to your account')).toBeInTheDocument()
   })
 
   it('says waiting while work is queued', () => {
@@ -189,7 +189,7 @@ describe('Storage on this device is measured, and upload state is true (§G, §R
    */
   it('never claims records are uploaded when there is no account', () => {
     renderPanel({}, { isDemo: true })
-    expect(screen.queryByText('Uploaded')).not.toBeInTheDocument()
+    expect(screen.queryByText('Saved to your account')).not.toBeInTheDocument()
     expect(screen.getByText('Saved on this device')).toBeInTheDocument()
     expect(screen.getByText(/no account on this device/i)).toBeInTheDocument()
   })

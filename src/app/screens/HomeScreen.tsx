@@ -12,6 +12,7 @@
  * must not re-resolve a label.
  */
 
+import { useOnline } from '../useOnline'
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 
 import { useSessionActions } from '../session-context'
@@ -65,6 +66,7 @@ import { capturePorts } from '../../features/capture/ports'
 
 export function HomeScreen({ now = new Date() }: { now?: Date }) {
   const { strings } = useCompany()
+  const online = useOnline()
   const data = useAppData()
   const { company, customers, documents, creditNotes, assets, requests, caughtUpSkipped, loading, missing } = data
   const payments = paymentsKnown(data)
@@ -296,7 +298,7 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
           }
         : {})}
       now={now}
-      online={false}
+      online={online}
       pendingCount={0}
       failedCount={0}
       outstanding={payments === null || noDocuments ? null : outstandingByCurrency(stats, payments, creditNotes)}

@@ -21,7 +21,7 @@ import type { ReactElement } from 'react'
 import type { LocaleProfile } from '../../domain/locale/profile'
 import { useCompany } from '../../app/context'
 import { composeDocument, type ComposableDocument, type ComposeOptions } from '../../pdf/compose'
-import { footerCostOf, ROWS_PER_PAGE, paginate } from '../../pdf/paginate'
+import { footerCostOf, paginate, rowsOn } from '../../pdf/paginate'
 import { DocumentPage } from '../../pdf/DocumentPage'
 import { templateById, type TemplateId } from '../../pdf/templates'
 import { TYPE_PALETTE } from '../../ui'
@@ -51,7 +51,7 @@ export function documentSheets(
   continuedLabel: string,
 ): ReactElement[] {
   const model = composeDocument(document, { ...composeOptions, profile })
-  const pages = paginate(model, { rowsPerPage: ROWS_PER_PAGE, footerRowCost: footerCostOf(model) })
+  const pages = paginate(model, { rowsPerPage: rowsOn(templateById(templateId)), footerRowCost: footerCostOf(model) })
   return pages.map((page, index) => (
     <DocumentPage
       key={index}

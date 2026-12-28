@@ -208,7 +208,6 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
     const answerable = known === undefined ? settled : { ...settled, customerId: known }
     const built = quotationFromRequest(answerable, {
       currency: company.currency,
-      lineId: (index) => `li_${request.id}_${index}`,
     })
     const quotation = await actions.createDraftWithKey(
       {

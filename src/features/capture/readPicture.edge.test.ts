@@ -78,4 +78,12 @@ describe('what the model wrote', () => {
       lines: [{ description: 'HOSE', quantity: 12 }, { description: 'PIPE' }, { description: 'CLIP' }],
     })
   })
+  it('keeps a short name only when every word of it is on the page', () => {
+    const said = (name: string) => readFrom(JSON.stringify({ lines: [{ description: 'PUMP UNIT, CENTRIFUGAL;TYPE SEWAGE,OUTLET SIZE DN50', name }] }))?.lines[0]?.name
+    expect(said('Sewage pump')).toBe('Sewage pump')
+    expect(said('Sewage pumps')).toBe('Sewage pumps')
+    expect(said('Grundfos sewage pump')).toBeUndefined()
+    expect(said('Sewage pump DN80')).toBeUndefined()
+    expect(said('null')).toBeUndefined()
+  })
 })

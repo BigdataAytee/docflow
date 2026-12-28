@@ -17,6 +17,8 @@
  * every row of vertical space here is a row of line items pushed off screen.
  */
 
+import { reworded } from '../../domain/requests/naming'
+import type { RequestRecord } from '../../domain/requests/types'
 import { useEffect, useRef, useState } from 'react'
 
 import { useCompany } from '../../app/context'
@@ -62,6 +64,8 @@ export interface ItemsStepProps {
   readonly photoUrls?: Readonly<Record<string, string>>
   /** The order this waybill answers, when it answers one. */
   readonly against?: AgainstOrder
+  /** The request this answers, which has every word of each item. */
+  readonly enquiry?: RequestRecord
 }
 
 export function ItemsStep({
@@ -72,9 +76,12 @@ export function ItemsStep({
   onStorePhoto,
   photoUrls = {},
   against,
+  enquiry,
 }: ItemsStepProps) {
   const { companyId, repositories, strings } = useCompany()
   const showsMoney = carriesMoney(draft.type)
+  const inFull = enquiry === undefined ? null : reworded(draft.lineItems, enquiry, 'full')
+  const inShort = enquiry === undefined || inFull !== null ? null : reworded(draft.lineItems, enquiry, 'short')
   /*
    * A RECEIPT SHOWS NO PICTURES OF MERCHANDISE.
    *
@@ -467,6 +474,22 @@ export function ItemsStep({
         </div>
       </BuilderCard>
 
+      {(inFull ?? inShort) !== null && (
+        <div className="flex items-center justify-between gap-3 px-1">
+          <p className="text-[11px] opacity-70">{strings.items.shortNamesWhat}</p>
+          <button
+            type="button"
+            onClick={() => {
+              clear()
+              onChange({ lineItems: inFull ?? inShort ?? draft.lineItems })
+            }}
+            className="tap-scale min-h-tap shrink-0 rounded-full bg-surface px-4 text-xs font-semibold raised"
+          >
+            {inFull === null ? strings.items.shortNames : strings.items.fullWording}
+          </button>
+        </div>
+      )}
+
       {!showsMoney ? (
         <>
           {draft.lineItems.length === 0 && <EmptyState title={strings.items.none} body={strings.items.noneBody} />}
@@ -499,7 +522,8 @@ export function ItemsStep({
                 className="min-h-tap min-w-0 flex-1 text-start"
               >
                 <span className="block truncate text-[11.5px] font-semibold">
-                  {line.description}
+                  <span className="me-1.5 tabular-nums opacity-60">{index + 1}</span>
+                  <span>{line.description}</span>
                 </span>
                 <span className="mt-0.5 block truncate text-[10px] opacity-70">
                   {[

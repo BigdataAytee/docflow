@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest'
+
+import type { LineItem } from '../documents/types'
+import { quotationFromRequest } from './convert'
+import { nameOf, reworded, shortName } from './naming'
+import type { RequestRecord } from './types'
+
+const PUMP =
+  'PUMP UNIT, CENTRIFUGAL;TYPE SEWAGE,CURRENT 9.5A,POTENTIAL 220VAC,PHASE QUANTITY SINGLE,PRIME Mover POWER RATING 1.1KW,FREQUENCY 50HZ,MAXIMUM DISCHARGE FLOW RATE 30M3/HR,OUTLET SIZE DN50,MANUFACTURER P/N X1100F'
+
+const request: RequestRecord = {
+  id: 'req_1', companyId: 'co_1', number: 'REQ-0001', receivedAt: '2026-12-01', changedAt: '2026-12-01', pages: [],
+  lineItems: [
+    { description: PUMP, quantityMilli: 1_000 },
+    { description: PUMP, name: 'Sewage pump', quantityMilli: 1_000, itemNumber: 'X1100F' },
+    { description: 'Washers', quantityMilli: 1_000 },
+  ],
+}
+
+describe('An item is called by a short name (owner, 28 Dec 2026)', () => {
+  it('says what it is and what tells it apart, and nothing else', () => {
+    expect(shortName(PUMP)).toBe('Centrifugal sewage pump unit, X1100F')
+  })
+  it('leaves alone what is already a name', () => {
+    for (const name of ['Washers', 'Flexible cable 4x1.5mm, 100 metres', 'Tyre, 10.00-20 16PR']) expect(shortName(name)).toBe(name)
+  })
+  it('cuts a long sentence between two words', () => {
+    const long = 'Supply of heavy duty industrial battery charger for electric forklift trucks complete with cables and connectors'
+    expect(long.toLowerCase()).toContain(shortName(long).toLowerCase())
+    expect(shortName(long).length).toBeLessThanOrEqual(60)
+    expect(shortName(long)).not.toMatch(/\s$/)
+  })
+  it('uses the name whoever read the page gave it', () => {
+    expect(nameOf(request.lineItems[1]!)).toBe('Sewage pump')
+  })
+})
+
+describe('A quotation from a request uses them, and every word is one tap away', () => {
+  const { lineItems } = quotationFromRequest(request, { currency: 'NGN' })
+  it('by default', () => {
+    expect(lineItems.map((line) => line.description)).toEqual(['Centrifugal sewage pump unit, X1100F', 'X1100F – Sewage pump', 'Washers'])
+  })
+  it('puts every word back, and takes them off again', () => {
+    const full = reworded(lineItems, request, 'full')!
+    expect(full[0]?.description).toBe(PUMP)
+    expect(reworded(full, request, 'full')).toBeNull()
+    expect(reworded(full, request, 'short')).toEqual(lineItems)
+  })
+  it('never writes over what a person wrote', () => {
+    const mine: LineItem[] = lineItems.map((line, at) => (at === 0 ? { ...line, description: 'The big pump' } : line))
+    expect(reworded(mine, request, 'full')?.[0]?.description).toBe('The big pump')
+  })
+})

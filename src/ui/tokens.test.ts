@@ -62,17 +62,19 @@ describe('The connectivity indicator is truthful (§G, §M)', () => {
   it('does not call pending work uploaded just because we are online', () => {
     // §M: server acknowledgement, not network availability, completes an
     // upload. This is the whole point of the indicator.
-    expect(syncStateOf({ online: true, pendingCount: 3, failedCount: 0 })).toBe('waiting')
-    expect(syncStateOf({ online: true, pendingCount: 0, failedCount: 0 })).toBe('uploaded')
+    expect(syncStateOf({ hasAccount: true, online: true, pendingCount: 3, failedCount: 0 })).toBe('waiting')
+    expect(syncStateOf({ hasAccount: true, online: true, pendingCount: 0, failedCount: 0 })).toBe('uploaded')
   })
 
-  it('says saved on this phone when offline, whether or not work is pending', () => {
-    expect(syncStateOf({ online: false, pendingCount: 0, failedCount: 0 })).toBe('saved_local')
-    expect(syncStateOf({ online: false, pendingCount: 5, failedCount: 0 })).toBe('saved_local')
+  it('says on this device only without an account, and never with one', () => {
+    for (const online of [true, false]) {
+      expect(syncStateOf({ hasAccount: false, online, pendingCount: 0, failedCount: 0 })).toBe('saved_local')
+      expect(syncStateOf({ hasAccount: true, online, pendingCount: 0, failedCount: 0 })).toBe(online ? 'uploaded' : 'no_connection')
+    }
   })
 
   it('surfaces failures above everything else', () => {
-    expect(syncStateOf({ online: true, pendingCount: 0, failedCount: 1 })).toBe('needs_review')
-    expect(syncStateOf({ online: false, pendingCount: 9, failedCount: 2 })).toBe('needs_review')
+    expect(syncStateOf({ hasAccount: true, online: true, pendingCount: 0, failedCount: 1 })).toBe('needs_review')
+    expect(syncStateOf({ hasAccount: true, online: false, pendingCount: 9, failedCount: 2 })).toBe('needs_review')
   })
 })

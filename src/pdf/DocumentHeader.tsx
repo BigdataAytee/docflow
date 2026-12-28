@@ -25,10 +25,11 @@
  * can change the arrangement and never the words (Rule #5, §D.2).
  */
 
+import { LetterheadArt } from './letterhead/Letterhead'
 import { Fragment, type ReactNode } from 'react'
 
 import type { PageModel } from './compose'
-import { SPINE, auroraBand, type HeaderStyle, type TemplateDefinition } from './templates'
+import { auroraBand, type HeaderStyle, type TemplateDefinition } from './templates'
 
 export interface DocumentHeaderProps {
   readonly model: PageModel
@@ -903,56 +904,9 @@ export function DocumentHeader({ model, template, ink, logo, formatAmount }: Doc
      * the header, so the mark is drawn by `PageChrome` and the identity here
      * is the quiet arrangement that sits beside it.
      */
-    /*
-     * Sikky — §F: "coloured spine, BOXED OFFICE ADDRESS, centred underlined
-     * title, Georgia". The spine and the face are drawn by `PageChrome`; the
-     * box is here, because it belongs to the identity block.
-     *
-     * The box is drawn only when there is an address to put in it. An empty
-     * bordered rectangle at the top of a customer's invoice reads as a
-     * mistake, and Rule #1 means the address may always be missing.
-     */
+    /* Sikky is their own paper: `LetterTop` draws what stands at the top of it. */
     case 'spine':
-      return (
-        <>
-          {/*
-            LOGO LEFT, OFFICE RIGHT, then the business beneath both — the
-            reference's arrangement exactly.
-
-            BOXED ON ALL FOUR SIDES, which is what §H says, and with NO label:
-            this is the business's own address. It carried the customer's
-            label, so the owner's office was printed under "Bill to".
-          */}
-          <header className="flex items-start justify-between gap-[16px]">
-            <div className="shrink-0">{logo}</div>
-            {model.branding.address !== undefined && model.branding.address.trim() !== '' && (
-              <div
-                data-office-box
-                className="max-w-[46%] shrink-0 px-[10px] py-[7px] text-[12.5px] leading-snug"
-                style={{ border: `1.5px solid ${ink}` }}
-              >
-                <p data-business-address className="break-words">
-                  {model.branding.address}
-                </p>
-              </div>
-            )}
-          </header>
-          <div className="mt-[8px] flex items-end justify-between gap-[16px]">
-            <p className="min-w-0 break-words text-[18px] font-bold leading-tight">
-              {model.branding.name}
-            </p>
-            <Headline model={model} ink={ink} formatAmount={formatAmount} />
-          </div>
-          <h2
-            className="mt-[12px] break-words text-center text-[24px] font-black uppercase tracking-[0.12em]"
-            style={{ color: ink, textDecoration: 'underline', textUnderlineOffset: '4px' }}
-          >
-            {model.title}
-          </h2>
-          <Ref model={model} className="text-center" />
-          <Rule ink={ink} />
-        </>
-      )
+      return null
 
     /*
      * SIDEBAR — the identity lives IN the column.
@@ -1145,23 +1099,8 @@ export function PageChrome({
         </div>
       )
 
-    /*
-     * Sikky — a CREAM spine down the leading edge, 10% wide.
-     *
-     * It was 7% of solid brand ink: a hard saturated bar against a white
-     * page, which read as a printing error rather than as stationery. The
-     * reference uses `#fdf0dc` — warm paper, not ink — which is what lets it
-     * sit beside a Georgia setting without shouting over it.
-     */
     case 'spine':
-      return (
-        <span
-          data-spine
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 start-0"
-          style={{ width: '10%', backgroundColor: SPINE }}
-        />
-      )
+      return <LetterheadArt />
 
     /* Wave — a clean top, and an accent wave across the foot. */
     case 'wave':
@@ -1213,7 +1152,8 @@ export function contentInset(template: TemplateDefinition): {
       // Clear of the column, plus the page's own margin.
       return { paddingInlineStart: `${(template.sidebarPercent ?? 31) + 4}%` }
     case 'spine':
-      return { paddingInlineStart: '13%' }
+      // Under the letterhead, and clear of the column.
+      return { padding: '33.6% 6% 3% 18.6%' }
     case 'wave':
       /*
        * The foot belongs to the wave; the content stops above it.

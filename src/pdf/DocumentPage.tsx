@@ -12,6 +12,8 @@ import { type CSSProperties, useEffect, useState } from 'react'
 import type { PageModel, TableRow } from './compose'
 import type { PrintPage } from './paginate'
 import type { TemplateDefinition } from './templates'
+import { LetterTable, LetterTop } from './letterhead/Letterhead'
+import { footOf } from './letterhead/sikky'
 import { LOGO_SCALE, fitLogo } from './logo'
 import { Dates, DocumentHeader, HEADER_DRAWS_HEADLINE, PageChrome, contentInset, headerCarriesDates, headerCarriesParty } from './DocumentHeader'
 
@@ -19,6 +21,7 @@ import { Dates, DocumentHeader, HEADER_DRAWS_HEADLINE, PageChrome, contentInset,
 export const A4_ASPECT = 210 / 297
 
 const FONT_STACK: Record<TemplateDefinition['fontFamily'], string> = {
+  letter: '"DocFlow Letter", "Times New Roman", Times, serif',
   sans: '"Plus Jakarta Sans", Inter, system-ui, sans-serif',
   georgia: 'Georgia, "Times New Roman", serif',
   'serif-display': '"Plus Jakarta Sans", Georgia, serif',
@@ -182,6 +185,12 @@ function Cell({ row, column, formatAmount, currency }: {
           )}
         </td>
       )
+    case 'number':
+      return (
+        <td style={style} className="w-[34px] px-[8px] py-[6px] tabular-nums" data-serial>
+          {row.number ?? ''}
+        </td>
+      )
     case 'quantity':
       /*
          PADDED LIKE THE HEADING ABOVE IT.
@@ -223,6 +232,9 @@ export function DocumentPage({
   continuedLabel,
 }: DocumentPageProps) {
   const ink = template.usesBrandAccent ? accent : template.ink
+  /* The two lines Sikky ends every quotation with, taken out of the note that says otherwise. */
+  const foot = template.letterhead === true && page.showsFooter && model.type === 'quotation' && model.language === 'en' ? footOf(model.note?.body) : null
+  const note = model.note === null || foot === null ? model.note : { ...model.note, body: foot.rest }
 
   /*
    * ONE logo node, because two things draw it.
@@ -307,6 +319,13 @@ export function DocumentPage({
           zoom: 'calc(100cqi / 794px)',
         }}
       >
+        {template.letterhead === true ? (
+          <>
+            <LetterTop model={model} first={page.pageNumber === 1} />
+            <LetterTable model={model} rows={page.rows} amount={(minor) => formatAmount(minor, currency)} />
+          </>
+        ) : (
+          <>
         <DocumentHeader
           model={model}
           template={template}
@@ -420,6 +439,8 @@ export function DocumentPage({
             ))}
           </tbody>
         </table>
+          </>
+        )}
 
         {page.continued && continuedLabel !== undefined && (
           <p className="mt-[8px] text-[12.5px] italic opacity-60">{continuedLabel}</p>
@@ -532,17 +553,17 @@ export function DocumentPage({
               Nothing at all when there is no note: an empty heading says less
               than no heading (Rule #1).
             */}
-            {model.note !== null && (
+            {note !== null && note.body !== '' && (
               <section className="mt-[14px]" data-note-block>
                 <p
                   data-note-label
                   className="text-[11.5px] font-bold uppercase tracking-[0.14em] opacity-55"
                   style={{ color: ink }}
                 >
-                  {model.note.label}
+                  {note.label}
                 </p>
                 <p className="mt-[3px] whitespace-pre-line text-[13.5px] leading-relaxed opacity-75">
-                  {model.note.body}
+                  {note.body}
                 </p>
               </section>
             )}
@@ -858,8 +879,14 @@ export function DocumentPage({
           </>
         )}
 
-        {/* Sidebar's column has these already, on every page. */}
-        {template.headerStyle !== 'sidebar' && (
+        {/* Sidebar's column has these already, and so does a letterhead. */}
+        {foot !== null && (
+          <div data-standing className="mt-[14px] shrink-0 text-[17.5px] leading-[28px]">
+            {foot.standing.map((line) => <p key={line}>{line}</p>)}
+          </div>
+        )}
+
+        {template.headerStyle !== 'sidebar' && template.letterhead !== true && (
           <ContactStrip branding={model.branding} showsFooter={page.showsFooter} ink={template.ink} />
         )}
 

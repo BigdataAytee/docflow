@@ -290,7 +290,7 @@ export function Home({
   results,
   notice,
 }: HomeProps) {
-  const { profile, strings } = useCompany()
+  const { profile, strings, isDemo } = useCompany()
 
   return (
     <div className="pb-[118px]">
@@ -326,6 +326,7 @@ export function Home({
           </div>
 
           <ConnectivityPill
+            hasAccount={!isDemo}
             online={online}
             pendingCount={pendingCount}
             failedCount={failedCount}
@@ -333,6 +334,7 @@ export function Home({
               saved_local: strings.sync.savedLocal,
               waiting: strings.sync.waiting,
               uploaded: strings.sync.uploaded,
+              no_connection: strings.sync.noConnection,
               needs_review: strings.sync.needsReview,
             }}
           />

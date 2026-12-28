@@ -133,7 +133,7 @@ describe('Help answers questions about this app (§G)', () => {
 
     await userEvent.click(question)
     expect(question).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByText(/saves on this device first/i)).toBeInTheDocument()
+    expect(screen.getByText(/everything is saved to the account/i)).toBeInTheDocument()
 
     await userEvent.click(question)
     expect(question).toHaveAttribute('aria-expanded', 'false')

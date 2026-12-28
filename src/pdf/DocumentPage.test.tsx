@@ -342,7 +342,8 @@ describe('Dates print as dates, on every design and every type (§D)', () => {
     ['receipt', { ...invoice, type: 'receipt', reference: 'REC-0001', issueDate: '2026-09-04T00:00:00.000Z' }],
   ]
 
-  const cases = TEMPLATES.flatMap((template) =>
+  // A letterhead writes its day out in full (`letterhead/`).
+  const cases = TEMPLATES.filter((t) => t.letterhead !== true).flatMap((template) =>
     dated.map(([name, document]) => [template.id, name, document] as const),
   )
 
@@ -379,7 +380,7 @@ describe('Every document says how to reach the business (§I)', () => {
     branding: { ...branding, ...over },
   })
 
-  it.each(TEMPLATES.map((t) => [t.id] as const))('%s prints all three', (id) => {
+  it.each(TEMPLATES.filter((t) => t.letterhead !== true).map((t) => [t.id] as const))('%s prints all three', (id) => {
     cleanup()
     draw(invoice, id, 20, withContact()).render()
     const text = (screen.getByRole('article').textContent ?? '').replace(/\s+/g, ' ')
@@ -539,7 +540,7 @@ describe('Every design renders a COMPLETE document (§I)', () => {
 
   const taxed: ComposableDocument = { ...invoice, taxRate: 75_000 }
 
-  it.each(TEMPLATES.map((t) => [t.id] as const))('%s carries every block', (id) => {
+  it.each(TEMPLATES.filter((t) => t.letterhead !== true).map((t) => [t.id] as const))('%s carries every block', (id) => {
     cleanup()
     const { container } = draw(taxed, id, 20, full).render()
     const article = screen.getByRole('article')
@@ -584,7 +585,7 @@ describe('Every design renders a COMPLETE document (§I)', () => {
    * Found by reading a waybill on the phone — the test asserted the shape it
    * found rather than asking whether the shape was right.
    */
-  it.each(TEMPLATES.map((t) => [t.id] as const))('%s gives a delivery no headline', (id) => {
+  it.each(TEMPLATES.filter((t) => t.letterhead !== true).map((t) => [t.id] as const))('%s gives a delivery no headline', (id) => {
     cleanup()
     const { container } = draw(delivery, id, 20, full).render()
     expect(container.querySelector('[data-headline]'), `${id}: a delivery grew a total`).toBeNull()

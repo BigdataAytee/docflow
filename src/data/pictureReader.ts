@@ -8,6 +8,8 @@
 export interface SeenLine {
   readonly itemNumber?: string
   readonly description: string
+  /** What it is, in a few of the page's own words. */
+  readonly name?: string
   readonly quantity?: number
   readonly unit?: string
 }

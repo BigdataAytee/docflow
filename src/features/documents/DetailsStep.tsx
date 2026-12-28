@@ -397,7 +397,8 @@ export function DetailsStep({
           invoices={invoices}
           payments={payments}
           creditNotes={creditNotes}
-          onSelect={(id) => onChange({ customerId: id })}
+          // What was written for the last one is not for this one.
+          onSelect={(id) => onChange({ customerId: id, ...(draft.type === 'waybill' || !draft.deliveryAddress ? {} : { deliveryAddress: '' }) })}
           onAdd={onAddCustomer}
           showBalance={showsMoney && owedKnown}
           region={region}
@@ -407,11 +408,12 @@ export function DetailsStep({
             <span className="mb-1 block text-xs font-medium opacity-70">
               {strings.details.deliveryAddress}
             </span>
-            <input
+            <textarea
+              rows={2}
               value={draft.deliveryAddress ?? ''}
               onChange={(event) => onChange({ deliveryAddress: event.target.value })}
               aria-label={strings.details.deliveryAddress}
-              className="sunken min-h-tap w-full rounded-lg px-3 text-sm"
+              className="sunken min-h-tap w-full rounded-lg px-3 py-2 text-sm"
             />
           </label>
         )}

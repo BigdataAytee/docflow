@@ -3,7 +3,7 @@
  * of 22 Dec 2026; §G's conversion rules, applied to a record that is not a
  * document).
  *
- * WHAT CROSSES: the buyer, and every line with its description, quantity, unit
+ * WHAT CROSSES: the buyer, and every line with its short name (`naming.ts`), quantity, unit
  * and the buyer's own part number. Prices do NOT, and that is the point of the
  * feature rather than a limitation of it — a request is what somebody ASKED
  * for, and what it is worth is the owner's answer to it. A price carried
@@ -28,7 +28,8 @@
  */
 
 import type { LineItem } from '../documents/types'
-import type { RequestLine, RequestRecord } from './types'
+import { quotedLineId, wordedAs } from './naming'
+import type { RequestRecord } from './types'
 
 /** What the builder needs to open a quotation made from a request. */
 export interface QuotationFromRequest {
@@ -40,26 +41,9 @@ export interface QuotationFromRequest {
   readonly offerCustomer?: string
 }
 
-/**
- * The description a quotation line carries for an RFQ line.
- *
- * The part number first, where a buyer checking a quotation against their own
- * RFQ looks. Separated by an en dash rather than a colon: a colon reads as a
- * label, and this is one phrase.
- */
-export function lineDescription(line: RequestLine): string {
-  const number = line.itemNumber?.trim() ?? ''
-  const description = line.description.trim()
-  if (number === '') return description
-  if (description === '') return number
-  // Already quoted in the text — an OCR'd line often carries both — so it is
-  // not said twice.
-  return description.includes(number) ? description : `${number} – ${description}`
-}
-
 export function quotationFromRequest(
   request: RequestRecord,
-  options: { readonly currency: string; readonly lineId: (index: number) => string },
+  options: { readonly currency: string },
 ): QuotationFromRequest {
   const named = request.buyerName?.trim() ?? ''
   return {
@@ -68,8 +52,8 @@ export function quotationFromRequest(
     ...(request.customerId === undefined ? {} : { customerId: request.customerId }),
     ...(request.customerId !== undefined || named === '' ? {} : { offerCustomer: named }),
     lineItems: request.lineItems.map((line, index) => ({
-      id: options.lineId(index),
-      description: lineDescription(line),
+      id: quotedLineId(request.id, index),
+      description: wordedAs(line, 'short'),
       quantityMilli: line.quantityMilli,
       // No price. Not zero, not absent-because-forgotten: absent because the
       // answer is the owner's to give.

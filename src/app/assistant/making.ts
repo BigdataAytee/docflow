@@ -8,7 +8,7 @@ import { label } from '../../domain/locale/profile'
 import { money, percentToPpm } from '../../domain/money/money'
 import { regionProfile } from '../../features/settings/region'
 import { typedMinor } from '../../domain/money/typed'
-import { lineDescription } from '../../domain/requests/convert'
+import { lineDescription } from '../../domain/requests/naming'
 import { type Card, type CardLine, type DocumentCard, type NewCustomer, type PastPrice, draftFrom } from '../../features/assistant/cards'
 import { Said } from '../../features/assistant/said'
 import { formatMoney } from '../../features/customers/formatMoney'
@@ -129,7 +129,7 @@ export function makingTools(bench: Bench, looking: Looking): Tools {
     for (const [text, isSaid] of [[input.buyer_reference, isKnown], [input.delivery_place, isKnownPlace]] as const)
       if (text !== undefined && !isSaid(text)) throw new NotLikeThat(`"${text}" is not in anything the person sent. Write it as it is in the source, or leave it out.`)
     const strange = figures.flatMap((text) => (text === undefined ? [] : bench.said.madeUp(text)))
-    if (strange.length > 0) throw new NotLikeThat(`Nobody said ${strange.join(', ')}. Leave those terms out, or ask.`)
+    if (strange.length > 0) throw new NotLikeThat(`Nobody said ${strange.join(', ')}. Leave those terms out.`)
     const lines = (card.terms ?? '').split('\n').filter((line) => line.trim() !== '')
     const put = (name: string, value: string | undefined): void => {
       if (value === undefined || value.trim() === '') return
@@ -145,7 +145,7 @@ export function makingTools(bench: Bench, looking: Looking): Tools {
     put(taxName(), input.vat_note)
     for (const other of input.other_terms ?? []) if (other.trim() !== '' && !lines.includes(other.trim())) lines.push(other.trim())
     const { valid_days: days } = input
-    if (days !== undefined && (days < 1 || !bench.said.days(days))) throw new NotLikeThat(`Nobody said it stands for ${days} days. Leave it out, or ask.`)
+    if (days !== undefined && (days < 1 || !bench.said.days(days))) throw new NotLikeThat(`Nobody said it stands for ${days} days. Leave it out.`)
     const due = day(input.due_date)
     return {
       ...(lines.length === 0 ? {} : { terms: lines.join('\n') }),
@@ -155,12 +155,23 @@ export function makingTools(bench: Bench, looking: Looking): Tools {
     }
   }
 
-  const customerFrom = (given: Contact): { readonly held: { readonly id: string; readonly name: string } } | { readonly made: NewCustomer } => {
+  /**
+   * Nobody has to be in the book, or in any record, to be written to. The name
+   * is one that was said; a phone or an address that nobody said is left off.
+   */
+  const customerFrom = (given: Contact, notes: string[] = []): { readonly held: { readonly id: string; readonly name: string } } | { readonly made: NewCustomer } => {
     const held = customerNamed(given.name, bench.now().customers)
     if (held !== undefined) return { held }
-    for (const text of [given.name, given.phone, given.email, given.address])
-      if (text !== undefined && !(text === given.address ? bench.said.place(text) : bench.said.words(text))) throw new NotLikeThat(`"${text}" is not in anything the person sent. Write it as it is in the source, or leave it out.`)
-    const { name, phone, email, address } = given
+    const { name } = given
+    if (!bench.said.name(name)) throw new NotLikeThat(`Nobody said "${name}". Call them exactly what the person called them. They need not be in the records.`)
+    const isSaid = (text: string | undefined, said: (text: string) => boolean): string | undefined => {
+      if (text === undefined || text.trim() === '' || said(text)) return text?.trim() === '' ? undefined : text
+      notes.push(`Nobody gave "${text}" for ${name}, so it is left off.`)
+      return undefined
+    }
+    const phone = isSaid(given.phone, (text) => bench.said.words(text))
+    const email = isSaid(given.email, (text) => bench.said.words(text))
+    const address = isSaid(given.address, (text) => bench.said.place(text))
     return {
       made: {
         name: name.trim(),
@@ -232,8 +243,10 @@ export function makingTools(bench: Bench, looking: Looking): Tools {
         throw new NotLikeThat(`${replaces_card} is saved already. Change it with add_line_items, apply_markup_or_discount or set_terms, or leave out replaces_card to make another.`)
       if (lines.length === 0) throw new NotLikeThat('A document needs at least one line.')
       const notes: string[] = []
-      const who =
-        customer_id !== undefined ? { held: find(customers, customer_id, 'customer') } : new_customer === undefined ? undefined : customerFrom(new_customer)
+      const held = customers.find(({ id }) => id === customer_id)
+      // An id that is nobody's is as often as not the name that was said, put in the wrong place.
+      const named = new_customer ?? (customer_id === undefined ? undefined : { name: customer_id })
+      const who = held !== undefined ? { held } : named === undefined ? undefined : customerFrom(named, notes)
       if (who === undefined) notes.push('It names no customer.')
       const files = file_ids ?? (before?.kind === 'document' ? before.fileIds : [])
       for (const id of files) if (!bench.files.has(id)) throw new NotLikeThat(`There is no file ${id}.`)

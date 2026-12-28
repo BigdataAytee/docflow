@@ -30,6 +30,8 @@ import { stringsFor } from '../domain/locale/data/strings'
 const PROFILE = { locale: 'EN-NG' } as const
 const strings = stringsFor('en')
 const ADDRESS = 'Lagos Abeokuta Motor Road, Ifo, Ogun State'
+/** Every design in the business's own name. A letterhead is somebody's own paper (`letterhead/`). */
+const OWN = TEMPLATES.filter((template) => template.letterhead !== true)
 const LOGO = 'data:image/png;base64,iVBORw0KGgo='
 
 const modelWith = (
@@ -146,7 +148,7 @@ describe('A named logo asset becomes a drawn one (§F, §I)', () => {
    */
   it('puts the image in the holder on every one of the sixteen', async () => {
     const model = modelWith({ logoAssetId: 'as_1' }, { as_1: LOGO })
-    for (const template of TEMPLATES) {
+    for (const template of OWN) {
       const { view, article } = draw(template.id, model)
       await waitFor(() => {
         const images = [...article.querySelectorAll('img')].filter(
@@ -184,26 +186,14 @@ describe('A named logo asset becomes a drawn one (§F, §I)', () => {
 })
 
 describe('The business address prints where §F puts one, and nowhere else', () => {
-  /** §F: Sikky is "coloured spine, boxed office address, centred underlined title". */
-  it('boxes the office address on Sikky', () => {
-    const { article } = draw('sikky', modelWith({ address: ADDRESS }))
-    const box = article.querySelector<HTMLElement>('[data-office-box]')
-    expect(box).toHaveTextContent(ADDRESS)
-    // Four sides. One rule down its edge is not a box.
-    for (const side of ['Top', 'Right', 'Bottom', 'Left'] as const) {
-      expect(box?.style[`border${side}Width`], side).toBe('1.5px')
-    }
-  })
-
   /*
-   * THE CUSTOMER'S LABEL NAMES THE CUSTOMER, once. Sikky also printed it over
-   * the business's own address, so the owner's office stood under "Bill to".
+   * THE CUSTOMER'S LABEL NAMES THE CUSTOMER, once.
    */
   it.each(['invoice', 'quotation', 'receipt', 'waybill'] as const)(
     'heads one block with the customer label on every design: %s',
     (type) => {
       const model = { ...modelWith({ address: ADDRESS }), partyLabel: `For the ${type}` }
-      for (const template of TEMPLATES) {
+      for (const template of OWN) {
         const { view, article } = draw(template.id, model)
         expect(article.textContent?.split(model.partyLabel), template.id).toHaveLength(2)
         view.unmount()
@@ -237,7 +227,7 @@ describe('The business address prints where §F puts one, and nowhere else', () 
    */
   it('prints it on every design, under the business name', () => {
     const model = modelWith({ address: ADDRESS })
-    for (const template of TEMPLATES) {
+    for (const template of OWN) {
       const { view, article } = draw(template.id, model)
       expect(article.textContent, `${template.id} omits the business address`).toContain(ADDRESS)
       view.unmount()
@@ -257,10 +247,9 @@ describe('The business address prints where §F puts one, and nowhere else', () 
     }
   })
 
-  /** Rule #1: the address is always allowed to be missing. */
-  it('draws no empty box on Sikky when there is no address', () => {
-    const { article } = draw('sikky', modelWith({}))
-    expect(article.textContent).toContain('Sola Ventures')
-    expect(article.querySelector('[data-office-box]')).toBeNull()
+  it('puts none of the business on somebody else’s letterhead', () => {
+    const { article } = draw('sikky', modelWith({ address: ADDRESS, logoAssetId: 'as_1' }, { as_1: LOGO }))
+    expect(article.textContent).not.toContain(ADDRESS)
+    expect(article.querySelector('img')).toBeNull()
   })
 })

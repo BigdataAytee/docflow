@@ -23,6 +23,47 @@ const SPACED = /(?<![\d.,])\d{1,3}(?:[ \u00A0\u202F]\d{3})+(?:[.,]\d+)?(?![\d])/
 /** One run of digits, whatever is written against it: `N45,000/=`, `50%`, `45k`, `4pcs`. */
 const ONE_NUMBER = /^[^\d]*(\d[\d.,]*?)[.,]?(?:\s?(k|m|thousand|million))?(?:[^\d]*)$/i
 
+const UNITS = new Map(SMALL.map((word, value) => [word, value] as const))
+const TENS = new Map(['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'].map((word, at) => [word, (at + 2) * 10] as const))
+const BIG: Readonly<Record<string, number>> = { thousand: 1_000, k: 1_000, million: 1_000_000, m: 1_000_000 }
+
+/** `one hundred and fifty thousand`, the way a price is spoken, or written down by whatever heard it. */
+export function spokenNumbers(text: string): number[] {
+  const found: number[] = []
+  let whole = 0
+  let part: number | null = null
+  let before = ''
+  const end = (): void => {
+    if (whole + (part ?? 0) > 0) found.push(whole + (part ?? 0))
+    whole = 0
+    part = null
+  }
+  // Whole words only: `32A66` has no 32 in it. `twenty-five` is two of them.
+  const tokens = text.toLowerCase().split(/\s+/).flatMap((word) => {
+    const [, bare = '', stop = ''] = /^[₦$£€(]*(.*?)([.,;:!?)]*)$/.exec(word) ?? []
+    return [...(/^[a-z]+-[a-z]+$/.test(bare) ? bare.split('-') : [bare]), ...(stop === '' ? [] : [stop])]
+  })
+  for (const token of tokens) {
+    const unit = UNITS.get(token) ?? TENS.get(token) ?? (/^\d{1,3}(\.\d+)?$/.test(token) ? Number(token) : undefined)
+    const big = BIG[token]
+    if (big !== undefined && part !== null) {
+      whole += Math.round(part * big)
+      part = null
+    } else if (token === 'hundred' && (part === null || part < 10)) part = (part ?? 1) * 100
+    else if (token === 'half' && before === 'a' && part !== null) part += 0.5
+    else if (unit !== undefined) {
+      // `five two` is two numbers. `fifty two` and `hundred and two` are one each.
+      const room = part === null ? 1_000 : part % 100 === 0 && part > 0 ? 100 : TENS.has(before) ? 10 : 0
+      if (unit >= room) end()
+      part = (part ?? 0) + unit
+    } else if (token === 'a' && part === null && whole === 0) part = 1
+    else if (!((token === 'and' || token === 'a') && (part !== null || whole > 0))) end()
+    before = token
+  }
+  end()
+  return found
+}
+
 /** Every number in some words, in thousandths, so 7.5 and 45,000 are both exact. */
 export function numbersIn(text: string): Set<number> {
   const found = new Set<number>()
@@ -45,6 +86,7 @@ export function numbersIn(text: string): Set<number> {
     const [, digits, times] = ONE_NUMBER.exec(part) ?? []
     if (digits !== undefined) keep(digits, TIMES[(times ?? parts[at + 1] ?? '').toLowerCase()])
   }
+  for (const value of spokenNumbers(text)) found.add(Math.round(value * THOUSANDTHS))
   for (const word of text.toLowerCase().match(/\b[a-z]+\b/g) ?? []) {
     const value = WORDS.get(word)
     if (value !== undefined) found.add(value * THOUSANDTHS)
@@ -90,6 +132,12 @@ export class Said {
       const values = [...numbersIn(word)]
       return values.length > 0 ? !values.some((value) => this.numbers.has(value)) : !this.words(word)
     })
+  }
+
+  /** A name as it was said, whatever order its words came in. */
+  name(text: string): boolean {
+    const words = text.split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 1)
+    return this.words(text) || (words.length > 0 && words.every((word) => this.words(word)))
   }
 
   /** A place, or an address: on paper it runs over lines with other things beside them, so each part is looked for by itself. */

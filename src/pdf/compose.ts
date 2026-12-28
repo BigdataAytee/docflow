@@ -66,6 +66,8 @@ export interface CompanyBranding {
 
 export interface PartySnapshot {
   readonly name: string
+  /** Who a letter is addressed to, line by line, with the name among them. */
+  readonly to?: string
   readonly address?: string
   readonly phone?: string
   readonly email?: string
@@ -156,7 +158,7 @@ export interface ComposableDocument {
 }
 
 export interface TableColumn {
-  readonly key: 'description' | 'quantity' | 'unit' | 'amount'
+  readonly key: 'number' | 'description' | 'quantity' | 'unit' | 'amount'
   readonly label: string
   readonly align: 'left' | 'right'
 }
@@ -167,9 +169,13 @@ export interface TableRow {
    * thing that is. Rows, so a long list goes on to the next page like any other.
    */
   readonly part?: 'heading' | 'following'
+  /** Its place among the goods, from 1. */
+  readonly number?: number
   readonly description: string
   readonly quantity: string
   readonly unit?: string
+  /** Printed by the letterhead alone. */
+  readonly unitPrice?: Money
   /** Absent on a delivery document — the column does not exist there (§I). */
   readonly amount?: Money
   /**
@@ -327,6 +333,8 @@ export interface PageModel {
    * customer to guess which one they have to pay by. One or two, never none.
    */
   readonly dates: readonly { readonly label: string; readonly value: string }[]
+  /** The first of them as a day, for the design that writes it out. */
+  readonly issuedOn: string
   readonly columns: readonly TableColumn[]
   readonly rows: readonly TableRow[]
   /** Null on a delivery document. There is no zero total to print (§V). */
@@ -509,7 +517,9 @@ export interface ComposeOptions {
    * the delivery table is headed GOODS through that path, so the fallback
    * cannot quietly become what ships.
    */
-  readonly columnLabels: Readonly<Record<TableColumn['key'], string>> & {
+  readonly columnLabels: Readonly<Record<Exclude<TableColumn['key'], 'number'>, string>> & {
+    /** Over the numbers of the items. Left out, they are not numbered. */
+    readonly serial?: string
     readonly goods?: string
   }
   /** The saved bank details, keyed by §J field kind. */
@@ -647,8 +657,10 @@ export function composeDocument(
     formatDocumentDate(day, options.dateFormat),
   )
 
+  const serial: TableColumn[] = options.columnLabels.serial === undefined ? [] : [{ key: 'number', label: options.columnLabels.serial, align: 'left' }]
   const columns: TableColumn[] = showsMoney
     ? [
+        ...serial,
         { key: 'description', label: options.columnLabels.description, align: 'left' },
         { key: 'quantity', label: options.columnLabels.quantity, align: 'right' },
         { key: 'amount', label: options.columnLabels.amount, align: 'right' },
@@ -669,6 +681,7 @@ export function composeDocument(
        * Only the delivery table stops asking.
        */
       [
+        ...serial,
         {
           key: 'description',
           label: options.columnLabels.goods ?? options.columnLabels.description,
@@ -677,7 +690,8 @@ export function composeDocument(
         { key: 'quantity', label: options.columnLabels.quantity, align: 'right' },
       ]
 
-  const rows: TableRow[] = document.lineItems.map((line) => ({
+  const rows: TableRow[] = document.lineItems.map((line, index) => ({
+    number: index + 1,
     description: line.description,
     quantity: String(line.quantityMilli / QUANTITY_SCALE),
     /*
@@ -709,7 +723,7 @@ export function composeDocument(
       ? {}
       : { imageUrl: options.assetUrls[line.imageAssetId] }),
     // No price yet is blank, never ₦0.00: a customer would read that as free.
-    ...(showsMoney && line.unitPriceMinor !== undefined ? { amount: lineTotal(document.currency, line) } : {}),
+    ...(showsMoney && line.unitPriceMinor !== undefined ? { unitPrice: money(document.currency, line.unitPriceMinor), amount: lineTotal(document.currency, line) } : {}),
   }))
 
   const { followingLabels } = options
@@ -777,6 +791,7 @@ export function composeDocument(
       label,
       value: formatDocumentDate(day, options.dateFormat),
     })),
+    issuedOn: datesOf(document, options.dateLabels)[0]?.day ?? document.issueDate,
     columns,
     rows,
     totals,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { lineDescription, quotationFromRequest } from './convert'
+import { quotationFromRequest } from './convert'
+import { lineDescription } from './naming'
 import type { RequestRecord } from './types'
 
 const request: RequestRecord = {
@@ -18,7 +19,7 @@ const request: RequestRecord = {
   ],
 }
 
-const made = () => quotationFromRequest(request, { currency: 'NGN', lineId: (i) => `li_${i}` })
+const made = () => quotationFromRequest(request, { currency: 'NGN' })
 
 describe('A request becomes a quotation, prices left blank (Rule #3)', () => {
   it('carries the buyer and every line', () => {
@@ -32,7 +33,7 @@ describe('A request becomes a quotation, prices left blank (Rule #3)', () => {
 
   it('offers a buyer nobody has saved yet, by name', () => {
     const { customerId: _known, ...unmatched } = request
-    const options = { currency: 'NGN', lineId: (i: number) => `li_${i}` }
+    const options = { currency: 'NGN' }
     const quotation = quotationFromRequest({ ...unmatched, buyerName: 'Benin Works' }, options)
     expect(quotation.customerId).toBeUndefined()
     expect(quotation.offerCustomer).toBe('Benin Works')

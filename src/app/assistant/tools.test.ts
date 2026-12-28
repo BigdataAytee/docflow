@@ -158,7 +158,6 @@ describe('nothing is made up (Rule #3)', () => {
     ['a markup', { markup_percent: 35 }, undefined, '35%'],
     ['a discount', { discount_percent: 15 }, undefined, '15%'],
     ['a customer', { new_customer: { name: 'Dangote Ltd' } }, undefined, 'Dangote'],
-    ['a telephone', { new_customer: { name: 'FLOUR MILLS PLC (Apapa)', phone: '0803' } }, undefined, 'not in anything'],
     ['their reference', { buyer_reference: 'PR 77' }, undefined, 'PR 77'],
     ['a delivery time', { delivery_time: '9 weeks' }, undefined, '9'],
     ['how long it stands', { valid_days: 45 }, undefined, '45'],
@@ -169,6 +168,11 @@ describe('nothing is made up (Rule #3)', () => {
     expect(ran.failed).toBe(true)
     expect(ran.text).toContain(said)
     expect(cards.size).toBe(0)
+  })
+  it('leaves off a telephone nobody gave, and makes it all the same', () => {
+    const ran = quote({ new_customer: { name: 'FLOUR MILLS PLC (Apapa)', phone: '0803' } })
+    expect(ran.text).toContain('left off')
+    expect(last().newCustomer).toEqual({ name: 'FLOUR MILLS PLC (Apapa)', kind: 'company' })
   })
   it('asks for a quantity to be checked when nobody gave it', () => {
     quote({}, [{ description: 'ALTERNATOR' }, { description: 'FUEL PIPE', quantity: 17 }, { description: 'STARTER', quantity: 2 }])
@@ -182,6 +186,27 @@ describe('nothing is made up (Rule #3)', () => {
     quote({ new_customer: { name: 'flour mills plc' } })
     expect(last()).toMatchObject({ customerId: 'fmn' })
     expect(last().newCustomer).toBeUndefined()
+  })
+})
+
+describe('a document from nothing but what somebody said (owner, 28 Dec 2026)', () => {
+  beforeEach(() => {
+    data = { ...data, customers: [], documents: [], items: [], requests: [] }
+  })
+  it('needs nobody and nothing to be in the records', () => {
+    hear('create an invoice for Bola Ade Ventures at 7 Marina Road, Lagos, five oil filters at two thousand five hundred each and 2 fan belts at 1.2k, use the CK preset')
+    const made = ask('create_document', {
+      type: 'invoice', template: 'sikky', new_customer: { name: 'Bola Ade Ventures', address: '7 Marina Road, Lagos' },
+      lines: [{ description: 'Oil filter', quantity: 5, unit_price: '2500' }, { description: 'Fan belt', quantity: 2, unit_price: '1200' }],
+    })
+    expect(made.total).toBe('₦14,900.00')
+    expect(made.notes).toBeUndefined()
+    expect(last()).toMatchObject({ type: 'invoice', templateId: 'sikky', newCustomer: { name: 'Bola Ade Ventures', address: '7 Marina Road, Lagos' } })
+  })
+  it('takes a name put where an id goes for the name it is', () => {
+    hear('quotation for Bola Ade, one sewage pump')
+    ask('create_document', { type: 'quotation', customer_id: 'Bola Ade', lines: [{ description: 'Sewage pump', quantity: 1 }] })
+    expect(last().newCustomer?.name).toBe('Bola Ade')
   })
 })
 

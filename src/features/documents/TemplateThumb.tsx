@@ -156,13 +156,22 @@ function header(
           ))}
         </>
       )
-    // Sikky — the same cream spine the page has, boxed address, centred title.
+    // Sikky — its own letterhead: the column, the red and green name, the office, the strapline.
     case 'spine':
       return (
         <>
-          <span data-spine className={common} style={{ left: 0, top: 0, bottom: 0, width: '10%', backgroundColor: SPINE }} />
-          <span className={common} style={{ right: '12%', top: '10%', width: '26%', height: '11%', border: `0.5px solid ${mark}`, opacity: 0.7 }} />
-          <span className={common} style={{ left: '30%', right: '30%', top: '30%', height: '2%', backgroundColor: mark }} />
+          <span data-spine className={common} style={{ left: '4.35%', top: '2.2%', bottom: '10%', width: '10.4%', backgroundColor: SPINE }} />
+          {([
+            ['24%', '6%', '6%', '5.5%', '#ff0000'],
+            ['31%', '6%', '17%', '5.5%', '#003300'],
+            ['53%', '3%', '0.8%', '9%', '#ffcc99'],
+            ['55%', '6%', '39%', '1.2%', '#008000'],
+            ['55%', '8.5%', '30%', '1.2%', '#008000'],
+            ['30%', '17%', '58%', '1.4%', '#006600'],
+            ['30%', '19.6%', '50%', '1.4%', '#006600'],
+          ] as const).map(([left, top, width, height, backgroundColor]) => (
+            <span key={left + top} className={common} style={{ left, top, width, height, backgroundColor }} />
+          ))}
         </>
       )
     // Aurora — a full-bleed gradient band across the top.

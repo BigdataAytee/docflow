@@ -10,7 +10,7 @@ interface Said {
     readonly reference?: string
     readonly deadline?: string
     readonly delivery_location?: string
-    readonly lines: readonly { readonly item_number?: string; readonly description: string; readonly quantity?: number; readonly unit?: string }[]
+    readonly lines: readonly { readonly item_number?: string; readonly description: string; readonly name?: string; readonly quantity?: number; readonly unit?: string }[]
   }
   readonly spent: number
   readonly limit: number

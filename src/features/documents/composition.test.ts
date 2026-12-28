@@ -229,14 +229,15 @@ describe('A delivery table is headed GOODS (§G, §I)', () => {
    */
   it('heads the first column with the delivery word, not the money one', () => {
     const columns = waybillModel().columns
-    expect(columns[0]?.label).toBe(strings.items.goods)
-    expect(columns[0]?.label).not.toBe(strings.items.description)
+    expect(columns[0]?.label).toBe(strings.items.serial)
+    expect(columns[1]?.label).toBe(strings.items.goods)
+    expect(columns[1]?.label).not.toBe(strings.items.description)
   })
 
   /* The unit column is gone from deliveries by the owner's decision (§I). */
   it('keeps QTY beside it, and neither a unit nor an amount column', () => {
     const keys = waybillModel().columns.map((column) => column.key)
-    expect(keys).toEqual(['description', 'quantity'])
+    expect(keys).toEqual(['number', 'description', 'quantity'])
   })
 
   /** A money document is unaffected — its table still lists descriptions. */
@@ -257,7 +258,7 @@ describe('A delivery table is headed GOODS (§G, §I)', () => {
       }),
       { ...composeOptionsOf({ company, design, strings, assets: [] }), profile },
     )
-    expect(model.columns[0]?.label).toBe(strings.items.description)
+    expect(model.columns[1]?.label).toBe(strings.items.description)
   })
 })
 

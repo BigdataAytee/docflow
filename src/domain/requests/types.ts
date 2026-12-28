@@ -29,7 +29,10 @@
 
 /** Quantities are milli-units, as everywhere else — 2.5 bags is 2_500. */
 export interface RequestLine {
+  /** Every word the buyer wrote. */
   readonly description: string
+  /** What it is called, in a few of those words, when whoever read it said. */
+  readonly name?: string
   /** 0 when nobody knows how many. */
   readonly quantityMilli: number
   /**

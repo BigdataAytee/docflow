@@ -28,11 +28,13 @@ export interface TemplateDefinition {
   readonly isNew: boolean
   readonly headerStyle: HeaderStyle
   /** Bundled families only — no CDN in the installed app (§F). */
-  readonly fontFamily: 'sans' | 'georgia' | 'serif-display'
+  readonly fontFamily: 'sans' | 'georgia' | 'serif-display' | 'letter'
   readonly paper: string
   readonly ink: string
   /** Uses the brand colour rather than a fixed one. */
   readonly usesBrandAccent: boolean
+  /** Somebody's own paper: no logo, colour or name of the business is put on it. */
+  readonly letterhead?: true
   /** Left column width, for the designs that have one. */
   readonly sidebarPercent?: number
 }
@@ -54,8 +56,8 @@ const define = (
   ...over,
 })
 
-/** Sikky's spine: warm paper, not ink. One value, for the page and its picture in the picker. */
-export const SPINE = '#fdf0dc'
+/** Sikky's column. One value, for the page and its picture in the picker. */
+export const SPINE = '#ffe6cc'
 
 /**
  * Aurora's band. It deepens across the page rather than fading out: the amount
@@ -77,7 +79,7 @@ const ORIGINAL_TEN: readonly TemplateDefinition[] = [
   define('executive', 'Executive', 'badge'),
   define('wave', 'Wave', 'wave'),
   define('compact', 'Compact', 'condensed'),
-  define('sikky', 'Sikky', 'spine', { fontFamily: 'georgia' }),
+  define('sikky', 'Sikky', 'spine', { fontFamily: 'letter', ink: '#000000', usesBrandAccent: false, letterhead: true }),
 ]
 
 /** §H — the six new. A Noir design was built and removed; Bloom and Aria replaced it. */
@@ -132,4 +134,5 @@ export const REQUIRED_FONT_FAMILIES: readonly TemplateDefinition['fontFamily'][]
   'sans',
   'georgia',
   'serif-display',
+  'letter',
 ]
