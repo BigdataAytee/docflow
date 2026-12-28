@@ -64,7 +64,8 @@ describe.skipIf(!ENABLED)('records and everywhere they show', () => {
     await page.getByLabel(/Account number/).fill('0123456789')
     await page.getByLabel(/Account name/).fill('Sola Ventures')
     await button('Save and close').click()
-    await page.waitForTimeout(1000)
+    // It says On from the saved record, so from then on it must be there.
+    await button(/Bank transfer.*On/).waitFor()
     await page.reload()
     await button(/Bank transfer.*On/).click()
     for (const [label, value] of [[/^Bank$/, 'GTBank'], [/Account number/, '0123456789'], [/Account name/, 'Sola Ventures']] as const) {
