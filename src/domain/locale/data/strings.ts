@@ -183,6 +183,23 @@ export interface UiStrings {
     readonly screenNotArrivedBody: string
     readonly somethingWrong: string
   }
+  /** One part of the records that could not be read, said where it would have been. */
+  readonly unavailable: {
+    readonly title: string
+    readonly body: string
+    readonly partly: string
+    /** In the place of a figure. */
+    readonly figure: string
+    readonly broken: string
+    readonly everything: string
+    readonly parts: Readonly<
+      Record<
+        | 'company' | 'customers' | 'documents' | 'payments' | 'items' | 'expenses'
+        | 'shares' | 'creditNotes' | 'assets' | 'requests' | 'recurrences',
+        string
+      >
+    >
+  }
   /**
    * The command palette (§Q Phase 7, §V). Every word here names a way to
    * REACH something that already exists — the palette adds no feature of its
@@ -1719,6 +1736,27 @@ const EN: UiStrings = {
     screenNotArrived: 'This screen has not arrived yet',
     screenNotArrivedBody: 'The connection dropped while the app was still being fetched. Your work is safe.',
     somethingWrong: 'Something went wrong loading your work',
+  },
+  unavailable: {
+    title: 'Not available right now: {what}',
+    body: 'This part could not be loaded. The rest of the app still works.',
+    partly: 'Could not be loaded: {what}. What depends on it is left out here.',
+    figure: 'Not available',
+    broken: 'This screen could not be shown',
+    everything: 'Your records could not be reached. Check your connection, then try again. Nothing has been lost.',
+    parts: {
+      company: 'business details',
+      customers: 'customers',
+      documents: 'documents',
+      payments: 'payments',
+      items: 'saved items',
+      expenses: 'expenses',
+      shares: 'what was shared',
+      creditNotes: 'credit notes',
+      assets: 'pictures and signatures',
+      requests: 'requests',
+      recurrences: 'repeats',
+    },
   },
   deleteAccount: {
     title: 'Delete this business',

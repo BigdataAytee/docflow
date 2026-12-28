@@ -6,6 +6,8 @@
  */
 import { TOOLS } from '../../../supabase/functions/assistant/tools'
 import { wrongWith } from '../../features/assistant/check'
+import type { Part } from '../store'
+import { lacking } from '../Unavailable'
 import { type Bench, lookingAt } from './bench'
 import { makingTools } from './making'
 import { readingTools } from './reading'
@@ -13,6 +15,21 @@ import { readingTools } from './reading'
 export interface Ran {
   readonly text: string
   readonly failed?: true
+}
+
+/** What each has to have read. One that answered without it would be making it up. */
+const WRITING: readonly Part[] = ['company', 'customers', 'documents']
+const NEEDS: Readonly<Record<string, readonly Part[]>> = {
+  get_money: ['documents', 'payments', 'creditNotes', 'customers'],
+  get_customer: ['documents', 'payments', 'creditNotes', 'customers'],
+  get_deliveries: ['documents', 'customers'],
+  read_document: ['documents'],
+  read_request: ['requests'],
+  list_saved_items: ['items'],
+  find_past_prices: ['company', 'documents', 'items'],
+  create_request: ['requests'],
+  link_to_request: [...WRITING, 'requests'],
+  make_pdf: [...WRITING, 'assets', 'payments', 'creditNotes'],
 }
 
 export function benchTools(bench: Bench): (name: string, input: unknown) => Ran {
@@ -24,8 +41,12 @@ export function benchTools(bench: Bench): (name: string, input: unknown) => Ran 
     if (tool === undefined || run === undefined) return { text: `There is no tool called ${name}.`, failed: true }
     const wrong = wrongWith(input, tool.input_schema)
     if (wrong !== null) return { text: wrong, failed: true }
+    const { missing } = bench.now()
+    const needed = lacking({ missing }, NEEDS[name] ?? (name === 'search_records' || name === 'show_screen' ? [] : WRITING))
+    if (needed.length > 0) return { text: `Could not be loaded just now: ${needed.join(', ')}. This cannot be done or answered until they are. Say so, and do not guess.`, failed: true }
     try {
-      return { text: JSON.stringify(run(input as never)) }
+      const text = JSON.stringify(run(input as never))
+      return { text: missing.length === 0 ? text : `${text}\nNot everything could be loaded (${missing.join(', ')}), so this may be incomplete. Say so.` }
     } catch (cause) {
       return { text: cause instanceof Error ? cause.message : String(cause), failed: true }
     }

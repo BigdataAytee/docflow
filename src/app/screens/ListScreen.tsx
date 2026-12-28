@@ -11,7 +11,8 @@ import { useMemo } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 
 import { useCompany } from '../context'
-import { useAppData } from '../store'
+import { type Part, useAppData } from '../store'
+import { Relies, paymentsKnown } from '../Unavailable'
 import { HOME, documentPath, newDocumentPath } from '../paths'
 import { DocumentList } from '../../features/documents/DocumentList'
 import { DOCUMENT_TYPES, type DocumentType } from '../../domain/documents/types'
@@ -21,13 +22,17 @@ import { format } from '../../domain/locale/data/strings'
 import { documentsOf, listRows } from '../derive'
 import { todayIso } from '../../domain/dates/calendar'
 
+const MONEY_IN: readonly Part[] = ['payments', 'creditNotes']
+
 const isDocumentType = (value: string | undefined): value is DocumentType =>
   value !== undefined && (DOCUMENT_TYPES as readonly string[]).includes(value)
 
 export function ListScreen({ today = todayIso() }: { today?: string }) {
   const { type } = useParams<{ type: string }>()
   const { profile, strings } = useCompany()
-  const { company, customers, documents, payments, creditNotes, loading } = useAppData()
+  const data = useAppData()
+  const { company, customers, documents, creditNotes, loading } = data
+  const payments = paymentsKnown(data)
   const navigate = useNavigate()
 
   const rows = useMemo(() => {
@@ -86,6 +91,7 @@ export function ListScreen({ today = todayIso() }: { today?: string }) {
   if (!isDocumentType(type)) return <Navigate to={HOME} replace />
 
   return (
+    <Relies on={['documents']} also={['company', 'customers', ...(type === 'invoice' ? MONEY_IN : [])]}>
     <DocumentList
       type={type}
       rows={loading ? null : rows}
@@ -103,5 +109,6 @@ export function ListScreen({ today = todayIso() }: { today?: string }) {
       onNew={() => navigate(newDocumentPath(type))}
       onBack={() => navigate(HOME)}
     />
+    </Relies>
   )
 }

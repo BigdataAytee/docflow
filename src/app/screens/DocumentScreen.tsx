@@ -21,6 +21,7 @@ import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { useCompany } from '../context'
 import { useAppData } from '../store'
+import { PartlyUnavailable, lacking } from '../Unavailable'
 import { HOME, documentPath, editDocumentPath, listPath, newDocumentPath } from '../paths'
 import { useGoBack } from '../useGoBack'
 import {
@@ -159,6 +160,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
     recurrences,
     loading,
     actions,
+    missing: unread,
   } = useAppData()
   const navigate = useNavigate()
   const deliver = useDeliver()
@@ -304,9 +306,35 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
 
   const labels = displayLabels(profile, record.type, record.frozenLabels)
   const context = { profile, strings, today }
+  /*
+   * TO BE LOOKED AT, NOT ACTED ON, while any part of it could not be read. A
+   * payment taken twice, or a page sent without its signature or the name it
+   * is for, is worse than waiting for "Try again".
+   */
+  const without = lacking({ missing: unread }, record.type === 'invoice' || record.type === 'receipt' ? ['customers', 'assets', 'payments', 'creditNotes'] : ['customers', 'assets'])
   const page = pageOf({ company, customers, documents, payments, assets }, record, context)
   const { document: composable, design, composeOptions } = page
   const template = templateById(design.templateId)
+  if (without.length > 0) {
+    return (
+      <div className="pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <PageHeader
+          title={labels.printedTitle}
+          eyebrow={record.issuedReference ?? strings.savedDocument.notIssuedYet}
+          accent={TYPE_PALETTE[record.type].accent}
+          deep={TYPE_PALETTE[record.type].deep}
+          onBack={goBack}
+          backLabel={strings.common.back}
+        />
+        <PartlyUnavailable parts={without} />
+        <div className="px-3.5 pt-3">
+          <div className="a4-sheet">
+            <LivePreview document={composable} templateId={design.templateId} composeOptions={composeOptions} brandColour={design.brandColour} />
+          </div>
+        </div>
+      </div>
+    )
+  }
   const total = totalOf(record)
   const isInvoice = record.type === 'invoice'
   // Real credit notes, not an empty list: a credited invoice owes less, and

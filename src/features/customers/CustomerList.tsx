@@ -11,6 +11,7 @@
 import { type ReactNode, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useCompany } from '../../app/context'
+import { Unavailable } from '../../app/Unavailable'
 import type { Customer } from '../../data/repositories'
 import { EmptyState, SkeletonList, StatusBadge, useDrawn } from '../../ui'
 import { format } from '../../domain/locale/data/strings'
@@ -21,7 +22,8 @@ import type { CreditNote, Payment } from '../../domain/payments/ledger'
 
 export interface CustomerListProps {
   readonly invoices: readonly BilledInvoice[]
-  readonly payments: readonly Payment[]
+  /** Null when they could not be read: then no card says what is owed. */
+  readonly payments: readonly Payment[] | null
   /** A credited invoice owes less, so the card's badge says less (§E). */
   readonly creditNotes?: readonly CreditNote[]
   readonly onOpen?: (customer: Customer) => void
@@ -45,14 +47,19 @@ export function CustomerList({
 }: CustomerListProps) {
   const { companyId, repositories, strings } = useCompany()
   const [customers, setCustomers] = useState<Customer[] | null>(null)
+  const [lost, setLost] = useState(false)
   const [query, setQuery] = useState('')
   const [selectedLabels, setSelectedLabels] = useState<readonly string[]>([])
 
   useEffect(() => {
     let live = true
-    void repositories.customers.list(companyId).then((rows) => {
-      if (live) setCustomers(rows)
-    })
+    repositories.customers.list(companyId).then(
+      (rows) => live && setCustomers(rows),
+      (cause: unknown) => {
+        console.warn('Could not read customers:', cause)
+        if (live) setLost(true)
+      },
+    )
     return () => {
       live = false
     }
@@ -77,7 +84,7 @@ export function CustomerList({
     )
   }, [customers, query, selectedLabels])
 
-  const balanceOf = useMemo(() => balanceBook(invoices, payments, creditNotes), [invoices, payments, creditNotes])
+  const balanceOf = useMemo(() => (payments === null ? () => null : balanceBook(invoices, payments, creditNotes)), [invoices, payments, creditNotes])
   // One function for good, so a card already drawn is not drawn again.
   const opened = useRef(onOpen)
   opened.current = onOpen
@@ -148,7 +155,8 @@ export function CustomerList({
 
       <div className="mt-4">
         {/* Skeleton, never a spinner (§C). */}
-        {visible === null && <SkeletonList rows={3} label={strings.common.loading} />}
+        {visible === null && lost && <Unavailable parts={['customers']} />}
+        {visible === null && !lost && <SkeletonList rows={3} label={strings.common.loading} />}
 
         {visible !== null && visible.length === 0 && customers?.length === 0 && (
           <EmptyState
@@ -217,11 +225,11 @@ const CustomerCard = memo(function CustomerCard({
   onOpen,
 }: {
   customer: Customer
-  balances: readonly CurrencyBalance[]
+  balances: readonly CurrencyBalance[] | null
   onOpen: (customer: Customer) => void
 }) {
   const { strings } = useCompany()
-  const owing = hasOutstanding(balances)
+  const owing = balances !== null && hasOutstanding(balances)
 
   return (
     <button
@@ -269,7 +277,7 @@ const CustomerCard = memo(function CustomerCard({
                 label={format(strings.customers.owes, { amount: formatMoney(b.owing) })}
               />
             ))
-        ) : (
+        ) : balances === null ? null : (
           <StatusBadge status="settled" label={strings.customers.settled} />
         )}
       </span>

@@ -151,6 +151,18 @@ person is told, the picture is kept, and they can try again or type it in.
 Pictures are opened and packed in `src/web/draw`, never on the page: there
 `toBlob` waits for an idle moment that a slow phone does not have.
 
+### One part fails, one part is missing
+
+**A table that cannot be read costs its own section and nothing else.** The store
+reads each part on its own, with a time limit, and names what it could not read in
+`missing`. A screen says what it stands on in its route (`Relies`, in
+`src/app/Unavailable.tsx`); what depends on a missing part says "Not available"
+in its place. **An unread list is empty because nobody knows, not because there is
+nothing**: nothing is called settled, unpaid, unquoted or new from one, and no
+payment is offered over it. `src/app/unavailable.test.tsx` breaks every part on
+every screen and `tools/browser/missing.test.ts` every table the server is asked
+for: a new screen goes in both lists.
+
 ### Guards
 
 **A fixture proves the rule detects a shape; only the mutation proves it

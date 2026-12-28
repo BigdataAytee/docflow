@@ -8,7 +8,8 @@ import { useMemo, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 
 import { SameCompany, useCompany } from '../context'
-import { useAppData } from '../store'
+import { type AppData, useAppData } from '../store'
+import { lacking, paymentsKnown } from '../Unavailable'
 import { CUSTOMERS, customerPath, documentPath, statementPath } from '../paths'
 import { CustomerList } from '../../features/customers/CustomerList'
 import { ImportCustomers } from '../../features/customers/import/ImportCustomers'
@@ -34,8 +35,13 @@ import { billedInvoices, displayStatus, shownTotalOf, statementDocuments } from 
 import { todayIso } from '../../domain/dates/calendar'
 import { localDay } from '../../domain/dates/calendar'
 
+/** What anybody owes takes the invoices as well as what was paid. */
+const owedKnown = (data: AppData) => (lacking(data, ['documents']).length > 0 ? null : paymentsKnown(data))
+
 export function CustomersScreen() {
-  const { customers, documents, payments, creditNotes, actions } = useAppData()
+  const data = useAppData()
+  const { customers, documents, creditNotes, actions } = data
+  const payments = owedKnown(data)
   const navigate = useNavigate()
   const [adding, setAdding] = useState(false)
 
@@ -79,8 +85,9 @@ export function CustomersScreen() {
 export function ContactScreen({ today = todayIso() }: { today?: string }) {
   const { customerId } = useParams<{ customerId: string }>()
   const { profile, strings } = useCompany()
-  const { company, customers, documents, payments, creditNotes, loading, actions } =
-    useAppData()
+  const data = useAppData()
+  const { company, customers, documents, creditNotes, loading, actions } = data
+  const payments = owedKnown(data)
   const navigate = useNavigate()
 
   const customer = customers.find((row) => row.id === customerId)
@@ -131,7 +138,9 @@ export function ContactScreen({ today = todayIso() }: { today?: string }) {
   if (customer === undefined) return <Navigate to={CUSTOMERS} replace />
 
   if (editing) {
+    // Not known to be free of papers is not free of them.
     const named =
+      payments === null ||
       documents.some((row) => row.customerId === customer.id) ||
       payments.some((row) => row.customerId === customer.id)
     return (
@@ -151,7 +160,7 @@ export function ContactScreen({ today = todayIso() }: { today?: string }) {
               .then(() => setEditing(false))
           }
           {...(named
-            ? { whyNotRemove: format(strings.customers.inUse, { name: customer.name }) }
+            ? { whyNotRemove: payments === null ? strings.unavailable.body : format(strings.customers.inUse, { name: customer.name }) }
             : { onRemove: () => void actions.removeCustomer(customer.id) })}
         />
       </div>
@@ -176,7 +185,9 @@ export function ContactScreen({ today = todayIso() }: { today?: string }) {
         })
       }
       onOpenDocument={(id) => navigate(documentPath(id))}
+      {...(lacking(data, ['documents']).length > 0 ? { historyUnknown: true } : {})}
       onStatement={() => {
+        if (payments === null) return
         const currency =
           statementCurrencies(customer.id, statementDocuments(documents), payments)[0] ??
           company?.currency ??

@@ -4880,3 +4880,12 @@ nothing can switch it.
 * **Built to be built again** (`REBUILD.md`): every version exact, here and on
   the server; each library named from one place, which
   `src/sweeps/libraries.test.ts` holds; two that nothing used removed.
+
+## One table missing took the app down (28 Dec 2026)
+
+The live app showed "Could not find the table 'public.requests'" and nothing
+else. Two causes. `0034` to `0043` had not been applied to the hosted database;
+and the store read every part in one go, so any one failing was shown as the
+whole app failing. `recurrences` had been excused by hand, and nothing else was.
+Now each part fails alone. The app-wide message is kept for when nothing at all
+could be read, and has a way to try again.

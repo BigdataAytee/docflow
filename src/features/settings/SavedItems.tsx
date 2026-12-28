@@ -13,6 +13,7 @@
 import { useEffect, useState } from 'react'
 
 import { useCompany } from '../../app/context'
+import { Unavailable } from '../../app/Unavailable'
 import { EmptyState, Icon, SkeletonList } from '../../ui'
 import { format } from '../../domain/locale/data/strings'
 import type { SavedItem } from '../../data/repositories'
@@ -21,12 +22,17 @@ import { formatMoney } from '../customers/formatMoney'
 export function SavedItems({ onRemove }: { onRemove?: (id: string) => Promise<void> }) {
   const { companyId, repositories, strings } = useCompany()
   const [items, setItems] = useState<SavedItem[] | null>(null)
+  const [lost, setLost] = useState(false)
 
   useEffect(() => {
     let live = true
-    void repositories.items.list(companyId).then((rows) => {
-      if (live) setItems(rows)
-    })
+    repositories.items.list(companyId).then(
+      (rows) => live && setItems(rows),
+      (cause: unknown) => {
+        console.warn('Could not read items:', cause)
+        if (live) setLost(true)
+      },
+    )
     return () => {
       live = false
     }
@@ -42,7 +48,8 @@ export function SavedItems({ onRemove }: { onRemove?: (id: string) => Promise<vo
         </p>
       </header>
 
-      {items === null && <SkeletonList rows={3} label={strings.common.loading} />}
+      {items === null && lost && <Unavailable parts={['items']} />}
+      {items === null && !lost && <SkeletonList rows={3} label={strings.common.loading} />}
 
       {items !== null && items.length === 0 && (
         <EmptyState

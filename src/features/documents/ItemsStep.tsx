@@ -106,7 +106,8 @@ export function ItemsStep({
     let live = true
     void repositories.items.suggest(companyId, description).then((rows) => {
       if (live) setSuggestions(rows)
-    })
+      // A suggestion is a help. Without it the line is typed.
+    }, () => undefined)
     return () => {
       live = false
     }
@@ -249,7 +250,7 @@ export function ItemsStep({
     setScanning(false)
     clear()
     // The names are the person's own; no list of everybody's goods is asked.
-    const known = (await repositories.items.list(companyId)).find((item) => item.barcode === code)
+    const known = (await repositories.items.list(companyId).catch(() => [])).find((item) => item.barcode === code)
     if (known !== undefined) return takeSuggestion(known)
     setNewCode(code)
     describe.current?.focus()

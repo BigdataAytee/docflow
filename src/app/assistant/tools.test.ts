@@ -63,7 +63,7 @@ beforeEach(() => {
     ],
     payments: [{ id: 'p', customerId: 'gs', amount: money('NGN', 4_000_000), paidAt: '2026-12-10T10:00:00Z', source: 'manual', allocations: [{ invoiceId: 'owed', amount: money('NGN', 4_000_000) }] }],
     items: [{ id: 'i', companyId: 'c', name: 'FUEL PIPE MD-332-1', lastPrice: money('NGN', 700_000), timesUsed: 3 }],
-    expenses: [], shares: [], creditNotes: [], assets: [], recurrences: [],
+    missing: [], expenses: [], shares: [], creditNotes: [], assets: [], recurrences: [],
     requests: [
       {
         id: 'r1', companyId: 'c', number: 'REQ-0001', buyerName: 'Golden Sugar', receivedAt: '2026-12-01T09:00:00Z', changedAt: '2026-12-01T09:00:00Z',
@@ -279,5 +279,26 @@ describe('what it is sent', () => {
     expect(run('create_document', { type: 'poem', lines: [] }).text).toContain('must be one of')
     expect(run('create_document', { type: 'quotation', lines: [{ description: 'x', quantity: '4' }] }).text).toBe('input.lines[0].quantity must be a number')
     expect(run('create_document', { type: 'quotation', lines: [{ description: 'x', total: 4 }] }).text).toContain('not something this takes')
+  })
+})
+
+describe('when part of the records could not be read', () => {
+  it.each([
+    ['get_money', {}, 'payments'],
+    ['get_customer', { customer_id: 'gs' }, 'creditNotes'],
+    ['find_past_prices', { parts: [{ part_number: '32A66-10101' }] }, 'documents'],
+    ['list_saved_items', {}, 'items'],
+  ] as const)('%s says so instead of answering', (tool, input, part) => {
+    data = { ...data, missing: [part] }
+    const ran = run(tool, input)
+    expect(ran.failed).toBe(true)
+    expect(ran.text).toContain(part)
+  })
+
+  it('answers what it can, and says that it may not be everything', () => {
+    data = { ...data, missing: ['requests'], requests: [] }
+    const ran = run('search_records', { query: 'Golden' })
+    expect(ran.failed).toBeUndefined()
+    expect(ran.text).toContain('Not everything could be loaded (requests)')
   })
 })

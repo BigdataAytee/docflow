@@ -50,9 +50,12 @@ export interface HomeProps {
   readonly online: boolean
   readonly pendingCount: number
   readonly failedCount: number
-  readonly outstanding: ReadonlyMap<CurrencyCode, Money>
-  readonly received: ReadonlyMap<CurrencyCode, Money>
-  readonly counts: Readonly<Record<DocumentType, number>>
+  /** Null is not known, here and below, and is said so. It is never nothing. */
+  readonly outstanding: ReadonlyMap<CurrencyCode, Money> | null
+  readonly received: ReadonlyMap<CurrencyCode, Money> | null
+  readonly counts: Readonly<Record<DocumentType, number>> | null
+  /** What could not be loaded, above the tiles. */
+  readonly notice?: ReactNode
   readonly attention: readonly AttentionItem[]
   readonly onOpenType: (type: DocumentType) => void
   /**
@@ -68,9 +71,9 @@ export interface HomeProps {
    * answered enquiries counts work already done, which is noise on a screen
    * whose whole job is what to do next.
    */
-  readonly untreatedRequests?: number
+  readonly untreatedRequests?: number | null
   /** How many orders have goods still owed, worked out from the waybills. */
-  readonly awaiting: number
+  readonly awaiting: number | null
   readonly onOpenAwaiting: () => void
   readonly onOpenRequests?: () => void
   readonly onOpenDocument: (id: string) => void
@@ -147,12 +150,13 @@ function StatCard({
   tone,
 }: {
   title: string
-  amounts: ReadonlyMap<CurrencyCode, Money>
+  amounts: ReadonlyMap<CurrencyCode, Money> | null
   emptyLabel: string
   /** `in` is money that arrived, and reads green; `owed` keeps brand blue. */
   tone: 'in' | 'owed'
 }) {
-  const entries = [...amounts.entries()].filter(([, amount]) => amount.minor !== 0)
+  const { strings } = useCompany()
+  const entries = [...(amounts ?? new Map<CurrencyCode, Money>()).entries()].filter(([, amount]) => amount.minor !== 0)
 
   return (
     <section
@@ -163,7 +167,7 @@ function StatCard({
       aria-label={title}
     >
       {entries.length === 0 ? (
-        <p className="text-[23px] font-semibold leading-tight opacity-85">{emptyLabel}</p>
+        <p className="text-[23px] font-semibold leading-tight opacity-85">{amounts === null ? strings.unavailable.figure : emptyLabel}</p>
       ) : (
         // One line per currency — never a combined figure (§G, §V).
         entries.map(([currency, amount]) => (
@@ -194,14 +198,14 @@ function StatCard({
 }
 
 /** Orders with goods still owed: a count, and the way to them. */
-function AwaitingCard({ count, onOpen }: { count: number; onOpen: () => void }) {
+function AwaitingCard({ count, onOpen }: { count: number | null; onOpen: () => void }) {
   const { strings } = useCompany()
   const words = strings.deliveries
-  const said = count === 0 ? words.nothing : count === 1 ? words.oneWaiting : format(words.ordersWaiting, { count })
+  const said = count === null ? strings.unavailable.figure : count === 0 ? words.nothing : count === 1 ? words.oneWaiting : format(words.ordersWaiting, { count })
   return (
     <button type="button" onClick={onOpen} aria-label={`${words.title}: ${said}`} className="stat-card tap-scale min-w-0 flex-1 rounded-[15px] px-2.5 py-3 text-start">
-      <span className={`block text-[23px] font-semibold leading-tight tabular-nums ${count === 0 ? 'opacity-85' : ''}`} {...(count === 0 ? {} : { style: { color: 'var(--money-owed)' } })}>
-        {count === 0 ? words.nothing : count}
+      <span className={`block text-[23px] font-semibold leading-tight tabular-nums ${!count ? 'opacity-85' : ''}`} {...(!count ? {} : { style: { color: 'var(--money-owed)' } })}>
+        {count === null || count === 0 ? said : count}
       </span>
       <span className="mt-0.5 block text-[10.5px] font-medium text-stat-label">{words.title}</span>
     </button>
@@ -284,6 +288,7 @@ export function Home({
   setup,
   searchQuery,
   results,
+  notice,
 }: HomeProps) {
   const { profile, strings } = useCompany()
 
@@ -401,6 +406,7 @@ export function Home({
 
       {/* §G: typing replaces the body. The header, the stat cards and the
           field above stay put, so there is always a way back. */}
+      {notice}
       {results ?? (
         <div className="px-3.5">
           {/* §18's checklist, above the capture controls as the reference has it. */}
@@ -509,10 +515,11 @@ export function Home({
                     // is the accessible NAME of a control, and a name should
                     // be the word the tile visibly says. The sentence form
                     // belongs where the count line is prose — the list hero.
-                    aria-label={format(strings.lists.countLine, {
-                      count: counts[type],
-                      label: pluralLabel(profile, type),
-                    })}
+                    aria-label={
+                      counts === null
+                        ? `${pluralLabel(profile, type)}: ${strings.unavailable.figure}`
+                        : format(strings.lists.countLine, { count: counts[type], label: pluralLabel(profile, type) })
+                    }
                     // The five colours a tile carries are keyed by the
                     // INTERNAL type in `src/index.css`, so they flip with the
                     // theme. Inline they could not — and a hex reached
@@ -536,7 +543,7 @@ export function Home({
                       data-type-count
                       className="tile-chip tile-ink absolute end-3 top-3 rounded-full px-2.5 py-0.5 text-[12px] font-semibold tabular-nums"
                     >
-                      {counts[type]}
+                      {counts === null ? '–' : counts[type]}
                     </span>
 
                     <span
@@ -593,7 +600,9 @@ export function Home({
                   */
                   className="glass tap-scale relative flex min-h-tap w-full min-w-0 items-center gap-3 rounded-[18px] p-3 text-start"
                   aria-label={
-                    (untreatedRequests ?? 0) === 0
+                    untreatedRequests === null
+                      ? `${strings.requests.title}: ${strings.unavailable.figure}`
+                      : (untreatedRequests ?? 0) === 0
                       ? strings.requests.title
                       : untreatedRequests === 1
                         ? strings.requests.oneCount
@@ -615,6 +624,7 @@ export function Home({
                     The badge appears only when something is waiting. A zero
                     in a circle is a notification that nothing happened.
                   */}
+                  {untreatedRequests === null && <span className="text-xs opacity-70">{strings.unavailable.figure}</span>}
                   {(untreatedRequests ?? 0) > 0 && (
                     <span
                       aria-hidden="true"

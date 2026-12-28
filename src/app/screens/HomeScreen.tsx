@@ -19,7 +19,8 @@ import { SignOutSheet } from '../../features/auth/SignOutSheet'
 import { useNavigate } from 'react-router-dom'
 
 import { useCompany } from '../context'
-import { useAppData } from '../store'
+import { type Part, useAppData } from '../store'
+import { PartlyUnavailable, lacking, paymentsKnown } from '../Unavailable'
 import { useAssistant } from '../assistant/connect'
 import { AssistantButton } from '../../features/assistant/AssistantButton'
 import {
@@ -64,17 +65,11 @@ import { capturePorts } from '../../features/capture/ports'
 
 export function HomeScreen({ now = new Date() }: { now?: Date }) {
   const { strings } = useCompany()
-  const {
-    company,
-    customers,
-    documents,
-    payments,
-    creditNotes,
-    assets,
-    requests,
-    caughtUpSkipped,
-    loading,
-  } = useAppData()
+  const data = useAppData()
+  const { company, customers, documents, creditNotes, assets, requests, caughtUpSkipped, loading, missing } = data
+  const payments = paymentsKnown(data)
+  const lost = (...parts: readonly Part[]): boolean => lacking(data, parts).length > 0
+  const noDocuments = lost('documents')
   const navigate = useNavigate()
 
   // Resolved the same way `SettingsScreen` does it — one source, so the
@@ -184,7 +179,8 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
    */
   const attention = useMemo(
     () =>
-      needsAttention(stats, payments, due, today).map((item) => {
+      // Everything looks unpaid when nobody knows what was paid.
+      needsAttention(payments === null ? stats.filter(({ type }) => type !== 'invoice') : stats, payments ?? [], due, today).map((item) => {
         const document = documents.find((row) => row.id === item.documentId)
         if (document === undefined) return item
 
@@ -289,7 +285,7 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
       {...(canHear ? { onVoice: () => setCapturing('speak') } : {})}
       onScan={() => setCapturing('scan')}
       {...(caughtUpSkipped.length === 0 ? {} : { repeatsSkipped: caughtUpSkipped })}
-      {...(shouldShowChecklist(setupState)
+      {...(!lost('company', 'documents') && shouldShowChecklist(setupState)
         ? {
             setup: {
               items: checklist(setupState),
@@ -303,10 +299,11 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
       online={false}
       pendingCount={0}
       failedCount={0}
-      outstanding={outstandingByCurrency(stats, payments, creditNotes)}
+      outstanding={payments === null || noDocuments ? null : outstandingByCurrency(stats, payments, creditNotes)}
       // The calendar DAY, so the month boundary is the company's own (§V).
-      received={receivedThisMonth(payments, today)}
-      counts={counts}
+      received={lost('payments') ? null : receivedThisMonth(data.payments, today)}
+      counts={noDocuments ? null : counts}
+      notice={<PartlyUnavailable parts={missing.filter((part) => part !== 'recurrences')} />}
       attention={attention}
       onOpenType={(type) => navigate(listPath(type))}
       /*
@@ -314,12 +311,16 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
        * list's filter uses — so the number on Home and the rows behind it are
        * one answer, not two that drift (the status is never stored).
        */
-      untreatedRequests={untreatedCount(
-        requests,
-        documents.filter((document) => document.type === 'quotation'),
-      )}
+      untreatedRequests={
+        lost('requests', 'documents')
+          ? null
+          : untreatedCount(
+              requests,
+              documents.filter((document) => document.type === 'quotation'),
+            )
+      }
       onOpenRequests={() => navigate(REQUESTS)}
-      awaiting={awaiting}
+      awaiting={noDocuments ? null : awaiting}
       onOpenAwaiting={() => navigate(DELIVERIES)}
       onOpenDocument={(id) => navigate(documentPath(id))}
       onSearch={setQuery}

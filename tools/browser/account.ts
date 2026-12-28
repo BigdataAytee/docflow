@@ -72,15 +72,22 @@ const sessionFor = (email: string, company: string | null) => {
   return { access_token: token, refresh_token: 'r', token_type: 'bearer', expires_in: 86_400, expires_at: expires, user }
 }
 
+/** A table the database does not have, and every one the app asked for. */
+export interface Absent {
+  table: string | null
+  readonly asked: Set<string>
+}
+
 /** Signed in before the first page opens, and every request answered here. */
 export async function signedIn(
   context: BrowserContext,
   tables: Tables,
   functions: Readonly<Record<string, (body: unknown, method: string) => unknown>>,
+  absent?: Absent,
 ): Promise<void> {
   const session = sessionFor('owner@example.com', COMPANY)
   await context.addInitScript((held) => localStorage.setItem('docflow.auth', held), JSON.stringify(session))
-  await recordsServer(context, tables, functions, (path) => ({ body: path === 'user' ? session.user : session }))
+  await recordsServer(context, tables, functions, (path) => ({ body: path === 'user' ? session.user : session }), absent)
 }
 
 /** Supabase's sign-in for one address, as strict as the real one about order. */
@@ -143,6 +150,7 @@ export async function recordsServer(
   tables: Tables,
   functions: Readonly<Record<string, (body: unknown, method: string) => unknown>>,
   auth: Auth,
+  absent?: Absent,
 ): Promise<void> {
   let made = 0
   await context.route(`${PROJECT}/**`, async (route) => {
@@ -184,6 +192,9 @@ export async function recordsServer(
       return answer(items.at(-1))
     }
     if (name === 'rpc') return answer(null)
+    absent?.asked.add(name)
+    // Word for word what PostgREST says of a migration nobody has applied.
+    if (absent?.table === name) return answer({ code: 'PGRST205', details: null, hint: null, message: `Could not find the table 'public.${name}' in the schema cache` }, 404)
     const rows = (tables[name] ??= [])
     const wanted = [...url.searchParams].flatMap(([column, test]) => (test.startsWith('eq.') ? [[column, test.slice(3)] as const] : []))
     const match = (row: Row): boolean => wanted.every(([column, value]) => String(row[column]) === value)

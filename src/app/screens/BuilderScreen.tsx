@@ -22,6 +22,7 @@ import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { useCompany } from '../context'
 import { useAppData } from '../store'
+import { Relies, Unavailable } from '../Unavailable'
 import { HOME, documentPath, editDocumentPath, requestPath, settingsPath } from '../paths'
 import { requestBehind } from '../../domain/requests/convert'
 import { deviceId } from '../device'
@@ -265,7 +266,13 @@ export function NewDocumentScreen() {
   }, [type, needsPaymentFirst, company, customers, actions, navigate, captured])
 
   if (!isDocumentType(type)) return <Navigate to={HOME} replace />
-  if (needsPaymentFirst) return <NewReceiptFlow />
+  if (needsPaymentFirst) {
+    return (
+      <Relies on={['payments', 'creditNotes']}>
+        <NewReceiptFlow />
+      </Relies>
+    )
+  }
   return <NewDocumentSkeleton />
 }
 
@@ -1172,7 +1179,7 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
   const heardCustomerName = (location.state as { heardCustomerName?: string } | null)
     ?.heardCustomerName
   const { profile, strings } = useCompany()
-  const { company, customers, documents, payments, creditNotes, assets, requests, loading, actions } =
+  const { company, customers, documents, payments, creditNotes, assets, requests, loading, actions, missing } =
     useAppData()
   const navigate = useNavigate()
 
@@ -1609,6 +1616,7 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
   if (loading) return <SkeletonList rows={4} label={strings.common.loading} />
   if (record === undefined || id === undefined) return <Navigate to={HOME} replace />
   if (state === null) return <SkeletonList rows={4} label={strings.common.loading} />
+  if (record.type === 'receipt' && (missing.includes('payments') || missing.includes('creditNotes'))) return <Unavailable parts={['payments', 'creditNotes']} />
 
   const close = () => {
     /*
@@ -2009,6 +2017,7 @@ export function BuilderScreen({ now = () => new Date().toISOString() }: { now?: 
         invoices={invoices}
         payments={payments}
         creditNotes={creditNotes}
+        owedKnown={!missing.includes('payments') && !missing.includes('creditNotes')}
         reference={composable.reference}
         templateId={design.templateId}
         showLogo={design.showLogo}

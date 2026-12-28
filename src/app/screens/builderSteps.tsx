@@ -54,6 +54,8 @@ export interface StepBodyProps {
   readonly invoices: readonly BilledInvoice[]
   readonly payments: readonly Payment[]
   readonly creditNotes: readonly CreditNote[]
+  /** False when what was paid could not be read. */
+  readonly owedKnown: boolean
   readonly onChange: (patch: Partial<DocumentDraft>) => void
   readonly onAddCustomer: (customer: NewCustomer) => void
   readonly onDiscount: (percent: number) => void
@@ -107,7 +109,8 @@ export function StepBody(props: StepBodyProps) {
             : { heardCustomerName: props.heardCustomerName })}
           invoices={props.invoices}
           payments={props.payments}
-            creditNotes={props.creditNotes}
+          creditNotes={props.creditNotes}
+          owedKnown={props.owedKnown}
           onChange={props.onChange}
           onAddCustomer={props.onAddCustomer}
           onSetUpPayment={props.onSetUpPayment}

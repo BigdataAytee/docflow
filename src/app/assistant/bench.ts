@@ -14,6 +14,7 @@ import { shownReference } from '../../features/documents/draftReference'
 import { billedInvoices, customerNames, displayStatus, shownTotalOf, totalOf } from '../derive'
 import { deviceId } from '../device'
 import type { AppData } from '../store'
+import { paymentsKnown } from '../Unavailable'
 
 export interface GivenFile {
   readonly id: string
@@ -63,8 +64,8 @@ export function lookingAt(bench: Bench) {
     return shownReference({ documents, prefixes: company?.numberingPrefixes, profile, deviceId: deviceId() }, document).text
   }
   const statusOf = (document: DocumentRecord): string => {
-    const { payments, creditNotes, documents } = bench.now()
-    const status = displayStatus(document, payments, bench.today(), creditNotes, documents)
+    const { creditNotes, documents } = bench.now()
+    const status = displayStatus(document, paymentsKnown(bench.now()), bench.today(), creditNotes, documents)
     return strings.statuses[status] ?? status
   }
   const find = <T extends { readonly id: string }>(rows: readonly T[], id: string, what: string): T => {
@@ -86,7 +87,7 @@ export function lookingAt(bench: Bench) {
     }
   }
   const owedOn = (document: DocumentRecord): Money | null =>
-    document.type !== 'invoice' || document.status === 'draft' || document.status === 'void'
+    document.type !== 'invoice' || document.status === 'draft' || document.status === 'void' || paymentsKnown(bench.now()) === null
       ? null
       : invoiceOutstanding(document.id, totalOf(document), bench.now().payments, bench.now().creditNotes)
   const balancesOf = (id: string) => {

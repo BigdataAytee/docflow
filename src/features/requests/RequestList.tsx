@@ -48,7 +48,8 @@ interface Found {
 
 export interface RequestListProps {
   readonly requests: readonly RequestRecord[] | null
-  readonly quotations: readonly LinkedQuotation[]
+  /** Null when they could not be read: then nothing is called quoted, or not. */
+  readonly quotations: readonly LinkedQuotation[] | null
   /** Resolved names, so a row says who asked rather than an id. */
   readonly nameOf: (customerId: string | undefined) => string | undefined
   readonly imageOf: ImageOf
@@ -98,7 +99,7 @@ export function RequestList({
     if (requests === null) return null
 
     const byFilter = requests.filter((request) => {
-      if (filter === 'all') return true
+      if (filter === 'all' || quotations === null) return true
       return statusOf(request, quotations) === filter
     })
 
@@ -194,7 +195,7 @@ export function RequestList({
           // also called All, which tells a listener nothing about the group.
           aria-label={strings.requests.show}
         >
-          {filters.map((option) => (
+          {(quotations === null ? [] : filters).map((option) => (
             <button
               key={option.id}
               type="button"
@@ -359,7 +360,7 @@ const Rows = memo(function Rows({
       ) : (
         <ul className="space-y-3">
           {drawn.map(({ request, hit }) => {
-            const quoted = statusOf(request, quotations) === 'quoted'
+            const quoted = quotations !== null && statusOf(request, quotations) === 'quoted'
             const urgency = urgencyOf(request, today)
             // `||`: a detail cleared by hand is an empty string, and blank too.
             const who =
@@ -391,11 +392,13 @@ const Rows = memo(function Rows({
                   ) : null}
                   {hit !== null && <Why hit={hit} />}
                   <span className="mt-auto flex flex-wrap gap-1">
-                    <StatusBadge
-                      status={quoted ? 'quoted' : 'not_quoted'}
-                      tone={quoted ? 'good' : 'info'}
-                      label={quoted ? strings.requests.quoted : strings.requests.notQuoted}
-                    />
+                    {quotations !== null && (
+                      <StatusBadge
+                        status={quoted ? 'quoted' : 'not_quoted'}
+                        tone={quoted ? 'good' : 'info'}
+                        label={quoted ? strings.requests.quoted : strings.requests.notQuoted}
+                      />
+                    )}
                     <UnreadBadge request={request} />
                     {urgency !== 'none' && (
                       <StatusBadge

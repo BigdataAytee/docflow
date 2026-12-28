@@ -9,6 +9,7 @@ import { useCompany } from '../../app/context'
 import { displayStatus } from '../../app/derive'
 import { documentPath, requestPath } from '../../app/paths'
 import { useAppData } from '../../app/store'
+import { paymentsKnown } from '../../app/Unavailable'
 import type { DocumentRecord, Payment } from '../../data/repositories'
 import { localDay } from '../../domain/dates/calendar'
 import { isConfirmed, isDelivery } from '../../domain/deliveries/ledger'
@@ -35,13 +36,14 @@ const PAPERS: readonly DocumentType[] = ['quotation', 'invoice', 'waybill']
 
 export function ChainCard({ of }: { readonly of: DocumentRecord | RequestRecord }) {
   const { profile, showDate, strings } = useCompany()
-  const { documents, requests, payments, creditNotes, customers } = useAppData()
+  const data = useAppData()
+  const { documents, requests, payments, creditNotes, customers } = data
   const words = strings.chain
   const today = localDay(new Date().toISOString())
   const isPaper = 'type' in of
 
   const paper = (one: DocumentRecord): Row => {
-    const status = displayStatus(one, payments, today, creditNotes, documents)
+    const status = displayStatus(one, paymentsKnown(data), today, creditNotes, documents)
     return {
       id: one.id,
       icon: TYPE_PALETTE[one.type].icon,

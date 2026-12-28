@@ -29,6 +29,7 @@
 import { useEffect } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 
+import { ScreenGuard } from './Unavailable'
 import { useCompany } from './context'
 import { useAnnouncedRoute } from './focus'
 import { usePalette } from './PaletteHost'
@@ -169,7 +170,9 @@ export function Shell({ nav = true }: ShellProps) {
         // arrival scrolled the page's own title in under it.
         className={`relative z-[1] scroll-mt-20 outline-none ${nav && wide ? 'ps-60' : ''}`}
       >
-        <Outlet />
+        <ScreenGuard>
+          <Outlet />
+        </ScreenGuard>
       </main>
 
       {!nav || wide ? null : (

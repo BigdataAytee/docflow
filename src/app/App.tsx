@@ -24,9 +24,10 @@ import {
 } from 'react-router-dom'
 
 import { CompanyProvider, useCompany } from './context'
-import { AppDataProvider, useAppData } from './store'
+import { AppDataProvider, type Part, useAppData } from './store'
 import { PaletteProvider } from './PaletteHost'
 import { AccountNotice } from './AccountNotice'
+import { Relies, ScreenGuard, TryAgain } from './Unavailable'
 import { ReviewProvider } from './ReviewHost'
 import { Shell } from './Shell'
 import {
@@ -294,7 +295,7 @@ function LocaleFromCompany({
           </ReviewProvider>
         </PaletteProvider>
       ) : (
-        <LoadError message={error} />
+        <LoadError />
       )}
     </CompanyProvider>
   )
@@ -309,11 +310,12 @@ function LoadingPage() {
   )
 }
 
-function LoadError({ message }: { message: string }) {
+/** Not one thing could be read: that is the connection, or the server. */
+function LoadError() {
   const { strings } = useCompany()
   return (
-    <div className="px-4 py-10">
-      <EmptyState title={strings.nav.somethingWrong} body={message} />
+    <div role="alert" className="px-4 py-10">
+      <EmptyState title={strings.nav.somethingWrong} body={strings.unavailable.everything} action={<TryAgain />} />
     </div>
   )
 }
@@ -334,8 +336,9 @@ function LoadError({ message }: { message: string }) {
  * length of a read, every launch.
  */
 function FirstRunGate({ children }: { children: ReactNode }) {
-  const { company, documents, loading } = useAppData()
-  if (loading) return children
+  const { company, documents, loading, missing } = useAppData()
+  // Unread is not unnamed: it would ask a trading business to set itself up.
+  if (loading || missing.includes('company') || missing.includes('documents')) return children
   const onboard = shouldOnboard({
     companyName: company?.name,
     dismissed: onboardingDismissed(),
@@ -343,6 +346,11 @@ function FirstRunGate({ children }: { children: ReactNode }) {
   })
   return onboard ? <Navigate to={ONBOARDING} replace /> : children
 }
+
+/** Adding up what is owed takes all three. */
+const MONEY: readonly Part[] = ['documents', 'payments', 'creditNotes']
+/** A new document takes its number from the others, and its name from the book. */
+const WRITING: readonly Part[] = ['company', 'documents', 'customers']
 
 export function AppRoutes() {
   useEffect(() => {
@@ -361,10 +369,10 @@ export function AppRoutes() {
       <Routes>
       {/* The builder and the welcome page are full-screen: no tab bar under a
           five-step flow, which §G gives its own ✕ and footer. */}
-      <Route path="/welcome" element={<WelcomeScreen />} />
-      <Route path={ONBOARDING} element={<OnboardingScreen />} />
-      <Route path="/new/:type" element={<NewDocumentScreen />} />
-      <Route path="/edit/:id" element={<BuilderScreen />} />
+      <Route path="/welcome" element={<ScreenGuard><WelcomeScreen /></ScreenGuard>} />
+      <Route path={ONBOARDING} element={<ScreenGuard><Relies on={['company', 'documents']}><OnboardingScreen /></Relies></ScreenGuard>} />
+      <Route path="/new/:type" element={<ScreenGuard><Relies on={WRITING}><NewDocumentScreen /></Relies></ScreenGuard>} />
+      <Route path="/edit/:id" element={<ScreenGuard><Relies on={WRITING} also={['assets', 'items']}><BuilderScreen /></Relies></ScreenGuard>} />
 
       {/*
         TWO SHELLS, and which one a screen gets is the whole of the rule.
@@ -390,9 +398,9 @@ export function AppRoutes() {
       >
         <Route path={HOME} element={<HomeScreen />} />
         <Route path="/list/:type" element={<ListScreen />} />
-        <Route path={REQUESTS} element={<RequestsScreen />} />
-        <Route path={CUSTOMERS} element={<CustomersScreen />} />
-        <Route path={ANALYTICS} element={<AnalyticsScreen />} />
+        <Route path={REQUESTS} element={<Relies on={['requests']} also={['documents', 'customers']}><RequestsScreen /></Relies>} />
+        <Route path={CUSTOMERS} element={<Relies on={['customers']} also={MONEY}><CustomersScreen /></Relies>} />
+        <Route path={ANALYTICS} element={<Relies on={[...MONEY, 'expenses', 'company']} also={['customers', 'assets']}><AnalyticsScreen /></Relies>} />
         <Route path={SETTINGS} element={<SettingsIndexScreen />} />
       </Route>
 
@@ -403,12 +411,12 @@ export function AppRoutes() {
           </FirstRunGate>
         }
       >
-        <Route path="/doc/:id" element={<DocumentScreen />} />
+        <Route path="/doc/:id" element={<Relies on={['documents', 'company']}><DocumentScreen /></Relies>} />
         <Route path={ASSISTANT} element={<AssistantScreen />} />
-        <Route path={DELIVERIES} element={<DeliveriesScreen />} />
-        <Route path="/requests/:id" element={<RequestScreen />} />
-        <Route path="/customers/:customerId" element={<ContactScreen />} />
-        <Route path="/customers/:customerId/statement/:currency" element={<StatementScreen />} />
+        <Route path={DELIVERIES} element={<Relies on={['documents']} also={['customers']}><DeliveriesScreen /></Relies>} />
+        <Route path="/requests/:id" element={<Relies on={['requests']} also={['documents', 'customers', 'company']}><RequestScreen /></Relies>} />
+        <Route path="/customers/:customerId" element={<Relies on={['customers']} also={MONEY}><ContactScreen /></Relies>} />
+        <Route path="/customers/:customerId/statement/:currency" element={<Relies on={[...MONEY, 'customers', 'company']}><StatementScreen /></Relies>} />
         <Route path="/settings/:panel" element={<SettingsPanelScreen />} />
         <Route path="*" element={<NotFound />} />
       </Route>

@@ -11,12 +11,13 @@
  * nothing here touches them.
  */
 
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { Navigate, NavLink, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { countryName } from '../../domain/locale/data/countries'
 import { useCompany } from '../context'
 import { useAppData } from '../store'
+import { Unavailable } from '../Unavailable'
 import { composeOptionsOf, designOf } from '../../features/documents/composition'
 import { LivePreview } from '../../features/documents/LivePreview'
 import { sampleDocument } from '../../features/onboarding/sampleData'
@@ -76,7 +77,7 @@ const PANEL_ICONS: Readonly<Record<SettingsPanel, IconName>> = {
 
 export function SettingsIndexScreen() {
   const { strings } = useCompany()
-  const { company, items, documents } = useAppData()
+  const { company, items, documents, missing } = useAppData()
   // Null where this build has no account behind it, which is the row's
   // sublabel rather than a reason to hide it: Your account still says so.
   const session = useSessionActions()
@@ -96,6 +97,8 @@ export function SettingsIndexScreen() {
    * quieter than one with a guess.
    */
   const sublabelFor = (panel: SettingsPanel): string | undefined => {
+    // "Not set" over something nobody could read is a guess.
+    if (missing.includes(panel === 'items' ? 'items' : 'company') && ['company', 'payment', 'items', 'signature', 'region'].includes(panel)) return strings.unavailable.figure
     switch (panel) {
       case 'company':
         return company?.logoAssetId === undefined ? strings.settings.notSet : undefined
@@ -192,6 +195,15 @@ export function SettingsIndexScreen() {
  * the clock. Cleared here for the same reason: once, where a panel cannot
  * forget it.
  */
+const ALONE: Readonly<Record<string, (remove: (id: string) => Promise<void>) => ReactNode>> = {
+  items: (remove) => <SavedItems onRemove={remove} />,
+  appearance: () => <AppearancePanel />,
+  data: () => <DataAndSyncPanel />,
+  account: () => <AccountPanel />,
+  help: () => <HelpPanel />,
+  legal: () => <LegalSettings />,
+}
+
 export function SettingsPanelScreen() {
   const location = useLocation()
   const navigate = useNavigate()
@@ -259,7 +271,11 @@ function SettingsPanelBody() {
   const { company, assets, loading, actions } = useAppData()
 
   if (!isPanel(panel)) return <Navigate to={settingsPath('region')} replace />
-  if (loading || company === null) return <SkeletonList rows={4} label={strings.common.loading} />
+  if (loading) return <SkeletonList rows={4} label={strings.common.loading} />
+  // The rest are read off the business. These are not, and leaving, a copy of
+  // everything and signing out must be there whatever else is not.
+  if (panel !== undefined && Object.hasOwn(ALONE, panel)) return ALONE[panel]?.((id) => actions.removeItem(id)) ?? null
+  if (company === null) return <Unavailable parts={['company']} />
 
   const region = company.localeRegion
   const logoUrl = assets.find((asset) => asset.id === company.logoAssetId)?.dataUrl
@@ -376,28 +392,11 @@ function SettingsPanelBody() {
         />
       )
 
-    case 'items':
-      return <SavedItems onRemove={(id) => actions.removeItem(id)} />
-
     case 'signature':
       return <DefaultSignature />
 
-    case 'appearance':
-      return <AppearancePanel />
-
-    case 'data':
-      return <DataAndSyncPanel />
     case 'pro':
       return <ProPanel />
-    case 'account':
-      return <AccountPanel />
-
-    case 'help':
-      return <HelpPanel />
-
-    case 'legal':
-      return <LegalSettings />
-
     case 'delete':
       return <DeleteAccountPanel />
   }
@@ -475,7 +474,7 @@ function ProPanel() {
  * decides again regardless of what this passes.
  */
 function DeleteAccountPanel() {
-  const { companyId, repositories, strings } = useCompany()
+  const { companyId, repositories } = useCompany()
   const { company } = useAppData()
 
   const [lifecycle, setLifecycle] = useState<Lifecycle>({ state: 'active' })
@@ -483,10 +482,10 @@ function DeleteAccountPanel() {
   const [refusal, setRefusal] = useState<Refusal | undefined>(undefined)
 
   useEffect(() => {
-    void repositories.account.lifecycle(companyId).then(setLifecycle)
+    void repositories.account.lifecycle(companyId).then(setLifecycle, () => undefined)
   }, [repositories, companyId])
 
-  if (company === null) return <SkeletonList rows={3} label={strings.common.loading} />
+  if (company === null) return <Unavailable parts={['company']} />
 
   return (
     <DeleteAccount
@@ -558,7 +557,7 @@ function DataAndSyncPanel() {
   const [empty, setEmpty] = useState(false)
   useEffect(() => {
     let here = true
-    void holdsNothing(repositories, companyId).then((answer) => here && setEmpty(answer))
+    void holdsNothing(repositories, companyId).then((answer) => here && setEmpty(answer), () => undefined)
     return () => {
       here = false
     }

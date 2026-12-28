@@ -50,6 +50,7 @@ import { DOCUMENT_TYPES, type DocumentType } from '../domain/documents/types'
 import { type CaughtUp, runCatchUp } from '../features/recurring/run'
 import { todayIso } from '../domain/dates/calendar'
 import { startRepeating } from '../features/recurring/schedule'
+import { inTime } from '../web/inTime'
 import { type LinkKind, linkFor, mintToken } from '../features/links/token'
 import type { FrozenLabels } from '../domain/documents/types'
 
@@ -91,6 +92,12 @@ export interface AppData {
   readonly caughtUpSkipped: readonly string[]
   /** True until the first load settles. Screens show skeletons, never spinners. */
   readonly loading: boolean
+  /**
+   * What could not be read. Its list is empty because nobody knows, NOT
+   * because there is nothing: whoever adds one up looks here first.
+   */
+  readonly missing: readonly Part[]
+  /** Only when nothing at all could be read. */
   readonly error: string | null
 }
 
@@ -242,6 +249,7 @@ const EMPTY: AppData = {
   recurrences: null,
   caughtUpSkipped: [],
   loading: true,
+  missing: [],
   error: null,
   requests: [],
 }
@@ -265,16 +273,16 @@ async function catchUpSafely(
   companyId: string,
 ): Promise<CaughtUp> {
   try {
-    return await runCatchUp({ repositories, companyId })
+    return await inTime(runCatchUp({ repositories, companyId }), PATIENCE_MS)
   } catch {
     return { created: [], skipped: [] }
   }
 }
 
 /** What is read separately, so that saving one thing re-reads one thing. */
-type Part = Exclude<keyof AppData, 'loading' | 'error' | 'caughtUpSkipped'>
+export type Part = Exclude<keyof AppData, 'loading' | 'missing' | 'error' | 'caughtUpSkipped'>
 
-const PARTS: readonly Part[] = [
+export const PARTS: readonly Part[] = [
   'company', 'customers', 'documents', 'payments', 'items', 'expenses',
   'shares', 'creditNotes', 'assets', 'requests', 'recurrences',
 ]
@@ -291,13 +299,11 @@ const partsOf = (repositories: Repositories, companyId: string): { [P in Part]: 
   creditNotes: () => repositories.credits.list(companyId),
   assets: () => repositories.assets.listDrawn(companyId),
   requests: () => repositories.requests.list(companyId),
-  /*
-   * Its failure is ITS OWN. A backend with no `recurrences` table used to
-   * throw here into the app-wide error, and a person who had just created
-   * their business was shown a failure screen instead of Home.
-   */
-  recurrences: () => repositories.recurrences.list(companyId).catch(() => null),
+  recurrences: () => repositories.recurrences.list(companyId),
 })
+
+/** A table that never answers must not hold up the ones that did. */
+const PATIENCE_MS = 20_000
 
 export function AppDataProvider({ children }: { children: ReactNode }) {
   const { companyId, repositories } = useCompany()
@@ -322,28 +328,55 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const companySaves = useRef<Promise<void>>(Promise.resolve())
   const requestSaves = useRef<Promise<unknown>>(Promise.resolve())
 
-  /** Reads the named parts and shows them together. */
+  /**
+   * Reads the named parts and shows them together.
+   *
+   * EACH FAILURE IS ITS OWN. All of them used to stand or fall together, so a
+   * database without the enquiries' table showed nobody their invoices. One
+   * that fails is `missing`, and the rest are shown.
+   *
+   * What is already on the screen stays when looking again fails (a lost
+   * connection), except money: after a payment is written, the figures from
+   * before it would invite somebody to record it twice.
+   */
   const read = useCallback(
     async (parts: readonly Part[], also: Partial<AppData> = {}): Promise<void> => {
       const mine = (asked.current += 1)
       const readers = partsOf(repositories, companyId)
-      try {
-        const rows = await Promise.all(parts.map(async (part) => [part, await readers[part]()] as const))
-        const late = parts.includes('requests') && placed.current > mine
-        const fresh = rows.filter(([part]) => mine > (shown.current[part] ?? 0) && !(late && part === 'requests'))
-        for (const [part] of fresh) shown.current[part] = mine
-        if (fresh.length > 0) {
-          setData((current) => ({ ...current, ...also, ...Object.fromEntries(fresh), loading: false, error: null }))
-        }
-        if (late) await read(['requests'])
-      } catch (cause) {
-        if (parts.every((part) => mine <= (shown.current[part] ?? 0))) return
-        setData((current) => ({
-          ...current,
-          loading: false,
-          error: cause instanceof Error ? cause.message : String(cause),
-        }))
+      const looking = parts.length === PARTS.length
+      const rows = await Promise.all(
+        parts.map(async (part): Promise<readonly [Part, AppData[Part] | undefined]> => {
+          try {
+            return [part, await inTime<AppData[Part]>(readers[part](), PATIENCE_MS)]
+          } catch (cause) {
+            console.warn(`Could not read ${part}:`, cause)
+            return [part, undefined]
+          }
+        }),
+      )
+      const late = parts.includes('requests') && placed.current > mine
+      const news = rows.filter(([part]) => mine > (shown.current[part] ?? 0) && !(late && part === 'requests'))
+      const fresh = news.filter(([, row]) => row !== undefined)
+      const kept = (part: Part): boolean =>
+        shown.current[part] !== undefined && (looking || (part !== 'payments' && part !== 'creditNotes'))
+      const lost = news.flatMap(([part, row]) => (row === undefined && !kept(part) ? [part] : []))
+      for (const [part] of fresh) shown.current[part] = mine
+      if (news.length > 0) {
+        setData((current) => {
+          const missing = [...current.missing.filter((part) => !fresh.some(([read]) => read === part)), ...lost.filter((part) => !current.missing.includes(part))]
+          return {
+            ...current,
+            ...also,
+            ...Object.fromEntries(fresh),
+            // Null is this feature's own word for "there are no repeats here".
+            ...(missing.includes('recurrences') ? { recurrences: null } : {}),
+            loading: false,
+            missing,
+            error: PARTS.every((part) => missing.includes(part)) ? 'nothing could be read' : null,
+          }
+        })
       }
+      if (late) await read(['requests'])
     },
     [companyId, repositories, setData],
   )
@@ -581,8 +614,13 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         await read(['payments'])
       },
       async rememberItem(item) {
-        await repositories.items.remember({ ...item, companyId }, key('item.remember'))
-        await read(['items'])
+        // Only a help for next time: the line it came from is on the document.
+        try {
+          await repositories.items.remember({ ...item, companyId }, key('item.remember'))
+          await read(['items'])
+        } catch (cause) {
+          console.warn('The item was not remembered:', cause)
+        }
       },
       async addExpense(expense) {
         await repositories.expenses.create({ ...expense, companyId }, key('expense.create'))
@@ -610,8 +648,13 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         await read(['recurrences'])
       },
       async recordShare(event) {
-        await repositories.shares.record({ ...event, companyId }, key('share.record'))
-        await read(['shares'])
+        // The document has gone out already. A note of it that fails undoes nothing.
+        try {
+          await repositories.shares.record({ ...event, companyId }, key('share.record'))
+          await read(['shares'])
+        } catch (cause) {
+          console.warn('The share was not noted:', cause)
+        }
       },
       async storeAsset(kind, dataUrl) {
         const stored = await repositories.assets.store(

@@ -45,6 +45,8 @@ export interface DetailsStepProps {
   readonly region?: string
   readonly payments: readonly Payment[]
   readonly creditNotes: readonly CreditNote[]
+  /** False when what was paid could not be read: then nobody is said to owe. */
+  readonly owedKnown?: boolean
   readonly onChange: (patch: Partial<DocumentDraft>) => void
   readonly onAddCustomer: (customer: NewCustomer) => void
   readonly onSetUpPayment: () => void
@@ -177,6 +179,7 @@ export function DetailsStep({
   region = '',
   payments,
   creditNotes,
+  owedKnown = true,
   onChange,
   onAddCustomer,
   onSetUpPayment,
@@ -396,7 +399,7 @@ export function DetailsStep({
           creditNotes={creditNotes}
           onSelect={(id) => onChange({ customerId: id })}
           onAdd={onAddCustomer}
-          showBalance={showsMoney}
+          showBalance={showsMoney && owedKnown}
           region={region}
         />
         {draft.type === 'waybill' && (

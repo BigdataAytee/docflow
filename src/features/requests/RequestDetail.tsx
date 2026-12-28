@@ -40,7 +40,8 @@ export interface RequestDetailProps {
   readonly request: RequestRecord
   /** What was searched for to get here, or nothing. */
   readonly find?: string
-  readonly quotations: readonly LinkedQuotation[]
+  /** Null when they could not be read. */
+  readonly quotations: readonly LinkedQuotation[] | null
   /** The quotation's own reference, for the line that names it. */
   readonly referenceOf: (quotationId: string) => string | undefined
   readonly imageOf: ImageOf
@@ -49,7 +50,8 @@ export interface RequestDetailProps {
   readonly onPatch: (patch: RequestPatch) => void
   /** Back to the box. It saves nothing, because it is all saved already. */
   readonly onDone: () => void
-  readonly onCreateQuotation: () => void
+  /** Absent when it cannot be made now. */
+  readonly onCreateQuotation?: () => void
   /** Only where there is an assistant to ask. */
   readonly onAsk?: () => void
   readonly onOpenQuotation: (quotationId: string) => void
@@ -68,7 +70,7 @@ export interface RequestDetailProps {
 export function RequestDetail({
   request,
   find = '',
-  quotations,
+  quotations: linked,
   referenceOf,
   imageOf,
   customerName,
@@ -108,6 +110,7 @@ export function RequestDetail({
 
   const hit = find === '' ? null : matchRequest(request, find, customerName)
 
+  const quotations = linked ?? []
   const live = liveQuotationFor(request, quotations)
   const quoted = statusOf(request, quotations) === 'quoted'
   const urgency = urgencyOf(request, today)
@@ -126,11 +129,13 @@ export function RequestDetail({
     <section className="px-4 pt-4" aria-label={request.number}>
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-bold tabular-nums">{request.number}</h1>
-        <StatusBadge
-          status={quoted ? 'quoted' : 'not_quoted'}
-          tone={quoted ? 'good' : 'info'}
-          label={quoted ? strings.requests.quoted : strings.requests.notQuoted}
-        />
+        {linked !== null && (
+          <StatusBadge
+            status={quoted ? 'quoted' : 'not_quoted'}
+            tone={quoted ? 'good' : 'info'}
+            label={quoted ? strings.requests.quoted : strings.requests.notQuoted}
+          />
+        )}
         {urgency !== 'none' && (
           <StatusBadge
             status={urgency === 'passed' ? 'overdue' : 'due_soon'}
@@ -312,7 +317,7 @@ export function RequestDetail({
         </div>
         <div>
           <dt className="opacity-70">{strings.requests.quotedOn}</dt>
-          <dd className="tabular-nums">{answered === undefined ? '—' : showDate(answered.slice(0, 10))}</dd>
+          <dd className="tabular-nums">{linked === null ? strings.unavailable.figure : answered === undefined ? '—' : showDate(answered.slice(0, 10))}</dd>
         </div>
       </dl>
 
@@ -326,7 +331,7 @@ export function RequestDetail({
         </button>
       )}
       <div className="glass-solid sticky bottom-0 z-10 -mx-4 mt-6 flex flex-wrap gap-2 border-t border-edge/5 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        {live === undefined && (
+        {live === undefined && onCreateQuotation !== undefined && (
           <button
             type="button"
             onClick={onCreateQuotation}

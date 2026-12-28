@@ -199,7 +199,8 @@ export function dueDates(documents: readonly DocumentRecord[]): Map<string, stri
  */
 export function displayStatus(
   document: DocumentRecord,
-  payments: readonly Payment[],
+  /** Null when they could not be read: then nobody can say what is paid. */
+  payments: readonly Payment[] | null,
   today: string,
   creditNotes: readonly CreditNote[] = [],
   /** Every document, so a follow-up billing this one's balance can be seen. */
@@ -217,6 +218,7 @@ export function displayStatus(
      * is being asked for.
      */
     if (supersededBalanceIds(all).has(document.id)) return 'balance_billed'
+    if (payments === null) return document.status
 
     return deriveInvoiceState({
       status: document.status as 'issued',
@@ -286,7 +288,7 @@ export function goodsSummary(document: DocumentRecord): string | null {
 }
 
 export interface ListRowOptions {
-  readonly payments: readonly Payment[]
+  readonly payments: readonly Payment[] | null
   readonly customers: readonly Customer[]
   readonly today: string
   readonly statusWords: Readonly<Record<string, string>>
@@ -380,6 +382,7 @@ export function listRows(
        */
       ...(() => {
         if (options.actionLabel === undefined) return {}
+        if (document.type === 'invoice' && options.payments === null) return {}
         const kind = rowActionFor({ type: document.type, status })
         return kind === null ? {} : { action: { kind, label: options.actionLabel(kind) } }
       })(),

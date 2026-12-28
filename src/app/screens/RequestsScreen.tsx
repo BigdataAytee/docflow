@@ -57,7 +57,7 @@ function DropHere() {
 
 export function RequestsScreen({ today = todayIso() }: { today?: string }) {
   const { strings } = useCompany()
-  const { requests, documents, customers, loading } = useAppData()
+  const { requests, documents, customers, loading, missing } = useAppData()
   const { note, clearNote, repeated, takeText } = useIntake()
   const navigate = useNavigate()
   const [choosing, setChoosing] = useState(false)
@@ -105,7 +105,7 @@ export function RequestsScreen({ today = todayIso() }: { today?: string }) {
 
       <RequestList
         requests={loading ? null : requests}
-        quotations={quotations}
+        quotations={missing.includes('documents') ? null : quotations}
         nameOf={nameOf}
         imageOf={imageOf}
         today={today}
@@ -138,7 +138,7 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
   // What somebody searched for to get here, so the pages can point at it.
   const find = (useLocation().state as { find?: string } | null)?.find ?? ''
   const { repositories, strings } = useCompany()
-  const { company, requests, documents, customers, actions } = useAppData()
+  const { company, requests, documents, customers, actions, missing } = useAppData()
   const intake = useIntake()
   const assistant = useAssistant()
   const navigate = useNavigate()
@@ -256,7 +256,7 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
       <RequestDetail
         request={request}
         find={find}
-        quotations={quotations}
+        quotations={missing.includes('documents') ? null : quotations}
         referenceOf={(quotationId) =>
           documents.find((document) => document.id === quotationId)?.issuedReference ?? undefined
         }
@@ -274,7 +274,8 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
           )
         }
         onDone={() => navigate(REQUESTS)}
-        onCreateQuotation={() => void createQuotation()}
+        // It takes the business, the numbers in use and the names in the book.
+        {...(['company', 'documents', 'customers'].some((part) => missing.some((one) => one === part)) ? {} : { onCreateQuotation: () => void createQuotation() })}
         {...(assistant.usable ? { onAsk: () => navigate(ASSISTANT, { state: { request: request.id } }) } : {})}
         onOpenQuotation={(quotationId) => navigate(documentPath(quotationId))}
         onAddPage={() => {

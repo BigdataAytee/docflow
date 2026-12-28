@@ -57,12 +57,15 @@ export interface ContactPageProps {
   readonly region: string
   readonly customer: Customer
   readonly invoices: readonly BilledInvoice[]
-  readonly payments: readonly Payment[]
+  /** Null when what was paid could not be read. */
+  readonly payments: readonly Payment[] | null
   /** Credits lower what is owed without moving income (§E, Rule #5). */
   readonly creditNotes?: readonly CreditNote[]
   /** What has still to go to them, or nothing when it all has. */
   readonly goods?: ReactNode
   readonly history: readonly HistoryRow[]
+  /** The documents could not be read, which is not the same as none. */
+  readonly historyUnknown?: boolean
   readonly onLabels: (labels: readonly string[]) => void
   readonly onNote: (note: string) => void
   readonly onOpenDocument: (id: string) => void
@@ -79,6 +82,7 @@ export function ContactPage({
   creditNotes = [],
   goods,
   history,
+  historyUnknown = false,
   onLabels,
   onNote,
   onOpenDocument,
@@ -91,8 +95,8 @@ export function ContactPage({
   const [newLabel, setNewLabel] = useState('')
   const [note, setNote] = useState(customer.privateNote ?? '')
 
-  const balances = customerBalances(customer.id, invoices, payments, creditNotes)
-  const behaviour = paymentBehaviour(customer.id, invoices, payments)
+  const balances = payments === null ? null : customerBalances(customer.id, invoices, payments, creditNotes)
+  const behaviour = payments === null ? null : paymentBehaviour(customer.id, invoices, payments)
 
   const digits = internationalDigits(customer.phone, region)
   const canReach = digits !== ''
@@ -213,20 +217,24 @@ export function ContactPage({
               </a>
             </>
           )}
-          <button
-            type="button"
-            onClick={onStatement}
-            className="glass min-h-tap flex-1 rounded-2xl text-sm font-semibold"
-          >
-            {strings.contact.statement}
-          </button>
+          {payments !== null && (
+            <button
+              type="button"
+              onClick={onStatement}
+              className="glass min-h-tap flex-1 rounded-2xl text-sm font-semibold"
+            >
+              {strings.contact.statement}
+            </button>
+          )}
         </section>
         {!canReach && <p className="px-1 text-xs opacity-70">{strings.contact.noPhone}</p>}
 
         <section className="glass rounded-2xl p-4" aria-label={strings.contact.balance}>
           <h2 className="text-sm font-semibold">{strings.contact.balance}</h2>
 
-          {balances.length === 0 ? (
+          {balances === null ? (
+            <p className="mt-2 text-sm opacity-70">{strings.unavailable.figure}</p>
+          ) : balances.length === 0 ? (
             <p className="mt-2 text-sm opacity-70">{strings.customers.settled}</p>
           ) : (
             balances.map((balance) => <BalanceBlock key={balance.currency} balance={balance} />)
@@ -252,7 +260,9 @@ export function ContactPage({
 
         <section className="glass rounded-2xl p-4" aria-label={strings.contact.history}>
           <h2 className="text-sm font-semibold">{strings.contact.history}</h2>
-          {history.length === 0 ? (
+          {historyUnknown ? (
+            <p className="mt-2 text-sm opacity-70">{strings.unavailable.figure}</p>
+          ) : history.length === 0 ? (
             <div className="mt-2">
               <EmptyState
                 title={strings.contact.noHistory}
