@@ -29,6 +29,7 @@ import { logAction, sendKept, toldNow } from './connect'
 import { wordsOf } from './read'
 import { CannotSave, type Desk, type Saved, keepFiles, saveCard } from './save'
 import { talkingIs } from './talking'
+import { stopHolding, unsavedIs, writeDown } from './unsaved'
 import { benchTools } from './tools'
 import { trimmed } from './trim'
 
@@ -98,6 +99,11 @@ export class Chat {
   private readonly files = new Map<string, Given>()
   private readonly saved = new Map<string, string>()
   private readonly requestOfFile = new Map<string, string>()
+  /** Documents they said not to save. */
+  private readonly declined = new Set<string>()
+  private isWritten = false
+  private isOver = false
+  private isBack = false
   /** Said not to be for Requests, so not asked about again. */
   private readonly left = new Set<string>()
   private readonly reading = lane()
@@ -135,6 +141,10 @@ export class Chat {
   private change(next: Partial<Talk>): void {
     this.movedAt = Date.now()
     this.talk = { ...this.talk, ...next }
+    // Before anybody is told: a phone may close it at any moment.
+    const cards = this.unsaved()
+    if (!this.isOver && (cards.length > 0 || this.isWritten)) writeDown(this.companyId, cards)
+    this.isWritten = cards.length > 0
     for (const tell of this.watching) tell()
   }
   private id(kind: string): string {
@@ -148,6 +158,29 @@ export class Chat {
     this.change({ entries: this.talk.entries.map((entry) => (entry.id === id ? ({ ...entry, ...next } as Entry) : entry)) })
   }
 
+  /** Documents shown, not saved, and not said no to. */
+  unsaved(): DocumentCard[] {
+    return this.talk.entries.flatMap((entry) => {
+      const card = entry.kind === 'card' && entry.state === 'shown' && !this.declined.has(entry.id) ? this.talk.cards.get(entry.id) : undefined
+      return card?.kind === 'document' ? [card] : []
+    })
+  }
+  /** Not wanted. They stay in the conversation, and are not asked about again. */
+  leaveUnsaved(): void {
+    for (const { id } of this.unsaved()) this.declined.add(id)
+    this.change({})
+  }
+  /** Left when the app was last closed: in front of them again, as they were. */
+  bringBack(cards: readonly DocumentCard[]): void {
+    if (this.isBack) return
+    this.isBack = true
+    for (const each of cards) {
+      const card = { ...each, id: this.id('card') }
+      this.talk = { ...this.talk, cards: new Map([...this.talk.cards, [card.id, card]]), entries: [...this.talk.entries, { kind: 'card', id: card.id, state: 'shown' }] }
+    }
+    this.change({})
+  }
+
   clear(): void {
     this.stop()
     this.messages = []
@@ -158,6 +191,7 @@ export class Chat {
     this.saved.clear()
     this.requestOfFile.clear()
     this.left.clear()
+    this.declined.clear()
     this.seen = []
     this.conversation = crypto.randomUUID()
     this.change(NOTHING)
@@ -285,6 +319,12 @@ export class Chat {
     this.asking = new AbortController()
     this.change({ busy: true, doing: 'thinking', entries: this.talk.entries.filter((entry) => entry.kind !== 'problem') })
     await this.answer(this.asking.signal)
+  }
+  /** For good: what is still on its way back may not hold the page open. What is written down stays. */
+  end(): void {
+    this.isOver = true
+    stopHolding()
+    this.stop()
   }
   stop(): void {
     this.asking?.abort()
@@ -592,10 +632,11 @@ export class Chat {
 }
 
 let chat: Chat | null = null
+unsavedIs(() => (chat?.unsaved().length ?? 0) > 0)
 talkingIs(() => {
   const now = chat?.now()
   if (now === undefined || chat === null) return false
-  if (now.busy || now.files.length > 0) return true
+  if (now.busy || now.files.length > 0 || chat.unsaved().length > 0) return true
   // Left alone this long it is over, and does not hold back a new version for days.
   return now.entries.length > 0 && Date.now() - chat.movedAt < OVER_MS
 })
@@ -603,7 +644,7 @@ talkingIs(() => {
 /** The one conversation there is, for this business and no other. */
 export function chatFor(companyId: string, around: Around): Chat {
   if (chat?.companyId !== companyId) {
-    chat?.stop()
+    chat?.end()
     chat = new Chat(companyId, around)
   }
   chat.around = around
@@ -611,6 +652,6 @@ export function chatFor(companyId: string, around: Around): Chat {
 }
 /** Somebody has signed out: what was said is not for whoever is next. */
 export function forgetChat(): void {
-  chat?.stop()
+  chat?.end()
   chat = null
 }

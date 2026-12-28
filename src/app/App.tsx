@@ -29,6 +29,7 @@ import { PaletteProvider } from './PaletteHost'
 import { AccountNotice } from './AccountNotice'
 import { Relies, ScreenGuard, TryAgain } from './Unavailable'
 import { ReviewProvider } from './ReviewHost'
+import { LeavingChat } from './LeavingChat'
 import { MoveOn } from './MoveOn'
 import { Shell } from './Shell'
 import {
@@ -367,6 +368,7 @@ export function AppRoutes() {
         them. It renders nothing and moves anybody only when one arrived.
       */}
       <SharedWatcher />
+      <LeavingChat />
       <Routes>
       {/* The builder and the welcome page are full-screen: no tab bar under a
           five-step flow, which §G gives its own ✕ and footer. */}

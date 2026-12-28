@@ -115,6 +115,12 @@ as the page it is, with its PDF: not read out in words, and not left to the mode
 (`src/app/assistant/claims.ts`). A document it says it made and did not is asked for
 again, never announced.
 
+**Nobody leaves the chat with a document unsaved without being asked** (owner,
+28 Dec 2026): Back, the phone's Back, New chat, a button to somewhere else
+(`src/app/LeavingChat.tsx`). Closing the tab can only be the browser's own question,
+so it is written down on the device and asked about the next time. "Create it" stays:
+nothing saves itself.
+
 ## The rules that are never traded away
 
 1. **Simplicity first.** Nothing may be harder than the legacy app. Machinery

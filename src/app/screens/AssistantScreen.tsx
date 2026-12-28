@@ -17,6 +17,7 @@ import { capturePorts } from '../../features/capture/ports'
 import { useDropped } from '../../features/requests/useDropped'
 import { Icon, PageHeader } from '../../ui'
 import { CardEntry, pathOf } from '../assistant/Cards'
+import { SaveFirst } from '../assistant/SaveFirst'
 import type { Chat, Entry, Talk } from '../assistant/chat'
 import { useAssistant } from '../assistant/connect'
 import { useChat } from '../assistant/useChat'
@@ -43,6 +44,7 @@ function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What i
   const s = strings.assistant
   const [text, setText] = useState('')
   const [settings, setSettings] = useState(false)
+  const [ending, setEnding] = useState(false)
   /** What was copied into the box, and what they have said is not for Requests. */
   const [copied, setCopied] = useState('')
   const [refused, setRefused] = useState('')
@@ -106,7 +108,7 @@ function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What i
         trailing={
           <div className="flex items-center gap-2">
             {entries.length > 0 && (
-              <button type="button" onClick={() => chat.clear()} className="tap-scale min-h-tap rounded-full border border-current px-4 text-[13px] font-semibold text-white">
+              <button type="button" onClick={() => (chat.unsaved().length > 0 ? setEnding(true) : chat.clear())} className="tap-scale min-h-tap rounded-full border border-current px-4 text-[13px] font-semibold text-white">
                 {s.newChat}
               </button>
             )}
@@ -118,6 +120,15 @@ function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What i
           </div>
         }
       />
+      {ending && (
+        <SaveFirst
+          onBack={() => setEnding(false)}
+          onDone={() => {
+            setEnding(false)
+            chat.clear()
+          }}
+        />
+      )}
       {settings && <MySettings onClose={() => setSettings(false)} />}
       {over && (
         <div className="scrim pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-8">

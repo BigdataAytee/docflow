@@ -5,7 +5,7 @@
  * is what the app then does. Nothing may be written before a person's tap.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
 import { type Assistant, type AssistantAnswer, type AssistantMessage, NoAnswer } from '../../data/assistant'
 import { createMemoryRepositories } from '../../data/repositories'
@@ -362,6 +362,102 @@ describe('a file with nothing said about it', () => {
     await screen.findByText('Read.')
     expect(wire(0).match(/<\/file>/g)).toHaveLength(1)
     expect(wire(0)).not.toContain('<note>')
+  })
+})
+
+describe('leaving with a document not saved', () => {
+  const MAKE: Call = ['create_document', { type: 'quotation', new_customer: { name: 'Okoro and Sons' }, lines: [{ description: 'Cement', quantity: 5, unit_price: '9000' }] }]
+  const ONE = 'Save this draft before you go?'
+  const sheet = () => screen.findByRole('dialog', { name: ONE })
+  async function made() {
+    const saved = open('/')
+    fireEvent.click(await screen.findByRole('button', { name: 'Assistant' }))
+    ask.mockResolvedValueOnce(answer('', MAKE)).mockResolvedValue(answer('Five bags.'))
+    await say('make a quotation for Okoro and Sons, 5 cement at 9,000')
+    await screen.findByText('Five bags.')
+    return saved
+  }
+  const back = () => fireEvent.click(screen.getByRole('button', { name: /Back/ }))
+
+  it('is asked about on the way out, and saved as a draft on the tap', async () => {
+    const saved = await made()
+    expect(await saved.documents()).toHaveLength(1)
+    back()
+    expect(within(await sheet()).getByText(/Okoro and Sons · ₦45,000\.00/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Save as a draft' }))
+    await screen.findByText('Saved with your drafts')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect((await saved.documents()).filter(({ status }) => status === 'draft')).toHaveLength(1)
+    expect(localStorage.getItem('docflow.assistantUnsaved')).toBeNull()
+  })
+  it('is left alone after no, and can be gone back to', async () => {
+    const saved = await made()
+    back()
+    await sheet()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the chat' }))
+    await screen.findByRole('button', { name: 'Create it' })
+    back()
+    await sheet()
+    fireEvent.click(screen.getByRole('button', { name: 'Don’t save' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    // Asked once, and still there to be saved.
+    fireEvent.click(await screen.findByRole('button', { name: 'Assistant' }))
+    await screen.findByRole('button', { name: 'Create it' })
+    back()
+    await screen.findByRole('button', { name: 'Assistant' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(await saved.documents()).toHaveLength(1)
+    expect(localStorage.getItem('docflow.assistantUnsaved')).toBeNull()
+  })
+  it('is asked about before a new chat wipes it, and not when it is saved', async () => {
+    const saved = await made()
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    await sheet()
+    expect(screen.getByRole('button', { name: 'Create it' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Save as a draft' }))
+    await waitFor(() => expect(screen.queryByText('Five bags.')).toBeNull())
+    expect(await saved.documents()).toHaveLength(2)
+  })
+  it('is not asked about once it is saved', async () => {
+    await made()
+    fireEvent.click(screen.getByRole('button', { name: 'Create it' }))
+    await screen.findByText(/is saved as a draft/)
+    back()
+    await screen.findByRole('button', { name: 'Assistant' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+  it('is asked about the next time when the app was closed on it', async () => {
+    await made()
+    const closing = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(closing)
+    expect(closing.defaultPrevented, 'the browser asks').toBe(true)
+    const kept = localStorage.getItem('docflow.assistantUnsaved') ?? ''
+    // Signed out, with nothing putting the browser's question back afterwards.
+    forgetChat()
+    cleanup()
+    const signedOut = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(signedOut)
+    expect(signedOut.defaultPrevented).toBe(false)
+    expect(localStorage.getItem('docflow.assistantUnsaved'), 'still written down').toBe(kept)
+    const saved = open('/')
+    const question = await screen.findByRole('dialog', { name: /You left the chat without saving this/ })
+    expect(within(question).getByText(/Okoro and Sons/)).toBeInTheDocument()
+    fireEvent.click(within(question).getByRole('button', { name: 'Save as a draft' }))
+    await screen.findByText('Saved with your drafts')
+    expect(await saved.documents()).toHaveLength(2)
+    expect((await saved.customers()).map(({ name }) => name)).toContain('Okoro and Sons')
+    expect(localStorage.getItem('docflow.assistantUnsaved')).toBeNull()
+  })
+  it('is never offered to another business', async () => {
+    const theirs = { 'somebody-else': [{ kind: 'document', id: 'card_1' }] }
+    localStorage.setItem('docflow.assistantUnsaved', JSON.stringify(theirs))
+    await made()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    back()
+    await sheet()
+    fireEvent.click(screen.getByRole('button', { name: 'Don’t save' }))
+    // Theirs is still there for them.
+    expect(JSON.parse(localStorage.getItem('docflow.assistantUnsaved') ?? '{}')).toEqual(theirs)
   })
 })
 

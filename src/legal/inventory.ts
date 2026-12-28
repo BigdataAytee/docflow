@@ -311,6 +311,12 @@ export const STORAGE_KEYS: readonly StorageKey[] = [
     lifetime: 'Until it is written there',
   },
   {
+    key: 'docflow.assistantUnsaved',
+    purpose: 'Keeps a document the assistant made for you and you have not saved yet, so that you are asked about it if the app closes',
+    essential: true,
+    lifetime: 'Until you save it or say you do not want it',
+  },
+  {
     key: 'docflow.requestsView',
     purpose: 'Remembers whether you chose the large or the small view of requests',
     essential: true,

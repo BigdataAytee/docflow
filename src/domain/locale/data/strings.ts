@@ -737,6 +737,7 @@ export interface UiStrings {
     readonly save: string
     readonly change: string
     readonly notYet: string
+    readonly leaving: Readonly<Record<'one' | 'many' | 'before' | 'save' | 'saveAll' | 'no' | 'back' | 'saved', string>>
     readonly changing: string
     readonly saving: string
     readonly addIt: string
@@ -2294,6 +2295,16 @@ const EN: UiStrings = {
     create: 'Create it',
     save: 'Save the change',
     change: 'Change something',
+    leaving: {
+      one: 'Save this draft before you go?',
+      many: 'Save these {count} drafts before you go?',
+      before: 'You left the chat without saving this. Save it now?',
+      save: 'Save as a draft',
+      saveAll: 'Save them all as drafts',
+      no: 'Don’t save',
+      back: 'Back to the chat',
+      saved: 'Saved with your drafts',
+    },
     notYet: 'Not saved yet. Press “{button}” to keep it with your documents.',
     changing: 'Say what to change',
     saving: 'Saving',

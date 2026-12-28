@@ -258,4 +258,39 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     await page.waitForURL(/d003/)
     expect(complaints).toEqual([])
   }, 60_000)
+
+  it('asks before anybody leaves a document unsaved, and again if the phone closed it', async () => {
+    const make = () => {
+      script[asked.length] = () => [tool('create_document', { type: 'invoice', new_customer: { name: 'Okoro and Sons' }, lines: [{ description: 'Cement', quantity: 5, unit_price: '9000' }] })]
+      script[asked.length + 1] = () => [{ type: 'text', text: 'Five bags.' }]
+      return page.getByRole('textbox', { name: 'Ask anything' }).fill('make an invoice for Okoro and Sons, 5 cement at 9,000').then(() => page.keyboard.press('Enter'))
+    }
+    const before = tables['documents']?.length ?? 0
+    await page.goto(origin)
+    await button('Assistant').click()
+    await make()
+    await page.getByText('Five bags.').waitFor()
+    // The phone's own Back.
+    await page.goBack()
+    const question = page.getByRole('dialog', { name: 'Save this draft before you go?' })
+    await question.waitFor()
+    await shot('leaving')
+    await question.getByRole('button', { name: 'Back to the chat' }).click()
+    await button('Create it').waitFor()
+
+    // Closed under them, and opened again.
+    await page.goto(origin)
+    const later = page.getByRole('dialog', { name: /You left the chat without saving this/ })
+    await later.getByText(/Okoro and Sons/).waitFor()
+    await shot('left-before')
+    await later.getByRole('button', { name: 'Save as a draft' }).click()
+    await page.getByText('Saved with your drafts').waitFor()
+    expect(tables['documents']).toHaveLength(before + 1)
+    expect(tables['documents']?.at(-1)).toMatchObject({ status: 'draft', type: 'invoice', line_items: [{ description: 'Cement', quantityMilli: 5000, unitPriceMinor: 900_000 }] })
+    await page.reload()
+    await button('Assistant').waitFor()
+    await page.waitForTimeout(500)
+    expect(await page.getByRole('dialog').count()).toBe(0)
+    expect(complaints).toEqual([])
+  }, 60_000)
 })
