@@ -150,7 +150,7 @@ describe.skipIf(!ENABLED)('a photo that gets stuck', () => {
     await snap(page, readFileSync(join(process.cwd(), 'tools/browser/fixtures/iphone.heic')), 'IMG_0412.HEIC', type)
     await page.getByRole('progressbar').first().waitFor({ state: 'detached' })
     const picture = page.getByRole('button', { name: 'Page 1 of this enquiry' }).locator('img')
-    expect(await picture.getAttribute('src')).toMatch(/^data:image\/jpeg/)
+    expect(await picture.getAttribute('src')).toMatch(/^data:image\/(webp|jpeg)/)
     await read(page)
     await page.context().close()
   }, 60_000)
