@@ -49,7 +49,14 @@ interface Found {
   readonly hit: Hit | null
 }
 
+/** Which of the two is being looked at. They are one list with other words on it. */
+export type RequestTab = 'requests' | 'orders'
+
 export interface RequestListProps {
+  readonly tab?: RequestTab
+  readonly onTab?: (tab: RequestTab) => void
+  /** A request says it has an order, and an order what it is for. Absent, nothing is said. */
+  readonly linkOf?: (record: RequestRecord) => { readonly label: string; readonly good: boolean; readonly who?: string | undefined } | undefined
   readonly requests: readonly RequestRecord[] | null
   /** Null when they could not be read: then nothing is called quoted, or not. */
   readonly quotations: readonly LinkedQuotation[] | null
@@ -66,6 +73,9 @@ export interface RequestListProps {
 }
 
 export function RequestList({
+  tab = 'requests',
+  onTab,
+  linkOf,
   requests,
   quotations,
   nameOf,
@@ -77,6 +87,7 @@ export function RequestList({
   onOpenQuotation,
 }: RequestListProps) {
   const { strings, profile } = useCompany()
+  const orders = tab === 'orders'
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<RequestFilter>('all')
   const [view, setView] = useState<RequestView>(readRequestView)
@@ -163,7 +174,7 @@ export function RequestList({
         word, and an eyebrow is a word.
       */}
       <p className="text-[11px] font-semibold tracking-wide opacity-70">
-        {strings.requests.eyebrow}
+        {orders ? strings.requests.ordersEyebrow : strings.requests.eyebrow}
       </p>
       {/*
         WRAPS, because at 32px root text the title and the button together are
@@ -175,16 +186,33 @@ export function RequestList({
       */}
       <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
         <h1 className="min-w-0 text-xl font-bold [overflow-wrap:anywhere]">
-          {strings.requests.title}
+          {orders ? strings.requests.ordersTitle : strings.requests.title}
         </h1>
         <button
           type="button"
           onClick={onAdd}
           className="raised tap-scale min-h-tap rounded-full bg-gradient-to-b from-brand-light to-brand px-4 text-sm font-semibold text-white [overflow-wrap:anywhere]"
         >
-          {strings.requests.add}
+          {orders ? strings.requests.ordersAdd : strings.requests.add}
         </button>
       </div>
+
+      {onTab !== undefined && (
+        <div role="tablist" aria-label={strings.requests.tabs} className="recessed mt-3 flex gap-1 rounded-full p-1">
+          {([['requests', strings.requests.tabRequests], ['orders', strings.requests.tabOrders]] as const).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => onTab(id)}
+              className={`min-h-tap flex-1 rounded-full px-3 text-sm font-semibold ${tab === id ? 'bg-brand text-white' : ''}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
 
       <input
         type="search"
@@ -260,11 +288,11 @@ export function RequestList({
         {visible === null && <SkeletonList rows={3} label={strings.common.loading} />}
 
         {visible !== null && visible.length === 0 && (requests?.length ?? 0) === 0 && (
-          <EmptyState title={strings.requests.none} body={strings.requests.noneBody} />
+          <EmptyState title={orders ? strings.requests.ordersNone : strings.requests.none} body={orders ? strings.requests.ordersNoneBody : strings.requests.noneBody} />
         )}
 
         {visible !== null && visible.length === 0 && (requests?.length ?? 0) > 0 && (
-          <EmptyState title={strings.requests.noMatch} body={strings.requests.noneBody} />
+          <EmptyState title={strings.requests.noMatch} body={orders ? strings.requests.ordersNoneBody : strings.requests.noneBody} />
         )}
 
         {visible !== null && visible.length > 0 && (
@@ -274,6 +302,8 @@ export function RequestList({
             nameOf={nameOf}
             imageOf={imageOf}
             today={today}
+            orders={orders}
+            linkOf={linkOf}
             typed={typed}
             view={view}
             shows={`${filter}·${typed}`}
@@ -316,6 +346,8 @@ const Rows = memo(function Rows({
   nameOf,
   imageOf,
   today,
+  orders,
+  linkOf,
   typed,
   view,
   shows,
@@ -324,6 +356,8 @@ const Rows = memo(function Rows({
   onQuote,
   onOpenQuotation,
 }: Pick<RequestListProps, 'quotations' | 'nameOf' | 'imageOf' | 'today' | 'onOpen' | 'onOpenQuotation'> & Quoting & {
+  readonly orders: boolean
+  readonly linkOf: RequestListProps['linkOf']
   readonly found: readonly Found[]
   readonly typed: string
   readonly view: RequestView
@@ -332,8 +366,13 @@ const Rows = memo(function Rows({
   readonly onView: (found: Found) => void
 }) {
   const { showDate, strings, profile } = useCompany()
-  const { count, end } = useDrawn(found.length, 'requests', shows === 'all·' ? '' : shows)
+  const { count, end } = useDrawn(found.length, orders ? 'orders' : 'requests', shows === 'all·' ? '' : shows)
   const drawn = found.slice(0, count)
+
+  const linked = (request: RequestRecord) => {
+    const link = linkOf?.(request)
+    return link === undefined ? null : <StatusBadge status={link.good ? 'quoted' : 'not_quoted'} tone={link.good ? 'good' : 'info'} label={link.label} />
+  }
 
   /** The picture itself, in either view. A tap on it opens the picture. */
   const face = (request: RequestRecord, hit: Hit | null, who: string, frame: string) => {
@@ -375,11 +414,12 @@ const Rows = memo(function Rows({
               {face(
                 request,
                 hit,
-                nameOf(request.customerId) || request.buyerName || strings.requests.buyerUnknown,
+                nameOf(request.customerId) || request.buyerName || linkOf?.(request)?.who || strings.requests.buyerUnknown,
                 'aspect-[3/4] w-full',
               )}
               {hit !== null && <Why hit={hit} />}
               <UnreadBadge request={request} />
+              {linked(request)}
             </li>
           ))}
         </ul>
@@ -387,10 +427,10 @@ const Rows = memo(function Rows({
         <ul className="space-y-3">
           {drawn.map(({ request, hit }) => {
             const quoted = quotations !== null && statusOf(request, quotations) === 'quoted'
-            const urgency = urgencyOf(request, today)
+            const urgency = orders ? 'none' : urgencyOf(request, today)
             // `||`: a detail cleared by hand is an empty string, and blank too.
             const who =
-              nameOf(request.customerId) || request.buyerName || strings.requests.buyerUnknown
+              nameOf(request.customerId) || request.buyerName || linkOf?.(request)?.who || strings.requests.buyerUnknown
             return (
               <li key={request.id} className="row-lazy raised flex flex-wrap gap-3 rounded-2xl bg-surface p-2">
                 {face(request, hit, who, 'h-36 w-28')}
@@ -403,7 +443,7 @@ const Rows = memo(function Rows({
                 >
                   <span className="max-w-full font-semibold tabular-nums [overflow-wrap:anywhere]">{titleOf(request)}</span>
                   <span className="max-w-full truncate text-sm">{who}</span>
-                  {titleOf(request) !== request.number ? (
+                  {!orders && titleOf(request) !== request.number ? (
                     <span className="text-xs opacity-70 tabular-nums">{request.number}</span>
                   ) : toCall(request)?.found === undefined ? null : (
                     <span className="max-w-full text-xs font-semibold text-brand-ink [overflow-wrap:anywhere]">
@@ -427,6 +467,7 @@ const Rows = memo(function Rows({
                         label={quoted ? strings.requests.quoted : strings.requests.notQuoted}
                       />
                     )}
+                    {linked(request)}
                     <UnreadBadge request={request} />
                     {urgency !== 'none' && (
                       <StatusBadge

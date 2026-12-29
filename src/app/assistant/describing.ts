@@ -8,6 +8,7 @@ import { formatMoney } from '../../features/customers/formatMoney'
 import { customerNames, shownTotalOf } from '../derive'
 import type { AppData } from '../store'
 import type { Describe, What } from './threads'
+import { isOrder, together } from '../../domain/requests/order'
 import { titleOf } from '../../domain/requests/title'
 
 export interface Around {
@@ -57,13 +58,13 @@ export function describing({ data, profile, cards, saved, files, isWaiting, numb
         names: [who, number].filter((each) => each !== undefined),
       })
     }
-    const request = data.requests.find((each) => each.id === id)
+    const request = together(data).find((each) => each.id === id)
     if (request !== undefined) {
       const who = names.get(request.customerId ?? '') ?? request.buyerName
       return {
-        line: `request ${titleOf(request)}${who === undefined ? '' : ` from ${who}`}, request_id ${request.id}`,
+        line: `${isOrder(request) ? 'purchase order' : 'request'} ${titleOf(request)}${who === undefined ? '' : ` from ${who}`}, request_id ${request.id}`,
         names: [...new Set([titleOf(request), request.number]), ...(who === undefined ? [] : [who])],
-        words: ['request enquiry', ...request.lineItems.map(({ description }) => description)].join(' '),
+        words: [isOrder(request) ? 'purchase order po' : 'request enquiry', ...request.lineItems.map(({ description }) => description)].join(' '),
       }
     }
     const customer = data.customers.find((each) => each.id === id)
@@ -77,7 +78,7 @@ export function describing({ data, profile, cards, saved, files, isWaiting, numb
       const what = one(ref)
       if (what === null) continue
       // The way back to what it was made from, once that is no longer sent.
-      const source = newest.slice(at + 1).find((each) => files.has(each) || data.requests.some(({ id }) => id === each))
+      const source = newest.slice(at + 1).find((each) => files.has(each) || together(data).some(({ id }) => id === each))
       return source === undefined ? what : { ...what, line: `${what.line}, made from ${source}` }
     }
     return null

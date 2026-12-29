@@ -64,7 +64,7 @@ beforeEach(() => {
     ],
     payments: [{ id: 'p', customerId: 'gs', amount: money('NGN', 4_000_000), paidAt: '2026-12-10T10:00:00Z', source: 'manual', allocations: [{ invoiceId: 'owed', amount: money('NGN', 4_000_000) }] }],
     items: [{ id: 'i', companyId: 'c', name: 'FUEL PIPE MD-332-1', lastPrice: money('NGN', 700_000), timesUsed: 3 }],
-    missing: [], expenses: [], shares: [], creditNotes: [], assets: [], recurrences: [],
+    missing: [], orders: [], expenses: [], shares: [], creditNotes: [], assets: [], recurrences: [],
     requests: [
       {
         id: 'r1', companyId: 'c', number: 'REQ-0001', buyerName: 'Golden Sugar', receivedAt: '2026-12-01T09:00:00Z', changedAt: '2026-12-01T09:00:00Z',
@@ -213,7 +213,7 @@ describe('nothing is made up (Rule #3)', () => {
 
 describe('a document from nothing but what somebody said (owner, 28 Dec 2026)', () => {
   beforeEach(() => {
-    data = { ...data, customers: [], documents: [], items: [], requests: [] }
+    data = { ...data, customers: [], documents: [], items: [], requests: [], orders: [] }
   })
   it('needs nobody and nothing to be in the records', () => {
     hear('create an invoice for Bola Ade Ventures at 7 Marina Road, Lagos, five oil filters at two thousand five hundred each and 2 fan belts at 1.2k, use the CK preset')

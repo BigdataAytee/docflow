@@ -9,6 +9,7 @@ import type { SeenOnPicture } from '../../data/pictureReader'
 import type { FoundOnPage, PageDetails, RequestPage, RequestPatch, RequestRecord } from '../../domain/requests/types'
 import { withPage } from './ingest'
 import { called, isCalled } from '../../domain/requests/title'
+import { isOrder, orderTitle } from '../../domain/requests/order'
 import { dateFrom, withItsWord } from './rfq'
 
 /** The reader's own words, as this app writes such things down. A quantity it did not have stays unknown. */
@@ -61,7 +62,7 @@ export function agreed(request: RequestRecord, customers: readonly Customer[], s
   const patch = withPage(request, [], { ...found, uncertain: [] }, customers)
   const pages = settled(request.pages)
   // Its number was among what they were shown and said yes to. One they were not shown is still asked about.
-  return patch.buyerReference === undefined || !seen ? { ...patch, pages } : { ...patch, ...called({ ...request, pages }, withItsWord(patch.buyerReference, wordsOn(request))) }
+  return patch.buyerReference === undefined || !seen ? { ...patch, pages } : { ...patch, ...called({ ...request, pages }, isOrder(request) ? orderTitle(request) : withItsWord(patch.buyerReference, wordsOn(request))) }
 }
 
 /** What is written on it, as far as it can be relied on. */
@@ -73,7 +74,8 @@ const wordsOn = (request: RequestRecord): string => request.pages.map(({ typed, 
  * not over one that is quoted already and has none.
  */
 export function toCall(request: RequestRecord): { readonly found?: string } | null {
-  if (isCalled(request) || request.pages.length === 0) return null
+  // An order goes by the number on it, which can be put right, and is not asked about.
+  if (isOrder(request) || isCalled(request) || request.pages.length === 0) return null
   const reference = request.buyerReference?.trim() || offeredOn(request)?.buyerReference
   if (reference !== undefined) return { found: withItsWord(reference, wordsOn(request)) }
   const waiting = request.pages.some((page) => page.reading === 'waiting' || page.details?.state === 'waiting')

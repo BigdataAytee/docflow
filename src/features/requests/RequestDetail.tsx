@@ -39,6 +39,7 @@ import { Thumb } from './Thumb'
 import { Marked } from './Why'
 import { Sheet } from '../../ui/Sheet'
 import { titleOf } from '../../domain/requests/title'
+import { isOrder, orderNumberOn } from '../../domain/requests/order'
 import { CallIt } from './CallIt'
 import { nextStep } from './nextStep'
 
@@ -75,7 +76,11 @@ export interface RequestDetailProps {
   readonly onTypeIn: (page: RequestPage, text: string) => void
   /** Hands over the file a page came from. */
   readonly onOpenFile: (file: PageFile) => void
+  /** To the other list: it was dropped in the wrong one. Absent where it cannot go. */
+  readonly onTurn?: () => void
   readonly onDelete: () => void
+  /** The order that came for it, or the request it is for. */
+  readonly linked?: ReactNode
   /** The papers that came of it. */
   readonly related?: ReactNode
 }
@@ -101,10 +106,14 @@ export function RequestDetail({
   onCall,
   onAskAgain,
   onOpenFile,
+  onTurn,
   onDelete,
+  linked: beside,
   related,
 }: RequestDetailProps) {
   const { showDate, strings, profile } = useCompany()
+  /** The same screen, for what a customer sent when they said yes. */
+  const order = isOrder(request)
   const [zoomed, setZoomed] = useState<number | null>(null)
   const [sheet, setSheet] = useState(false)
   /** The page whose words are being typed in. */
@@ -130,7 +139,7 @@ export function RequestDetail({
   const quotations = linked ?? []
   const live = liveQuotationFor(request, quotations)
   const quoted = statusOf(request, quotations) === 'quoted'
-  const urgency = urgencyOf(request, today)
+  const urgency = order ? 'none' : urgencyOf(request, today)
   const answered = quotedAt(request, quotations)
 
   /** A patch always moves the fourth of the four dates. */
@@ -151,8 +160,8 @@ export function RequestDetail({
     <section className="px-4 pt-4" aria-label={titleOf(request)}>
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-bold tabular-nums [overflow-wrap:anywhere]">{titleOf(request)}</h1>
-        {titleOf(request) !== request.number && <span className="text-xs opacity-70 tabular-nums">{request.number}</span>}
-        {linked !== null && (
+        {!order && titleOf(request) !== request.number && <span className="text-xs opacity-70 tabular-nums">{request.number}</span>}
+        {linked !== null && !order && (
           <StatusBadge
             status={quoted ? 'quoted' : 'not_quoted'}
             tone={quoted ? 'good' : 'info'}
@@ -177,6 +186,8 @@ export function RequestDetail({
       </div>
 
       <CallIt request={request} onCall={onCall} className="mt-3" />
+
+      {beside}
 
       {/* The quotation that answers this, named on the enquiry it answers. */}
       {live !== undefined && (
@@ -260,14 +271,14 @@ export function RequestDetail({
 
       <div className="mt-4 grid gap-3">
         <Field
-          label={strings.requests.buyer}
+          label={order ? strings.requests.orderBuyer : strings.requests.buyer}
           value={customerName ?? request.buyerName ?? ''}
           placeholder={strings.requests.buyerUnknown}
           onSave={(next) => patch({ buyerName: next })}
         />
         <Field
-          label={strings.requests.reference}
-          value={request.buyerReference ?? ''}
+          label={order ? strings.requests.orderNumber : strings.requests.reference}
+          value={order ? orderNumberOn(request) : (request.buyerReference ?? '')}
           placeholder={strings.requests.referenceNone}
           onSave={onCall}
         />
@@ -287,7 +298,7 @@ export function RequestDetail({
         />
       </div>
 
-      <h2 className="mt-5 text-sm font-semibold">{strings.requests.items}</h2>
+      <h2 className="mt-5 text-sm font-semibold">{order ? strings.requests.orderItems : strings.requests.items}</h2>
       <p className="text-xs opacity-70">{strings.requests.readOff}</p>
       {request.lineItems.length === 0 ? (
         <p className="mt-2 text-sm opacity-70">{strings.requests.itemsNone}</p>
@@ -343,10 +354,12 @@ export function RequestDetail({
           <dt className="opacity-70">{strings.requests.changed}</dt>
           <dd className="tabular-nums">{showDate(request.changedAt.slice(0, 10))}</dd>
         </div>
-        <div>
-          <dt className="opacity-70">{strings.requests.quotedOn}</dt>
-          <dd className="tabular-nums">{linked === null ? strings.unavailable.figure : answered === undefined ? '—' : showDate(answered.slice(0, 10))}</dd>
-        </div>
+        {!order && (
+          <div>
+            <dt className="opacity-70">{strings.requests.quotedOn}</dt>
+            <dd className="tabular-nums">{linked === null ? strings.unavailable.figure : answered === undefined ? '—' : showDate(answered.slice(0, 10))}</dd>
+          </div>
+        )}
       </dl>
 
       <div className="mt-5">{related}</div>
@@ -417,6 +430,18 @@ export function RequestDetail({
               {(typable.typed ?? '') === '' ? strings.requests.typeIn : strings.requests.typedChange}
             </button>
           )}
+          {onTurn !== undefined && (
+            <button
+              type="button"
+              onClick={() => {
+                setSheet(false)
+                onTurn()
+              }}
+              className="mt-3 min-h-tap w-full rounded-full px-4 text-sm font-semibold"
+            >
+              {order ? strings.requests.orderMoveBack : strings.requests.orderMove}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -425,7 +450,7 @@ export function RequestDetail({
             }}
             className="mt-3 min-h-tap w-full rounded-full px-4 text-sm font-semibold text-status-bad"
           >
-            {strings.requests.delete}
+            {order ? strings.requests.orderDelete : strings.requests.delete}
           </button>
           <button
             type="button"

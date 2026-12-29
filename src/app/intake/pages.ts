@@ -15,7 +15,9 @@ import type { AppActions } from '../store'
 import type { AssetRecord } from '../../data/repositories'
 import { readingOf, type PageDetails, type RequestPage, type RequestPatch, type RequestRecord } from '../../domain/requests/types'
 import { blobOf, dataUrlOf, pageCopy, type PageCopy } from '../../features/photos/resize'
-import { kindOf, lookAgain, readOther, readPicture } from '../../features/requests/files/land'
+import { together } from '../../domain/requests/order'
+import { fileBytes, packedFile, smallPdf } from '../../features/requests/files/small'
+import { kindOf, lookAgain, nameOf, readOther, readPicture } from '../../features/requests/files/land'
 import { seenOn } from '../../features/capture/online'
 import { NotReadOnline } from '../../data/pictureReader'
 import { detailsFrom } from '../../features/requests/details'
@@ -118,7 +120,7 @@ export function pageWork(deps: PageWorkDeps): PageWork {
   /** What the picture asks for, beside the reading of its words and never waited for by it. */
   const seek = (requestId: string, pageId: string, picture: Blob, again = false): void =>
     asking.add(async () => {
-      const there = deps.actions().now().requests.find((held) => held.id === deps.homeOf(requestId))
+      const there = together(deps.actions().now()).find((held) => held.id === deps.homeOf(requestId))
       const at = there?.pages.findIndex((page) => page.id === pageId) ?? -1
       const page = there?.pages[at]
       if (there === undefined || page === undefined) return
@@ -139,7 +141,7 @@ export function pageWork(deps: PageWorkDeps): PageWork {
     reading.add(async () => {
       // Deleted while it waited: nobody wants it read.
       const home = deps.homeOf(requestId)
-      const there = deps.actions().now().requests.find((held) => held.id === home)
+      const there = together(deps.actions().now()).find((held) => held.id === home)
       if (there?.pages.some((page) => page.id === pageId) !== true) return
       setProgress(pageId, OPENED)
       try {
@@ -223,7 +225,7 @@ export function pageWork(deps: PageWorkDeps): PageWork {
           if (held[index]?.assetId !== undefined) continue
           const id = idOf(index)
           const picture = await open.picture(index)
-          const { dataUrl, thumb, made } = await pageCopy(picture)
+          const { dataUrl, thumb, made } = await pageCopy(picture, true)
           ready.set(id, { assetId: await store(dataUrl), thumb })
           if (page.scanned) {
             scans.push(() => {
@@ -259,10 +261,9 @@ export function pageWork(deps: PageWorkDeps): PageWork {
     await change(requestId, new Map([[pageId, read(page)]]), page.text)
   }
 
-  const fileOn = async (requestId: string, pageId: string, file: Blob, type: string): Promise<RequestPage | undefined> => {
+  const fileOn = async (requestId: string, pageId: string, file: Blob, name: string, type: string, packed = false): Promise<RequestPage | undefined> => {
     const assetId = await store(await dataUrlOf(file))
-    const named = 'name' in file && typeof file.name === 'string' ? file.name : ''
-    const kept = await change(requestId, new Map([[pageId, { file: { name: named, type, assetId } }]]))
+    const kept = await change(requestId, new Map([[pageId, { file: { name, type, assetId, ...(packed ? { packed } : {}) } }]]))
     if (kept === null) await deps.discard(assetId)
     return kept?.pages.find((page) => page.id === pageId)
   }
@@ -282,7 +283,7 @@ export function pageWork(deps: PageWorkDeps): PageWork {
   const land = async (requestId: string, pageId: string, file: Blob): Promise<'done' | 'stuck' | 'not a picture'> => {
     let copy: PageCopy
     try {
-      copy = await inTime(pageCopy(file), KEEP_MS)
+      copy = await inTime(pageCopy(file, true), KEEP_MS)
     } catch (cause) {
       return cause instanceof TookTooLong ? 'stuck' : 'not a picture'
     }
@@ -309,7 +310,16 @@ export function pageWork(deps: PageWorkDeps): PageWork {
             dropFile(pageId)
           }
           setProgress(pageId, undefined)
-          const page = await fileOn(requestId, pageId, file, kind === 'pdf' ? 'application/pdf' : file.type)
+          // Small before it goes anywhere. A picture nothing can open yet stays whole: it may the next time.
+          const small = kind === 'pdf' ? await smallPdf(new Uint8Array(bytes)) : kind === 'other' ? await packedFile(bytes) : null
+          const page = await fileOn(
+            requestId,
+            pageId,
+            small === null || small.length === bytes.length ? file : new Blob([small], { type: kind === 'pdf' ? 'application/pdf' : 'application/gzip' }),
+            nameOf(file),
+            kind === 'pdf' ? 'application/pdf' : file.type,
+            kind === 'other' && small !== null,
+          )
           holdOpen(pageId, false)
           if (page === undefined) return
           if (stuck) await change(requestId, new Map([[pageId, { reading: 'failed' }]]))
@@ -345,7 +355,7 @@ export function pageWork(deps: PageWorkDeps): PageWork {
           const original = page.file?.assetId === undefined ? null : await deps.assetOf(page.file.assetId)
           // Closed before it was kept: nothing is left to read, and the page says so.
           if (original === null) return void (await change(requestId, new Map([[page.id, { reading: 'failed' }]])))
-          const bytes = new Uint8Array(await blobOf(original.dataUrl).arrayBuffer())
+          const bytes = await fileBytes(original.dataUrl, page.file)
           const kind = kindOf(bytes, page.file?.type ?? '')
           if (kind === 'picture') {
             // One that would not open when it came. The original is kept until it has.

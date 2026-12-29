@@ -77,6 +77,7 @@ stops being exact.
 | `@supabase/supabase-js` | accounts | `src/data/supabase/` | another folder answering `src/data/repositories/types.ts` |
 | `tesseract.js` | reads words in pictures | `src/features/capture/ocr.ts` | type it in |
 | `pdfjs-dist` | opens PDFs that arrive | `src/features/requests/files/pdf.ts` | the file is still kept |
+| `pdf-lib` | makes a scanned PDF small when it is added | `src/features/requests/files/small.worker.ts` | it is kept as it came |
 | `libheif-js` | opens iPhone photos | `tools/heic-worker.js` | send a JPEG |
 | `zxing-wasm` | reads barcodes | `src/web/barcode.ts` | type the item |
 

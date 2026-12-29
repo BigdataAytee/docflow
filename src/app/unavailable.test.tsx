@@ -46,6 +46,8 @@ const SCREENS: readonly Screen[] = [
   { at: '/analytics', shows: 'Your business', on: [...MONEY, 'expenses', 'company'], also: ['customers', 'assets'] },
   { at: '/requests', shows: 'REQ-0001', on: ['requests'], also: ['documents', 'customers'] },
   { at: '/requests/req_1', shows: 'REQ-0001', on: ['requests'], also: ['documents', 'customers', 'company'] },
+  { at: '/requests?tab=po', shows: 'PO 4411', on: ['requests'], also: ['documents', 'customers'] },
+  { at: '/requests/req_po', shows: 'PO 4411', on: ['requests'], also: ['documents', 'customers', 'company'] },
   { at: '/deliveries', shows: /INV-0042/, on: ['documents'], also: ['customers'] },
   { at: '/doc/doc_inv', shows: 'INV-0042', on: ['documents', 'company'], also: ['customers', 'assets', 'payments', 'creditNotes'] },
   { at: '/doc/doc_quo', shows: 'QUO-0007', on: ['documents', 'company'], also: ['customers', 'assets'] },
@@ -85,6 +87,10 @@ function business(): MemoryState {
   state.requests.push({
     id: 'req_1', companyId: DEV_COMPANY_ID, number: 'REQ-0001', receivedAt: '2026-09-01', changedAt: '2026-09-01T09:00:00Z',
     quotationId: 'doc_quo', lineItems: [], pages: [],
+  })
+  state.requests.push({
+    id: 'req_po', companyId: DEV_COMPANY_ID, number: 'REQ-0002', receivedAt: '2026-09-02', changedAt: '2026-09-02T09:00:00Z',
+    lineItems: [], pages: [{ id: 'pg_po', text: 'PO No: 4411, your ref QUO-0007', order: {}, addedAt: '2026-09-02T09:00:00Z' }],
   })
   state.items.push({ id: 'it_1', companyId: DEV_COMPANY_ID, name: 'Bags of cement', timesUsed: 1 })
   return state

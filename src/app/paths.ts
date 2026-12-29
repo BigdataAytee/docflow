@@ -34,6 +34,11 @@ export const ANALYTICS = '/analytics'
 export const SETTINGS = '/settings'
 /** The enquiry inbox (the owner's decision of 22 Dec 2026). */
 export const REQUESTS = '/requests'
+/** The same screen, on its other tab. */
+export const ORDERS_TAB = 'po'
+export const ORDERS = `${REQUESTS}?tab=${ORDERS_TAB}`
+export const onOrders = ({ pathname, search }: { readonly pathname: string; readonly search: string }): boolean =>
+  pathname === REQUESTS && new URLSearchParams(search).get('tab') === ORDERS_TAB
 /** Orders with goods still owed, beside the money still owed. */
 export const DELIVERIES = '/deliveries'
 export const ASSISTANT = '/assistant'

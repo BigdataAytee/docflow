@@ -106,7 +106,7 @@ export const TOOLS: readonly Tool[] = [
   {
     name: 'search_records',
     description:
-      'Search the business’s own documents, requests (enquiries, with every word read off their pages), customers and saved items, line items and part numbers included. Use it for "show me everything for…" and "find the one with…". Dates and types narrow it.',
+      'Search the business’s own documents, requests (enquiries, and the purchase orders customers sent, with every word read off their pages), customers and saved items, line items and part numbers included. Use it for "show me everything for…" and "find the one with…". Dates and types narrow it.',
     input_schema: shape({
       query: text('A name, number, part number, reference or words. Leave out to list by date or type alone.'),
       kinds: list(one(['document', 'request', 'customer', 'item'], 'Kind of record.'), 'Only these kinds.'),

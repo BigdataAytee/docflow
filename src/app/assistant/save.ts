@@ -12,6 +12,7 @@ import { customerNamed } from '../../features/requests/ingest'
 import type { Intake } from '../intake/Intake'
 import { replacementOf, whyNotCorrected } from './correct'
 import type { AppActions } from '../store'
+import { together } from '../../domain/requests/order'
 import { isCalled, titleOf } from '../../domain/requests/title'
 
 export interface Desk {
@@ -57,7 +58,7 @@ export async function keepFiles(desk: Desk, fileIds: readonly string[], name = d
 
 async function keep(desk: Desk, fileIds: readonly string[]): Promise<RequestRecord | undefined> {
   const held = fileIds.map((id) => desk.requestOfFile.get(id)).find((id) => id !== undefined)
-  let request = desk.actions.now().requests.find(({ id }) => id === held)
+  let request = together(desk.actions.now()).find(({ id }) => id === held)
   for (const id of fileIds) {
     const file = desk.fileOf(id)
     if (file === undefined || (request !== undefined && desk.requestOfFile.get(id) === request.id)) continue
@@ -67,7 +68,7 @@ async function keep(desk: Desk, fileIds: readonly string[]): Promise<RequestReco
     if (made === undefined) {
       // Sent before, and in Requests already: that one is the answer, not a second.
       const print = await fingerprintOf(words === undefined ? new Uint8Array(await file.arrayBuffer()) : encodeURIComponent(words))
-      const held = print === null ? undefined : desk.actions.now().requests.find(({ pages }) => pages.some((page) => page.fingerprint === print))
+      const held = print === null ? undefined : together(desk.actions.now()).find(({ pages }) => pages.some((page) => page.fingerprint === print))
       if (held === undefined) throw new CannotSave('gone')
       request ??= held
       desk.requestOfFile.set(id, request.id)

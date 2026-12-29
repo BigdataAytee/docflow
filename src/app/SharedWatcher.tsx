@@ -13,15 +13,18 @@
  */
 
 import { useEffect, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 
 import { useIntake } from './intake/Intake'
-import { REQUESTS, requestPath } from './paths'
+import { ORDERS, REQUESTS, onOrders, requestPath } from './paths'
 import { onShared, pollShared, takeShared } from '../web/share-target'
 
 export function SharedWatcher() {
   const navigate = useNavigate()
   const inbox = useIntake()
+  const place = useLocation()
+  const at = useRef(place)
+  at.current = place
   const intake = useRef(inbox)
   intake.current = inbox
 
@@ -47,10 +50,12 @@ export function SharedWatcher() {
     const take = (): void => {
       const files = takeShared()
       if (files.length === 0) return
-      void intake.current.take(files).then((made) => {
+      // Dropped where the purchase orders are, it is one. Anywhere else it says so itself.
+      const order = onOrders(at.current)
+      void intake.current.take(files, undefined, order ? 'order' : undefined).then((made) => {
         if (!live) return
         const [only] = made
-        navigate(made.length === 1 && files.length === 1 && only !== undefined ? requestPath(only.id) : REQUESTS)
+        navigate(made.length === 1 && files.length === 1 && only !== undefined ? requestPath(only.id) : order ? ORDERS : REQUESTS)
       })
     }
     const stop = onShared(take)

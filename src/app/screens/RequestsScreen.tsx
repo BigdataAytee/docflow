@@ -23,17 +23,20 @@ import { useIntake } from '../intake/Intake'
 import { useAssistant } from '../assistant/connect'
 import { usePictures } from '../intake/pictures'
 import { useTyping } from '../intake/useTyping'
-import { ASSISTANT, REQUESTS, documentPath, requestPath } from '../paths'
+import { ASSISTANT, ORDERS, REQUESTS, documentPath, onOrders, requestPath } from '../paths'
 import { declined, maySay } from '../../features/requests/details'
 import { PageHeader } from '../../ui'
 import { format } from '../../domain/locale/data/strings'
-import { RequestList } from '../../features/requests/RequestList'
+import { isOrder, pinned, together } from '../../domain/requests/order'
+import { titleOf } from '../../domain/requests/title'
+import { OrderLink, OrdersOf } from '../../features/requests/OrderLink'
+import { useOrderLinks } from '../useOrderLinks'
+import { type RequestTab, RequestList } from '../../features/requests/RequestList'
 import { RequestDetail } from '../../features/requests/RequestDetail'
 import { SourceChooser } from '../../features/requests/SourceChooser'
 import { DuplicateReferencePrompt, WhoPrompt } from '../../features/requests/prompts'
 import { customerNamed, likelyNames, type NameOption } from '../../features/requests/ingest'
 import { readingOf, reliedOn, type RequestRecord } from '../../domain/requests/types'
-import { blobOf } from '../../features/photos/resize'
 import { useDropped } from '../../features/requests/useDropped'
 import { saveFile } from '../../share/save'
 import { queueFiles } from '../../web/share-target'
@@ -44,6 +47,9 @@ import { todayIso } from '../../domain/dates/calendar'
 /** The quotations a request can be answered by — the only documents it reads. */
 const quotationsOf = (documents: readonly DocumentRecord[]): readonly DocumentRecord[] =>
   documents.filter((document) => document.type === 'quotation')
+
+/** Until its words are in, nothing has been looked for. */
+const beingRead = (record: RequestRecord): boolean => record.pages.some((page) => page.reading === 'waiting' || page.details?.state === 'waiting')
 
 /** Over everything while a file is held above the page. */
 function DropHere() {
@@ -59,7 +65,9 @@ function DropHere() {
 
 export function RequestsScreen({ today = todayIso() }: { today?: string }) {
   const { strings } = useCompany()
-  const { requests, documents, customers, loading, missing } = useAppData()
+  const { requests, orders, documents, customers, loading, missing } = useAppData()
+  const { matches, ordersOf } = useOrderLinks()
+  const tab: RequestTab = onOrders(useLocation()) ? 'orders' : 'requests'
   const { note, clearNote, repeated, takeText } = useIntake()
   const navigate = useNavigate()
   const [choosing, setChoosing] = useState(false)
@@ -83,6 +91,18 @@ export function RequestsScreen({ today = todayIso() }: { today?: string }) {
     [navigate],
   )
 
+  const linkOf = useCallback(
+    (record: RequestRecord): { label: string; good: boolean; who?: string | undefined } | undefined => {
+      if (tab === 'requests') return ordersOf.has(record.id) ? { label: strings.requests.orderReceived, good: true } : undefined
+      const match = matches.get(record.id)
+      const of = requests.find(({ id }) => id === match?.of)
+      if (of !== undefined) return { label: format(strings.requests.orderFor, { number: titleOf(of) }), good: true, who: nameOf(of.customerId) || of.buyerName }
+      if (match === undefined || match.said || beingRead(record) || missing.includes('documents')) return undefined
+      return { label: match.likely.length > 0 ? strings.requests.orderWhich : strings.requests.orderNoRequest, good: false }
+    },
+    [tab, ordersOf, matches, requests, strings, missing, nameOf],
+  )
+
   return (
     <>
       {/* ABOVE the list. Under it, a refusal was said below forty rows. */}
@@ -93,8 +113,9 @@ export function RequestsScreen({ today = todayIso() }: { today?: string }) {
       )}
       {/* Said here, asked there: a question over the list would interrupt whoever is in it. */}
       {[...repeated].map(([id, { requestId, reference }]) => {
-        const later = requests.find((request) => request.id === id)
-        const first = requests.find((request) => request.id === requestId)
+        const all = together({ requests, orders })
+        const later = all.find((request) => request.id === id)
+        const first = all.find((request) => request.id === requestId)
         return later === undefined || first === undefined ? null : (
           <button
             key={id}
@@ -102,16 +123,20 @@ export function RequestsScreen({ today = todayIso() }: { today?: string }) {
             onClick={() => open(later, '')}
             className="raised tap-scale mx-4 mt-4 block min-h-tap rounded-xl bg-surface p-3 text-start text-sm"
           >
-            <span className="block font-semibold">{later.number}</span>
-            {format(strings.requests.sameReference, { number: first.number, reference })}
+            <span className="block font-semibold">{isOrder(later) ? titleOf(later) : later.number}</span>
+            {format(strings.requests.sameReference, { number: isOrder(first) ? titleOf(first) : first.number, reference })}
           </button>
         )
       })}
       {over && <DropHere />}
 
       <RequestList
-        requests={loading ? null : requests}
-        quotations={missing.includes('documents') ? null : quotations}
+        key={tab}
+        tab={tab}
+        onTab={(next) => navigate(next === 'orders' ? ORDERS : REQUESTS, { replace: true })}
+        linkOf={linkOf}
+        requests={loading ? null : tab === 'orders' ? orders : requests}
+        quotations={tab === 'orders' || missing.includes('documents') ? null : quotations}
         nameOf={nameOf}
         imageOf={imageOf}
         today={today}
@@ -126,13 +151,14 @@ export function RequestsScreen({ today = todayIso() }: { today?: string }) {
 
       {choosing && (
         <SourceChooser
+          order={tab === 'orders'}
           onFiles={(files) => {
             setChoosing(false)
             queueFiles(files)
           }}
           onText={(text) => {
             setChoosing(false)
-            void takeText(text).then(([made]) => made !== undefined && navigate(requestPath(made.id)))
+            void takeText(text, undefined, tab === 'orders' ? 'order' : undefined).then(([made]) => made !== undefined && navigate(requestPath(made.id)))
           }}
           onCancel={() => setChoosing(false)}
         />
@@ -146,7 +172,8 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
   // What somebody searched for to get here, so the pages can point at it.
   const find = (useLocation().state as { find?: string } | null)?.find ?? ''
   const { repositories, strings } = useCompany()
-  const { requests, documents, customers, actions, missing } = useAppData()
+  const { requests, orders, documents, customers, actions, missing } = useAppData()
+  const { matches, ordersOf } = useOrderLinks()
   const intake = useIntake()
   const quote = useQuote(today)
   const assistant = useAssistant()
@@ -157,7 +184,9 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
   // Dropped while looking at an enquiry: more of that enquiry.
   const over = useDropped((files) => void intake.take(files, id))
 
-  const request = requests.find((row) => row.id === id)
+  const request = requests.find((row) => row.id === id) ?? orders.find((row) => row.id === id)
+  const order = request !== undefined && isOrder(request)
+  const nameOf = useCallback((customerId: string | undefined) => customers.find((customer) => customer.id === customerId)?.name, [customers])
   const quotations = useMemo(() => quotationsOf(documents), [documents])
 
   /*
@@ -174,7 +203,8 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
    * Not before every page has been read: the next one may well say.
    */
   const askWho = useMemo<readonly NameOption[]>(() => {
-    if (request === undefined) return []
+    // An order is matched to its request, which says who it is from.
+    if (request === undefined || order) return []
     if (request.customerId !== undefined || request.buyerName !== undefined) return []
     // Nor while its details are being read, wait to be agreed to, or may yet be read:
     // the page is already saying something, and what is left would be a guess.
@@ -182,7 +212,7 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
     // Nor over a page asking to have its words typed in: that may well say.
     if (request.pages.some((page) => ['waiting', 'poor', 'blank'].includes(readingOf(page)))) return []
     return likelyNames(request.pages.map(reliedOn).join('\n'), customers)
-  }, [request, customers])
+  }, [request, order, customers])
 
   if (request === undefined) {
     return (
@@ -195,7 +225,10 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
   }
 
   const twin = intake.repeated.get(request.id)
-  const first = requests.find((held) => held.id === twin?.requestId)
+  const first = together({ requests, orders }).find((held) => held.id === twin?.requestId)
+  const list = order ? ORDERS : REQUESTS
+  const match = matches.get(request.id)
+  const of = requests.find((held) => held.id === match?.of)
   // The reading ends when it ends, and a sheet must not come up under a word.
   const quiet = !adding && !typing
 
@@ -210,12 +243,12 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
       <RequestDetail
         request={request}
         find={find}
-        quotations={missing.includes('documents') ? null : quotations}
+        quotations={order || missing.includes('documents') ? null : quotations}
         referenceOf={(quotationId) =>
           documents.find((document) => document.id === quotationId)?.issuedReference ?? undefined
         }
         imageOf={imageOf}
-        customerName={customers.find((customer) => customer.id === request.customerId)?.name}
+        customerName={nameOf(request.customerId) ?? (order && !request.buyerName ? nameOf(of?.customerId) || of?.buyerName : undefined)}
         today={today}
         onPatch={(patch) =>
           void actions.updateRequest(
@@ -227,9 +260,9 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
               : patch,
           )
         }
-        onDone={() => navigate(REQUESTS)}
-        {...(quote === undefined ? {} : { onCreateQuotation: () => void quote(request, true) })}
-        {...(assistant.usable ? { onAsk: () => navigate(ASSISTANT, { state: { request: request.id } }) } : {})}
+        onDone={() => navigate(list)}
+        {...(quote === undefined || order ? {} : { onCreateQuotation: () => void quote(request, true) })}
+        {...(assistant.usable && !order ? { onAsk: () => navigate(ASSISTANT, { state: { request: request.id } }) } : {})}
         onOpenQuotation={(quotationId) => navigate(documentPath(quotationId))}
         onAddPage={() => {
           intake.clearNote()
@@ -245,14 +278,31 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
           if (file.assetId === undefined) return
           void repositories.assets.get(file.assetId).then(async (asset) => {
             if (asset === null) return
-            const bytes = new Uint8Array(await blobOf(asset.dataUrl).arrayBuffer())
-            await saveFile({ name: file.name === '' ? request.number : file.name, mimeType: file.type, bytes })
+            const { fileBytes } = await import('../../features/requests/files/small')
+            const bytes = await fileBytes(asset.dataUrl, file)
+            await saveFile({ name: file.name === '' ? titleOf(request) : file.name, mimeType: file.type, bytes })
           })
         }}
         onDelete={() => {
-          void actions.removeRequest(request.id).then(() => navigate(REQUESTS))
+          void actions.removeRequest(request.id).then(() => navigate(list))
         }}
-        related={<ChainCard of={request} />}
+        {...(request.pages.length === 0 || request.quotationId !== undefined || ordersOf.has(request.id)
+          ? {}
+          : { onTurn: () => void intake.turn(request.id, order ? 'request' : 'order') })}
+        linked={
+          !order ? (
+            <OrdersOf orders={ordersOf.get(request.id) ?? []} onOpen={(each) => navigate(requestPath(each.id))} />
+          ) : of === undefined && missing.includes('documents') ? null : (
+            <OrderLink
+              match={of === undefined && beingRead(request) ? undefined : match}
+              requests={requests}
+              nameOf={nameOf}
+              onOpen={(each) => navigate(requestPath(each.id))}
+              onSay={(requestId) => void actions.updateRequest(request.id, (stored) => ({ ...pinned(stored, requestId), changedAt: new Date().toISOString() }))}
+            />
+          )
+        }
+        related={of === undefined && order ? null : <ChainCard of={of ?? request} />}
       />
 
       {quiet && twin !== undefined && first !== undefined ? (

@@ -13,14 +13,14 @@ export const HOST_FILE_LIMIT = 25 * 1024 * 1024
 const root = (...parts: string[]): string => join(process.cwd(), ...parts)
 
 /**
- * Built, and not wanted by everybody who opens the app: what opens a PDF, the
+ * Built, and not wanted by everybody who opens the app: what opens a PDF or makes one small, the
  * parts of the database this app does not use, and whichever of the account's
  * client and the device's database this build has no use for. They are fetched
  * when something asks for them, and kept from then on.
  */
 const unwanted = (account: boolean, file: Rollup.OutputAsset | Rollup.OutputChunk): boolean => {
   const has = (part: string): boolean => file.type === 'chunk' && file.moduleIds.some((id) => id.includes(part))
-  if (has('/pdfjs-dist/') || /\/sqlite3-(worker1|opfs-async-proxy)-/.test(file.fileName)) return true
+  if (has('/pdfjs-dist/') || /\/small\.worker-/.test(file.fileName) || /\/sqlite3-(worker1|opfs-async-proxy)-/.test(file.fileName)) return true
   return account
     ? has('/src/data/sqlite/') || /\/(sqlite3|store\.worker)-/.test(file.fileName)
     : has('/@supabase/') || has('/src/data/supabase/')

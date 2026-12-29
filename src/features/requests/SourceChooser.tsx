@@ -40,6 +40,8 @@ export interface SourceChooserProps {
   readonly onCancel: () => void
   /** Another page of an enquiry already here, rather than a new one. */
   readonly adding?: boolean
+  /** A purchase order rather than a request. */
+  readonly order?: boolean
 }
 
 /** The picture or file on the clipboard, or null when there is none. */
@@ -60,9 +62,10 @@ export function SourceChooser({
   onText,
   onCancel,
   adding = false,
+  order = false,
 }: SourceChooserProps) {
   const { strings } = useCompany()
-  const title = adding ? strings.requests.addPage : strings.requests.addTitle
+  const title = adding ? strings.requests.addPage : order ? strings.requests.ordersAddTitle : strings.requests.addTitle
   const [problem, setProblem] = useState<string | null>(null)
 
   /** The shape every choice shares: one row, one icon, one tap. */

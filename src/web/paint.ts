@@ -15,7 +15,7 @@ export interface Outline {
 }
 
 export interface Wanted extends Outline {
-  readonly type: 'image/jpeg' | 'image/png'
+  readonly type: 'image/jpeg' | 'image/png' | 'image/webp'
   readonly quality?: number
 }
 
@@ -24,7 +24,7 @@ export function paint(canvas: HTMLCanvasElement | OffscreenCanvas, picture: Imag
   canvas.height = to.height
   const pen = canvas.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null
   if (pen === null) throw new Error('no canvas')
-  if (type === 'image/jpeg') {
+  if (type !== 'image/png') {
     // Paper, not black, behind a picture with see-through parts.
     pen.fillStyle = 'white'
     pen.fillRect?.(0, 0, to.width, to.height)

@@ -19,7 +19,7 @@
  * part that needs one.
  */
 
-import { asDataUrl, openPicture, type Opened } from '../../web/draw'
+import { asBlob, asDataUrl, openPicture, type Made, type Opened } from '../../web/draw'
 import { TookTooLong } from '../../web/inTime'
 import type { Outline, Size } from '../../web/paint'
 import { isHeic, jpegOf } from './heic'
@@ -126,8 +126,44 @@ export interface PageCopy {
 /** The page of an enquiry, kept legible enough to read it again later. */
 export const shrinkPage = async (file: Blob): Promise<string> => (await pageCopy(file)).dataUrl
 
-/** Opened once, whatever is made of it: a camera's photo is fifty megabytes open. */
-export async function pageCopy(file: Blob | ImageBitmap): Promise<PageCopy> {
+/**
+ * WHAT IS KEPT IS AS SMALL AS IT CAN BE AND STILL BE READ (owner, 29 Dec 2026).
+ *
+ * Every pixel stays, so a part number is as sharp when it is zoomed into; what
+ * goes is what the eye does not miss. WebP where the browser makes it, which is
+ * a third less than JPEG for the same picture, and pressed harder only while it
+ * is still over the mark. Never below the last step: letters start to smear.
+ */
+export const KEPT_BYTES = 150_000
+export const PRESSES = [0.8, 0.7, 0.6, 0.5] as const
+
+const bytesOf = (made: Made): number => (typeof made === 'string' ? (made.length * 3) / 4 : made.size)
+const isWebp = (made: Made): boolean => (typeof made === 'string' ? made.startsWith('data:image/webp') : made.type === 'image/webp')
+
+export async function pressed(picture: Pick<Opened, 'make'>, outline: Outline): Promise<Made> {
+  let type: 'image/webp' | 'image/jpeg' = 'image/webp'
+  let least: Made | undefined
+  for (const quality of PRESSES) {
+    let [made] = await picture.make({ ...outline, type, quality })
+    // A browser that makes no WebP hands back a PNG, which is larger than what came.
+    if (made !== undefined && type === 'image/webp' && !isWebp(made)) {
+      type = 'image/jpeg'
+      ;[made] = await picture.make({ ...outline, type, quality })
+    }
+    if (made === undefined) continue
+    if (least === undefined || bytesOf(made) < bytesOf(least)) least = made
+    if (bytesOf(least) <= KEPT_BYTES) break
+  }
+  if (least === undefined) throw new PhotoError('no_canvas')
+  return least
+}
+
+/**
+ * Opened once, whatever is made of it: a camera's photo is fifty megabytes open.
+ * `keep` is that it will be kept: then `dataUrl` is the small one, and `made`
+ * the clearer one it is read from.
+ */
+export async function pageCopy(file: Blob | ImageBitmap, keep = false): Promise<PageCopy> {
   const { picture, converted } = file instanceof Blob ? await opened(file) : { picture: await openPicture(file), converted: true }
   try {
     const to = pageSize(picture.size)
@@ -137,8 +173,8 @@ export async function pageCopy(file: Blob | ImageBitmap): Promise<PageCopy> {
     )
     if (page === undefined || thumb === undefined) throw new PhotoError('no_canvas')
     return {
-      dataUrl: await asDataUrl(page),
-      ...(typeof page === 'string' ? {} : { made: page }),
+      dataUrl: await asDataUrl(keep ? await pressed(picture, { from: picture.size, to }) : page),
+      ...(typeof page !== 'string' ? { made: page } : keep ? { made: asBlob(page) } : {}),
       thumb: await asDataUrl(thumb),
       smaller: converted || to.width < picture.size.width,
     }

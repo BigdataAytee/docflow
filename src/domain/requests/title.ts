@@ -5,6 +5,7 @@
  *
  * That it was said is on a page and not in a column: `RequestPage.called`.
  */
+import { isOrder, orderTitle } from './order'
 import type { RequestPatch, RequestRecord } from './types'
 
 type Titled = Pick<RequestRecord, 'number' | 'pages' | 'buyerReference'>
@@ -12,7 +13,7 @@ type Titled = Pick<RequestRecord, 'number' | 'pages' | 'buyerReference'>
 /** Whether somebody has been asked, and answered. "It has none" is an answer. */
 export const isCalled = (request: Pick<RequestRecord, 'pages'>): boolean => request.pages.some((page) => page.called === true)
 
-export const titleOf = (request: Titled): string => (isCalled(request) && request.buyerReference?.trim()) || request.number
+export const titleOf = (request: Titled): string => (isOrder(request) ? orderTitle(request) : isCalled(request) && request.buyerReference?.trim() ? request.buyerReference.trim() : request.number)
 
 /** What they said it is. Blank is none, and it is not asked about again. */
 export const called = (request: RequestRecord, name: string): RequestPatch => ({

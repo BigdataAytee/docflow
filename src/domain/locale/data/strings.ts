@@ -864,6 +864,36 @@ export interface UiStrings {
     readonly callSave: string
     readonly callLeave: string
     readonly callToSay: string
+    readonly tabRequests: string
+    readonly tabOrders: string
+    readonly tabs: string
+    readonly ordersEyebrow: string
+    readonly ordersTitle: string
+    readonly ordersNone: string
+    readonly ordersNoneBody: string
+    readonly ordersAdd: string
+    readonly ordersAddHint: string
+    readonly ordersAddTitle: string
+    readonly orderNumber: string
+    readonly orderBuyer: string
+    readonly orderItems: string
+    readonly orderReceived: string
+    readonly orderReceivedNamed: string
+    readonly orderOpen: string
+    readonly orderFor: string
+    readonly orderForOpen: string
+    readonly orderNoRequest: string
+    readonly orderNoRequestBody: string
+    readonly orderWhich: string
+    readonly orderChoose: string
+    readonly orderChange: string
+    readonly orderNoneOfThese: string
+    readonly orderMatching: string
+    readonly orderFindRequest: string
+    readonly orderSorted: string
+    readonly orderMove: string
+    readonly orderMoveBack: string
+    readonly orderDelete: string
     readonly whoTitle: string
     readonly whoLater: string
     readonly addFromPhoto: string
@@ -2514,6 +2544,36 @@ const EN: UiStrings = {
     callSave: 'Save this name',
     callLeave: 'Leave it as {number}',
     callToSay: 'Is it {name}?',
+    tabRequests: 'Requests',
+    tabOrders: 'PO',
+    tabs: 'Requests or purchase orders',
+    ordersEyebrow: 'FROM YOUR CUSTOMERS',
+    ordersTitle: 'Purchase orders',
+    ordersNone: 'No purchase orders yet',
+    ordersNoneBody: 'Drop in a PO as it comes: a PDF, a photo or any file. It finds the request it is for by itself.',
+    ordersAdd: '+ New PO',
+    ordersAddHint: 'Pick a PDF, a screenshot or any file. Everything else is read off it.',
+    ordersAddTitle: 'New PO',
+    orderNumber: 'PO number',
+    orderBuyer: 'Who ordered',
+    orderItems: 'What they ordered',
+    orderReceived: 'PO received',
+    orderReceivedNamed: 'PO received: {number}',
+    orderOpen: 'Open the PO',
+    orderFor: 'For {number}',
+    orderForOpen: 'Open the request',
+    orderNoRequest: 'No request found for this',
+    orderNoRequestBody: 'It will be matched by itself if the request comes in later.',
+    orderWhich: 'Which request is this for?',
+    orderChoose: 'Choose the request',
+    orderChange: 'Not this one? Change it',
+    orderNoneOfThese: 'None of them',
+    orderMatching: 'Looking for its request…',
+    orderFindRequest: 'Search your requests…',
+    orderSorted: 'This is a purchase order, so it was put under PO.',
+    orderMove: 'Move to PO',
+    orderMoveBack: 'Move to Requests',
+    orderDelete: 'Delete this PO',
     whoTitle: 'Who is this from?',
     whoLater: 'Leave it blank for now',
     addFromPhoto: 'Add a screenshot',

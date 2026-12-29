@@ -105,6 +105,8 @@ export interface PageFile {
   readonly type: string
   /** The file itself, in the asset store. Every page of one PDF names the same. */
   readonly assetId?: string
+  /** What is kept was packed small, and is unpacked before it is handed over (`files/small.ts`). */
+  readonly packed?: true
 }
 
 export interface RequestPage {
@@ -136,6 +138,8 @@ export interface RequestPage {
   readonly words?: readonly PageWord[]
   /** Somebody has said what the REQUEST is called, or that it has no number (`title.ts`). */
   readonly called?: true
+  /** It is a purchase order, and `of` the request a person said it is for, or '' for none (`order.ts`). */
+  readonly order?: { readonly of?: string }
   readonly addedAt: string
 }
 

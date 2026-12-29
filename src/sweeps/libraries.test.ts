@@ -16,6 +16,7 @@ const HOMES: Readonly<Record<string, readonly string[]>> = {
   '@sqlite.org/sqlite-wasm': ['src/data/sqlite/store.worker.ts'],
   'tesseract.js': ['src/features/capture/ocr.ts', 'src/web/engines.ts', 'src/web/engines.demo.ts'],
   'pdfjs-dist': ['src/features/requests/files/pdf.ts'],
+  'pdf-lib': ['src/features/requests/files/small.worker.ts'],
   'zxing-wasm': ['src/web/barcode.ts'],
 }
 /** What the screens are written in. Changing one of these is rewriting them. */

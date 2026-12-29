@@ -4,7 +4,7 @@ import { awaitingDelivery, isConfirmed, ordersOf } from '../../domain/deliveries
 import { QUANTITY_SCALE, carriesMoney } from '../../domain/documents/types'
 import { isPositive, money } from '../../domain/money/money'
 import { receivedByCurrency } from '../../domain/payments/ledger'
-import { type RequestLine, reliedOn } from '../../domain/requests/types'
+import { type RequestLine, type RequestRecord, reliedOn } from '../../domain/requests/types'
 import { type DocumentCard, type PastPrice, draftFrom } from '../../features/assistant/cards'
 import { formatMoney } from '../../features/customers/formatMoney'
 import { outstandingByCurrency } from '../../features/home/stats'
@@ -17,6 +17,8 @@ import { type Part, pastPrices } from './past'
 
 import { type Bench, type Looking, type Tools, MOST } from './bench'
 import { titleOf } from '../../domain/requests/title'
+import { isOrder, together } from '../../domain/requests/order'
+import { orderLinks } from '../../domain/requests/orderMatch'
 
 const MOST_PRICES = 5
 
@@ -32,6 +34,15 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
     customer: price.customer,
     date: price.on,
   })
+
+  /** An order and its request, each naming the other. */
+  const linksOf = (record: RequestRecord): Record<string, unknown> => {
+    const { orders, requests, documents } = bench.now()
+    const { matches, ordersOf } = orderLinks(orders, requests, documents)
+    if (!isOrder(record)) return ordersOf.has(record.id) ? { purchase_orders: ordersOf.get(record.id)?.map((order) => ({ request_id: order.id, number: titleOf(order) })) } : {}
+    const of = requests.find(({ id }) => id === matches.get(record.id)?.of)
+    return { is: 'purchase order', for_request: of === undefined ? 'not known' : { request_id: of.id, number: titleOf(of) } }
+  }
 
   const readDocument = (document_id: string) => {
     const { requests } = bench.now()
@@ -130,7 +141,7 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
           return document === undefined || (document_type !== undefined && document.type !== document_type) || !within(document.issueDate) ? [] : [documentRow(document)]
         }
         if (entry.kind === 'request') {
-          const request = data.requests.find(({ id }) => id === entry.id)
+          const request = together(data).find(({ id }) => id === entry.id)
           if (request === undefined || !within(localDay(request.receivedAt))) return []
           const who = names.get(request.customerId ?? '') ?? request.buyerName
           const hit = asked === '' ? null : matchRequest(request, asked, who)
@@ -138,10 +149,11 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
             {
               request_id: request.id,
               number: titleOf(request),
+              ...linksOf(request),
               date: localDay(request.receivedAt),
               from: who,
               their_reference: request.buyerReference,
-              quoted: request.quotationId !== undefined,
+              ...(isOrder(request) ? {} : { quoted: request.quotationId !== undefined }),
               ...(hit === null ? {} : { found: `${hit.excerpt.before}${hit.excerpt.match}${hit.excerpt.after}` }),
             } as never,
           ]
@@ -170,8 +182,9 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
     },
 
     read_request: ({ request_id }: { request_id: string }) => {
-      const { requests, customers } = bench.now()
-      const request = find(requests, request_id, 'request')
+      const data = bench.now()
+      const { customers } = data
+      const request = find(together(data), request_id, 'request')
       const offered = offeredOn(request)
       // The names off a picture are surer than the words this device made out on it.
       const words = request.pages.filter((page) => page.details?.state !== 'offered').map(reliedOn).join('\n\n')
@@ -187,6 +200,7 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
       return {
         request_id: request.id,
         number: titleOf(request),
+        ...linksOf(request),
         received: localDay(request.receivedAt),
         deadline: request.deadlineAt,
         from: request.buyerName,

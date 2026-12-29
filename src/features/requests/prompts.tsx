@@ -19,6 +19,8 @@
 import { useCompany } from '../../app/context'
 import { format } from '../../domain/locale/data/strings'
 import { Sheet } from '../../ui/Sheet'
+import { isOrder } from '../../domain/requests/order'
+import { titleOf } from '../../domain/requests/title'
 import type { NameOption } from './ingest'
 import type { RequestRecord } from '../../domain/requests/types'
 
@@ -39,7 +41,7 @@ export function DuplicateReferencePrompt({
   return (
     <Sheet label={strings.requests.duplicateTitle}>
       <p className="text-sm">
-        {format(strings.requests.sameReference, { number: request.number, reference })}
+        {format(strings.requests.sameReference, { number: isOrder(request) ? titleOf(request) : request.number, reference })}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button
@@ -47,7 +49,7 @@ export function DuplicateReferencePrompt({
           onClick={onAddToThat}
           className="raised tap-scale min-h-tap flex-1 rounded-full bg-gradient-to-b from-brand-light to-brand px-4 text-sm font-semibold text-white"
         >
-          {format(strings.requests.addToThat, { number: request.number })}
+          {format(strings.requests.addToThat, { number: isOrder(request) ? titleOf(request) : request.number })}
         </button>
         <button
           type="button"

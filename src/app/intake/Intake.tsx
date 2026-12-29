@@ -17,16 +17,18 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { todayIso } from '../../domain/dates/calendar'
+import type { LocaleProfile } from '../../domain/locale/profile'
 import { format } from '../../domain/locale/data/strings'
 import { duplicateVerdict, sameReference } from '../../domain/requests/duplicates'
 import { called, isCalled, notCalled, titleOf } from '../../domain/requests/title'
+import { isOrder, looksLikeOrder, orderNumberIn, together, turned } from '../../domain/requests/order'
 import { fingerprintOf } from '../../domain/requests/fingerprint'
-import { type RequestPage, type RequestRecord } from '../../domain/requests/types'
+import { type RequestPage, type RequestRecord, reliedOn } from '../../domain/requests/types'
 import { capturePorts } from '../../features/capture/ports'
 import { kindOf, nameOf } from '../../features/requests/files/land'
 import { withPage, withTyped } from '../../features/requests/ingest'
 import { agreed } from '../../features/requests/details'
-import { readRfq, readTyped } from '../../features/requests/rfq'
+import { type RfqReading, readRfq, readTyped, referenceFrom } from '../../features/requests/rfq'
 import { useCompany } from '../context'
 import { useAppData } from '../store'
 import { inTime, TookTooLong } from '../../web/inTime'
@@ -53,8 +55,8 @@ export interface Intake {
    * Each file a request of its own, or all of them pages of `into`. Answers
    * with the requests made, as soon as they exist and long before they are read.
    */
-  take(files: readonly Blob[], into?: string): Promise<readonly RequestRecord[]>
-  takeText(text: string, into?: string): Promise<readonly RequestRecord[]>
+  take(files: readonly Blob[], into?: string, as?: 'order'): Promise<readonly RequestRecord[]>
+  takeText(text: string, into?: string, as?: 'order'): Promise<readonly RequestRecord[]>
   readAgain(requestId: string, page: RequestPage): void
   /** The details of pictures nobody could say, asked for again. */
   askAgain(requestId: string, pages: readonly RequestPage[]): void
@@ -63,6 +65,8 @@ export interface Intake {
   /** What it is called: the buyer's number, as somebody said it is, or '' for none. */
   call(requestId: string, name: string): Promise<RequestRecord | null>
   /** What a person says is on a page. Nothing takes it away again. */
+  /** Put in the other list. */
+  turn(requestId: string, into: 'order' | 'request'): Promise<void>
   typeIn(requestId: string, pageId: string, text: string): Promise<void>
   /** By the request that came second. */
   readonly repeated: ReadonlyMap<string, Repeated>
@@ -77,6 +81,13 @@ export function useIntake(): Intake {
   const value = useContext(IntakeContext)
   if (value === null) throw new Error('useIntake must be used inside an IntakeProvider.')
   return value
+}
+
+/** What a person typed is on a page, its number being the order's own where it is one. */
+function typed(words: string, order: boolean, profile: LocaleProfile): RfqReading {
+  const { buyerReference, ...rest } = readTyped(words, profile)
+  const number = order ? orderNumberIn(words) : buyerReference
+  return number === undefined ? rest : { ...rest, buyerReference: number }
 }
 
 /** Longer than a file takes, even one the phone has to fetch from its own cloud. */
@@ -110,11 +121,31 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
         here.current.repositories.assets.discard(id, { idempotencyKey: `asset.discard:${id}` }).catch(() => undefined),
       homeOf,
       details: (stored, words) =>
-        withPage(stored, [], readRfq(words, here.current.profile), here.current.actions.now().customers),
-      onRead: (request) => ask(request),
+        withPage(stored, [], reading(words, isOrder(stored)), here.current.actions.now().customers),
+      onRead: (request) => void sorted(request),
       onProblem: (id, cause) => setNote({ text: failure(cause), requestId: homeOf(id) }),
     })
   })
+
+  /** What some words say. On an order its number is the order's own, and never the enquiry's that it answers. */
+  const reading = (words: string, order: boolean): RfqReading => {
+    const { buyerReference, ...rest } = readRfq(words, here.current.profile)
+    const number = order ? orderNumberIn(words) : buyerReference
+    return number === undefined ? rest : { ...rest, buyerReference: number }
+  }
+
+  /** Dropped among the requests and headed a purchase order: it goes with those, and says so. */
+  const sorted = async (request: RequestRecord): Promise<void> => {
+    if (fresh.current.has(request.id) && !isOrder(request) && request.quotationId === undefined && looksLikeOrder(request.pages.map(reliedOn).join('\n'))) {
+      const { actions, strings } = here.current
+      const order = await actions.updateRequest(request.id, (stored) => turnedInto(stored, 'order'))
+      if (order === null) return
+      setNote({ text: strings.requests.orderSorted, requestId: request.id })
+      return ask(order)
+    }
+    ask(request)
+  }
+  const turnedInto = (stored: RequestRecord, into: 'order' | 'request') => turned(stored, into, (words) => referenceFrom(words, here.current.profile))
 
   const failure = (cause: unknown): string =>
     format(here.current.strings.requests.fileFailed, {
@@ -130,7 +161,9 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
   const ask = (request: RequestRecord, again = false): void => {
     if (!(again || fresh.current.has(request.id)) || !request.buyerReference) return
     fresh.current.delete(request.id)
-    const others = here.current.actions.now().requests.filter((held) => held.id !== request.id)
+    const { requests, orders } = here.current.actions.now()
+    // An order is the same as another order. The enquiry it answers is matched, not joined to.
+    const others = (isOrder(request) ? orders : requests).filter((held) => held.id !== request.id)
     const verdict = duplicateVerdict({ buyerReference: request.buyerReference }, others)
     if (verdict.kind !== 'same_reference') return
     const found = { requestId: verdict.request.id, reference: request.buyerReference }
@@ -138,29 +171,28 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
   }
 
   /** Puts one page where it belongs, or says why not. Everything goes through here, in turn. */
-  const place = async (page: RequestPage, into: string | undefined, words: string): Promise<RequestRecord | null> => {
-    const { actions, profile, strings } = here.current
-    const verdict = duplicateVerdict({ fingerprint: page.fingerprint }, actions.now().requests)
+  const place = async (page: RequestPage, into: string | undefined, words: string, order: boolean): Promise<RequestRecord | null> => {
+    const { actions, strings } = here.current
+    const verdict = duplicateVerdict({ fingerprint: page.fingerprint }, together(actions.now()))
     if (verdict.kind === 'same_image') {
       // Refused, and NAMED: "already added" with no number is a dead end for
       // somebody holding forty screenshots.
       setNote({ text: format(strings.requests.sameImage, { number: titleOf(verdict.request) }), requestId: into })
       return null
     }
-    const reading = readRfq(words, profile)
     const { customers } = actions.now()
     if (into !== undefined) {
-      return actions.updateRequest(into, (stored) => withPage(stored, [page], reading, customers))
+      return actions.updateRequest(into, (stored) => withPage(stored, [page], reading(words, isOrder(stored)), customers))
     }
     const blank = { receivedAt: todayIso(), changedAt: page.addedAt, lineItems: [], pages: [] }
-    const { customerId, ...known } = withPage({ ...blank, id: '', companyId: '', number: '' }, [page], reading, customers)
+    const { customerId, ...known } = withPage({ ...blank, id: '', companyId: '', number: '' }, [order ? { ...page, order: {} } : page], reading(words, order), customers)
     const created = await actions.addRequest({
       ...blank,
       ...known,
       ...(customerId === undefined ? {} : { customerId }),
     })
     fresh.current.add(created.id)
-    if (words !== '') ask(created)
+    if (words !== '') await sorted(created)
     return created
   }
 
@@ -180,7 +212,7 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
     }
   }
 
-  const takeOne = async (file: Blob, into: string | undefined): Promise<RequestRecord | null> => {
+  const takeOne = async (file: Blob, into: string | undefined, order: boolean): Promise<RequestRecord | null> => {
     const bytes = new Uint8Array(await file.arrayBuffer())
     /*
      * OUR OWN COPY from here on. What was picked is only a way to a file that
@@ -198,13 +230,13 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
     }
     // Drawn from the file itself until there is a copy of it to draw.
     if (kind === 'picture' && !isHeic(bytes)) showFile(page.id, held)
-    const placed = await place(page, into, '')
+    const placed = await place(page, into, '', order)
     if (placed !== null) work.keep(placed.id, page.id, held, bytes)
     return placed
   }
 
   const intake = useMemo<Omit<Intake, 'repeated' | 'note'>>(() => {
-    const take: Intake['take'] = (files, into) => {
+    const take: Intake['take'] = (files, into, as) => {
       setNote(null)
       // Said before a byte of it is read: a large photo takes a moment to arrive.
       setArriving(files.length)
@@ -215,7 +247,7 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
         const made: RequestRecord[] = []
         for (const file of files) {
           try {
-            const placed = await inTime(takeOne(file, into), LAND_MS)
+            const placed = await inTime(takeOne(file, into, as === 'order'), LAND_MS)
             if (placed !== null) made.push(placed)
           } catch (cause) {
             // One that cannot be opened: still in the cloud, or no room for it.
@@ -229,11 +261,11 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
     }
     return {
       take,
-      takeText(text, into) {
+      takeText(text, into, as) {
         setNote(null)
         return inTurn(async () => {
           const page = { ...(await newPage(encodeURIComponent(text))), text }
-          const placed = await place(page, into, text)
+          const placed = await place(page, into, text, as === 'order')
           return placed === null ? [] : [placed]
         })
       },
@@ -267,10 +299,17 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
         if (updated !== null && !sameReference(before, name)) ask(updated, true)
         return updated
       },
+      async turn(requestId, into) {
+        // Somebody has said which it is: it is not moved back by what it looks like.
+        fresh.current.delete(requestId)
+        setRepeated((held) => new Map([...held].filter(([id]) => id !== requestId)))
+        setNote(null)
+        await here.current.actions.updateRequest(requestId, (stored) => ({ ...turnedInto(stored, into), changedAt: new Date().toISOString() }))
+      },
       async typeIn(requestId, pageId, text) {
         const { actions, profile } = here.current
         const updated = await actions.updateRequest(requestId, (stored) =>
-          withTyped(stored, pageId, text.trim(), (words) => readTyped(words, profile), actions.now().customers),
+          withTyped(stored, pageId, text.trim(), (words) => typed(words, isOrder(stored), profile), actions.now().customers),
         )
         if (updated !== null) ask(updated)
       },
@@ -283,7 +322,7 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
         // The pages are on the other request before they leave this one: an
         // app closed between the two has them twice, never not at all.
         const joined = await actions.updateRequest(found.requestId, (stored) => {
-          const from = actions.now().requests.find((held) => held.id === requestId)
+          const from = together(actions.now()).find((held) => held.id === requestId)
           if (from === undefined) return null
           moved.current.set(requestId, found.requestId)
           // What was agreed to there comes across with its pages.
@@ -308,7 +347,7 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
   useEffect(() => {
     if (loading || resumed.current) return
     resumed.current = true
-    for (const request of here.current.actions.now().requests) {
+    for (const request of together(here.current.actions.now())) {
       const files = new Set<string>()
       for (const page of request.pages) {
         const undrawn = page.assetId === undefined && page.file?.type === 'application/pdf' && page.reading === undefined && page.text.trim() !== ''

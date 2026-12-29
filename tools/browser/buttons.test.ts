@@ -36,6 +36,8 @@ const SCREENS = [
   '/requests',
   '/requests/req_1',
   '/requests/req_3',
+  '/requests?tab=po',
+  '/requests/req_4',
   '/analytics',
   '/settings',
   ...SETTINGS_PANELS.map(settingsPath),

@@ -53,8 +53,8 @@ const MAX_CONTACT_TOKENS = 400
 export const READ_PROMPT = `You copy details off a picture of a request for quotation, an order, a message or a handwritten note, for a small trading business. Answer with one JSON object and nothing else:
 {"buyer": string|null, "reference": string|null, "deadline": string|null, "delivery_location": string|null, "lines": [{"item_number": string|null, "name": string, "description": string, "quantity": number|null, "unit": string|null}], "contact": {"name": string|null, "company": string|null, "phone": string|null, "email": string|null, "address": string|null, "role": string|null}|null}
 
-- buyer: the company or person ASKING for the goods. Not the business the request is addressed to, not the person's email address.
-- reference: the buyer's own number for this request (RFQ, PR, enquiry or tender number), exactly as written, with its word in front where it has one: "RFQ 0007123", "PR 0099231".
+- buyer: the company or person ASKING for the goods, or ordering them. Not the business the request is addressed to, not the person's email address.
+- reference: the buyer's own number for this request (RFQ, PR, enquiry or tender number), exactly as written, with its word in front where it has one: "RFQ 0007123", "PR 0099231". On a purchase order it is the order's own number: "PO 0042".
 - deadline: the last day to answer, exactly as written on the page. Not the day it was sent.
 - delivery_location: where the goods are to go, as written.
 - lines: every item asked for, in order, none left out and none added. A row that wraps onto a second line is one item.

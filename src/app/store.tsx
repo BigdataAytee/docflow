@@ -52,6 +52,7 @@ import { type CaughtUp, runCatchUp } from '../features/recurring/run'
 import { todayIso } from '../domain/dates/calendar'
 import { useKeeping, useSending } from './nearby'
 import { startRepeating } from '../features/recurring/schedule'
+import { apart } from '../domain/requests/order'
 import { inTime } from '../web/inTime'
 import { type LinkKind, linkFor, mintToken } from '../features/links/token'
 import type { FrozenLabels } from '../domain/documents/types'
@@ -69,6 +70,8 @@ export interface AppData {
   readonly assets: readonly AssetRecord[]
   /** The enquiry inbox (the owner's decision of 22 Dec 2026). */
   readonly requests: readonly RequestRecord[]
+  /** The purchase orders, which are kept with them (`src/domain/requests/order.ts`). */
+  readonly orders: readonly RequestRecord[]
   /**
    * Monthly repeats (§L4), so a screen can show a toggle that is really on —
    * or `null` when this backend has no repeats at all.
@@ -260,6 +263,7 @@ const EMPTY: AppData = {
   asOf: null,
   unreached: false,
   requests: [],
+  orders: [],
 }
 
 /**
@@ -288,7 +292,7 @@ async function catchUpSafely(
 }
 
 /** What is read separately, so that saving one thing re-reads one thing. */
-export type Part = Exclude<keyof AppData, 'loading' | 'missing' | 'error' | 'caughtUpSkipped' | 'asOf' | 'unreached'>
+export type Part = Exclude<keyof AppData, 'orders' | 'loading' | 'missing' | 'error' | 'caughtUpSkipped' | 'asOf' | 'unreached'>
 
 export const PARTS: readonly Part[] = [
   'company', 'customers', 'documents', 'payments', 'items', 'expenses',
@@ -310,11 +314,14 @@ const partsOf = (repositories: Repositories, companyId: string): { [P in Part]: 
   recurrences: () => repositories.recurrences.list(companyId),
 })
 
+const shownOf = (data: AppData): AppData => ({ ...data, ...apart(data.requests) })
+
 /** A table that never answers must not hold up the ones that did. */
 const PATIENCE_MS = 20_000
 
 export function AppDataProvider({ children }: { children: ReactNode }) {
   const { companyId, repositories } = useCompany()
+  /** `requests` here is all of them, orders too: `shownOf` tells them apart. */
   const [data, setShown] = useState<AppData>(EMPTY)
   const latest = useRef<AppData>(EMPTY)
   const setData = useCallback((next: (current: AppData) => AppData): void => {
@@ -512,7 +519,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     const wroteDocument = (row: DocumentRecord): Promise<void> => wrote('documents', row.id, row)
 
     return {
-      now: () => latest.current,
+      now: () => shownOf(latest.current),
       reload: load,
       async updateCompany(patch) {
         const write = async (): Promise<void> => {
@@ -777,7 +784,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     }
   }, [companyId, repositories, load, read, setData])
 
-  const value = useMemo<AppStore>(() => ({ ...data, actions }), [data, actions])
+  const value = useMemo<AppStore>(() => ({ ...shownOf(data), actions }), [data, actions])
 
   return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>
 }

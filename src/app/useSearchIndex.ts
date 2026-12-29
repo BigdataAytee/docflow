@@ -17,6 +17,7 @@ import type { LocaleProfile } from '../domain/locale/profile'
 import { type AppData, useAppData } from './store'
 import { type DeliveryState, ordersOf } from '../domain/deliveries/ledger'
 import { shownTotalOf } from './derive'
+import { together } from '../domain/requests/order'
 import { requestEntries } from '../features/requests'
 import { buildIndex, type IndexEntry } from '../features/search'
 import { shownReference } from '../features/documents/draftReference'
@@ -36,11 +37,11 @@ function customerNameOf(
   return name === undefined ? {} : { customerName: name }
 }
 
-type Indexed = Pick<AppData, 'company' | 'customers' | 'documents' | 'items' | 'requests'>
+type Indexed = Pick<AppData, 'company' | 'customers' | 'documents' | 'items' | 'requests' | 'orders'>
 
 /** Everything that can be found, for whoever is not a component and wants to look. */
 export const searchIndexOf = (
-  { company, customers, documents, items, requests }: Indexed,
+  { company, customers, documents, items, requests, orders }: Indexed,
   names: ReadonlyMap<string, string>,
   profile: LocaleProfile,
 ): IndexEntry[] => {
@@ -54,7 +55,7 @@ export const searchIndexOf = (
    * know which screen to be standing on — and the whole point of indexing
    * the OCR is that the number is findable from wherever they are.
    */
-  ...requestEntries(requests, (id) => (id === undefined ? undefined : names.get(id))),
+  ...requestEntries(together({ requests, orders }), (id) => (id === undefined ? undefined : names.get(id))),
   ...buildIndex(profile, {
     documents: documents.map((document) => ({
       id: document.id,
@@ -95,9 +96,9 @@ export const searchIndexOf = (
 
 export function useSearchIndex(names: ReadonlyMap<string, string>): IndexEntry[] {
   const { profile } = useCompany()
-  const { company, customers, documents, items, requests } = useAppData()
+  const { company, customers, documents, items, requests, orders } = useAppData()
   return useMemo(
-    () => searchIndexOf({ company, customers, documents, items, requests }, names, profile),
-    [profile, documents, customers, items, requests, company, names],
+    () => searchIndexOf({ company, customers, documents, items, requests, orders }, names, profile),
+    [profile, documents, customers, items, requests, orders, company, names],
   )
 }

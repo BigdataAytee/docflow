@@ -163,6 +163,25 @@ one however often it is tapped, "Open the quotation" once there is one, and noth
 while the picture is still being read. Made so, what was read off it is used as read,
 and its number is still asked about.
 
+**The twelfth (owner, 29 Dec 2026): purchase orders are kept beside the requests,
+matched to them by the app, and every file is made small.**
+
+* Requests has two tabs, Requests and PO. An order is a request with a mark on a page
+  (`RequestPage.order`, `src/domain/requests/order.ts`), so no table was added: `requests`
+  in the store never holds one, `orders` does, and whoever looks one up by its id or its
+  bytes asks `together`. It goes by its own number at once and is asked nothing.
+  One dropped among the requests that is headed as one is moved, and says so; `···` moves it
+  either way.
+* Which request it answers is worked out on the device each time (`orderMatch.ts`), never
+  stored: the request's number or our quotation's on it, else the goods and who ordered.
+  Only a clear winner is linked; two that could be it are shown to tap. What a person says
+  is kept and stands. The request says "PO received".
+* **Every file added is kept small and still readable**: a picture keeps its pixels and is
+  pressed to about 150 kB (`pressed`), a scanned PDF has the pictures inside it made again
+  (`files/small.worker.ts`) and is kept only if every word is still in it, any other file is
+  packed. It is read from the clear one first. What cannot be made smaller safely (signed,
+  locked, all lettering) is kept as it came.
+
 **Download PDF is on every document, in every state** (owner, 28 Dec 2026), and on
 every card in the chat whose document is kept. There is one way a PDF is made
 (`pdfOf`, `src/app/page.ts`), so both give the very same file. **Nothing can be

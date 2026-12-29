@@ -372,6 +372,18 @@ export function shotState(region: string, companyId = SHOT_COMPANY_ID): MemorySt
           },
         ],
       },
+      {
+        // What came back for the first of them.
+        id: 'req_4',
+        companyId,
+        number: 'REQ-0004',
+        ...(market.customers[0] === undefined ? {} : { customerId: market.customers[0].id }),
+        buyerReference: 'PO 4500012345',
+        receivedAt: '2026-12-22',
+        changedAt: '2026-12-22T10:00:00.000Z',
+        lineItems: [{ description: 'Hydraulic hose assembly', itemNumber: '32A66-10101', quantityMilli: 12_000 }],
+        pages: [{ id: 'pg_5', text: ['PURCHASE ORDER', 'PO No: 4500012345', 'Your ref: T-4471', '32A66-10101 Hydraulic hose assembly 12 pcs'].join('\n'), order: {}, addedAt: '2026-12-22T10:00:00.000Z' }],
+      },
     ],
     assets: [
       {
