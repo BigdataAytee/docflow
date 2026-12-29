@@ -7,7 +7,7 @@ import { PPM } from '../domain/money/money'
 import { inTime } from '../web/inTime'
 
 export const RATES_BY = 'https://www.exchangerate-api.com'
-const ADDRESS = 'https://open.er-api.com/v6/latest/USD'
+export const RATES_FROM = 'https://open.er-api.com/v6/latest/USD'
 
 export interface Rates {
   readonly on: string
@@ -21,7 +21,7 @@ const A_WHILE_MS = 6 * 60 * 60 * 1000
 export async function todaysRates(): Promise<Rates | null> {
   if (held !== null && Date.now() - held.at < A_WHILE_MS) return held.rates
   try {
-    const answer = await inTime(fetch(ADDRESS, { credentials: 'omit', referrerPolicy: 'no-referrer' }).then((said) => (said.ok ? said.json() : null)), 8_000)
+    const answer = await inTime(fetch(RATES_FROM, { credentials: 'omit', referrerPolicy: 'no-referrer' }).then((said) => (said.ok ? said.json() : null)), 8_000)
     const { rates, time_last_update_unix: when } = (answer ?? {}) as { rates?: Record<string, number>; time_last_update_unix?: number }
     if (rates === undefined || typeof when !== 'number') return null
     const each = (code: string): number => (typeof rates[code] === 'number' && rates[code] > 0 ? rates[code] : 0)

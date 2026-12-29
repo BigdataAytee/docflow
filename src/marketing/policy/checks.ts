@@ -16,6 +16,8 @@
  * declaration that does not match what the binary does.
  */
 
+import { RATES_BY, RATES_FROM } from '../../data/rates'
+import { SHOPS } from '../../domain/requests/prices'
 import { PROCESSORS } from '../../legal/inventory'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
@@ -95,6 +97,22 @@ export const ALLOWED_DESTINATIONS: readonly Destination[] = [
       'a WhatsApp share the USER taps. It is a link, not a request: no data is sent ' +
       'until they act, and nothing is sent to DocFlow.',
     host: 'wa.me',
+  },
+  /* Find prices (owner, 29 Dec 2026): from the same list the screen draws, so neither can fall behind. */
+  ...SHOPS.map((shop) => ({
+    what: `${shop.name}, when they tap it under Find prices`,
+    why: 'a search the USER opens, with the name and number of a part and never who asked for it. A link, not a request.',
+    host: new URL(shop.search('')).hostname,
+  })),
+  {
+    what: 'the day’s exchange rates',
+    why: 'asked for when Find prices is opened. Nothing of the business is sent.',
+    host: new URL(RATES_FROM).hostname,
+  },
+  {
+    what: 'the page of whoever gives those rates',
+    why: 'the link their terms ask for, opened only by a tap.',
+    host: new URL(RATES_BY).hostname,
   },
   /*
    * THE PAYMENT PROVIDERS, WHICH THE APP NEVER CONTACTS (§J).
