@@ -11,12 +11,12 @@ const request = {
 
 describe('Guard — using what was read off a picture', () => {
   it('takes its number as agreed only where it was in front of them', () => {
-    const seen = { ...request, ...agreed(request, [], true) }
+    const seen = { ...request, ...agreed(request, [], true) } as RequestRecord
     expect(isCalled(seen)).toBe(true)
     expect(toCall(seen)).toBeNull()
 
     // Quoted straight from the list: the lines are used, the number is asked about.
-    const unseen = { ...request, ...agreed(request, [], false) }
+    const unseen = { ...request, ...agreed(request, [], false) } as RequestRecord
     expect(unseen.lineItems).toHaveLength(1)
     expect(isCalled(unseen)).toBe(false)
     expect(toCall(unseen)?.found).toContain('80600')
