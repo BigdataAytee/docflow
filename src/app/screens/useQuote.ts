@@ -2,8 +2,8 @@
  * MAKING THE QUOTATION, the one thing a request is for: from the request, or
  * straight from its picture in the list (owner, 29 Dec 2026).
  *
- * The lines cross with their quantities and the buyer's part numbers, and NO
- * prices: what the goods are worth is the owner's answer, not the buyer's
+ * The lines cross with their quantities and the buyer's part numbers, and no
+ * price but one the owner chose under Find prices: what the goods are worth is the owner's answer, not the buyer's
  * (Rule #3). The link is written on the request, which is the half that decides
  * the status; the quotation's screen reads it back.
  */

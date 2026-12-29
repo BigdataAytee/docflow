@@ -207,6 +207,16 @@ empty in the database. The Worker asks the database one question a day (`trigger
 waits for a receipt:** a payment is said to be saved the moment the account has it, its papers
 follow, and one that was not saved says so and is never recorded twice when tried again.
 
+**The fifteenth (owner, 29 Dec 2026): prices are found by the person, and there is no key.**
+"Find prices" on each item of a request (`FindPrices.tsx`, `src/app/PricesFor.tsx`,
+`src/domain/requests/prices.ts`) opens a shop's own search with the part typed in,
+never the customer's name. The price brought back is typed, kept on the request's line with
+its supplier, link, day and rate, and shown in the business's money, cheapest first. "Use
+this" and a markup put it on the quotation, or on the draft there is. The day's rate comes
+from a free service with no account (`src/data/rates.ts`) and can always be written over.
+**No search service, no key, nobody asked to sign up for one** (they refused it twice), and
+the app never reads a price off a page or says it did.
+
 **Enter never sends** (owner, 29 Dec 2026): in the chat it is a new line, on every
 keyboard, and only the send button sends.
 

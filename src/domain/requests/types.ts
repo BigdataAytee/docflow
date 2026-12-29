@@ -27,6 +27,8 @@
  * lie the next person has to discover.
  */
 
+import type { AskedPrice, FoundPrice } from './prices'
+
 /** Quantities are milli-units, as everywhere else — 2.5 bags is 2_500. */
 export interface RequestLine {
   /** Every word the buyer wrote. */
@@ -42,6 +44,9 @@ export interface RequestLine {
    */
   readonly itemNumber?: string
   readonly unit?: string
+  /** What it was found for elsewhere, and what is asked for one (`prices.ts`). */
+  readonly prices?: readonly FoundPrice[]
+  readonly asked?: AskedPrice
 }
 
 /**

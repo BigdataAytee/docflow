@@ -155,6 +155,18 @@ export const PROCESSORS: readonly Processor[] = [
     where: 'Per the terms of whoever makes your browser',
   },
   {
+    name: 'ExchangeRate-API',
+    role: 'Today’s exchange rates, when you open Find prices on a request',
+    sees: 'That somebody asked for the day’s rates, and from which address. Nothing from your records',
+    where: 'Per its own terms, at exchangerate-api.com',
+  },
+  {
+    name: 'The shop or search engine you tap under Find prices (Google, Jiji, Alibaba, eBay, Amazon)',
+    role: 'Looking up what a part sells for',
+    sees: 'The words in the search box, which are the part’s name and number, and your visit to their site. Never who asked you for it. Nothing is sent until you tap one',
+    where: 'Per the terms of each',
+  },
+  {
     name: 'Paystack',
     role: 'Payment notifications',
     sees: 'Only the payment events it sends us for payments its own customers make. It receives no customer list and no documents from DocFlow',

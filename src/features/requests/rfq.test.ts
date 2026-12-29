@@ -217,3 +217,14 @@ describe('The number a request is called by', () => {
     expect(numberIn('please quote cement')).toBeUndefined()
   })
 })
+
+describe('a line that says which figure is its part number', () => {
+  it('is read with all its words, its number and how many', () => {
+    expect(linesFrom('1. CHARGER,BATTERY; TYPE LI-ION, 48V 350A, P/N 0312456 Systems Sunlight 2 pcs')).toEqual([
+      { description: 'CHARGER,BATTERY; TYPE LI-ION, 48V 350A, P/N 0312456 Systems Sunlight', quantityMilli: 2000, itemNumber: '0312456', unit: 'pcs' },
+    ])
+  })
+  it('is not one without a count of something at the end', () => {
+    for (const row of ['CHARGER,BATTERY; 48V 350A, P/N 0312456', 'Please quote P/N 0312456 by 30']) expect(linesFrom(row)).toEqual([])
+  })
+})

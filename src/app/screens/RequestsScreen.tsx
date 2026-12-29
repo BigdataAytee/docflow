@@ -44,6 +44,7 @@ import type { DocumentRecord } from '../../data/repositories'
 import { useQuote } from './useQuote'
 import { useJobs } from '../useJobs'
 import { OrderWork } from '../OrderWork'
+import { PricesFor, canPrice } from '../PricesFor'
 import { missingFrom } from '../../features/jobs/words'
 import { todayIso } from '../../domain/dates/calendar'
 
@@ -176,7 +177,7 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
   // What somebody searched for to get here, so the pages can point at it.
   const find = (useLocation().state as { find?: string } | null)?.find ?? ''
   const { repositories, strings } = useCompany()
-  const { requests, orders, documents, customers, actions, missing } = useAppData()
+  const { company, requests, orders, documents, customers, actions, missing } = useAppData()
   const { matches, ordersOf } = useOrderLinks()
   const { work } = useJobs()
   const intake = useIntake()
@@ -184,6 +185,8 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
   const assistant = useAssistant()
   const navigate = useNavigate()
   const [adding, setAdding] = useState(false)
+  /** The item being looked up elsewhere. */
+  const [pricing, setPricing] = useState<number | null>(null)
   const imageOf = usePictures()
   const typing = useTyping()
   // Dropped while looking at an enquiry: more of that enquiry.
@@ -235,7 +238,8 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
   const match = matches.get(request.id)
   const of = requests.find((held) => held.id === match?.of)
   // The reading ends when it ends, and a sheet must not come up under a word.
-  const quiet = !adding && !typing
+  const quiet = !adding && !typing && pricing === null
+  const pricable = !order && company !== null && !missing.includes('documents') && canPrice(request, documents)
 
   return (
     <>
@@ -273,6 +277,7 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
           intake.clearNote()
           setAdding(true)
         }}
+        {...(pricable ? { onFindPrices: setPricing } : {})}
         onReadAgain={(page) => intake.readAgain(request.id, page)}
         onAgree={() => void intake.agree(request.id)}
         onCall={(name) => void intake.call(request.id, name)}
@@ -341,6 +346,10 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
             onSkip={() => void actions.updateRequest(request.id, { buyerName: '' })}
           />
         )
+      )}
+
+      {pricable && company !== null && pricing !== null && (
+        <PricesFor request={request} index={pricing} home={company.currency} today={today} onGo={setPricing} onClose={() => setPricing(null)} />
       )}
 
       {adding && (

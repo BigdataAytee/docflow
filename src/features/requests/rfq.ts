@@ -258,6 +258,9 @@ const ROW_PATTERNS: readonly RegExp[] = [
   new RegExp(String.raw`^\s*${QTY}${UNIT}\s+(?:of\s+)?(.+?)\s*$`, 'i'),
 ]
 
+/** `CHARGER,BATTERY; 48V, P/N 0312456 Systems Sunlight 2 pcs`: it says which figure is the part number, and ends in a count of something. */
+const SAYS_ITS_NUMBER = new RegExp(String.raw`^\s*(?:\d{1,3}[.)]\s*)?(\S.*\bp\/n\b[\s.:#-]*${PART}(?:\s.*)?)\s+${QTY}${UNIT.replace(/\?$/, '')}\s*$`, 'i')
+
 /** The clock and signal of a phone, or its row of buttons: marks, and no word anybody would write. */
 const offTheScreen = (said: string): boolean => !/^[\p{L}\p{N}"'“(]/u.test(said) || (/[©®@=~]/.test(said) && !/\p{L}{3}/u.test(said))
 
@@ -338,6 +341,13 @@ export function linesFrom(text: string): readonly RequestLine[] {
         })
         continue
       }
+    }
+
+    const said = SAYS_ITS_NUMBER.exec(row)
+    const many = asQuantity(said?.[3] ?? '')
+    if (said?.[1] !== undefined && said[2] !== undefined && said[4] !== undefined && many !== null) {
+      lines.push({ description: said[1].trim(), quantityMilli: many, itemNumber: said[2], unit: said[4].toLowerCase() })
+      continue
     }
 
     const plain = ROW_PATTERNS[1]?.exec(row)

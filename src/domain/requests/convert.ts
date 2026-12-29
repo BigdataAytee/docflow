@@ -4,7 +4,8 @@
  * document).
  *
  * WHAT CROSSES: the buyer, and every line with its short name (`naming.ts`), quantity, unit
- * and the buyer's own part number. Prices do NOT, and that is the point of the
+ * and the buyer's own part number, with what the owner said to ask for it, where
+ * they did (`prices.ts`). Prices off the enquiry do NOT, and that is the point of the
  * feature rather than a limitation of it — a request is what somebody ASKED
  * for, and what it is worth is the owner's answer to it. A price carried
  * across from an OCR'd enquiry would be the buyer's number presented as the
@@ -55,7 +56,7 @@ export function quotationFromRequest(
       id: quotedLineId(request.id, index),
       description: wordedAs(line, 'short'),
       quantityMilli: line.quantityMilli,
-      // No price. Not zero, not absent-because-forgotten: absent because the
+      // A price somebody chose for it (`prices.ts`), and otherwise none. Not zero, not absent-because-forgotten: absent because the
       // answer is the owner's to give.
       //
       // TAXABLE, like any line the owner types. An RFQ says nothing about tax
@@ -64,6 +65,7 @@ export function quotationFromRequest(
       // is the only defensible one here (§E line_items.tax_flag).
       taxable: true,
       ...(line.unit === undefined ? {} : { unit: line.unit }),
+      ...(line.asked?.currency === options.currency ? { unitPriceMinor: line.asked.minor } : {}),
     })),
   }
 }

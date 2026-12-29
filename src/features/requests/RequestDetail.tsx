@@ -27,6 +27,8 @@ import { Icon, StatusBadge } from '../../ui'
 import { liveQuotationFor, quotedAt, statusOf, urgencyOf } from '../../domain/requests/status'
 import type { LinkedQuotation } from '../../domain/requests/status'
 import { readingOf, type PageFile, type RequestLine, type RequestPage, type RequestPatch, type RequestRecord } from '../../domain/requests/types'
+import { money } from '../../domain/money/money'
+import { formatMoney } from '../customers/formatMoney'
 import { Field } from './Field'
 import { matchRequest } from './match'
 import { ReadingNote, understood } from './Reading'
@@ -63,6 +65,8 @@ export interface RequestDetailProps {
   readonly onAsk?: () => void
   readonly onOpenQuotation: (quotationId: string) => void
   readonly onAddPage: () => void
+  /** Looks an item up elsewhere. Absent where a price could go nowhere. */
+  readonly onFindPrices?: (index: number) => void
   /** Another try at a page nobody managed to read. */
   readonly onReadAgain: (page: RequestPage) => void
   /** What was read off the pictures, agreed to or turned down. */
@@ -99,6 +103,7 @@ export function RequestDetail({
   onAsk,
   onOpenQuotation,
   onAddPage,
+  onFindPrices,
   onReadAgain,
   onTypeIn,
   onAgree,
@@ -339,6 +344,16 @@ export function RequestDetail({
                   }}
                 />
               </div>
+              {onFindPrices !== undefined && line.description.trim() !== '' && (
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <button type="button" onClick={() => onFindPrices(index)} aria-label={format(strings.requests.pricesTitle, { item: nameOf(line) })} className="raised tap-scale min-h-tap rounded-full bg-surface px-4 text-sm font-semibold">
+                    {strings.requests.findPrices}
+                  </button>
+                  {line.asked !== undefined && (
+                    <span className="text-sm font-semibold tabular-nums">{format(strings.requests.pricesYours, { price: formatMoney(money(line.asked.currency, line.asked.minor)) })}</span>
+                  )}
+                </div>
+              )}
             </li>
           ))}
         </ul>

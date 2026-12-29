@@ -933,6 +933,43 @@ export interface UiStrings {
     readonly offerUse: string
     readonly offerLeave: string
     readonly offerUseAndQuote: string
+    readonly findPrices: string
+    readonly pricesTitle: string
+    readonly pricesItem: string
+    readonly pricesNext: string
+    readonly pricesPrevious: string
+    readonly pricesSearch: string
+    readonly pricesWhere: string
+    readonly pricesHow: string
+    readonly pricesAmount: string
+    readonly pricesCurrency: string
+    readonly pricesSupplier: string
+    readonly pricesLink: string
+    readonly pricesRate: string
+    readonly pricesRateOn: string
+    readonly pricesRateNone: string
+    readonly pricesRatesBy: string
+    readonly pricesAdd: string
+    readonly pricesNotAmount: string
+    readonly pricesNotRate: string
+    readonly pricesNotLink: string
+    readonly pricesNotSaved: string
+    readonly pricesFound: string
+    readonly pricesNone: string
+    readonly pricesAt: string
+    readonly pricesOn: string
+    readonly pricesUnnamed: string
+    readonly pricesRemove: string
+    readonly pricesUse: string
+    readonly pricesUsing: string
+    readonly pricesBefore: string
+    readonly pricesBeforeWho: string
+    readonly pricesMarkup: string
+    readonly pricesNotMarkup: string
+    readonly pricesAsk: string
+    readonly pricesPut: string
+    readonly pricesYours: string
+    readonly pricesSaved: string
     readonly offerShort: string
     readonly offerMissing: string
     readonly offerNoQuantity: string
@@ -2629,6 +2666,44 @@ const EN: UiStrings = {
     offerUse: 'Yes, use this',
     offerLeave: 'No, leave it out',
     offerUseAndQuote: 'Use this and quote',
+    /* What a part sells for elsewhere. */
+    findPrices: 'Find prices',
+    pricesTitle: 'Prices for {item}',
+    pricesItem: 'Item {n} of {total}',
+    pricesNext: 'Next item',
+    pricesPrevious: 'Previous item',
+    pricesSearch: 'What to search for',
+    pricesWhere: 'Search on',
+    pricesHow: 'Tap one to open it with this typed in. Come back and add the price you like.',
+    pricesAmount: 'Price for one',
+    pricesCurrency: 'Currency',
+    pricesSupplier: 'Supplier, if you like',
+    pricesLink: 'Link to the page, if you like',
+    pricesRate: '{home} for 1 {currency}',
+    pricesRateOn: 'Rate of {day}. Change it if yours is different.',
+    pricesRateNone: 'Type the rate you use.',
+    pricesRatesBy: 'Rates by ExchangeRate-API',
+    pricesAdd: 'Add this price',
+    pricesNotAmount: 'Type the price as a number.',
+    pricesNotRate: 'Type the rate as a number.',
+    pricesNotLink: 'That is not a web address. Correct it, or leave it blank.',
+    pricesNotSaved: 'That was not saved. Try again.',
+    pricesFound: 'Prices found, cheapest first',
+    pricesNone: 'None added yet.',
+    pricesAt: '{price} at {rate}',
+    pricesOn: 'Found {day}',
+    pricesUnnamed: 'Supplier not given',
+    pricesRemove: 'Remove this price',
+    pricesUse: 'Use this',
+    pricesUsing: 'In use',
+    pricesBefore: 'You last asked {price} for one',
+    pricesBeforeWho: '{reference}, {day}',
+    pricesMarkup: 'Your markup, %',
+    pricesNotMarkup: 'Type the markup as a number, or leave it blank for none.',
+    pricesAsk: 'Your price for one',
+    pricesPut: 'Quote at {price}',
+    pricesYours: 'Your price: {price}',
+    pricesSaved: 'Your price is {price} for one. It goes on the {label}.',
     offerShort: 'Check the details',
     offerMissing: 'Not found on it: {what}.',
     offerNoQuantity: 'How many is not clear',
