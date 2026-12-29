@@ -62,6 +62,8 @@ export default defineConfig({
     // jsdom for the screens; the domain suites do not care either way.
     environment: 'jsdom',
     setupFiles: ['./vitest.setup.ts'],
+    // Only Cloudflare has it, and without it the Worker's own door was never opened by a test.
+    alias: { 'cloudflare:workers': fileURLToPath(new URL('./worker/pretend.ts', import.meta.url)) },
     // `tools` is in here too: the migration is not app code, but it converts
     // somebody's money and its rehearsal has to block a release exactly as the
     // money tests do (§Q Phase 7).

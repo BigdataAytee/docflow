@@ -63,7 +63,7 @@ export default {
   async scheduled(_when: unknown, env: Env): Promise<void> {
     if (!(await keptAwake(() => env.ASSETS.fetch(`https://docflow${ACCOUNT_FILE}`)))) console.warn('The database did not answer its daily question.')
   },
-  async fetch(request: Request, env: Env, { waitUntil }: { waitUntil(work: Promise<unknown>): void }): Promise<Response> {
+  async fetch(request: Request, env: Env, context: { waitUntil(work: Promise<unknown>): void }): Promise<Response> {
     const { origin, pathname } = new URL(request.url)
     const answer = { '/api/assistant': assistant, '/api/read': pictures }[pathname]
     if (answer === undefined || !['GET', 'POST'].includes(request.method)) return new Response('Not found', { status: 404 })
@@ -84,8 +84,8 @@ export default {
     }
     if (answer === assistant && asksLive(request)) {
       const { body, done } = live((tell) => assistant(request, deps, tell).catch(failed))
-      // Counted right even when whoever asked has gone.
-      waitUntil(done)
+      // Counted right even when whoever asked has gone. Asked of it by name: taken off it, Cloudflare refuses.
+      context.waitUntil(done)
       return new Response(body, { headers: { ...HEADERS, 'content-type': 'text/event-stream' } })
     }
     const said = await answer(request, deps).catch(failed)
