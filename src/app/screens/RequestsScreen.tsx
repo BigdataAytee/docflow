@@ -23,8 +23,8 @@ import { useIntake } from '../intake/Intake'
 import { useAssistant } from '../assistant/connect'
 import { usePictures } from '../intake/pictures'
 import { useTyping } from '../intake/useTyping'
-import { ASSISTANT, REQUESTS, documentPath, editDocumentPath, requestPath } from '../paths'
-import { agreed, declined, maySay, offeredOn } from '../../features/requests/details'
+import { ASSISTANT, REQUESTS, documentPath, requestPath } from '../paths'
+import { declined, maySay } from '../../features/requests/details'
 import { PageHeader } from '../../ui'
 import { format } from '../../domain/locale/data/strings'
 import { RequestList } from '../../features/requests/RequestList'
@@ -32,13 +32,13 @@ import { RequestDetail } from '../../features/requests/RequestDetail'
 import { SourceChooser } from '../../features/requests/SourceChooser'
 import { DuplicateReferencePrompt, WhoPrompt } from '../../features/requests/prompts'
 import { customerNamed, likelyNames, type NameOption } from '../../features/requests/ingest'
-import { quotationFromRequest } from '../../domain/requests/convert'
 import { readingOf, reliedOn, type RequestRecord } from '../../domain/requests/types'
 import { blobOf } from '../../features/photos/resize'
 import { useDropped } from '../../features/requests/useDropped'
 import { saveFile } from '../../share/save'
 import { queueFiles } from '../../web/share-target'
 import type { DocumentRecord } from '../../data/repositories'
+import { useQuote } from './useQuote'
 import { todayIso } from '../../domain/dates/calendar'
 
 /** The quotations a request can be answered by — the only documents it reads. */
@@ -63,6 +63,10 @@ export function RequestsScreen({ today = todayIso() }: { today?: string }) {
   const { note, clearNote, repeated, takeText } = useIntake()
   const navigate = useNavigate()
   const [choosing, setChoosing] = useState(false)
+  const quote = useQuote(today)
+  // The same ones every time, or every picture is drawn again with each letter searched for.
+  const onQuote = useMemo(() => (quote === undefined ? undefined : (request: RequestRecord) => void quote(request, false)), [quote])
+  const openQuotation = useCallback((id: string) => navigate(documentPath(id)), [navigate])
   const imageOf = usePictures()
   // To the queue every other way in uses, which goes to what it makes.
   const over = useDropped(queueFiles)
@@ -112,6 +116,8 @@ export function RequestsScreen({ today = todayIso() }: { today?: string }) {
         imageOf={imageOf}
         today={today}
         onOpen={open}
+        {...(onQuote === undefined ? {} : { onQuote })}
+        onOpenQuotation={openQuotation}
         onAdd={() => {
           clearNote()
           setChoosing(true)
@@ -140,8 +146,9 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
   // What somebody searched for to get here, so the pages can point at it.
   const find = (useLocation().state as { find?: string } | null)?.find ?? ''
   const { repositories, strings } = useCompany()
-  const { company, requests, documents, customers, actions, missing } = useAppData()
+  const { requests, documents, customers, actions, missing } = useAppData()
   const intake = useIntake()
+  const quote = useQuote(today)
   const assistant = useAssistant()
   const navigate = useNavigate()
   const [adding, setAdding] = useState(false)
@@ -192,67 +199,6 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
   // The reading ends when it ends, and a sheet must not come up under a word.
   const quiet = !adding && !typing
 
-  /**
-   * MAKING THE QUOTATION — the one thing a request is for.
-   *
-   * The lines cross with their quantities and the buyer's part numbers, and
-   * NO prices: what the goods are worth is the owner's answer, not the
-   * buyer's (Rule #3). The link is written on the request, which is the half
-   * that decides the status; the quotation's screen reads it back, so each
-   * names the other without two copies that can disagree.
-   */
-  const createQuotation = async (): Promise<void> => {
-    if (company === null) return
-    // A contact saved since this came in is theirs by name (exactly, here:
-    // nobody is guessed at on the way to something that will be sent).
-    // The button says so: what was offered is agreed to on the way.
-    const settled = offeredOn(request) === null ? request : ((await actions.updateRequest(request.id, (stored) => agreed(stored, customers))) ?? request)
-    const known = settled.customerId ?? customerNamed(settled.buyerName, customers)?.id
-    const answerable = known === undefined ? settled : { ...settled, customerId: known }
-    const built = quotationFromRequest(answerable, {
-      currency: company.currency,
-    })
-    const quotation = await actions.createDraftWithKey(
-      {
-        type: 'quotation',
-        status: 'draft',
-        currency: built.currency,
-        lineItems: built.lineItems,
-        issueDate: today,
-        totalMinor: 0,
-        ...(built.customerId === undefined ? {} : { customerId: built.customerId }),
-        // What every other new document starts with.
-        ...(company.defaultSignatureAssetId
-          ? { signatureAssetId: company.defaultSignatureAssetId }
-          : {}),
-      },
-      /*
-       * Derived, not generated: asking twice for the same request's answer
-       * must not make two documents (§M). It names the answer it REPLACES
-       * too: with the request alone, quoting again after a cancellation
-       * handed back the cancelled quotation.
-       *
-       * "answer" rather than the type's name, because a key is machinery and
-       * the lint rule is right not to make an exception for machinery that
-       * happens to be invisible — the next literal in that shape would be a
-       * printed one.
-       */
-      `request.answer:${request.id}:${request.quotationId ?? 'first'}`,
-    )
-    await actions.updateRequest(request.id, {
-      quotationId: quotation.id,
-      changedAt: new Date().toISOString(),
-    })
-    navigate(editDocumentPath(quotation.id), {
-      state: {
-        created: true,
-        // The builder's own way of offering somebody new: the picker opens
-        // holding the name, and one tap adds them.
-        ...(built.offerCustomer === undefined ? {} : { heardCustomerName: built.offerCustomer }),
-      },
-    })
-  }
-
   return (
     <>
       {over && <DropHere />}
@@ -282,8 +228,7 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
           )
         }
         onDone={() => navigate(REQUESTS)}
-        // It takes the business, the numbers in use and the names in the book.
-        {...(['company', 'documents', 'customers'].some((part) => missing.some((one) => one === part)) ? {} : { onCreateQuotation: () => void createQuotation() })}
+        {...(quote === undefined ? {} : { onCreateQuotation: () => void quote(request, true) })}
         {...(assistant.usable ? { onAsk: () => navigate(ASSISTANT, { state: { request: request.id } }) } : {})}
         onOpenQuotation={(quotationId) => navigate(documentPath(quotationId))}
         onAddPage={() => {

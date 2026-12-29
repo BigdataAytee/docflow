@@ -131,6 +131,8 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     await dropFile(page, 'RFQ PR 0099231.pdf', 'application/pdf', rfq)
     await page.getByText('This looks like a request. Add it to your Requests?').waitFor()
     await shot('dropped')
+    await button('No, thanks').click()
+    await page.getByRole('dialog').waitFor({ state: 'detached' })
     await page.getByRole('textbox', { name: 'Ask anything' }).fill('use the Sikky template, add 50% to the prices, delivery 3 weeks, VAT not included, valid 30 days, quote this')
     await page.keyboard.press('Enter')
     await button('Create it').waitFor()
@@ -240,7 +242,8 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     await expect.poll(() => page.getByRole('textbox', { name: 'Is this its number?' }).inputValue()).toBe('RFQ 0007123')
     await shot('asks')
     const before = tables['requests']?.length ?? 0
-    await button('Add to Requests').click()
+    expect(await page.getByRole('textbox', { name: 'Ask anything' }).inputValue(), 'the words are in the box behind it').toBe(wanted)
+    await button('Yes, add it').click()
     await page.getByText('In Requests, as RFQ 0007123').last().waitFor()
     await shot('in-requests')
     await expect.poll(() => tables['requests']?.length).toBe(before + 1)

@@ -12,7 +12,7 @@ import { customerNamed } from '../../features/requests/ingest'
 import type { Intake } from '../intake/Intake'
 import { replacementOf, whyNotCorrected } from './correct'
 import type { AppActions } from '../store'
-import { titleOf } from '../../domain/requests/title'
+import { isCalled, titleOf } from '../../domain/requests/title'
 
 export interface Desk {
   readonly actions: AppActions
@@ -51,7 +51,8 @@ export class CannotSave extends Error {
 /** `name` is what they said it is called, '' for no number of its own. Not said, it is asked about once it is kept. */
 export async function keepFiles(desk: Desk, fileIds: readonly string[], name = desk.calledSoFar(fileIds)): Promise<RequestRecord | undefined> {
   const kept = await keep(desk, fileIds)
-  return kept === undefined || name === undefined ? kept : ((await desk.call(kept.id, name)) ?? kept)
+  // Nothing said of one that has its name already takes that away.
+  return kept === undefined || name === undefined || (name.trim() === '' && isCalled(kept)) ? kept : ((await desk.call(kept.id, name)) ?? kept)
 }
 
 async function keep(desk: Desk, fileIds: readonly string[]): Promise<RequestRecord | undefined> {
@@ -156,14 +157,10 @@ async function saveDocument(desk: Desk, card: DocumentCard): Promise<Saved> {
   return named(made)
 }
 
-export async function saveCard(desk: Desk, card: Card, name?: string): Promise<Saved | null> {
+export async function saveCard(desk: Desk, card: Card): Promise<Saved | null> {
   switch (card.kind) {
     case 'document':
       return saveDocument(desk, card)
-    case 'request': {
-      const request = await keepFiles(desk, card.fileIds, name)
-      return request === undefined ? null : { kind: 'request', id: request.id, name: titleOf(request) }
-    }
     case 'link': {
       const document = desk.actions.now().documents.find(({ id }) => id === card.documentId)
       if (document === undefined || document.status === 'void') throw new CannotSave('gone')

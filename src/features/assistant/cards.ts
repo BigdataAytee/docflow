@@ -72,7 +72,6 @@ export interface DocumentCard {
 
 export type Card =
   | DocumentCard
-  | { readonly kind: 'request'; readonly id: string; readonly fileIds: readonly string[] }
   | { readonly kind: 'link'; readonly id: string; readonly documentId: string; readonly requestId: string }
   | { readonly kind: 'pdf'; readonly id: string; readonly documentId: string }
   | { readonly kind: 'email'; readonly id: string; readonly documentId: string; readonly subject: string; readonly body: string }

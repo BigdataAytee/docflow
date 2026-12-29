@@ -1322,7 +1322,6 @@ describe('Guard — a tap on the picture opens the picture', () => {
     // The FULL picture, not the small one, and not the details screen.
     expect(shownPage()).toBe(PIXEL)
     expect(screen.getByRole('dialog').parentElement).toBe(document.body)
-    expect(screen.queryByRole('button', { name: 'Create quotation' })).toBeNull()
 
     await user.click(screen.getByRole('button', { name: 'Details' }))
     expect(await screen.findByRole('heading', { name: 'REQ-0001' })).toBeInTheDocument()
@@ -1490,5 +1489,47 @@ describe('Guard — search says which page, and points at it', () => {
     expect(await screen.findByText('Page 1:')).toBeInTheDocument()
     expect(fetched).not.toHaveBeenCalled()
     fetched.mockRestore()
+  })
+})
+
+describe('Guard — the quotation is one tap from the picture', () => {
+  beforeEach(() => localStorage.removeItem('docflow.requestsView'))
+  const quote = { name: 'Create quotation · REQ-0001' }
+
+  it.each(['Tiles', 'Gallery'])('makes one from the picture in the list, and links the two: %s', async (view) => {
+    const user = userEvent.setup()
+    const { repositories } = renderAt('/requests', withRequest(stored()))
+    await user.click(await screen.findByRole('button', { name: view }))
+    const make = await screen.findByRole('button', quote)
+    // Twice, as people do.
+    fireEvent.click(make)
+    fireEvent.click(make)
+    await waitFor(async () => expect((await repositories.requests.list(DEV_COMPANY_ID))[0]?.quotationId).toBeDefined())
+    await waitFor(() => expect(screen.queryByRole('button', quote)).toBeNull())
+    const made = await repositories.documents.listByType(DEV_COMPANY_ID, 'quotation')
+    expect(made).toHaveLength(1)
+    expect(made[0]).toMatchObject({ status: 'draft', issuedReference: null })
+    expect(made[0]?.lineItems.map(({ quantityMilli }) => quantityMilli)).toEqual(stored().lineItems.map(({ quantityMilli }) => quantityMilli))
+    expect(made[0]?.lineItems.some(({ unitPriceMinor }) => unitPriceMinor !== undefined), 'a price nobody said').toBe(false)
+    expect((await repositories.requests.list(DEV_COMPANY_ID))[0]?.quotationId).toBe(made[0]?.id)
+  })
+
+  it('makes one from the picture opened full screen', async () => {
+    const user = userEvent.setup()
+    const { repositories } = renderAt('/requests', withRequest(stored()))
+    await user.click(await screen.findByRole('button', { name: /^Pages of REQ-0001/ }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Create quotation' }))
+    await waitFor(async () => expect(await repositories.documents.listByType(DEV_COMPANY_ID, 'quotation')).toHaveLength(1))
+  })
+
+  it('opens the one it has, and makes another only when that was cancelled', async () => {
+    renderAt('/requests', (state) => {
+      withRequest(stored({ quotationId: 'q1' }))(state)
+      state.requests.push(stored({ id: 'r2', number: 'REQ-0002', quotationId: 'q2' }))
+      state.documents.push(quotation('q1', 'issued'), quotation('q2', 'void'))
+    })
+    expect(await screen.findByRole('button', { name: 'Open the quotation · REQ-0001' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', quote)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Create quotation · REQ-0002' })).toBeInTheDocument()
   })
 })

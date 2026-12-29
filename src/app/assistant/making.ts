@@ -98,9 +98,7 @@ export function makingTools(bench: Bench, looking: Looking, drafting: Drafting):
       const ids = [...file_ids, ...(words.trim() === '' ? [] : [bench.wordsOf(words.trim())])]
       if (ids.length === 0) throw new NotLikeThat('Say which files, or give the words.')
       for (const id of ids) if (!bench.files.has(id)) throw new NotLikeThat(`There is no file ${id}.`)
-      const card: Card = { kind: 'request', id: bench.nextId(), fileIds: ids }
-      bench.show(card)
-      return { card: card.id, status: SHOWN }
+      return { status: bench.askToKeep(ids) ? 'The app is asking the person, over the chat, and showing the number on it to be checked. It is NOT saved until they say yes. Do not ask as well.' : 'It is in Requests already.' }
     },
 
     add_customer: (input: Contact & { readonly contact_person?: string; readonly role?: string; readonly customer_id?: string; readonly is_new?: boolean }) => {

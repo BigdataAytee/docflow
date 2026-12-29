@@ -37,6 +37,7 @@ import { Thumb } from './Thumb'
 import { UnreadBadge, unreadOf } from './Reading'
 import { Why } from './Why'
 import { keepRequestView, readRequestView, type RequestView } from './viewMode'
+import { nextStep, type Quoting } from './nextStep'
 import { titleOf } from '../../domain/requests/title'
 import { toCall } from './details'
 
@@ -59,6 +60,9 @@ export interface RequestListProps {
   /** With what was searched for, so the request can point at it too. */
   readonly onOpen: (request: RequestRecord, find: string) => void
   readonly onAdd: () => void
+  /** Absent while a quotation cannot be made. */
+  readonly onQuote?: (request: RequestRecord) => void
+  readonly onOpenQuotation: (quotationId: string) => void
 }
 
 export function RequestList({
@@ -69,8 +73,10 @@ export function RequestList({
   today,
   onOpen,
   onAdd,
+  onQuote,
+  onOpenQuotation,
 }: RequestListProps) {
-  const { strings } = useCompany()
+  const { strings, profile } = useCompany()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<RequestFilter>('all')
   const [view, setView] = useState<RequestView>(readRequestView)
@@ -273,6 +279,8 @@ export function RequestList({
             shows={`${filter}·${typed}`}
             onOpen={onOpen}
             onView={setViewing}
+            onQuote={onQuote}
+            onOpenQuotation={onOpenQuotation}
           />
         )}
       </div>
@@ -291,6 +299,7 @@ export function RequestList({
           find={query.trim()}
           onClose={() => setViewing(null)}
           onDetails={() => onOpen(viewing.request, query.trim())}
+          next={nextStep(viewing.request, { quotations, onQuote, onOpenQuotation }, strings, profile)}
         />
       )}
     </section>
@@ -312,7 +321,9 @@ const Rows = memo(function Rows({
   shows,
   onOpen,
   onView,
-}: Pick<RequestListProps, 'quotations' | 'nameOf' | 'imageOf' | 'today' | 'onOpen'> & {
+  onQuote,
+  onOpenQuotation,
+}: Pick<RequestListProps, 'quotations' | 'nameOf' | 'imageOf' | 'today' | 'onOpen' | 'onOpenQuotation'> & Quoting & {
   readonly found: readonly Found[]
   readonly typed: string
   readonly view: RequestView
@@ -320,27 +331,40 @@ const Rows = memo(function Rows({
   readonly shows: string
   readonly onView: (found: Found) => void
 }) {
-  const { showDate, strings } = useCompany()
+  const { showDate, strings, profile } = useCompany()
   const { count, end } = useDrawn(found.length, 'requests', shows === 'all·' ? '' : shows)
   const drawn = found.slice(0, count)
 
   /** The picture itself, in either view. A tap on it opens the picture. */
-  const face = (request: RequestRecord, hit: Hit | null, who: string, frame: string) => (
-    <button
-      type="button"
-      onClick={() =>
-        request.pages.length === 0 ? onOpen(request, typed) : onView({ request, hit })
-      }
-      aria-label={`${format(strings.requests.pagesOf, { number: titleOf(request) })} · ${who}`}
-      className="tap-scale block shrink-0 rounded-lg"
-    >
-      <Thumb
-        preview={previewOf(request, imageOf, strings.requests.pageMissing, strings.requests.fileUnnamed)}
-        count={request.pages.length}
-        className={frame}
-      />
-    </button>
-  )
+  const face = (request: RequestRecord, hit: Hit | null, who: string, frame: string) => {
+    const next = nextStep(request, { quotations, onQuote, onOpenQuotation }, strings, profile)
+    return (
+      <div className={`shrink-0 ${frame.includes('w-full') ? '' : 'w-28'}`}>
+        <button
+          type="button"
+          onClick={() => (request.pages.length === 0 ? onOpen(request, typed) : onView({ request, hit }))}
+          aria-label={`${format(strings.requests.pagesOf, { number: titleOf(request) })} · ${who}`}
+          className="tap-scale block w-full rounded-lg"
+        >
+          <Thumb
+            preview={previewOf(request, imageOf, strings.requests.pageMissing, strings.requests.fileUnnamed)}
+            count={request.pages.length}
+            className={frame}
+          />
+        </button>
+        {next !== undefined && (
+          <button
+            type="button"
+            onClick={next.go}
+            aria-label={`${next.label} · ${titleOf(request)}`}
+            className={`tap-scale mt-1 min-h-tap w-full rounded-lg px-1 text-[11px] font-semibold leading-tight ${next.make ? 'bg-brand text-white' : 'border border-edge/10 bg-surface'}`}
+          >
+            {next.label}
+          </button>
+        )}
+      </div>
+    )
+  }
 
   return (
     <>

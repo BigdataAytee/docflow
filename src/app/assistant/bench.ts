@@ -39,6 +39,8 @@ export interface Bench {
   readonly saved: ReadonlyMap<string, string>
   /** Holds words somebody sent as if they were a file, and says which. */
   readonly wordsOf: (text: string) => string
+  /** Asks the person whether these go in Requests. False when they are there. */
+  readonly askToKeep: (fileIds: readonly string[]) => boolean
   /** Saves somebody's details, and says what became of it. */
   readonly keepContact: (contact: Contact, customerId?: string) => Promise<string>
   readonly nextId: () => string

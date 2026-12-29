@@ -34,6 +34,8 @@ export interface PageViewerProps {
   readonly onClose: () => void
   /** The tap from here to the details. Absent when they are what is behind. */
   readonly onDetails?: () => void
+  /** What to do with it, under the picture: make its quotation, or open the one it has. */
+  readonly next?: { readonly label: string; readonly go: () => void } | undefined
 }
 
 interface Placement {
@@ -58,7 +60,7 @@ interface Began {
 const BUTTON =
   'raised tap-scale flex min-h-tap min-w-[2.75rem] items-center justify-center rounded-full bg-surface px-4 text-sm font-semibold'
 
-export function PageViewer({ count, pageAt, start = 0, find = '', title, onClose, onDetails }: PageViewerProps) {
+export function PageViewer({ count, pageAt, start = 0, find = '', title, onClose, onDetails, next }: PageViewerProps) {
   const { strings } = useCompany()
   const closer = useFocusOnOpen<HTMLButtonElement>()
   const [index, setIndex] = useState(start)
@@ -297,6 +299,13 @@ export function PageViewer({ count, pageAt, start = 0, find = '', title, onClose
         </p>
       )}
 
+      {next !== undefined && (
+        <div className="z-10 px-3 pt-3">
+          <button type="button" onClick={next.go} className="tap-scale mx-auto block min-h-tap w-full max-w-md rounded-full bg-gradient-to-b from-brand-light to-brand px-4 text-sm font-semibold text-white">
+            {next.label}
+          </button>
+        </div>
+      )}
       <div className="z-10 flex min-h-[3.5rem] items-center justify-center gap-3 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
         {count > 1 && (
           <>

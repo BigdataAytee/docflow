@@ -54,14 +54,14 @@ export const maySay = (details: PageDetails): boolean =>
 const settled = (pages: readonly RequestPage[]): readonly RequestPage[] =>
   pages.map((page) => (page.details?.state === 'offered' ? { ...page, details: { state: 'settled' } } : page))
 
-/** Agreed to: into whatever is still blank, never over what a person put there. */
-export function agreed(request: RequestRecord, customers: readonly Customer[]): RequestPatch {
+/** Agreed to: into whatever is still blank, never over what a person put there. `seen` is false where it was not in front of them. */
+export function agreed(request: RequestRecord, customers: readonly Customer[], seen = true): RequestPatch {
   const found = offeredOn(request)
   if (found === null) return {}
   const patch = withPage(request, [], { ...found, uncertain: [] }, customers)
   const pages = settled(request.pages)
-  // Its number was among what they were shown and said yes to.
-  return patch.buyerReference === undefined ? { ...patch, pages } : { ...patch, ...called({ ...request, pages }, withItsWord(patch.buyerReference, wordsOn(request))) }
+  // Its number was among what they were shown and said yes to. One they were not shown is still asked about.
+  return patch.buyerReference === undefined || !seen ? { ...patch, pages } : { ...patch, ...called({ ...request, pages }, withItsWord(patch.buyerReference, wordsOn(request))) }
 }
 
 /** What is written on it, as far as it can be relied on. */

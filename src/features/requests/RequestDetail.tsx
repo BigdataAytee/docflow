@@ -40,6 +40,7 @@ import { Marked } from './Why'
 import { Sheet } from '../../ui/Sheet'
 import { titleOf } from '../../domain/requests/title'
 import { CallIt } from './CallIt'
+import { nextStep } from './nextStep'
 
 export interface RequestDetailProps {
   readonly request: RequestRecord
@@ -397,6 +398,7 @@ export function RequestDetail({
           find={find}
           title={titleOf(request)}
           onClose={() => setZoomed(null)}
+          next={nextStep(request, { quotations: linked, onQuote: onCreateQuotation, onOpenQuotation }, strings, profile)}
         />
       )}
 

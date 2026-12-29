@@ -255,6 +255,18 @@ describe('Guard — everything else goes on while it reads', () => {
     })
   })
 
+  it('offers no quotation from the picture until it is read: it would be an empty one', async () => {
+    const { saved } = open('/requests')
+    await screen.findByRole('searchbox')
+    drop(picture('one'), picture('two'))
+    await waitFor(() => expect(asked).toHaveLength(1))
+    await screen.findByRole('button', { name: /^Pages of REQ-0002/ })
+    expect(screen.queryByRole('button', { name: /^Create quotation/ })).toBeNull()
+    asked[0]?.answer({ text: 'sprocket' })
+    await waitFor(async () => expect((await saved()).some((held) => held.pages[0]?.text === 'sprocket')).toBe(true))
+    expect(await screen.findAllByRole('button', { name: /^Create quotation/ })).toHaveLength(1)
+  })
+
   it('never writes the words read over what a person has typed meanwhile', async () => {
     const user = userEvent.setup()
     const { saved } = open('/requests')

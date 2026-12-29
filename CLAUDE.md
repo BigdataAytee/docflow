@@ -104,8 +104,7 @@ percentage is still one somebody said.
 **The seventh (owner, 28 Dec 2026): whatever looks like a customer asking for
 something, put in the chat, is asked about at once.** Files, pictures, and words
 copied, typed or spoken: "Add it to your Requests?" (`src/app/assistant/enquiry.ts`,
-worked out on the device, no question to the model). In the box before it is sent,
-and in the chat after. One tap keeps it, with only the customer's words on it; a no
+worked out on the device, no question to the model). One tap keeps it, with only the customer's words on it; a no
 is not asked again, and the same thing is never kept twice. What the owner tells
 the assistant to do is not a request. The assistant offers the ones the app does
 not notice (`create_request` with the words).
@@ -153,6 +152,16 @@ chat that is asked before it is kept (`NameField`); in Requests the file is kept
 at once, as ever, and the request asks (`CallIt`, `toCall`). It can always be
 left, it is asked once, and `REQ-0001` stays underneath and still finds it. That
 it was answered is kept on a page (`RequestPage.called`), so no column was added.
+
+**The eleventh (owner, 29 Dec 2026): that question is a pop-up over the chat, and
+never a part of it** (`src/app/assistant/AskToKeep.tsx`): its number, which can be
+put right, yes or no, one thing at a time, whichever way it came and when the
+assistant offers it too. The chat only says what was kept, with "Quote it now".
+**And every picture in Requests has a small button that makes its quotation**, in the
+list and opened full screen (`nextStep.ts`, `useQuote.ts`): always a draft, no prices,
+one however often it is tapped, "Open the quotation" once there is one, and nothing
+while the picture is still being read. Made so, what was read off it is used as read,
+and its number is still asked about.
 
 **Download PDF is on every document, in every state** (owner, 28 Dec 2026), and on
 every card in the chat whose document is kept. There is one way a PDF is made
