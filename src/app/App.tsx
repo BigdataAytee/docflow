@@ -421,7 +421,7 @@ export function AppRoutes() {
         }
       >
         <Route path="/doc/:id" element={<Relies on={['documents', 'company']}><DocumentScreen /></Relies>} />
-        <Route path={ASSISTANT} element={<AssistantScreen />} />
+        <Route path={ASSISTANT} element={<><MoveOn /><AssistantScreen /></>} />
         <Route path={DELIVERIES} element={<Relies on={['documents']} also={['customers']}><DeliveriesScreen /></Relies>} />
         <Route path={JOBS} element={<Relies on={['requests', 'documents']} also={['customers', 'company']}><JobsScreen /></Relies>} />
         <Route path="/requests/:id" element={<Relies on={['requests']} also={['documents', 'customers', 'company']}><RequestScreen /></Relies>} />

@@ -79,6 +79,13 @@ describe.skipIf(!ENABLED)('a newer version', () => {
     await page.reload({ waitUntil: 'commit' })
     await look(page)
     await expect.poll(() => made(page), { timeout: 15_000 }).toBe('four')
+
+    // Whoever lives in the chat is never on Home, and was left on an old one for days (29 Dec 2026).
+    await page.goto(`${origin}/assistant`)
+    deploy('five')
+    await look(page)
+    await expect.poll(() => made(page), { timeout: 15_000 }).toBe('five')
+    expect(new URL(page.url()).pathname).toBe('/assistant')
     expect(complaints).toEqual([])
   }, 90_000)
 })

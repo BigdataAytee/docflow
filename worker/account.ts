@@ -34,6 +34,16 @@ const refused = ({ status }: Response): null => {
   return null
 }
 
+/** Who a token says it is for, which is only a guess until it is checked. */
+function subjectOf(token: string): string | null {
+  try {
+    const { sub } = JSON.parse(atob((token.split('.')[1] ?? '').replace(/-/g, '+').replace(/_/g, '/'))) as { sub?: unknown }
+    return typeof sub === 'string' ? sub : null
+  } catch {
+    return null
+  }
+}
+
 export function people(read: () => Promise<Response>, ask: typeof fetch = (...given) => fetch(...given), now: () => number = Date.now) {
   /**
    * What was found, and never the finding of it: Cloudflare lets nobody wait on what
@@ -60,17 +70,21 @@ export function people(read: () => Promise<Response>, ask: typeof fetch = (...gi
     if (at === null) return 'no_account'
     project = at
     const headers = { apikey: at.key, authorization: `Bearer ${token}` }
+    // All three at once, for whoever the token says it is. Nothing of it is believed until the account has said so.
+    const claimed = subjectOf(token)
+    const readings = (of: string) => Promise.all([ask(`${at.url}/rest/v1/users?select=company_id,role&id=eq.${encodeURIComponent(of)}`, { headers }), ask(`${at.url}/rest/v1/companies?select=*`, { headers })])
+    const ahead = claimed === null ? null : readings(claimed)
+    ahead?.catch(() => undefined)
     const user = await ask(`${at.url}/auth/v1/user`, { headers })
     if (!user.ok) return refused(user)
     const { id } = (await user.json()) as { id?: unknown }
     if (typeof id !== 'string') return null
-    const rows = await ask(`${at.url}/rest/v1/users?select=company_id,role&id=eq.${encodeURIComponent(id)}`, { headers })
+    const [rows, mine] = await (ahead !== null && claimed === id ? ahead : readings(id))
     if (!rows.ok) return refused(rows)
     const [row] = (await rows.json()) as { company_id?: unknown; role?: unknown }[]
     if (typeof row?.company_id !== 'string') return null
     // The business this was built for has no limit of ours. Said in the database, never by a name (0044).
-    const mine = await ask(`${at.url}/rest/v1/companies?select=*&id=eq.${encodeURIComponent(row.company_id)}`, { headers })
-    const [business] = mine.ok ? ((await mine.json()) as { letterhead?: unknown }[]) : []
+    const business = mine.ok ? ((await mine.json()) as { id?: unknown; letterhead?: unknown }[]).find(({ id: its }) => its === row.company_id) : undefined
     const person: Person = { user: id, company: row.company_id, owner: row.role === 'owner', ...(business?.letterhead === 'sikky' ? { unlimited: true } : {}) }
     if (known.size > 500) known.clear()
     known.set(token, { person, until: now() + KNOWN_MS })

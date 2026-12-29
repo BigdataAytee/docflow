@@ -399,9 +399,7 @@ describe('Guard: a download in the chat is of a document that is kept', () => {
   })
   it('is the very file its own page gives, under the number it has in its list', async () => {
     const saved = open()
-    ask.mockResolvedValueOnce(answer('', ['search_records', { document_type: 'quotation' }])).mockResolvedValueOnce(answer('There.'))
     await say('Show me the quotation')
-    await screen.findByText('There.')
     fireEvent.click(await screen.findByRole('button', { name: 'Download PDF' }))
     await waitFor(() => expect(downloaded).toHaveLength(1))
     const [listed] = await saved.documents()
@@ -599,7 +597,7 @@ describe('a document somebody asks to see', () => {
   it('is put on the screen by the app as soon as it is found, whatever the model then says', async () => {
     open()
     ask.mockResolvedValueOnce(answer('', ['search_records', { document_type: 'quotation' }])).mockResolvedValueOnce(answer('Line 1: STARTER ASSY 24V, 1 at ₦40,000.00.'))
-    await say('Show me quotation available')
+    await say('Show me the quotation we can still use')
     await screen.findByText(/Line 1/)
     expect(page()).toHaveLength(1)
     expect(page()[0]?.textContent).toContain('STARTER ASSY')
@@ -608,15 +606,23 @@ describe('a document somebody asks to see', () => {
 
     // Answered from memory, with nothing looked up: still the page, and not the words alone.
     ask.mockResolvedValueOnce(answer('This is the quotation, in words.'))
-    await say('Display it')
+    await say('Display it to me properly')
     await screen.findByText(/in words/)
     expect(page()).toHaveLength(2)
 
     // Opened and put up, by the model and by the app: once.
     ask.mockResolvedValueOnce(answer('', ['read_document', { document_id: 'old' }], ['make_pdf', { document_id: 'old' }])).mockResolvedValueOnce(answer('There.'))
-    await say('open quotation 1')
+    await say('open the one from before')
     await screen.findByText('There.')
     expect(page()).toHaveLength(3)
+
+    // Named, or just talked of: nobody is asked.
+    const before = ask.mock.calls.length
+    await say('open quotation 1')
+    await waitFor(() => expect(page()).toHaveLength(4))
+    await say('Display it')
+    await waitFor(() => expect(page()).toHaveLength(5))
+    expect(ask).toHaveBeenCalledTimes(before)
     fireEvent.click(screen.getAllByRole('button', { name: 'Open it' }).at(-1) as HTMLElement)
     await waitFor(() => expect(document.querySelector('[role=log]')).toBeNull())
   })
@@ -1112,7 +1118,7 @@ describe('keeping the thread (owner, 28 Dec 2026)', () => {
 
   it('does not write down an email that was refused as written', async () => {
     open()
-    await does('open QUO-0001', ['read_document', { document_id: 'old' }], 'Here.')
+    await does('who is QUO-0001 for', ['read_document', { document_id: 'old' }], 'Here.')
     await does('write the email for it', ['draft_reply_email', { document_id: 'old', subject: 'Offer', body: 'Your price is 98,765,432.10' }], 'I could not.')
     expect(wire(ask.mock.calls.length - 1)).toContain('is_error')
     await does('thanks', null, 'Welcome.')

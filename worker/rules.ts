@@ -38,7 +38,7 @@ export interface Deps {
   /** Who holds this token, when they belong to a business. 'no_account' when this copy has no accounts. */
   readonly personOf: (token: string) => Promise<Person | null | 'no_account'>
   readonly count: Counting
-  /** Asks the model once. `about` keeps one conversation on one machine, where its start is remembered. */
+  /** Asks the model once. `about` keeps one person on one machine, where what every question begins with is remembered. */
   readonly ask: (model: string, request: object, about: string, tell?: Tell) => Promise<Answered>
   readonly id: () => string
 }
@@ -80,27 +80,21 @@ export function isConversation(said: unknown): said is readonly Message[] {
   return good && (said[0] as Message).role === 'user' && (said.at(-1) as Message).role === 'user'
 }
 
-/** Asked to make or change a document: a thing to do, and nothing to puzzle over. */
-const MAKING =
-  /\b(make|create|prepare|generate|draft|write|raise|issue|do|need|want|give|send|convert|turn|change|edit|add|remove|put|take off|quote)\b[\s\S]{0,200}\b(invoice|quotation|quote|receipt|way ?bill|delivery note|pro-?forma|bill|document|price|address|line|item|terms)s?\b|\bquote (this|it|them|now|for)\b/i
-const ASKING = /^\W*(who|what|which|when|where|why|how|is|are|did|does|do (we|i|you)|has|have|show|find|list|compare)\b/i
-const MADE = /^(create|change|add|apply|set|make|link)_/
+/** Something to be weighed or worked out, and not only looked up or done. */
+const WEIGHED = /\b(why|compare|explain|calculate|work (it |this |that )?out|average|profit|margin|difference|advi[cs]e|should (i|we)|better|best|recommend|plan|how come)\b/i
 
 /**
- * Whether it thinks first, which is most of the wait. Not to put on paper what
- * it was just told, nor to say what it has made: the app checks every figure
- * itself. Once something was refused it does, and for any question.
+ * Whether it thinks first, which is most of the wait: only for something to be
+ * weighed (owner, 29 Dec 2026: "too slow"). What it looks up is worked out by the
+ * app, which checks every figure too. Once something was refused it does, and
+ * where it could not answer without (`once`).
  */
 export function thinks(messages: readonly Message[]): boolean {
   const blocks = (message: Message | undefined): readonly Block[] => (message === undefined ? [] : typeof message.content === 'string' ? [{ type: 'text', text: message.content }] : message.content)
-  const results = blocks(messages.at(-1)).filter(({ type }) => type === 'tool_result')
-  if (results.some((each) => each['is_error'] === true)) return true
-  const calls = blocks(messages.at(-2)).filter(({ type }) => type === 'tool_use')
-  if (results.length > 0 && calls.length > 0 && calls.every(({ name }) => MADE.test(String(name)))) return false
+  if (blocks(messages.at(-1)).some((each) => each['type'] === 'tool_result' && each['is_error'] === true)) return true
   const turn = messages.filter((message) => message.role === 'user' && !blocks(message).some(({ type }) => type === 'tool_result')).at(-1)
   // What they typed comes last, after any files and notes.
-  const said = String(blocks(turn).filter(({ type }) => type === 'text').at(-1)?.['text'] ?? '')
-  return ASKING.test(said) || !MAKING.test(said)
+  return WEIGHED.test(String(blocks(turn).filter(({ type }) => type === 'text').at(-1)?.['text'] ?? ''))
 }
 
 /** Who is asking, and the switch they are asking behind. */
@@ -163,7 +157,7 @@ export async function assistant(request: Request, deps: Deps, tell?: Tell): Prom
   if (request.method === 'GET') return standing(deps, person, 'assistant')
   const said = await bodyOf(request, MAX_BYTES)
   if ('ok' in said && said['ok'] === false) return said as { ok: false; reason: Why }
-  const { on, messages, about, told } = said as Record<string, unknown>
+  const { on, messages, told } = said as Record<string, unknown>
   if (typeof on === 'boolean') return turned(deps, person, 'assistant', on)
   if (typeof told === 'string') {
     if (!person.owner) return no('not_yours')
@@ -172,9 +166,10 @@ export async function assistant(request: Request, deps: Deps, tell?: Tell): Prom
     return standing(deps, person, 'assistant')
   }
   if (!isConversation(messages)) return no('failed')
-  if (!(await deps.count.isOn(person.company, 'assistant'))) return no('off')
+  const [isOn, mine] = await Promise.all([deps.count.isOn(person.company, 'assistant'), deps.count.told(person.company)])
+  if (!isOn) return no('off')
 
-  const system = instructed(await deps.count.told(person.company))
+  const system = instructed(mine)
   /** Where there was no whole answer, once more the other way: thinking can run away with it, and so can haste. */
   const once = (thinking: boolean, hears?: Tell) =>
     counted(
@@ -188,7 +183,8 @@ export async function assistant(request: Request, deps: Deps, tell?: Tell): Prom
         temperature: 0,
         chat_template_kwargs: { enable_thinking: thinking },
       },
-      `${person.user}:${typeof about === 'string' ? about.slice(0, 60) : ''}`,
+      // The instructions are most of what it reads: a new chat finds them read already.
+      person.user,
       undefined,
       hears,
     )

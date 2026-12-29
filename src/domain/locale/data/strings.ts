@@ -763,6 +763,7 @@ export interface UiStrings {
     readonly emailAttach: string
     readonly emailDraft: string
     readonly orderIs: string
+    readonly others: string
     readonly requestIs: string
     readonly morePages: string
     /** What parts sell for on the web. */
@@ -2450,6 +2451,7 @@ const EN: UiStrings = {
     emailAttach: 'The PDF is not added by itself here. Save it first, then attach it.',
     emailDraft: 'This is still a draft. Issue it before it goes to anybody.',
     orderIs: 'Purchase order {number}',
+    others: 'There are {count} more. Say the number or the customer to see another.',
     requestIs: 'Request {number}',
     morePages: '{count} more pages',
     web: {

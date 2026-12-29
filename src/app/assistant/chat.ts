@@ -6,9 +6,10 @@
 import type { AssistantAnswer, AssistantBlock, AssistantMessage } from '../../data/assistant'
 import { NoAnswer, type Assistant } from '../../data/assistant'
 import type { DocumentRecord } from '../../data/repositories'
-import type { IsoDay } from '../../domain/dates/calendar'
+import { type IsoDay, localDay } from '../../domain/dates/calendar'
+import { formatDocumentDate } from '../../domain/locale/dates'
 import { DOCUMENT_TYPES } from '../../../worker/tools'
-import type { UiStrings } from '../../domain/locale/data/strings'
+import { type UiStrings, format } from '../../domain/locale/data/strings'
 import { label } from '../../domain/locale/profile'
 import type { LocaleProfile } from '../../domain/locale/profile'
 import type { Card, DocumentCard } from '../../features/assistant/cards'
@@ -40,6 +41,8 @@ import { talkingIs } from './talking'
 import { stopHolding, unsavedIs, writeDown } from './unsaved'
 import { benchTools } from './tools'
 import { trimmed } from './trim'
+import { type Shown, shownFor } from './showing'
+import { customerNames } from '../derive'
 import { titleOf } from '../../domain/requests/title'
 import { numberIn } from '../../features/requests/rfq'
 
@@ -434,7 +437,14 @@ export class Chat {
     if (words !== null) this.askFor([words.id])
     const asks = this.talk.asks
 
+    this.up.clear()
+    // On this device already, so on the screen before anybody is asked anything.
+    const paper = files.length > 0 || request !== null || changing !== null || words !== null ? null : shownFor(left, this.around.actions.now(), this.messages.length === 0, this.seen)
+    if (paper !== null) this.putUp(paper.ids)
+    if (paper?.whole === true) return this.shownAtOnce(left, paper)
+
     const blocks: string[] = []
+    if (paper !== null) blocks.push(this.beside(paper.ids))
     for (const note of this.notes) blocks.push(`<note>${inside(note)}</note>`)
     this.notes = []
     if (changing !== null) blocks.push(`<note>This is about ${changing}.</note>`)
@@ -455,8 +465,8 @@ export class Chat {
     this.said.add(toldNow())
     this.say([...blocks, left === '' ? this.around.strings.assistant.sentOn : left].map((each) => ({ type: 'text', text: each })))
     this.wants = wantsOne(left)
-    this.seeing = !this.wants && (wantsToSee(left) || asksOfOrder(left)) ? left : null
-    this.up.clear()
+    // One of them is up, and it is the one.
+    this.seeing = paper === null && !this.wants && (wantsToSee(left) || asksOfOrder(left)) ? left : null
     this.threads.said(left, this.describe())
     // Given with the question, so it is what the question is about.
     for (const { id } of files) this.threads.touched({ on: [id], now: id })
@@ -464,6 +474,39 @@ export class Chat {
     if (changing !== null) this.threads.touched({ on: [changing], now: changing, made: true })
     this.state = this.threads.state(this.describe())
     await this.answer(signal)
+  }
+
+  /** What is on it, for whoever is to say something about it: there is nothing left to look up. */
+  private beside(ids: readonly string[]): string {
+    const { documents } = this.around.actions.now()
+    const read = ids.map((id) => (documents.some((each) => each.id === id) ? this.tools()('read_document', { document_id: id }) : this.tools()('read_request', { request_id: id })).text)
+    return `<found on_screen="yes">\n${inside(read.join('\n'))}\n</found>\n<note>The page itself is on the person’s screen already, above your answer. Do not look it up or show it again. Say only what else they asked, short and plain.</note>`
+  }
+
+  /** They asked to see it, and there it is: nobody has to be asked. */
+  private shownAtOnce(left: string, { ids, of }: Shown): void {
+    const { strings, actions } = this.around
+    const data = actions.now()
+    const names = customerNames(data.customers)
+    const lines = ids.map((id) => {
+      const document = data.documents.find((each) => each.id === id)
+      const request = document === undefined ? together(data).find((each) => each.id === id) : undefined
+      const day = document?.issueDate ?? (request === undefined ? undefined : localDay(request.receivedAt))
+      const who = names.get(document?.customerId ?? request?.customerId ?? '') ?? request?.buyerName
+      return [document === undefined ? (request === undefined ? '' : titleOf(request)) : this.name(document), who, day === undefined ? undefined : formatDocumentDate(day)].filter((each) => each).join(', ')
+    })
+    if (of > ids.length) lines.push(format(strings.assistant.others, { count: String(of - ids.length) }))
+    const text = lines.join('\n')
+    this.say([{ type: 'text', text: left }])
+    this.threads.said(left, this.describe())
+    for (const id of [...ids].reverse()) this.threads.touched({ on: [id], now: id, did: 'shown on the screen' })
+    this.messages = [...this.messages, { role: 'assistant', content: [{ type: 'text', text }] }]
+    this.threads.answered(text)
+    this.wants = false
+    this.seeing = null
+    this.seen = ids
+    this.add({ kind: 'answer', id: this.id('answer'), text })
+    this.change({ busy: false })
   }
 
   private lookAhead(blocks: string[], wanted: Wanted, of: string): void {

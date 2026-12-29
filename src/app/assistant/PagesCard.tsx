@@ -44,7 +44,8 @@ export function PagesCard({ requestId }: { readonly requestId: string }) {
           return (
             <button key={page.id} type="button" onClick={() => setOpen(index)} aria-label={`${title}: ${format(words.pageAlt, { n: String(index + 1) })}`} className="block w-full overflow-hidden rounded-xl border border-edge/10 bg-surface text-start">
               {shown?.kind === 'image' ? (
-                <img src={shown.src} alt="" decoding="async" className="w-full" />
+                // The small copy behind it, or it is a white sheet for as long as a phone takes to unpack the large one.
+                <img src={shown.src} alt="" decoding="async" className="w-full bg-cover bg-top" style={page.thumb === undefined ? undefined : { backgroundImage: `url("${page.thumb}")` }} />
               ) : (
                 <span className="block max-h-80 overflow-hidden whitespace-pre-wrap p-3 text-[13px] [overflow-wrap:anywhere]">{shown?.text}</span>
               )}

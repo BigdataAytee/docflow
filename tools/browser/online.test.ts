@@ -22,9 +22,8 @@ describe.skipIf(!ENABLED)('the assistant, on a purchase order', () => {
   let origin: string
   let order: Buffer
   const searched: string[] = []
+  let questions = 0
   const script: ((id: string) => object[])[] = [
-    () => [{ type: 'tool_use', id: 'a', name: 'search_records', input: { kinds: ['purchase_order'] } }],
-    () => [{ type: 'text', text: 'The latest is from Kano Feeds. Nothing is invoiced yet.' }],
     () => [{ type: 'tool_use', id: 'b', name: 'search_prices', input: { parts: [{ part_number: PART, description: 'Forklift transmission control valve' }] } }],
     () => [{ type: 'text', text: 'The lowest is at cheap.example. Check that it is the same valve.' }],
   ]
@@ -36,6 +35,7 @@ describe.skipIf(!ENABLED)('the assistant, on a purchase order', () => {
     await signedIn(context, { companies: [{ id: COMPANY, name: 'Sola Ventures', locale_region: 'NG', locale_language: 'en', currency: 'NGN', address: '12 Creek Road', phone: '0803 000 0000' }] }, {})
     await workerAnswers(context, '/api/assistant', (_body, method) => {
       if (method === 'GET') return { ok: true, on: true, owner: true, spent: 0, limit: 10_000, told: '' }
+      questions += 1
       const content = (script.shift() ?? (() => [{ type: 'text', text: 'Done.' }]))('')
       return { ok: true, content, more: content.some((block) => (block as { type: string }).type === 'tool_use'), spent: 0, limit: 10_000 }
     })
@@ -76,8 +76,33 @@ describe.skipIf(!ENABLED)('the assistant, on a purchase order', () => {
   }
 
   it('puts the order itself on the screen, and gives its PDF back as it came', async () => {
-    await say('show me the available purchase in order the latest one')
-    await page.getByText('Nothing is invoiced yet.').waitFor()
+    // On this device already: from the tap to the page, with nobody asked (owner, 29 Dec 2026: "make it fast").
+    await page.getByRole('textbox', { name: 'Ask anything' }).fill('can you show me the recent po')
+    const took = await page.evaluate(`new Promise((done) => {
+      const from = performance.now()
+      const seen = []
+      // Not that there is a picture, but that there are words on it to read.
+      const inked = (img) => {
+        const sheet = Object.assign(document.createElement('canvas'), { width: 200, height: 280 })
+        const pen = sheet.getContext('2d')
+        pen.drawImage(img, 0, 0, 200, 280)
+        return pen.getImageData(0, 0, 200, 280).data.some((value, at) => at % 4 === 0 && value < 200)
+      }
+      const look = () => {
+        const img = document.querySelector('[role=log] img')
+        const log = document.querySelector('[role=log]')?.textContent ?? ''
+        const now = img === null ? 'none ' + (log.includes('recent po') ? 'said ' : '') + (log.includes('Purchase order') ? 'card' : '') : img.complete && img.naturalWidth > 0 ? img.naturalWidth + (inked(img) ? ' ink' : ' blank') : 'loading'
+        if (seen.at(-1)?.[1] !== now) seen.push([Math.round(performance.now() - from), now])
+        if (/^\\d{4}.* ink/.test(now) || performance.now() - from > 8000) return done(seen)
+        requestAnimationFrame(look)
+      }
+      document.querySelector('button[type=submit]').click()
+      look()
+    })`)
+    console.log('From Send to the order on the screen:', JSON.stringify(took))
+    await shot('chat-order-at-once')
+    expect((took as [number, string][]).at(-1)?.[0]).toBeLessThan(500)
+    expect(questions).toBe(0)
     const picture = page.getByRole('button', { name: /4500012345: / }).locator('img')
     // The page as it was drawn, and not the small copy that stands in for it.
     await expect.poll(() => picture.evaluate((one: HTMLImageElement) => one.naturalWidth)).toBeGreaterThan(900)

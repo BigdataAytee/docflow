@@ -11,8 +11,8 @@ describe('when an open page may move on to a newer version', () => {
     talkingIs(() => false)
   })
 
-  it('may, on Home with nothing going on, and nowhere else', () => {
-    expect(free('/')).toBe(true)
+  it('may, on Home or in the chat with nothing going on, and nowhere else', () => {
+    expect([free('/'), free('/assistant')]).toEqual([true, true])
     expect(free('/doc/1')).toBe(false)
   })
   it('does not while something is typed or a box is being typed in', () => {

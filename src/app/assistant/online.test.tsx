@@ -62,21 +62,38 @@ const lastSent = (): string => JSON.stringify(ask.mock.calls.at(-1)?.[0].at(-1))
 const search = (part = PART) => answer('', ['search_prices', { parts: [{ part_number: part, description: 'Valve for Kano Feeds Ltd forklift' }] }])
 
 describe('a purchase order asked for', () => {
-  it.each(['show me the available purchase in order the latest one', 'what is on the latest PO?'])('is put on the screen itself: %s', async (said) => {
-    ask.mockResolvedValueOnce(answer('', ['read_request', { request_id: '2' }])).mockResolvedValueOnce(answer('From Kano Feeds.'))
+  it.each(['can you show me the recent po', 'show me the available purchase in order the latest one', 'Show me the latest PO', 'bring out the PO PDF', 'give me PO 4500100', 'show me the last order from Kano Feeds'])('is on the screen at once, and nobody is asked: %s', async (said) => {
     await say(said)
     const page = await screen.findByRole('button', { name: /^4500100.*1/ })
     expect(page).toHaveTextContent('PURCHASE ORDER 4500100')
     expect(screen.getAllByText('Purchase order 4500100')).toHaveLength(1)
-    await waitFor(() => expect(lastSent()).toContain('on the person’s screen now'))
+    expect(await screen.findByText(/^4500100, Kano Feeds Ltd/)).toBeInTheDocument()
+    expect(ask).not.toHaveBeenCalled()
     fireEvent.click(page)
     expect(await screen.findByRole('dialog')).toHaveTextContent('PURCHASE ORDER 4500100')
   })
-  it('is the newest where many are found, and the model can ask for one by name', async () => {
-    ask.mockResolvedValueOnce(answer('', ['search_records', { kinds: ['purchase_order'] }])).mockResolvedValueOnce(answer('That one.'))
-    await say('show me the latest purchase order')
+  it('is up before the answer to the rest of it, which has all of it to go on', async () => {
+    ask.mockImplementationOnce(() => new Promise(() => undefined))
+    await say('what is on the latest PO?')
+    await screen.findByText('Purchase order 4500100')
+    await waitFor(() => expect(ask).toHaveBeenCalledOnce())
+    expect(lastSent()).toMatch(/77A10-20301.*already, above your answer/)
+  })
+  it('says how many more there are, and the talk goes on from it', async () => {
+    await say('show me the recent po')
+    await screen.findByText(/There are 1 more/)
+    ask.mockResolvedValueOnce(answer('One valve.'))
+    await say('how many valves?')
+    await screen.findByText('One valve.')
+    expect(JSON.stringify(ask.mock.calls[0]?.[0])).toMatch(/show me the recent po.*4500100, Kano Feeds/)
+  })
+  it('is put up where the model finds it, and it can ask for one by name', async () => {
+    ask.mockResolvedValueOnce(answer('', ['search_records', { kinds: ['purchase_order'] }])).mockResolvedValueOnce(answer('That one. [PO 4500100](12345678-0000-4f09-b9af-28eea91aad6f)'))
+    await say('show me the latest purchase order that we have not billed')
     await screen.findByText('Purchase order 4500100')
     expect(screen.queryByText('Purchase order 4500099')).toBeNull()
+    expect(document.body.textContent).toContain('That one. PO 4500100')
+    expect(document.body.textContent).not.toMatch(/12345678|\]\(/)
     ask.mockResolvedValueOnce(answer('', ['make_pdf', { document_id: '3' }])).mockResolvedValueOnce(answer('There.'))
     await say('and the other thing')
     await screen.findByText('Request RFQ 7')
@@ -93,18 +110,19 @@ describe('any document asked for', () => {
   beforeEach(() => {
     state.documents.push(INVOICE as never)
   })
-  it.each(['give me the invoice for the hose', 'let me see INV-0003', 'what is on the last invoice?'])('is on the screen even where it was answered in words alone: %s', async (said) => {
-    ask.mockResolvedValueOnce(answer('It is INV-0003, for one hose.'))
+  it.each(['give me the invoice for the hose', 'let me see INV-0003', 'what is on the last invoice?', 'show me the paper with the 5,000 on it'])('is on the screen even where it was answered in words alone: %s', async (said) => {
+    ask.mockResolvedValue(answer('It is INV-0003, for one hose.'))
     await say(said)
     await shown()
   })
   it('has its summary under it, and never instead of it', async () => {
-    ask.mockResolvedValueOnce(answer('', ['read_document', { document_id: 'd3' }])).mockResolvedValueOnce(answer('One hose, ₦5,000.'))
+    ask.mockResolvedValueOnce(answer('One hose, ₦5,000.'))
     await say('give me a summary of the invoice')
     const button = await shown()
     const words = await screen.findByText('One hose, ₦5,000.')
     expect(button.compareDocumentPosition(words) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(lastSent()).toContain('it stands under the page')
+    expect(lastSent()).toMatch(/Hose.*already, above your answer/)
+    expect(ask).toHaveBeenCalledOnce()
     expect(screen.getAllByRole('button', { name: 'Download PDF' })).toHaveLength(1)
   })
   it('and not for a question that is not about one', async () => {

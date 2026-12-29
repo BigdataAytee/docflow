@@ -5,7 +5,7 @@ import { keptAwake, people } from '../../../worker/account'
 import { A_DAY, A_MINUTE, Counter, type Sql } from '../../../worker/counter'
 import { type Answered, costOf, heard, mostFor, spoken } from '../../../worker/model'
 import { PROMPT } from '../../../worker/prompt'
-import { type Deps, MAX_ANSWER_TOKENS, MAX_BYTES, MAX_THINKING_TOKENS, MAX_TOLD, assistant, isConversation, thinks } from '../../../worker/rules'
+import { type Deps, MAX_ANSWER_TOKENS, MAX_BYTES, MAX_TOLD, assistant, isConversation, thinks } from '../../../worker/rules'
 import { OFFERED as LIST, TEMPLATES as OFFERED, TOOLS } from '../../../worker/tools'
 import { TEMPLATES } from '../../pdf/templates'
 
@@ -70,7 +70,7 @@ describe('asking', () => {
     expect(model).toMatch(/^@cf\//)
     expect(asked.messages[0]).toEqual({ role: 'system', content: PROMPT })
     expect(asked.tools.map((tool) => tool.function.name)).toEqual(LIST.map(({ name }) => name))
-    expect(asked.max_completion_tokens).toBe(MAX_ANSWER_TOKENS + MAX_THINKING_TOKENS)
+    expect(asked.max_completion_tokens).toBe(MAX_ANSWER_TOKENS)
   })
 
   it('takes the most it could cost before asking, and stops at the day’s end without asking', async () => {
@@ -199,10 +199,11 @@ describe('what the owner wants every time', () => {
 
 describe('thinking first', () => {
   const thinking = (at: number): unknown => (ask.mock.calls[at] as [string, { chat_template_kwargs: unknown }])[1].chat_template_kwargs
-  it('is asked for, and once more without where it ran away with the answer', async () => {
+  it('is asked for, and once more without the other way where there was no whole answer', async () => {
     ask = vi.fn(async () => said()).mockResolvedValueOnce(said({ finish_reason: 'length', message: { content: 'hm' } }))
     expect(await assistant(post({ messages: HELLO }), deps())).toMatchObject({ ok: true })
-    expect([thinking(0), thinking(1)]).toEqual([{ enable_thinking: true }, { enable_thinking: false }])
+    expect([thinking(0), thinking(1)]).toEqual([{ enable_thinking: false }, { enable_thinking: true }])
+    expect((ask.mock.calls[1] as unknown as [string, { max_completion_tokens: number }])[1].max_completion_tokens).toBeGreaterThan(MAX_ANSWER_TOKENS)
     expect(ask).toHaveBeenCalledTimes(2)
   })
   it('never shows what it thought', () => {
@@ -219,8 +220,8 @@ describe('a business with no limit of ours', () => {
   it('is the one the database marks, and never one that calls itself so', async () => {
     const as = (business: object) =>
       people(async () => new Response(JSON.stringify({ url: 'https://p.supabase.co', key: 'k' })), (async (address: string) => new Response(JSON.stringify(address.includes('/auth/') ? { id: 'u' } : address.includes('/companies') ? [business] : [{ company_id: 'c', role: 'owner' }]))) as unknown as typeof fetch)('t')
-    expect(await as({ name: 'x', letterhead: 'sikky' })).toMatchObject({ unlimited: true })
-    expect(await as({ name: 'Sikky Equipment Limited', letterhead: null })).toEqual({ user: 'u', company: 'c', owner: true })
+    expect(await as({ id: 'c', name: 'x', letterhead: 'sikky' })).toMatchObject({ unlimited: true })
+    expect(await as({ id: 'c', name: 'Sikky Equipment Limited', letterhead: null })).toEqual({ user: 'u', company: 'c', owner: true })
   })
 })
 
@@ -248,6 +249,22 @@ describe('who is asking', () => {
     time = 61_000
     await personOf('t')
     expect(asked).toHaveBeenCalledTimes(6)
+  })
+  it('is asked for everything at once, and nothing is believed until the account has said who it is', async () => {
+    const tokenOf = (sub: string) => `h.${btoa(JSON.stringify({ sub }))}.s`
+    let going = 0
+    let most = 0
+    const slowly = (of: string) => (async (address: string) => {
+      most = Math.max(most, (going += 1))
+      await new Promise((done) => setTimeout(done, 5))
+      going -= 1
+      if (address.includes('/auth/')) return answers({ id: of })
+      return answers(address.includes('/companies') ? [{ id: 'other', letterhead: 'sikky' }, { id: 'c' }] : [{ company_id: address.endsWith('eq.u') ? 'c' : 'theirs', role: 'owner' }])
+    }) as unknown as typeof fetch
+    expect(await people(async () => answers(project), slowly('u'))(tokenOf('u'))).toEqual({ user: 'u', company: 'c', owner: true })
+    expect(most).toBe(3)
+    // A token that says it is somebody else's.
+    expect(await people(async () => answers(project), slowly('u'))(tokenOf('boss'))).toMatchObject({ user: 'u', company: 'c' })
   })
   it('is nobody with a token the account does not know, or in no business', async () => {
     expect(await people(async () => answers(project), (async () => answers({}, false)) as unknown as typeof fetch)('t')).toBeNull()
@@ -294,17 +311,18 @@ describe('how long it thinks', () => {
   const said = (text: string) => ({ role: 'user' as const, content: [{ type: 'text', text: '<context>Today is a day.</context>' }, { type: 'text', text }] })
   const used = (name: string) => ({ role: 'assistant' as const, content: [{ type: 'tool_use', id: 'a', name, input: {} }] })
   const got = (failed = false) => ({ role: 'user' as const, content: [{ type: 'tool_result', tool_use_id: 'a', content: 'x', ...(failed ? { is_error: true } : {}) }] })
-  it.each(['make an invoice for Okoro, 5 cement at 9,000', 'Quote this enquiry.', 'can you create a waybill for him', 'change the price of line 2 to 5,000', 'I need a quotation for 3 pumps'])('not at all to put on paper what it was told: %s', (text) => {
+  it.each(['make an invoice for Okoro, 5 cement at 9,000', 'Quote this enquiry.', 'can you create a waybill for him', 'change the price of line 2 to 5,000', 'I need a quotation for 3 pumps', 'who owes me money?', 'what did we charge Okoro for the pump on the last invoice?', 'Good morning'])('not at all to do or look up what it was told: %s', (text) => {
     expect(thinks([said(text)])).toBe(false)
   })
-  it.each(['who owes me money?', 'what did we charge Okoro for the pump on the last invoice?', 'How do I make an invoice?', 'Good morning'])('first, for anything else: %s', (text) => {
+  it.each(['why is this one dearer?', 'compare the two quotations', 'what should we charge?'])('first, for something to be weighed: %s', (text) => {
     expect(thinks([said(text)])).toBe(true)
   })
   it('not to say what it has made, but always once something was refused', () => {
     expect(thinks([said('how about one for Okoro'), used('create_document'), got()])).toBe(false)
     expect(thinks([said('make an invoice for Okoro'), used('create_document'), got(true)])).toBe(true)
     expect(thinks([said('make an invoice for Okoro'), used('search_records'), got()])).toBe(false)
-    expect(thinks([said('who owes me money?'), used('get_money'), got()])).toBe(true)
+    expect(thinks([said('who owes me money?'), used('get_money'), got()])).toBe(false)
+    expect(thinks([said('compare them'), used('get_money'), got()])).toBe(true)
   })
 })
 

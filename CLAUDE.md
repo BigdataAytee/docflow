@@ -41,8 +41,8 @@ said, one in a file, or one quoted before, and otherwise blank. Everything it
 does is logged. The count of the day's Neurons is kept in the Worker and never
 shown (owner, 28 Dec 2026). Sikky's own account has no limit of ours, only
 Cloudflare's (`Person.unlimited`, from `companies.letterhead`, never from a name);
-everybody else stops at the free 10,000 a day. It thinks before it answers
-a question, and not before making or changing a document (`thinks`, `worker/rules.ts`). What
+everybody else stops at the free 10,000 a day. It thinks first only
+about something to be weighed (why, compare, should we), never before looking up, making or changing (`thinks`, `worker/rules.ts`; owner, 29 Dec 2026). What
 the owner writes under "My settings" is kept in the Worker, told to it every time
 (`instructed`) and counts as said; it never lifts a rule above. Old turns are not sent (ninth amendment).
 **What is sent, to Cloudflare:** what somebody types to it, the words read off the
@@ -234,7 +234,9 @@ with its page, and goes on a document only once the person has seen it and said 
 with the file to download, as asking for a document always did. **Any document asked
 for is shown as its page, however it is asked** ("give me the invoice", "let me see the quote"),
 and a summary, where one is asked for, comes under the page and never in its place
-(`claims.ts`; owner, 29 Dec 2026). A tool the model writes out in
+(`claims.ts`; owner, 29 Dec 2026). **One that is on this device is found and shown at once, and
+no model is asked** (`src/app/assistant/showing.ts`): under half a second from Send
+(`tools/browser/online.test.ts`). Where more was asked than to see it, it is up before the answer. A tool the model writes out in
 its answer is done and never read by anybody (`worker/written.ts`).
 
 **Enter never sends** (owner, 29 Dec 2026): in the chat it is a new line, on every
@@ -339,7 +341,7 @@ share, and **under 2 MB** for good, workers and all: what reads a picture, a PDF
 or a barcode is fetched when one is used, never ahead.
 
 **A new version reaches a tab nobody closes.** The kept copy takes over as soon
-as it is whole, and an open page moves on to it by itself on Home, with nothing
+as it is whole, and an open page moves on to it by itself on Home or in the chat, with nothing
 typed, open, being kept or being talked about (`src/app/MoveOn.tsx`,
 `tools/browser/newer.test.ts`).
 

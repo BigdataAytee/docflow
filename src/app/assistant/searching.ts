@@ -25,9 +25,9 @@ export function searchingTools(bench: Bench, { currency }: Looking): Tools {
     const [search = ''] = searchesFor(line)
     const number = part.part_number?.trim() || (searchesFor(line).find((each) => /^\S*\d\S*$/.test(each)) ?? '')
     if (number === '') throw new NotLikeThat('A part number is needed to search for prices: without one the same thing cannot be told from another. Ask the person for it.')
-    const rates = await todaysRates()
+    const day = todaysRates()
     const looked = async (query: string): Promise<{ said: Searched; rows: PartPrices['rows'] }> => {
-      const said = await searchWeb(query.replace(/\s+/g, ' ').trim())
+      const [said, rates] = await Promise.all([searchWeb(query.replace(/\s+/g, ' ').trim()), day])
       return { said, rows: typeof said === 'string' ? [] : pricesOn(said, number, home, (from) => rates?.of(from, home) ?? null) }
     }
     let { said, rows } = await looked(`${search} for sale`)
@@ -40,13 +40,8 @@ export function searchingTools(bench: Bench, { currency }: Looking): Tools {
     search_prices: async ({ parts }: { parts: Part[] }) => {
       if (parts.length === 0) throw new NotLikeThat('Say which parts.')
       const home = currency()
-      const found: PartPrices[] = []
-      // One after another: together they would use up what is free at once.
-      for (const part of parts.slice(0, MOST_PARTS)) {
-        const last = found.at(-1)
-        if (last?.problem !== undefined) break
-        found.push(await one(part, home))
-      }
+      // All at once, and no more of them than are free at a time.
+      const found = await Promise.all(parts.slice(0, MOST_PARTS).map((part) => one(part, home)))
       bench.show({ kind: 'prices', id: bench.nextId(), home, parts: found })
       return JSON.stringify({
         searched: found.map(({ part, rows, problem }) => ({

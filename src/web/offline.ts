@@ -11,7 +11,7 @@
  */
 import { useSyncExternalStore } from 'react'
 
-const ASK_AGAIN_MS = 10 * 60_000
+const ASK_AGAIN_MS = 60_000
 
 let newer = false
 const watching = new Set<() => void>()

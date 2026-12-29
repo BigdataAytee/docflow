@@ -251,11 +251,10 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     await expect.poll(() => tables['requests']?.at(-1)).toMatchObject({ buyer_reference: 'RFQ 0007123', pages: [{ called: true }] })
     expect(asked, 'nothing asked of the model').toHaveLength(turns)
 
-    // Asked to see one, the page itself comes up, however the model answers.
-    script[asked.length] = () => [tool('read_document', { document_id: 'c0000000-0000-4000-8000-00000000d001' })]
-    script[asked.length + 1] = () => [{ type: 'text', text: 'Line 1: starter, in words.' }]
+    // Asked to see one, the page itself comes up at once, and the model is not asked.
     await ask('Display quotation 1')
-    await page.getByText('in words.').waitFor()
+    await page.getByText(/^QUO-0001, Flour Mills/).waitFor()
+    expect(asked).toHaveLength(turns)
     expect(await page.locator('[data-card]').last().locator('article').innerText()).toContain('STARTER ASSY')
     await shot('displayed')
 
