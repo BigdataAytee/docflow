@@ -58,6 +58,8 @@ export interface HomeProps {
   readonly counts: Readonly<Record<DocumentType, number>> | null
   /** What could not be loaded, above the tiles. */
   readonly notice?: ReactNode
+  /** What is waiting to be done, first thing under the search. */
+  readonly jobs?: ReactNode
   readonly attention: readonly AttentionItem[]
   readonly onOpenType: (type: DocumentType) => void
   /**
@@ -292,6 +294,7 @@ export function Home({
   searchQuery,
   results,
   notice,
+  jobs,
 }: HomeProps) {
   const { profile, strings, isDemo } = useCompany()
 
@@ -416,6 +419,7 @@ export function Home({
       {notice}
       {results ?? (
         <div className="px-3.5">
+          {jobs}
           {/* §18's checklist, above the capture controls as the reference has it. */}
           {setup !== undefined && (
             <SetupChecklist

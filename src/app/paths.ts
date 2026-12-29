@@ -41,6 +41,8 @@ export const onOrders = ({ pathname, search }: { readonly pathname: string; read
   pathname === REQUESTS && new URLSearchParams(search).get('tab') === ORDERS_TAB
 /** Orders with goods still owed, beside the money still owed. */
 export const DELIVERIES = '/deliveries'
+/** What is waiting to be done, all of it. */
+export const JOBS = '/jobs'
 export const ASSISTANT = '/assistant'
 export const WELCOME = '/welcome'
 /** §R's four-page welcome, which a first run is sent to. */

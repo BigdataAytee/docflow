@@ -1127,6 +1127,30 @@ export interface UiStrings {
     readonly notSigned: string
     readonly otherDeliveries: string
   }
+  /** What is waiting to be done: bills and waybills for orders, and requests to quote. */
+  readonly jobs: {
+    readonly title: string
+    readonly one: string
+    readonly count: string
+    readonly seeAll: string
+    readonly none: string
+    readonly noneBody: string
+    readonly toMake: string
+    readonly toQuote: string
+    readonly missing: string
+    readonly started: string
+    readonly part: string
+    readonly made: string
+    readonly nothingToGo: string
+    readonly first: string
+    readonly open: string
+    readonly allDone: string
+    readonly finish: string
+    readonly finishWhy: string
+    readonly finished: string
+    readonly undo: string
+    readonly failed: string
+  }
   /** Goods owed, beside money owed. */
   readonly deliveries: {
     readonly title: string
@@ -2478,6 +2502,7 @@ const EN: UiStrings = {
       request: 'Open the request',
       requests: 'Go to requests',
       deliveries: 'Go to awaiting delivery',
+      jobs: 'Go to jobs to do',
       customers: 'Go to customers',
       analytics: 'Go to analytics',
       saved_items: 'Go to saved items',
@@ -2818,6 +2843,29 @@ const EN: UiStrings = {
     signedFor: 'Signed for',
     notSigned: 'Not signed for yet',
     otherDeliveries: 'Other deliveries to {name}',
+  },
+  jobs: {
+    title: 'Jobs to do',
+    one: '1 job to do',
+    count: '{count} jobs to do',
+    seeAll: 'See all {count}',
+    none: 'Nothing waiting',
+    noneBody: 'Every request is quoted and every PO is billed and delivered. New jobs show here by themselves.',
+    toMake: '{label} to make',
+    toQuote: 'Requests to quote',
+    missing: 'No {label} yet',
+    started: 'The {label} is started, not finished',
+    part: 'Some of the goods have still to go',
+    made: '{label} made',
+    nothingToGo: 'Nothing to deliver',
+    first: 'The {label} comes first',
+    open: 'Open the {label}',
+    allDone: 'All done',
+    finish: 'It is already done',
+    finishWhy: 'Billed and delivered outside the app? Tap this and it stops asking.',
+    finished: 'You said this one is done',
+    undo: 'It is not done',
+    failed: 'That did not work. {reason}',
   },
   deliveries: {
     title: 'Awaiting delivery',

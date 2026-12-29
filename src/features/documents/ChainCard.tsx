@@ -2,13 +2,14 @@
  * Every paper of one piece of business, from any of them: what it came from
  * above it, what came out of it below, each one tap away.
  */
-import type { ReactNode } from 'react'
+import { type ReactNode, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { useCompany } from '../../app/context'
 import { displayStatus } from '../../app/derive'
 import { documentPath, requestPath } from '../../app/paths'
 import { useAppData } from '../../app/store'
+import { useOrderLinks } from '../../app/useOrderLinks'
 import { paymentsKnown } from '../../app/Unavailable'
 import type { DocumentRecord, Payment } from '../../data/repositories'
 import { localDay } from '../../domain/dates/calendar'
@@ -21,6 +22,8 @@ import type { RequestRecord } from '../../domain/requests/types'
 import { Icon, type IconName, TYPE_PALETTE } from '../../ui'
 import { formatMoney } from '../customers/formatMoney'
 import { receiptForPayment } from '../payments/receiptFlow'
+import { isOrder } from '../../domain/requests/order'
+import { joined } from '../../domain/requests/orderWork'
 import { titleOf } from '../../domain/requests/title'
 
 interface Row {
@@ -33,12 +36,13 @@ interface Row {
   readonly to: string | null
 }
 
-const PAPERS: readonly DocumentType[] = ['quotation', 'invoice', 'waybill']
+const PAPERS: readonly DocumentType[] = ['invoice', 'waybill']
 
 export function ChainCard({ of }: { readonly of: DocumentRecord | RequestRecord }) {
   const { profile, showDate, strings } = useCompany()
   const data = useAppData()
-  const { documents, requests, payments, creditNotes, customers } = data
+  const { documents, requests, orders, payments, creditNotes, customers } = data
+  const links = useOrderLinks()
   const words = strings.chain
   const today = localDay(new Date().toISOString())
   const isPaper = 'type' in of
@@ -61,7 +65,7 @@ export function ChainCard({ of }: { readonly of: DocumentRecord | RequestRecord 
     id: one.id,
     icon: 'clipboard',
     ink: 'rgb(var(--brand-ink))',
-    name: format(words.request, { number: titleOf(one) }),
+    name: isOrder(one) ? titleOf(one) : format(words.request, { number: titleOf(one) }),
     detail: [one.buyerName ?? '', showDate(one.receivedAt)].filter((part) => part !== '').join(' · '),
     to: one.id === of.id ? null : requestPath(one.id),
   })
@@ -77,12 +81,16 @@ export function ChainCard({ of }: { readonly of: DocumentRecord | RequestRecord 
     }
   }
 
-  const chain = chainOf(of.id, { documents, requests, payments })
+  const chain = useMemo(() => chainOf(of.id, { documents, requests: [...requests, ...joined(orders, documents, links)], payments }), [of.id, documents, requests, orders, links, payments])
   const papers = isPaper ? [...chain.documents, of] : chain.documents
   // In the order business is done, whichever of them this is.
   const inOrder = (type: DocumentType) => documents.filter((one) => one.type === type && papers.some((paper) => paper.id === one.id)).map(paper)
+  const enquiries = isPaper ? chain.requests : [of, ...chain.requests]
   const rows: Row[] = [
-    ...(isPaper ? chain.requests : [of, ...chain.requests]).map(enquiry),
+    ...enquiries.filter((one) => !isOrder(one)).map(enquiry),
+    ...inOrder('quotation'),
+    // The customer's yes comes after the offer and before the bill.
+    ...enquiries.filter(isOrder).map(enquiry),
     ...PAPERS.flatMap(inOrder),
     ...chain.payments.map(money),
     ...inOrder('receipt'),

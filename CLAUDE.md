@@ -182,6 +182,23 @@ matched to them by the app, and every file is made small.**
   packed. It is read from the clear one first. What cannot be made smaller safely (signed,
   locked, all lettering) is kept as it came.
 
+**The thirteenth (owner, 29 Dec 2026): a purchase order is joined to its invoice and its
+waybill, and the app says which jobs are still to be done.**
+
+* A PO wants an invoice and a waybill until it has both (`src/domain/requests/orderWork.ts`),
+  worked out from the papers each time and never stored: cancel the invoice and it is wanted
+  again. A paper is a PO's when it was made from it (`quotationId` on an order holds its
+  invoice, so no column was added), has its number among its terms, or came of the request
+  or quotation it answers; never two orders' at once. Every paper of the chain shows the PO
+  (`ChainCard`).
+* The jobs are POs with no invoice, POs with goods still to go, and requests with no
+  quotation: a card first on Home, a count on the menu, `/jobs` with a button that does each.
+  A request that has been ordered is not asked to be quoted. In the app only; nothing is
+  sent to the phone.
+* "Make invoice" on a PO (`useBill.ts`) is a draft from the quotation, with its prices and its
+  discount, or from what was ordered with none; the PO's number is on it. "It is already
+  done" stops a PO asking. Nothing is asked for from a list that could not be read.
+
 **Download PDF is on every document, in every state** (owner, 28 Dec 2026), and on
 every card in the chat whose document is kept. There is one way a PDF is made
 (`pdfOf`, `src/app/page.ts`), so both give the very same file. **Nothing can be

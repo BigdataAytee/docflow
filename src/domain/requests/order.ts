@@ -96,5 +96,19 @@ export function turned(request: RequestRecord, into: 'order' | 'request', number
 
 /** Somebody says which request it is for, or that it is for none ('' ), or takes it back (undefined). */
 export const pinned = (order: RequestRecord, of: string | undefined): RequestPatch => ({
-  pages: order.pages.map((page) => (page.order === undefined ? page : { ...page, order: of === undefined ? {} : { of } })),
+  pages: order.pages.map((page) => {
+    if (page.order === undefined) return page
+    const { of: _was, ...rest } = page.order
+    return { ...page, order: of === undefined ? rest : { ...rest, of } }
+  }),
 })
+
+/** Billed and delivered some other way, somebody says: nothing more is asked for it. Or taken back. */
+export const finished = (order: RequestRecord, done: boolean): RequestPatch => ({
+  pages: order.pages.map((page) => {
+    if (page.order === undefined) return page
+    const { done: _was, ...rest } = page.order
+    return { ...page, order: done ? { ...rest, done: true } : rest }
+  }),
+})
+export const isFinished = ({ pages }: Paged): boolean => pages.some((page) => page.order?.done === true)

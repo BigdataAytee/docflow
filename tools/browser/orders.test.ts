@@ -109,6 +109,24 @@ describe.skipIf(!ENABLED)('a purchase order', () => {
     await shot('request-detail')
   }, 100_000)
 
+  it('is waited for until it is billed: on Home, on the menu, and one tap from its invoice', async () => {
+    await page.goto(`${site.origin}/`)
+    await page.getByRole('region', { name: 'Jobs to do' }).getByRole('button', { name: 'PO 4500012345: No invoice yet' }).waitFor()
+    expect(Number(await page.locator('[data-jobs-count]').first().textContent())).toBeGreaterThanOrEqual(2)
+    await shot('jobs-home')
+    await page.goto(`${site.origin}/jobs`)
+    await page.getByRole('region', { name: 'Invoices to make' }).waitFor()
+    await shot('jobs-all')
+    await page.getByRole('button', { name: 'Make invoice: PO 4500012345' }).click()
+    await page.waitForURL(/\/edit\//)
+    await shot('jobs-made')
+    // Kept, and still the one: it says so after the page is opened afresh.
+    await page.goto(`${site.origin}/requests?tab=po`)
+    await page.getByRole('button', { name: /^PO 4500012345/ }).click()
+    await page.getByRole('button', { name: 'Finish the invoice' }).waitFor()
+    await shot('jobs-order')
+  }, 60_000)
+
   it('scanned, is kept at a fraction of what came, and is still read and saved', async () => {
     const photo = Buffer.from(await cameraPhoto(page), 'base64')
     const came = await scan(photo)

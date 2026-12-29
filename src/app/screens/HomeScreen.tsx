@@ -44,6 +44,8 @@ import { search, type IndexEntry } from '../../features/search'
 import { together } from '../../domain/requests/order'
 import { matchRequest } from '../../features/requests/match'
 import { format } from '../../domain/locale/data/strings'
+import { useJobs } from '../useJobs'
+import { JobsCard } from '../JobsCard'
 import { useSearchIndex } from '../useSearchIndex'
 import { formatMoney } from '../../features/customers/formatMoney'
 import {
@@ -139,6 +141,7 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
   const awaiting = useMemo(() => awaitingDelivery(documents).length, [documents])
 
   const index = useSearchIndex(names)
+  const { jobs } = useJobs()
 
   const results = useMemo(() => search(index, deferredQuery), [index, deferredQuery])
 
@@ -310,6 +313,7 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
       received={lost('payments') ? null : receivedThisMonth(data.payments, today)}
       counts={noDocuments ? null : counts}
       notice={<PartlyUnavailable parts={missing.filter((part) => part !== 'recurrences')} />}
+      jobs={jobs === null || jobs.length === 0 ? null : <JobsCard jobs={jobs} />}
       attention={attention}
       onOpenType={(type) => navigate(listPath(type))}
       /*

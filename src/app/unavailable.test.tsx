@@ -48,6 +48,7 @@ const SCREENS: readonly Screen[] = [
   { at: '/requests/req_1', shows: 'REQ-0001', on: ['requests'], also: ['documents', 'customers', 'company'] },
   { at: '/requests?tab=po', shows: 'PO 4411', on: ['requests'], also: ['documents', 'customers'] },
   { at: '/requests/req_po', shows: 'PO 4411', on: ['requests'], also: ['documents', 'customers', 'company'] },
+  { at: '/jobs', shows: /PO 4411/, on: ['requests', 'documents'], also: ['customers', 'company'] },
   { at: '/deliveries', shows: /INV-0042/, on: ['documents'], also: ['customers'] },
   { at: '/doc/doc_inv', shows: 'INV-0042', on: ['documents', 'company'], also: ['customers', 'assets', 'payments', 'creditNotes'] },
   { at: '/doc/doc_quo', shows: 'QUO-0007', on: ['documents', 'company'], also: ['customers', 'assets'] },
@@ -270,4 +271,12 @@ describe('A screen that breaks while it is drawn', () => {
     await userEvent.click(screen.getByText('next'))
     expect(await screen.findByText('fine')).toBeInTheDocument()
   })
+})
+
+it.each(['documents', 'requests'] as const)('asks for no job to be done while the %s are not known', async (part) => {
+  open(without(part), '/')
+  await screen.findByRole('searchbox')
+  await screen.findByText(isLost(part, true))
+  expect(document.querySelector('[data-jobs-count]')).toBeNull()
+  expect(screen.queryByRole('region', { name: 'Jobs to do' })).toBeNull()
 })

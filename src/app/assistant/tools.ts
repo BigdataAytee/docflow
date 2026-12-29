@@ -27,6 +27,7 @@ const NEEDS: Readonly<Record<string, readonly Part[]>> = {
   get_money: ['documents', 'payments', 'creditNotes', 'customers'],
   get_customer: ['documents', 'payments', 'creditNotes', 'customers'],
   get_deliveries: ['documents', 'customers'],
+  get_jobs: ['requests', 'documents', 'customers'],
   read_document: ['documents'],
   read_request: ['requests'],
   list_saved_items: ['items'],

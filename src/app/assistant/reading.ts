@@ -18,7 +18,10 @@ import { type Part, pastPrices } from './past'
 import { type Bench, type Looking, type Tools, MOST } from './bench'
 import { titleOf } from '../../domain/requests/title'
 import { isOrder, together } from '../../domain/requests/order'
+import { labelInSentence } from '../../domain/locale/profile'
 import { orderLinks } from '../../domain/requests/orderMatch'
+import { jobsOf } from '../useJobs'
+import { saidOf } from '../../features/jobs/words'
 
 const MOST_PRICES = 5
 
@@ -41,7 +44,12 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
     const { matches, ordersOf } = orderLinks(orders, requests, documents)
     if (!isOrder(record)) return ordersOf.has(record.id) ? { purchase_orders: ordersOf.get(record.id)?.map((order) => ({ request_id: order.id, number: titleOf(order) })) } : {}
     const of = requests.find(({ id }) => id === matches.get(record.id)?.of)
-    return { is: 'purchase order', for_request: of === undefined ? 'not known' : { request_id: of.id, number: titleOf(of) } }
+    const work = jobsOf(orders, requests, documents).work?.get(record.id)
+    const paper = (kind: 'invoice' | 'waybill') => {
+      const document = work?.[kind].document
+      return work === undefined ? undefined : { state: saidOf(kind, work, bench.strings, profile), ...(document === undefined ? {} : { document_id: document.id, number: referenceOf(document) }) }
+    }
+    return { is: 'purchase order', for_request: of === undefined ? 'not known' : { request_id: of.id, number: titleOf(of) }, invoice: paper('invoice'), waybill: paper('waybill'), ...(work?.finished === true ? { said_to_be_done: true } : {}) }
   }
 
   const readDocument = (document_id: string) => {
@@ -220,7 +228,7 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
                 lines: offered.lineItems.map(lineRow),
               },
             }),
-        quotation_id: request.quotationId,
+        ...(isOrder(request) ? {} : { quotation_id: request.quotationId }),
         ...(request.pages.some((page) => page.reading === 'waiting' || page.details?.state === 'waiting') ? { still_being_read: true } : {}),
         ...(request.pages.some((page) => page.unsure || page.reading === 'poor') ? { some_words_doubtful: true } : {}),
         words,
@@ -266,6 +274,28 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
               why_not_yet: order.deliveryNotes?.[line.id],
             })),
             deliveries: deliveries.map((trip) => ({ document_id: trip.id, number: referenceOf(trip), date: trip.issueDate, signed_for: isConfirmed(trip) })),
+          }
+        }),
+      }
+    },
+
+    get_jobs: () => {
+      const { orders, requests, documents, customers } = bench.now()
+      const jobs = jobsOf(orders, requests, documents).jobs ?? []
+      const names = customerNames(customers)
+      return {
+        jobs_waiting: jobs.length,
+        ...(jobs.length > MOST ? { shown: MOST } : {}),
+        jobs: jobs.slice(0, MOST).map((job) => {
+          const record = job.kind === 'answer' ? job.request : job.work.order
+          const of = job.kind === 'answer' ? undefined : job.work.of
+          return {
+            request_id: record.id,
+            number: titleOf(record),
+            customer: names.get(record.customerId ?? of?.customerId ?? '') ?? (record.buyerName || of?.buyerName),
+            wants: job.kind === 'answer' ? labelInSentence(profile, 'quotation') : saidOf(job.kind, job.work, bench.strings, profile),
+            came: localDay(record.receivedAt),
+            deadline: record.deadlineAt,
           }
         }),
       }

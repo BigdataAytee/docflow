@@ -34,6 +34,7 @@ import { useCompany } from './context'
 import { useAnnouncedRoute } from './focus'
 import { usePalette } from './PaletteHost'
 import { navDestinations } from './destinations'
+import { useJobs } from './useJobs'
 import { useWide } from './useWide'
 import { Icon, Orbs, applyGlass, glassFactsOf, wantsGlass, type IconName } from '../ui'
 
@@ -61,11 +62,22 @@ export interface ShellProps {
   readonly nav?: boolean
 }
 
+/** How many jobs are waiting. Home says it in words, so a reader is not told twice. */
+function Waiting({ count, className }: { readonly count: number; readonly className: string }) {
+  if (count === 0) return null
+  return (
+    <span aria-hidden="true" data-jobs-count className={`min-w-[18px] rounded-full bg-status-warn-tint px-1.5 text-center text-[10px] font-semibold leading-[18px] tabular-nums text-status-warn ${className}`}>
+      {count > 99 ? '99+' : count}
+    </span>
+  )
+}
+
 export function Shell({ nav = true }: ShellProps) {
   const { strings } = useCompany()
   const main = useAnnouncedRoute<HTMLElement>()
   const palette = usePalette()
   const wide = useWide()
+  const waiting = useJobs().jobs?.length ?? 0
 
   /*
    * §F's performance fallback. The two CSS-visible conditions answer
@@ -145,6 +157,7 @@ export function Shell({ nav = true }: ShellProps) {
                 >
                   <Icon name={tab.icon} size={1.15} />
                   <span className="min-w-0 truncate">{tab.label}</span>
+                  {tab.path === '/' && <Waiting count={waiting} className="ms-auto" />}
                 </NavLink>
               </li>
             ))}
@@ -252,6 +265,7 @@ export function Shell({ nav = true }: ShellProps) {
                         }`}
                         style={{ backgroundColor: 'var(--nav-tile-ink-active)' }}
                       />
+                      {tab.path === '/' && <Waiting count={waiting} className="absolute -end-1 -top-1" />}
                       {/* Unlabelled on screen, never to a reader (§F). */}
                       <span className="sr-only">{tab.label}</span>
                     </span>

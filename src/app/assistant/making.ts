@@ -10,7 +10,7 @@ import { type Card, addressOf } from '../../features/assistant/cards'
 import { tidy } from '../../features/contacts/contact'
 import { Said } from '../../features/assistant/said'
 import { customerNamed, matchCustomer } from '../../features/requests/ingest'
-import { customerPath, documentPath, editDocumentPath, listPath, requestPath, settingsPath, ANALYTICS, CUSTOMERS, DELIVERIES, REQUESTS } from '../paths'
+import { customerPath, documentPath, editDocumentPath, listPath, requestPath, settingsPath, ANALYTICS, CUSTOMERS, DELIVERIES, JOBS, REQUESTS } from '../paths'
 import { ON_SCREEN } from './claims'
 import { type Bench, type Looking, type Tools, NotLikeThat } from './bench'
 import { type Contact, type Drafting, type LineInput, type TermsInput, SHOWN } from './drafting'
@@ -190,6 +190,7 @@ export function makingTools(bench: Bench, looking: Looking, drafting: Drafting):
         receipts: () => listPath('receipt'),
         waybills: () => listPath('waybill'),
         deliveries: () => DELIVERIES,
+        jobs: () => JOBS,
         customers: () => CUSTOMERS,
         analytics: () => ANALYTICS,
         saved_items: () => settingsPath('items'),

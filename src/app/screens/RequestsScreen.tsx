@@ -27,7 +27,7 @@ import { ASSISTANT, ORDERS, REQUESTS, documentPath, onOrders, requestPath } from
 import { declined, maySay } from '../../features/requests/details'
 import { PageHeader } from '../../ui'
 import { format } from '../../domain/locale/data/strings'
-import { isOrder, pinned, together } from '../../domain/requests/order'
+import { finished, isOrder, pinned, together } from '../../domain/requests/order'
 import { titleOf } from '../../domain/requests/title'
 import { OrderLink, OrdersOf } from '../../features/requests/OrderLink'
 import { useOrderLinks } from '../useOrderLinks'
@@ -42,6 +42,9 @@ import { saveFile } from '../../share/save'
 import { queueFiles } from '../../web/share-target'
 import type { DocumentRecord } from '../../data/repositories'
 import { useQuote } from './useQuote'
+import { useJobs } from '../useJobs'
+import { OrderWork } from '../OrderWork'
+import { missingFrom } from '../../features/jobs/words'
 import { todayIso } from '../../domain/dates/calendar'
 
 /** The quotations a request can be answered by — the only documents it reads. */
@@ -64,9 +67,10 @@ function DropHere() {
 }
 
 export function RequestsScreen({ today = todayIso() }: { today?: string }) {
-  const { strings } = useCompany()
+  const { strings, profile } = useCompany()
   const { requests, orders, documents, customers, loading, missing } = useAppData()
   const { matches, ordersOf } = useOrderLinks()
+  const { work } = useJobs()
   const tab: RequestTab = onOrders(useLocation()) ? 'orders' : 'requests'
   const { note, clearNote, repeated, takeText } = useIntake()
   const navigate = useNavigate()
@@ -92,15 +96,15 @@ export function RequestsScreen({ today = todayIso() }: { today?: string }) {
   )
 
   const linkOf = useCallback(
-    (record: RequestRecord): { label: string; good: boolean; who?: string | undefined } | undefined => {
+    (record: RequestRecord): { label: string; good: boolean; who?: string | undefined; todo?: string | undefined } | undefined => {
       if (tab === 'requests') return ordersOf.has(record.id) ? { label: strings.requests.orderReceived, good: true } : undefined
       const match = matches.get(record.id)
       const of = requests.find(({ id }) => id === match?.of)
-      if (of !== undefined) return { label: format(strings.requests.orderFor, { number: titleOf(of) }), good: true, who: nameOf(of.customerId) || of.buyerName }
+      if (of !== undefined) return { label: format(strings.requests.orderFor, { number: titleOf(of) }), good: true, who: nameOf(of.customerId) || of.buyerName, todo: missingFrom(work?.get(record.id), strings, profile) }
       if (match === undefined || match.said || beingRead(record) || missing.includes('documents')) return undefined
-      return { label: match.likely.length > 0 ? strings.requests.orderWhich : strings.requests.orderNoRequest, good: false }
+      return { label: match.likely.length > 0 ? strings.requests.orderWhich : strings.requests.orderNoRequest, good: false, todo: missingFrom(work?.get(record.id), strings, profile) }
     },
-    [tab, ordersOf, matches, requests, strings, missing, nameOf],
+    [tab, ordersOf, matches, requests, strings, missing, nameOf, work, profile],
   )
 
   return (
@@ -174,6 +178,7 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
   const { repositories, strings } = useCompany()
   const { requests, orders, documents, customers, actions, missing } = useAppData()
   const { matches, ordersOf } = useOrderLinks()
+  const { work } = useJobs()
   const intake = useIntake()
   const quote = useQuote(today)
   const assistant = useAssistant()
@@ -293,6 +298,7 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
           !order ? (
             <OrdersOf orders={ordersOf.get(request.id) ?? []} onOpen={(each) => navigate(requestPath(each.id))} />
           ) : of === undefined && missing.includes('documents') ? null : (
+            <>
             <OrderLink
               match={of === undefined && beingRead(request) ? undefined : match}
               requests={requests}
@@ -300,9 +306,13 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
               onOpen={(each) => navigate(requestPath(each.id))}
               onSay={(requestId) => void actions.updateRequest(request.id, (stored) => ({ ...pinned(stored, requestId), changedAt: new Date().toISOString() }))}
             />
+            {!beingRead(request) && work?.has(request.id) === true && (
+              <OrderWork work={work.get(request.id)!} today={today} onFinished={(done) => void actions.updateRequest(request.id, (stored) => ({ ...finished(stored, done), changedAt: new Date().toISOString() }))} />
+            )}
+            </>
           )
         }
-        related={of === undefined && order ? null : <ChainCard of={of ?? request} />}
+        related={<ChainCard of={request} />}
       />
 
       {quiet && twin !== undefined && first !== undefined ? (

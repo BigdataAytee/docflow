@@ -31,6 +31,7 @@ const SCREENS = [
   ['/list/waybill', 'WAY-0001', 'documents'],
   ['/customers', 'Okoro & Sons', 'customers'],
   ['/requests', 'REQ-0001', 'requests'],
+  ['/jobs', 'REQ-0001', 'requests'],
   ['/settings', 'Your account', null],
 ] as const
 

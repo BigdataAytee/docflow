@@ -21,6 +21,8 @@ export interface ChainDocument {
 export interface ChainRequest {
   readonly id: string
   readonly quotationId?: string
+  /** What else it is known to belong with: an order's request, and the papers with its number on. */
+  readonly also?: readonly string[]
 }
 
 export interface Chain<D, R> {
@@ -32,10 +34,16 @@ export interface Chain<D, R> {
 
 const ORDER: readonly DocumentType[] = ['quotation', 'invoice', 'waybill', 'receipt']
 
-export function chainOf<D extends ChainDocument, R extends ChainRequest>(
-  id: string,
-  records: { readonly documents: readonly D[]; readonly requests: readonly R[]; readonly payments: readonly Payment[] },
-): Chain<D, R> {
+export interface ChainRecords<D, R> {
+  readonly documents: readonly D[]
+  readonly requests: readonly R[]
+  readonly payments: readonly Payment[]
+}
+
+export const chainOf = <D extends ChainDocument, R extends ChainRequest>(id: string, records: ChainRecords<D, R>): Chain<D, R> => chainsIn(records)(id)
+
+/** The same for many of them, with everything read once. */
+export function chainsIn<D extends ChainDocument, R extends ChainRequest>(records: ChainRecords<D, R>): (id: string) => Chain<D, R> {
   const payments = effectivePayments(records.payments)
   const known = new Set([...records.documents, ...records.requests, ...payments].map((one) => one.id))
   const next = new Map<string, string[]>()
@@ -52,17 +60,22 @@ export function chainOf<D extends ChainDocument, R extends ChainRequest>(
     join(document.id, document.supersedesId)
     join(document.id, document.paymentId)
   }
-  for (const request of records.requests) join(request.id, request.quotationId)
+  for (const request of records.requests) {
+    join(request.id, request.quotationId)
+    for (const one of request.also ?? []) join(request.id, one)
+  }
   for (const payment of payments) for (const { invoiceId } of payment.allocations) join(payment.id, invoiceId)
 
-  const reached = new Set([id])
-  for (const at of reached) for (const one of next.get(at) ?? []) reached.add(one)
-  reached.delete(id)
+  return (id) => {
+    const reached = new Set([id])
+    for (const at of reached) for (const one of next.get(at) ?? []) reached.add(one)
+    reached.delete(id)
 
-  const here = <T extends { readonly id: string }>(rows: readonly T[]): T[] => rows.filter((row) => reached.has(row.id))
-  return {
-    requests: here(records.requests),
-    documents: here(records.documents).sort((a, b) => ORDER.indexOf(a.type) - ORDER.indexOf(b.type)),
-    payments: here(payments),
+    const here = <T extends { readonly id: string }>(rows: readonly T[]): T[] => rows.filter((row) => reached.has(row.id))
+    return {
+      requests: here(records.requests),
+      documents: here(records.documents).sort((a, b) => ORDER.indexOf(a.type) - ORDER.indexOf(b.type)),
+      payments: here(payments),
+    }
   }
 }

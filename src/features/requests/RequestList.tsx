@@ -56,7 +56,7 @@ export interface RequestListProps {
   readonly tab?: RequestTab
   readonly onTab?: (tab: RequestTab) => void
   /** A request says it has an order, and an order what it is for. Absent, nothing is said. */
-  readonly linkOf?: (record: RequestRecord) => { readonly label: string; readonly good: boolean; readonly who?: string | undefined } | undefined
+  readonly linkOf?: (record: RequestRecord) => { readonly label: string; readonly good: boolean; readonly who?: string | undefined; readonly todo?: string | undefined } | undefined
   readonly requests: readonly RequestRecord[] | null
   /** Null when they could not be read: then nothing is called quoted, or not. */
   readonly quotations: readonly LinkedQuotation[] | null
@@ -371,7 +371,12 @@ const Rows = memo(function Rows({
 
   const linked = (request: RequestRecord) => {
     const link = linkOf?.(request)
-    return link === undefined ? null : <StatusBadge status={link.good ? 'quoted' : 'not_quoted'} tone={link.good ? 'good' : 'info'} label={link.label} />
+    return link === undefined ? null : (
+      <>
+        <StatusBadge status={link.good ? 'quoted' : 'not_quoted'} tone={link.good ? 'good' : 'info'} label={link.label} />
+        {link.todo !== undefined && <StatusBadge status="not_quoted" tone="warn" label={link.todo} />}
+      </>
+    )
   }
 
   /** The picture itself, in either view. A tap on it opens the picture. */

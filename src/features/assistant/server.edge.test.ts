@@ -262,7 +262,7 @@ describe('who is asking', () => {
 describe('what it can do', () => {
   it('has nothing that deletes, voids, issues or takes a payment', () => {
     expect(TOOLS.map((tool) => tool.name)).toEqual([
-      'search_records', 'read_document', 'read_request', 'get_customer', 'get_money', 'get_deliveries', 'list_saved_items', 'find_past_prices',
+      'search_records', 'read_document', 'read_request', 'get_customer', 'get_money', 'get_deliveries', 'get_jobs', 'list_saved_items', 'find_past_prices',
       'create_document', 'create_request', 'add_customer', 'change_document', 'add_line_items', 'apply_markup_or_discount', 'set_terms',
       'make_pdf', 'link_to_request', 'draft_reply_email', 'show_screen',
     ])

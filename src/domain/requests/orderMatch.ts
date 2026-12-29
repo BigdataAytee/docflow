@@ -143,6 +143,13 @@ export function matchOrder(order: RequestRecord, requests: readonly RequestRecor
   return { said: false, likely: near.slice(0, SHOWN).map(({ requestId }) => requestId) }
 }
 
+/** Our own quotation, where its number is on an order that no request was found for. */
+export function quotedOn<Q extends Answer>(order: RequestRecord, quotations: readonly Q[]): Q | undefined {
+  const { tokens } = read(order)
+  const on = quotations.filter(({ status, issuedReference }) => status !== 'void' && telling(plain(issuedReference ?? '')) && tokens.has(plain(issuedReference ?? '')))
+  return on.length === 1 ? on[0] : undefined
+}
+
 export interface OrderLinks {
   /** By the order. */
   readonly matches: ReadonlyMap<string, Match>

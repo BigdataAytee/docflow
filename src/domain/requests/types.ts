@@ -138,8 +138,8 @@ export interface RequestPage {
   readonly words?: readonly PageWord[]
   /** Somebody has said what the REQUEST is called, or that it has no number (`title.ts`). */
   readonly called?: true
-  /** It is a purchase order, and `of` the request a person said it is for, or '' for none (`order.ts`). */
-  readonly order?: { readonly of?: string }
+  /** It is a purchase order, `of` the request a person said it is for, or '' for none (`order.ts`), and `done` where they said there is nothing left to do. */
+  readonly order?: { readonly of?: string; readonly done?: true }
   readonly addedAt: string
 }
 
