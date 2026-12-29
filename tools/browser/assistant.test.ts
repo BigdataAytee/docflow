@@ -134,7 +134,7 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     await button('No, thanks').click()
     await page.getByRole('dialog').waitFor({ state: 'detached' })
     await page.getByRole('textbox', { name: 'Ask anything' }).fill('use the Sikky template, add 50% to the prices, delivery 3 weeks, VAT not included, valid 30 days, quote this')
-    await page.keyboard.press('Enter')
+    await button('Send').click()
     await button('Create it').waitFor()
     await page.getByText('so it is blank').waitFor()
     await shot('card')
@@ -209,7 +209,7 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     const issued = JSON.stringify(tables['documents']?.[1])
     const ask = async (words: string): Promise<void> => {
       await page.getByRole('textbox', { name: /Ask anything|Say what to change/ }).fill(words)
-      await page.keyboard.press('Enter')
+      await button('Send').click()
     }
     await ask('on invoice 3 the pump is a water pump, 4 of them at 52,000, take off the belt and the cash line, address 9 Creek Road, Apapa, due end of January')
     await page.getByText('on a corrected copy.').waitFor()
@@ -272,7 +272,7 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     const make = () => {
       script[asked.length] = () => [tool('create_document', { type: 'invoice', new_customer: { name: 'Okoro and Sons' }, lines: [{ description: 'Cement', quantity: 5, unit_price: '9000' }] })]
       script[asked.length + 1] = () => [{ type: 'text', text: 'Five bags.' }]
-      return page.getByRole('textbox', { name: 'Ask anything' }).fill('make an invoice for Okoro and Sons, 5 cement at 9,000').then(() => page.keyboard.press('Enter'))
+      return page.getByRole('textbox', { name: 'Ask anything' }).fill('make an invoice for Okoro and Sons, 5 cement at 9,000').then(() => button('Send').click())
     }
     const before = tables['documents']?.length ?? 0
     await page.goto(origin)

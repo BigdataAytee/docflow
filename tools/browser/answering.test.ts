@@ -77,7 +77,7 @@ describe.skipIf(!ENABLED)('a simple question', () => {
   const box = () => page.getByRole('textbox', { name: 'Ask anything' })
   const ask = async (): Promise<void> => {
     await box().fill('the latest PO which is in order, tell me what is it about')
-    await page.keyboard.press('Enter')
+    await page.getByRole('button', { name: 'Send' }).click()
   }
   const answers = () => page.getByText('The latest is PO 12, for Hydraulic hose 3.')
   const shot = async (name: string): Promise<void> => void (process.env['KEEP_SHOTS'] === undefined || (await page.screenshot({ path: join(process.env['KEEP_SHOTS'], `${name}.png`) })))
@@ -92,6 +92,17 @@ describe.skipIf(!ENABLED)('a simple question', () => {
     await box().fill('')
     expect(await bar()).toEqual({ over: 0, how: 'hidden' })
     await shot('box')
+  })
+
+  it('starts a new line with Enter, and sends nothing until the button is pressed', async () => {
+    await box().click()
+    await page.keyboard.type('the first line')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('and the second')
+    expect(await box().inputValue()).toBe('the first line\nand the second')
+    await page.keyboard.press('Control+Enter')
+    expect(questions).toBe(0)
+    await box().fill('')
   })
 
   it('is answered, by the Worker’s own code', async () => {

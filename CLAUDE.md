@@ -207,6 +207,9 @@ empty in the database. The Worker asks the database one question a day (`trigger
 waits for a receipt:** a payment is said to be saved the moment the account has it, its papers
 follow, and one that was not saved says so and is never recorded twice when tried again.
 
+**Enter never sends** (owner, 29 Dec 2026): in the chat it is a new line, on every
+keyboard, and only the send button sends.
+
 **Download PDF is on every document, in every state** (owner, 28 Dec 2026), and on
 every card in the chat whose document is kept. There is one way a PDF is made
 (`pdfOf`, `src/app/page.ts`), so both give the very same file. **Nothing can be

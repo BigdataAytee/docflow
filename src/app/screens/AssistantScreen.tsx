@@ -263,11 +263,8 @@ function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What i
               aria-label={s.placeholder}
               placeholder={changing === null ? s.placeholder : s.changing}
               onChange={(event) => setText(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
-                event.preventDefault()
-                send(text, from)
-              }}
+              // Enter is a new line, on every keyboard. Only the button sends (owner, 29 Dec 2026).
+              enterKeyHint="enter"
               onPaste={(event) => {
                 const pasted = [...event.clipboardData.files]
                 if (pasted.length === 0) {
