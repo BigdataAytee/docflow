@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { alreadyOnRequest, duplicateVerdict } from './duplicates'
+import { alreadyOnRequest, duplicateVerdict, sameReference } from './duplicates'
 import { fingerprintOf } from './fingerprint'
 import type { RequestRecord } from './types'
 
@@ -95,5 +95,14 @@ describe('The same RFQ, arriving again (the buyer’s own reference)', () => {
     expect(duplicateVerdict({ fingerprint: print, buyerReference: '080743' }, [held]).kind).toBe(
       'same_image',
     )
+  })
+})
+
+describe('One number, written two ways', () => {
+  it('is the same with its word or without, and a PR is not an RFQ', () => {
+    expect(sameReference('080743', 'RFQ No. 080743')).toBe(true)
+    expect(sameReference('rfq-080743', 'RFQ 080743')).toBe(true)
+    expect(sameReference('RFQ 080743', 'PR 080743')).toBe(false)
+    expect(sameReference('RFQ 080743', 'RFQ 080744')).toBe(false)
   })
 })

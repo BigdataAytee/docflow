@@ -42,8 +42,19 @@ export type DuplicateVerdict =
    */
   | { readonly kind: 'same_reference'; readonly request: RequestRecord }
 
-/** References compare without case or surrounding space; `080743` is theirs. */
-const key = (reference: string): string => reference.trim().toLocaleLowerCase()
+const KIND = /^(rfq|rfp|rfi|itt|itb|pr|tender|ref|reference|enquiry|inquiry)\b[\s.]*(?:(?:no|number)\b\.?|#)?[\s.:#–-]*(?=\S*\d)/
+/** What sort of number it says it is, and the number itself. */
+const parts = (reference: string): readonly [string, string] => {
+  const whole = reference.trim().toLocaleLowerCase()
+  const [said = '', kind = ''] = KIND.exec(whole) ?? []
+  return [/^(ref|enq|inq)/.test(kind) ? '' : kind, whole.slice(said.length)]
+}
+
+/** `080743` is `RFQ 080743` written shorter, and `PR 080743` is another. */
+export function sameReference(one: string, other: string): boolean {
+  const [[kind, number], [otherKind, otherNumber]] = [parts(one), parts(other)]
+  return number === otherNumber && (kind === otherKind || kind === '' || otherKind === '')
+}
 
 /**
  * The verdict on a page about to be added.
@@ -64,9 +75,9 @@ export function duplicateVerdict(
   }
 
   if (incoming.buyerReference !== undefined && incoming.buyerReference.trim() !== '') {
-    const wanted = key(incoming.buyerReference)
+    const wanted = incoming.buyerReference
     const holder = requests.find(
-      (request) => request.buyerReference !== undefined && key(request.buyerReference) === wanted,
+      (request) => request.buyerReference !== undefined && sameReference(request.buyerReference, wanted),
     )
     if (holder !== undefined) return { kind: 'same_reference', request: holder }
   }

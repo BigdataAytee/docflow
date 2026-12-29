@@ -142,6 +142,11 @@ const typeTerms = (profile?: LocaleProfile): readonly string[] =>
 export function referenceFrom(text: string, profile?: LocaleProfile): string | undefined {
   const value = labelled(text, [
     'rfq',
+    'pr',
+    'purchase requisition',
+    'purchase request',
+    'requisition',
+    'rfp',
     'reference',
     'ref',
     'enquiry',
@@ -150,13 +155,37 @@ export function referenceFrom(text: string, profile?: LocaleProfile): string | u
     ...typeTerms(profile).map((term) => `request for ${term}`),
     ...typeTerms(profile).map((term) => `${term} request`),
   ])
-  if (value === undefined) return undefined
   // The first token that looks like a reference: letters and digits, with the
   // separators references use. A following comment is not part of it.
   // One with no digit in it, or cut off at a dash by the edge of a table cell,
   // is a piece of something else: `REFERENCE NO: LI-` was a charger's model.
-  const found = /^[A-Za-z0-9][A-Za-z0-9/_-]*/.exec(value)?.[0]
-  return found !== undefined && /\d/.test(found) && !/[-/_]$/.test(found) ? found : undefined
+  const found = TOKEN.exec((value ?? '').replace(KIND_FIRST, ''))?.[0]
+  if (found !== undefined && /\d/.test(found) && !/[-/_]$/.test(found)) return found
+  // `RFQ 0007123 for motors`, in the middle of a line: only in capitals, and only what can hardly be a quantity.
+  for (const [, said = ''] of text.matchAll(IN_PASSING)) if (/^0\d|\d{4}/.test(said) && !/[-/_]$/.test(said)) return said
+  return undefined
+}
+
+const TOKEN = /^[A-Za-z0-9](?:[A-Za-z0-9/_-]|\.(?=\d))*/
+const KIND_FIRST = /^(?:rfq|rfp|pr)\b[\s.]*(?:(?:no|number)\b\.?|#)?[\s:#–-]*(?=\S*\d)/i
+const IN_PASSING = /\b(?:RFQ|RFP|PR)\b[\s.]*(?:(?:[Nn][Oo]|[Nn]umber|NUMBER)\b\.?|#)?[\s:#–|-]*([A-Z0-9](?:[A-Za-z0-9/_-]|\.(?=\d))*)/g
+
+const KINDS = 'rfq|rfp|rfi|itt|itb|pr|request for \\w+|purchase requisition|purchase request|requisition'
+/** The number as people say it: `RFQ 0007123`, where the page says it is one. */
+export function withItsWord(reference: string, words: string): string {
+  const number = reference.trim()
+  if (new RegExp(`^(?:${KINDS})(?![a-z])`, 'i').test(number)) return number
+  const plain = number.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&')
+  const kind = new RegExp(`\\b(${KINDS})\\b[\\s.)]*(?:(?:no|number|num|ref|reference)\\b\\.?|#)?[\\s.:#|–-]*${plain}(?!\\w)`, 'i').exec(words)?.[1]?.toLowerCase()
+  if (kind === undefined) return number
+  const word = kind.startsWith('request') ? 'RFQ' : /^(purchase|requisition)/.test(kind) ? 'PR' : kind.toUpperCase()
+  return `${word} ${number}`
+}
+
+/** The number on some words, as it would be called. */
+export function numberIn(words: string, profile?: LocaleProfile): string | undefined {
+  const reference = referenceFrom(words, profile)
+  return reference === undefined ? undefined : withItsWord(reference, words)
 }
 
 export function deadlineFrom(

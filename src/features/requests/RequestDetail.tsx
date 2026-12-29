@@ -38,6 +38,8 @@ import { fullPage, smallPage, type ImageOf } from './preview'
 import { Thumb } from './Thumb'
 import { Marked } from './Why'
 import { Sheet } from '../../ui/Sheet'
+import { titleOf } from '../../domain/requests/title'
+import { CallIt } from './CallIt'
 
 export interface RequestDetailProps {
   readonly request: RequestRecord
@@ -64,6 +66,8 @@ export interface RequestDetailProps {
   /** What was read off the pictures, agreed to or turned down. */
   readonly onAgree: () => void
   readonly onDecline: () => void
+  /** What it is called, or '' for no number of its own. */
+  readonly onCall: (name: string) => void
   /** The details of these, asked for again. */
   readonly onAskAgain: (pages: readonly RequestPage[]) => void
   /** What a person says is on a page the reader could not make out. */
@@ -93,6 +97,7 @@ export function RequestDetail({
   onTypeIn,
   onAgree,
   onDecline,
+  onCall,
   onAskAgain,
   onOpenFile,
   onDelete,
@@ -142,9 +147,10 @@ export function RequestDetail({
     })
 
   return (
-    <section className="px-4 pt-4" aria-label={request.number}>
+    <section className="px-4 pt-4" aria-label={titleOf(request)}>
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-xl font-bold tabular-nums">{request.number}</h1>
+        <h1 className="text-xl font-bold tabular-nums [overflow-wrap:anywhere]">{titleOf(request)}</h1>
+        {titleOf(request) !== request.number && <span className="text-xs opacity-70 tabular-nums">{request.number}</span>}
         {linked !== null && (
           <StatusBadge
             status={quoted ? 'quoted' : 'not_quoted'}
@@ -168,6 +174,8 @@ export function RequestDetail({
           ···
         </button>
       </div>
+
+      <CallIt request={request} onCall={onCall} className="mt-3" />
 
       {/* The quotation that answers this, named on the enquiry it answers. */}
       {live !== undefined && (
@@ -260,7 +268,7 @@ export function RequestDetail({
           label={strings.requests.reference}
           value={request.buyerReference ?? ''}
           placeholder={strings.requests.referenceNone}
-          onSave={(next) => patch({ buyerReference: next })}
+          onSave={onCall}
         />
         <Field
           label={strings.requests.deadline}
@@ -387,7 +395,7 @@ export function RequestDetail({
           }}
           start={zoomed}
           find={find}
-          title={request.number}
+          title={titleOf(request)}
           onClose={() => setZoomed(null)}
         />
       )}

@@ -856,6 +856,16 @@ export interface UiStrings {
     readonly addHint: string
     readonly clipboardEmpty: string
     readonly duplicateTitle: string
+    readonly callTitle: string
+    readonly callFound: string
+    readonly callNone: string
+    readonly callHint: string
+    readonly callYes: string
+    readonly callChange: string
+    readonly callGive: string
+    readonly callSave: string
+    readonly callLeave: string
+    readonly callToSay: string
     readonly whoTitle: string
     readonly whoLater: string
     readonly addFromPhoto: string
@@ -2498,6 +2508,16 @@ const EN: UiStrings = {
     addHint: 'Pick a screenshot, a PDF or any file. Everything else is read off it.',
     clipboardEmpty: 'Nothing on the clipboard to add.',
     duplicateTitle: 'You may already have this',
+    callTitle: 'What this request is called',
+    callFound: 'Is this its number?',
+    callNone: 'I found no RFQ or PR number. Does it have one, or what do you want to call it?',
+    callHint: 'Such as RFQ 0001234',
+    callYes: 'Yes, that is it',
+    callChange: 'Change it',
+    callGive: 'Give it a name',
+    callSave: 'Save this name',
+    callLeave: 'Leave it as {number}',
+    callToSay: 'Is it {name}?',
     whoTitle: 'Who is this from?',
     whoLater: 'Leave it blank for now',
     addFromPhoto: 'Add a screenshot',

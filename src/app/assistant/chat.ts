@@ -37,12 +37,15 @@ import { talkingIs } from './talking'
 import { stopHolding, unsavedIs, writeDown } from './unsaved'
 import { benchTools } from './tools'
 import { trimmed } from './trim'
+import { titleOf } from '../../domain/requests/title'
+import { numberIn } from '../../features/requests/rfq'
 
 export interface Around {
   readonly assistant: Assistant
   readonly actions: AppActions
   readonly take: Intake['take']
   readonly takeText: Intake['takeText']
+  readonly call: Intake['call']
   readonly profile: LocaleProfile
   readonly strings: UiStrings
   readonly today: () => IsoDay
@@ -351,7 +354,7 @@ export class Chat {
   }
   about(id: string): void {
     const request = this.around.actions.now().requests.find((each) => each.id === id)
-    if (request !== undefined) this.change({ request: { id, number: request.number } })
+    if (request !== undefined) this.change({ request: { id, number: titleOf(request) } })
   }
   notAbout(): void {
     this.change({ request: null })
@@ -362,6 +365,14 @@ export class Chat {
 
   fileNames(ids: readonly string[]): string[] {
     return ids.map((id) => this.files.get(id)?.name ?? id)
+  }
+
+  /** The number on these, as the request would be called by it. */
+  numberOn(ids: readonly string[]): string | undefined {
+    return this.numberOf(ids.map((id) => this.files.get(id)?.text ?? '').join('\n'))
+  }
+  numberOf(words: string): string | undefined {
+    return numberIn(words, this.around.profile)
   }
 
   private async allRead(): Promise<void> {
@@ -636,7 +647,7 @@ export class Chat {
     this.change({ cards: new Map([...this.talk.cards, [cardId, { ...card, customerAddress }]]) })
   }
 
-  async confirm(cardId: string): Promise<void> {
+  async confirm(cardId: string, name?: string): Promise<void> {
     const card = this.talk.cards.get(cardId)
     const entry = this.talk.entries.find((each) => each.id === cardId)
     if (card === undefined || entry?.kind !== 'card' || entry.state !== 'shown') return
@@ -644,7 +655,7 @@ export class Chat {
     // One after another: five cards for one new buyer add that buyer once.
     const done = await this.alone()
     try {
-      const saved = await saveCard(this.desk(), card)
+      const saved = await saveCard(this.desk(), card, name)
       if (saved === null) throw new CannotSave('gone')
       this.saved.set(cardId, saved.id)
       this.entry(cardId, { state: 'saved', saved })
@@ -660,16 +671,16 @@ export class Chat {
     }
   }
 
-  /** Files put in the inbox as they are, each a request, with nothing asked of the model. */
-  async keepAll(): Promise<void> {
+  /** Files put in the inbox as they are, each a request, with nothing asked of the model. Several are each asked their name once they are there. */
+  async keepAll(name?: string): Promise<void> {
     const { files } = this.talk
     this.change({ files: [] })
     for (const file of files) {
       try {
-        const request = await keepFiles(this.desk(), [file.id])
+        const request = await keepFiles(this.desk(), [file.id], files.length === 1 ? name : undefined)
         if (request === undefined) throw new CannotSave('gone')
-        this.notes.push(`The person kept the file ${file.name} (${file.id}) as a request: request_id ${request.id}, ${request.number}.`)
-        this.add({ kind: 'kept', id: this.id('kept'), saved: { kind: 'request', id: request.id, name: request.number } })
+        this.notes.push(`The person kept the file ${file.name} (${file.id}) as a request: request_id ${request.id}, ${titleOf(request)}.`)
+        this.add({ kind: 'kept', id: this.id('kept'), saved: { kind: 'request', id: request.id, name: titleOf(request) } })
       } catch (cause) {
         this.change({ files: [...this.talk.files, this.files.get(file.id) ?? file] })
         this.add({ kind: 'answer', id: this.id('answer'), text: this.whyNot(cause) })
@@ -677,24 +688,29 @@ export class Chat {
     }
   }
 
-  /** Yes, put it in Requests. It is not asked again, nor kept twice. */
-  async keep(askId: string): Promise<void> {
+  /** Yes, put it in Requests, by this name. It is not asked again, nor kept twice. */
+  async keep(askId: string, name: string): Promise<void> {
     const entry = this.talk.entries.find((each) => each.id === askId)
     if (entry?.kind !== 'ask' || entry.busy === true) return
     this.entry(askId, { busy: true, problem: undefined })
     // After a card being saved, which may be keeping the very same thing.
     const done = await this.alone()
     try {
-      const request = await keepFiles(this.desk(), entry.fileIds)
+      const request = await keepFiles(this.desk(), entry.fileIds, name)
       if (request === undefined) throw new CannotSave('gone')
-      this.threads.touched({ on: entry.fileIds, now: request.id, did: `kept as request ${request.number}` })
-      this.notes.push(`The person added ${entry.fileIds.join(', ')} to Requests: request_id ${request.id}, ${request.number}.`)
+      this.threads.touched({ on: entry.fileIds, now: request.id, did: `kept as request ${titleOf(request)}` })
+      this.notes.push(`The person added ${entry.fileIds.join(', ')} to Requests: request_id ${request.id}, ${titleOf(request)}.`)
       this.answered()
     } catch (cause) {
       this.entry(askId, { busy: false, problem: this.whyNot(cause) })
     } finally {
       done()
     }
+  }
+  /** Kept already, and told what it is called. */
+  async callIt(requestId: string, name: string): Promise<void> {
+    const request = await this.around.call(requestId, name)
+    if (request !== null) this.notes.push(`The person said what request_id ${request.id} is called: ${titleOf(request)}.`)
   }
   /** No, and it is not asked about again. */
   leave(askId: string): void {
@@ -710,17 +726,17 @@ export class Chat {
       entries: this.talk.entries.map((entry): Entry => {
         if (entry.kind !== 'ask') return entry
         const request = requests.find(({ id }) => id === this.requestOfFile.get(entry.fileIds[0] ?? ''))
-        return request === undefined ? entry : { kind: 'kept', id: entry.id, saved: { kind: 'request', id: request.id, name: request.number } }
+        return request === undefined ? entry : { kind: 'kept', id: entry.id, saved: { kind: 'request', id: request.id, name: titleOf(request) } }
       }),
     })
   }
 
   /** From the box straight into Requests, with nothing asked of the model. */
-  async keepWords(text: string): Promise<void> {
+  async keepWords(text: string, name: string): Promise<void> {
     const { id } = this.words(text)
     const ask = this.id('ask')
     this.add({ kind: 'ask', id: ask, fileIds: [id] })
-    await this.keep(ask)
+    await this.keep(ask, name)
   }
 
   private whyNot(cause: unknown): string {
@@ -730,11 +746,12 @@ export class Chat {
   }
 
   private desk(): Desk {
-    const { actions, take, takeText } = this.around
+    const { actions, take, takeText, call } = this.around
     return {
       actions,
       take,
       takeText,
+      call,
       wordsOf: (id) => {
         const file = this.files.get(id)
         return file?.typed === true ? file.text : undefined

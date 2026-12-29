@@ -25,6 +25,8 @@ import { useChat } from '../assistant/useChat'
 import { useCompany } from '../context'
 import { HOME } from '../paths'
 import { useAppData } from '../store'
+import { titleOf } from '../../domain/requests/title'
+import { CallIt, NameField } from '../../features/requests/CallIt'
 
 const { speech } = capturePorts()
 const CHIP = 'raised tap-scale min-h-tap rounded-full bg-surface px-4 text-start text-sm font-semibold'
@@ -49,6 +51,8 @@ function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What i
   /** What was copied into the box, and what they have said is not for Requests. */
   const [copied, setCopied] = useState('')
   const [refused, setRefused] = useState('')
+  /** What they call the request in the box, once they have changed it. */
+  const [named, setNamed] = useState<string | null>(null)
   const box = useRef<HTMLTextAreaElement>(null)
   const end = useRef<HTMLDivElement>(null)
   const over = useDropped((files) => chat.give(files))
@@ -89,6 +93,7 @@ function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What i
     setText('')
     setCopied('')
     setRefused('')
+    setNamed(null)
   }
   const send = (what: string, words: string | null = null): void => {
     if (busy || what.trim() === '') return
@@ -96,14 +101,22 @@ function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What i
     void chat.send(what, words, words !== refused)
   }
   /** The enquiry goes in, and whatever else was in the box stays. */
-  const addWords = (words: string): void => {
+  const addWords = (words: string, name: string): void => {
     emptied()
     setText(text.replace(words, '').trim())
-    void chat.keepWords(words)
+    void chat.keepWords(words, name)
   }
   const reading = files.filter((file) => file.state === 'reading')
   const enquiries = files.filter((file) => file.enquiry)
   const offered = files.length > 0 && reading.length === 0 && !busy
+  const [only] = enquiries
+  const alone = offered && from === null && files.length === 1 && only !== undefined
+  const foundOnIt = alone ? chat.numberOn([only.id]) : from !== null ? chat.numberOf(from) : undefined
+  const calling = named ?? foundOnIt ?? ''
+  const keepFile = (): void => {
+    setNamed(null)
+    void chat.keepAll(alone ? calling : undefined)
+  }
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -211,6 +224,7 @@ function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What i
                   {enquiries.length === 0 ? s.whatNow : enquiries.length === 1 ? s.enquiry : format(s.enquiries, { count: enquiries.length })}
                 </p>
               )}
+              {alone && <NameField found={foundOnIt} value={calling} onChange={setNamed} onDone={keepFile} />}
               <div className="flex flex-wrap gap-2">
                 {(request !== null || enquiries.length > 0) && (
                   <button type="button" className={CHIP} onClick={() => send(enquiries.length > 1 ? s.quoteEachSaid : s.quoteSaid)}>
@@ -218,7 +232,7 @@ function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What i
                   </button>
                 )}
                 {offered && (
-                  <button type="button" className={CHIP} onClick={() => void chat.keepAll()}>
+                  <button type="button" className={CHIP} onClick={keepFile}>
                     {files.length > 1 ? format(s.saveRequests, { count: files.length }) : s.saveRequest}
                   </button>
                 )}
@@ -228,8 +242,9 @@ function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What i
           {from !== null && from !== refused && (
             <div className="space-y-2 px-1">
               <p role="status" className="text-[13px] font-medium">{s.enquiry}</p>
+              <NameField found={foundOnIt} value={calling} onChange={setNamed} onDone={() => addWords(from, calling)} />
               <div className="flex flex-wrap gap-2">
-                <button type="button" className={CHIP} onClick={() => addWords(from)}>
+                <button type="button" className={CHIP} onClick={() => addWords(from, calling)}>
                   {s.saveRequest}
                 </button>
                 {!busy && (
@@ -333,8 +348,6 @@ function Chip({ name, remove, onRemove }: { name: string; remove: string; onRemo
 
 function Row({ entry, chat, talk, onChange }: { entry: Entry; chat: Chat; talk: Talk; onChange: () => void }) {
   const { strings } = useCompany()
-  const { documents } = useAppData()
-  const navigate = useNavigate()
   const s = strings.assistant
   switch (entry.kind) {
     case 'said':
@@ -348,34 +361,9 @@ function Row({ entry, chat, talk, onChange }: { entry: Entry; chat: Chat; talk: 
     case 'answer':
       return <Answer text={entry.text} />
     case 'kept':
-      return (
-        <div role="status" className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-medium">{format(s.requestKept, { number: entry.saved.name })}</p>
-          <button type="button" className={CHIP} onClick={() => navigate(pathOf(entry.saved, documents))}>
-            {s.open}
-          </button>
-        </div>
-      )
+      return <KeptEntry saved={entry.saved} chat={chat} />
     case 'ask':
-      return (
-        <div role="status" className="raised space-y-3 rounded-2xl bg-surface p-4">
-          <p className="text-sm font-semibold">{s.enquiry}</p>
-          <p className="text-[13px] opacity-70 [overflow-wrap:anywhere]">{chat.fileNames(entry.fileIds).join(', ')}</p>
-          {entry.problem !== undefined && <p role="alert" className="text-[13px] font-medium">{entry.problem}</p>}
-          {entry.busy === true ? (
-            <p className="text-sm opacity-70">{s.saving}</p>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              <button type="button" className={CHIP} onClick={() => void chat.keep(entry.id)}>
-                {s.saveRequest}
-              </button>
-              <button type="button" className={CHIP} onClick={() => chat.leave(entry.id)}>
-                {s.notNow}
-              </button>
-            </div>
-          )}
-        </div>
-      )
+      return <AskEntry entry={entry} chat={chat} />
     case 'contact':
       return <ContactEntry entry={entry} chat={chat} />
     case 'problem':
@@ -394,4 +382,56 @@ function Row({ entry, chat, talk, onChange }: { entry: Entry; chat: Chat; talk: 
       return card === undefined ? null : <CardEntry chat={chat} card={card} entry={entry} onChange={onChange} />
     }
   }
+}
+
+/** In Requests by now. One nobody has named yet is asked about here, and answers to its name at once. */
+function KeptEntry({ saved, chat }: { saved: Extract<Entry, { kind: 'kept' }>['saved']; chat: Chat }) {
+  const { strings } = useCompany()
+  const { documents, requests } = useAppData()
+  const navigate = useNavigate()
+  const s = strings.assistant
+  const request = requests.find(({ id }) => id === saved.id)
+  return (
+    <div className="space-y-2">
+      <div role="status" className="flex flex-wrap items-center justify-between gap-2">
+        <p className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{format(s.requestKept, { number: request === undefined ? saved.name : titleOf(request) })}</p>
+        <button type="button" className={CHIP} onClick={() => navigate(pathOf(saved, documents))}>
+          {s.open}
+        </button>
+      </div>
+      {request !== undefined && <CallIt request={request} onCall={(name) => void chat.callIt(request.id, name)} />}
+    </div>
+  )
+}
+
+/** "Add it to your Requests?", with the number it would go in under. */
+function AskEntry({ entry, chat }: { entry: Extract<Entry, { kind: 'ask' }>; chat: Chat }) {
+  const { strings } = useCompany()
+  const s = strings.assistant
+  const [typed, setTyped] = useState<string | null>(null)
+  const found = chat.numberOn(entry.fileIds)
+  const name = typed ?? found ?? ''
+  const keep = (): void => void chat.keep(entry.id, name)
+  return (
+    <div className="raised space-y-3 rounded-2xl bg-surface p-4">
+      <p role="status" className="text-sm font-semibold">{s.enquiry}</p>
+      <p className="text-[13px] opacity-70 [overflow-wrap:anywhere]">{chat.fileNames(entry.fileIds).join(', ')}</p>
+      {entry.problem !== undefined && <p role="alert" className="text-[13px] font-medium">{entry.problem}</p>}
+      {entry.busy === true ? (
+        <p className="text-sm opacity-70">{s.saving}</p>
+      ) : (
+        <>
+          <NameField found={found} value={name} onChange={setTyped} onDone={keep} />
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={CHIP} onClick={keep}>
+              {s.saveRequest}
+            </button>
+            <button type="button" className={CHIP} onClick={() => chat.leave(entry.id)}>
+              {s.notNow}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  )
 }

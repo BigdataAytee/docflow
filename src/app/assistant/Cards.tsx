@@ -25,6 +25,8 @@ import { useAppData } from '../store'
 import { draftName } from './bench'
 import type { Chat, Entry } from './chat'
 import type { Saved } from './save'
+import { titleOf } from '../../domain/requests/title'
+import { NameField } from '../../features/requests/CallIt'
 
 const MAIN = 'raised tap-scale min-h-tap rounded-full bg-gradient-to-b from-brand-light to-brand px-5 text-sm font-semibold text-white disabled:opacity-60'
 const OTHER = 'raised tap-scale min-h-tap rounded-full bg-surface px-5 text-sm font-semibold'
@@ -154,6 +156,9 @@ export function CardEntry({ chat, card, entry, onChange }: { chat: Chat; card: C
   const s = strings.assistant
   const { state, saved } = entry
   const live = state === 'shown' || state === 'saving'
+  const found = card.kind === 'request' ? chat.numberOn(card.fileIds) : undefined
+  const [typed, setTyped] = useState<string | null>(null)
+  const called = card.kind === 'request' ? (typed ?? found ?? '') : undefined
 
   const nameOf = (document: DocumentRecord): string => {
     if (document.status === 'draft') return `${displayLabels(profile, document.type, null).printedTitle} · ${draftName(document, customers)}`
@@ -162,7 +167,7 @@ export function CardEntry({ chat, card, entry, onChange }: { chat: Chat; card: C
   }
   const documentId = card.kind === 'document' ? (saved?.id ?? card.changes?.id) : 'documentId' in card ? card.documentId : undefined
   const document = documents.find(({ id }) => id === documentId)
-  const requestNumber = card.kind === 'link' ? (requests.find(({ id }) => id === card.requestId)?.number ?? '') : ''
+  const requestNumber = card.kind === 'link' ? (requests.filter(({ id }) => id === card.requestId).map(titleOf)[0] ?? '') : ''
 
   let body: ReactNode = null
   let yes = s.create
@@ -175,6 +180,11 @@ export function CardEntry({ chat, card, entry, onChange }: { chat: Chat; card: C
         <>
           <p className="text-sm font-medium">{s.keepRequest}</p>
           <p className="mt-1 text-[13px] opacity-70 [overflow-wrap:anywhere]">{chat.fileNames(card.fileIds).join(', ')}</p>
+          {state === 'shown' && (
+            <div className="mt-3">
+              <NameField found={found} value={called ?? ''} onChange={setTyped} onDone={() => void chat.confirm(card.id, called)} />
+            </div>
+          )}
         </>
       )
       yes = s.keepIt
@@ -226,7 +236,7 @@ export function CardEntry({ chat, card, entry, onChange }: { chat: Chat; card: C
         <>
         {card.kind === 'document' && <p className="mt-3 text-[13px] font-medium">{format(s.notYet, { button: yes })}</p>}
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" disabled={state === 'saving'} onClick={() => void chat.confirm(card.id)} className={MAIN}>
+          <button type="button" disabled={state === 'saving'} onClick={() => void chat.confirm(card.id, called)} className={MAIN}>
             {state === 'saving' ? s.saving : yes}
           </button>
           {card.kind === 'document' && state === 'shown' && (

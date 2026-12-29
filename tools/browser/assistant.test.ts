@@ -230,20 +230,22 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     await expect.poll(() => tables['documents']?.[2]).toMatchObject({ status: 'draft', driver_name: 'Musa Bello', vehicle_number: 'LSR 482 XB', dispatch_date: null, delivery_address: null })
 
     // What a customer wrote, copied into the box: asked about at once, and kept on a tap.
-    const wanted = 'Good afternoon, how much are these?\n2 pcs hex bolt M12\n5 pcs fan belt A42'
+    const wanted = 'RFQ No: 0007123\nGood afternoon, how much are these?\n2 pcs hex bolt M12\n5 pcs fan belt A42'
     const turns = asked.length
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin })
     await page.evaluate((words) => navigator.clipboard.writeText(words), wanted)
     await page.getByRole('textbox', { name: 'Ask anything' }).focus()
     await page.keyboard.press('ControlOrMeta+V')
     await page.getByText('Add it to your Requests?').waitFor()
+    await expect.poll(() => page.getByRole('textbox', { name: 'Is this its number?' }).inputValue()).toBe('RFQ 0007123')
     await shot('asks')
     const before = tables['requests']?.length ?? 0
     await button('Add to Requests').click()
-    await page.getByText(/^In Requests, as REQ-/).last().waitFor()
+    await page.getByText('In Requests, as RFQ 0007123').last().waitFor()
     await shot('in-requests')
     await expect.poll(() => tables['requests']?.length).toBe(before + 1)
     expect(JSON.stringify(tables['requests']?.at(-1))).toContain('fan belt A42')
+    await expect.poll(() => tables['requests']?.at(-1)).toMatchObject({ buyer_reference: 'RFQ 0007123', pages: [{ called: true }] })
     expect(asked, 'nothing asked of the model').toHaveLength(turns)
 
     // Asked to see one, the page itself comes up, however the model answers.

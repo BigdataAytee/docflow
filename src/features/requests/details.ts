@@ -8,7 +8,8 @@ import type { Customer } from '../../data/repositories'
 import type { SeenOnPicture } from '../../data/pictureReader'
 import type { FoundOnPage, PageDetails, RequestPage, RequestPatch, RequestRecord } from '../../domain/requests/types'
 import { withPage } from './ingest'
-import { dateFrom } from './rfq'
+import { called, isCalled } from '../../domain/requests/title'
+import { dateFrom, withItsWord } from './rfq'
 
 /** The reader's own words, as this app writes such things down. A quantity it did not have stays unknown. */
 export function detailsFrom(seen: SeenOnPicture): PageDetails {
@@ -56,7 +57,27 @@ const settled = (pages: readonly RequestPage[]): readonly RequestPage[] =>
 /** Agreed to: into whatever is still blank, never over what a person put there. */
 export function agreed(request: RequestRecord, customers: readonly Customer[]): RequestPatch {
   const found = offeredOn(request)
-  return found === null ? {} : { ...withPage(request, [], { ...found, uncertain: [] }, customers), pages: settled(request.pages) }
+  if (found === null) return {}
+  const patch = withPage(request, [], { ...found, uncertain: [] }, customers)
+  const pages = settled(request.pages)
+  // Its number was among what they were shown and said yes to.
+  return patch.buyerReference === undefined ? { ...patch, pages } : { ...patch, ...called({ ...request, pages }, withItsWord(patch.buyerReference, wordsOn(request))) }
+}
+
+/** What is written on it, as far as it can be relied on. */
+const wordsOn = (request: RequestRecord): string => request.pages.map(({ typed, text }) => typed ?? text).join('\n')
+
+/**
+ * WHAT TO ASK SOMEBODY ABOUT ITS NAME, or null when there is nothing to ask:
+ * the number found on it, or that none was. Not before it has been read, and
+ * not over one that is quoted already and has none.
+ */
+export function toCall(request: RequestRecord): { readonly found?: string } | null {
+  if (isCalled(request) || request.pages.length === 0) return null
+  const reference = request.buyerReference?.trim() || offeredOn(request)?.buyerReference
+  if (reference !== undefined) return { found: withItsWord(reference, wordsOn(request)) }
+  const waiting = request.pages.some((page) => page.reading === 'waiting' || page.details?.state === 'waiting')
+  return waiting || request.quotationId !== undefined ? null : {}
 }
 
 /** Not wanted. The picture and its words are as they were. */

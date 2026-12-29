@@ -134,6 +134,8 @@ export interface RequestPage {
   readonly file?: PageFile
   /** Where each word is on the picture, so a search can point at it. */
   readonly words?: readonly PageWord[]
+  /** Somebody has said what the REQUEST is called, or that it has no number (`title.ts`). */
+  readonly called?: true
   readonly addedAt: string
 }
 

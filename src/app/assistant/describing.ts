@@ -8,6 +8,7 @@ import { formatMoney } from '../../features/customers/formatMoney'
 import { customerNames, shownTotalOf } from '../derive'
 import type { AppData } from '../store'
 import type { Describe, What } from './threads'
+import { titleOf } from '../../domain/requests/title'
 
 export interface Around {
   readonly data: AppData
@@ -60,8 +61,8 @@ export function describing({ data, profile, cards, saved, files, isWaiting, numb
     if (request !== undefined) {
       const who = names.get(request.customerId ?? '') ?? request.buyerName
       return {
-        line: `request ${request.number}${who === undefined ? '' : ` from ${who}`}, request_id ${request.id}`,
-        names: [request.number, ...(who === undefined ? [] : [who])],
+        line: `request ${titleOf(request)}${who === undefined ? '' : ` from ${who}`}, request_id ${request.id}`,
+        names: [...new Set([titleOf(request), request.number]), ...(who === undefined ? [] : [who])],
         words: ['request enquiry', ...request.lineItems.map(({ description }) => description)].join(' '),
       }
     }

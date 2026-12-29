@@ -21,6 +21,7 @@ import type { RequestRecord } from '../../domain/requests/types'
 import { Icon, type IconName, TYPE_PALETTE } from '../../ui'
 import { formatMoney } from '../customers/formatMoney'
 import { receiptForPayment } from '../payments/receiptFlow'
+import { titleOf } from '../../domain/requests/title'
 
 interface Row {
   readonly id: string
@@ -60,7 +61,7 @@ export function ChainCard({ of }: { readonly of: DocumentRecord | RequestRecord 
     id: one.id,
     icon: 'clipboard',
     ink: 'rgb(var(--brand-ink))',
-    name: format(words.request, { number: one.number }),
+    name: format(words.request, { number: titleOf(one) }),
     detail: [one.buyerName ?? '', showDate(one.receivedAt)].filter((part) => part !== '').join(' · '),
     to: one.id === of.id ? null : requestPath(one.id),
   })

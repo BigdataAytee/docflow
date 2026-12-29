@@ -75,6 +75,7 @@ describe.skipIf(!ENABLED)('a photo of an enquiry', () => {
     await button('Yes, use this').click()
     await expect.poll(() => (tables['requests'] ?? [])[0]).toMatchObject({ buyer_name: 'Kano Flour Mills', buyer_reference: 'RFQ-80600' })
     expect((tables['requests'] ?? [])[0]?.['line_items']).toHaveLength(2)
+    await page.getByRole('heading', { name: 'RFQ-80600' }).waitFor()
     await shot('details-used')
     expect(complaints).toEqual([])
   })

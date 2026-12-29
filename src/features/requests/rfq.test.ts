@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { likelyNames } from './ingest'
-import { dateFrom, deadlineFrom, linesFrom, readRfq, readTyped, referenceFrom } from './rfq'
+import { dateFrom, deadlineFrom, linesFrom, numberIn, readRfq, readTyped, referenceFrom } from './rfq'
 import { searchTerms } from '../../domain/locale/profile'
 import { regionProfile } from '../settings/region'
 
@@ -197,5 +197,23 @@ describe('What somebody typed off a handwritten note', () => {
     ['iron rods x 40', 'iron rods', 40_000],
   ])('reads %s', (typed, description, quantityMilli) => {
     expect(readTyped(typed).lineItems).toMatchObject([{ description, quantityMilli }])
+  })
+})
+
+describe('The number a request is called by', () => {
+  it('has the word the buyer uses in front of it', () => {
+    expect(numberIn('RFQ No: 0007123')).toBe('RFQ 0007123')
+    expect(numberIn('PR No. 0099231')).toBe('PR 0099231')
+    expect(numberIn('Purchase Requisition No: 0099231')).toBe('PR 0099231')
+    expect(numberIn('Reference: RFQ 0007123')).toBe('RFQ 0007123')
+    expect(numberIn('Reference: PR-0099231')).toBe('PR 0099231')
+    expect(numberIn('Reference: P012717')).toBe('P012717')
+  })
+  it('is found in the middle of a line, and a quantity is not one', () => {
+    expect(numberIn('Kindly quote on RFQ 0007123 for motors')).toBe('RFQ 0007123')
+    expect(numberIn('see PR#0099231, urgent')).toBe('PR 0099231')
+    expect(numberIn('RFQ 20 bags of cement')).toBeUndefined()
+    expect(numberIn('we expr 12345 and pr 12345 bags')).toBeUndefined()
+    expect(numberIn('please quote cement')).toBeUndefined()
   })
 })

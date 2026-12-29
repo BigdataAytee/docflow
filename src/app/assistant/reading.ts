@@ -16,6 +16,7 @@ import { searchIndexOf } from '../useSearchIndex'
 import { type Part, pastPrices } from './past'
 
 import { type Bench, type Looking, type Tools, MOST } from './bench'
+import { titleOf } from '../../domain/requests/title'
 
 const MOST_PRICES = 5
 
@@ -59,7 +60,7 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
       dispatch_date: document.dispatchDate,
       expected_date: document.expectedDate,
       still_owed: owed === null ? undefined : formatMoney(owed),
-      request: requests.find((request) => request.quotationId === document.id)?.number,
+      request: requests.filter((request) => request.quotationId === document.id).map(titleOf)[0],
     }
   }
   /** As it stands on the screen, not saved. */
@@ -136,7 +137,7 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
           return [
             {
               request_id: request.id,
-              number: request.number,
+              number: titleOf(request),
               date: localDay(request.receivedAt),
               from: who,
               their_reference: request.buyerReference,
@@ -185,7 +186,7 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
       for (const line of [...request.lineItems, ...(offered?.lineItems ?? [])]) bench.said.add(`${line.itemNumber ?? ''} ${line.description} ${line.quantityMilli / QUANTITY_SCALE}`)
       return {
         request_id: request.id,
-        number: request.number,
+        number: titleOf(request),
         received: localDay(request.receivedAt),
         deadline: request.deadlineAt,
         from: request.buyerName,

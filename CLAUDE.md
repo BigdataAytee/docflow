@@ -145,6 +145,15 @@ markup, which is money: the assistant puts that on and says so. An unsaved card 
 always in the state. The instructions and the tools are most of what a question
 costs: a tool that another covers is not offered (`OFFERED`, `worker/tools.ts`).
 
+**The tenth (owner, 29 Dec 2026): a request is called by the buyer's own number.**
+The RFQ or PR number found on it is shown first, and is its name only once
+somebody has said that is it, or put it right (`titleOf`, `src/domain/requests/title.ts`).
+Where none is found they are asked for one, or for any name they like. In the
+chat that is asked before it is kept (`NameField`); in Requests the file is kept
+at once, as ever, and the request asks (`CallIt`, `toCall`). It can always be
+left, it is asked once, and `REQ-0001` stays underneath and still finds it. That
+it was answered is kept on a page (`RequestPage.called`), so no column was added.
+
 **Download PDF is on every document, in every state** (owner, 28 Dec 2026), and on
 every card in the chat whose document is kept. There is one way a PDF is made
 (`pdfOf`, `src/app/page.ts`), so both give the very same file. **Nothing can be

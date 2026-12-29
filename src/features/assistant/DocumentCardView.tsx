@@ -17,6 +17,7 @@ import { money } from '../../domain/money/money'
 import { formatMoney } from '../customers/formatMoney'
 import { LivePreview } from '../documents/LivePreview'
 import { type DocumentCard, NEW_CUSTOMER, addressOf, type PastPrice, draftFrom, priceOf } from './cards'
+import { titleOf } from '../../domain/requests/title'
 
 export function DocumentCardView({
   card,
@@ -83,7 +84,7 @@ export function DocumentCardView({
       )
   }
   const request = data.requests.find(({ id }) => id === card.requestId)
-  if (card.type === 'quotation' && request !== undefined) fact('answers', format(s.answers, { number: request.number }))
+  if (card.type === 'quotation' && request !== undefined) fact('answers', format(s.answers, { number: titleOf(request) }))
   else if (card.fileIds.length > 0) fact('keeps', s.keepsFiles)
 
   return (

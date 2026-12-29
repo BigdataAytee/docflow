@@ -99,6 +99,7 @@ import { offeredReference } from '../../features/documents/draftReference'
 import { CURRENCY_CODES } from '../../domain/locale/data/currencies'
 import { localDay, todayIso } from '../../domain/dates/calendar'
 import { usableMethodCount } from '../../features/payments/readiness'
+import { titleOf } from '../../domain/requests/title'
 
 /**
  * The next reference that is not already taken, for one type (§M).
@@ -2034,7 +2035,7 @@ function Builder({ now = () => new Date().toISOString() }: { now?: () => string 
           className="glass mb-3 min-h-tap w-full rounded-2xl px-4 text-sm font-medium"
           onClick={() => navigate(requestPath(enquiry.id))}
         >
-          {format(strings.requests.fromRequest, { number: enquiry.number })}
+          {format(strings.requests.fromRequest, { number: titleOf(enquiry) })}
         </button>
       )}
       <StepBody

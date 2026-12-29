@@ -12,11 +12,13 @@ import { customerNamed } from '../../features/requests/ingest'
 import type { Intake } from '../intake/Intake'
 import { replacementOf, whyNotCorrected } from './correct'
 import type { AppActions } from '../store'
+import { titleOf } from '../../domain/requests/title'
 
 export interface Desk {
   readonly actions: AppActions
   readonly take: Intake['take']
   readonly takeText: Intake['takeText']
+  readonly call: Intake['call']
   /** The words themselves, of what was written in the chat and is no file. */
   readonly wordsOf: (id: string) => string | undefined
   readonly fileOf: (id: string) => File | undefined
@@ -44,7 +46,13 @@ export class CannotSave extends Error {
   }
 }
 
-export async function keepFiles(desk: Desk, fileIds: readonly string[]): Promise<RequestRecord | undefined> {
+/** `name` is what they said it is called, '' for no number of its own. Not said, it is asked about once it is kept. */
+export async function keepFiles(desk: Desk, fileIds: readonly string[], name?: string): Promise<RequestRecord | undefined> {
+  const kept = await keep(desk, fileIds)
+  return kept === undefined || name === undefined ? kept : ((await desk.call(kept.id, name)) ?? kept)
+}
+
+async function keep(desk: Desk, fileIds: readonly string[]): Promise<RequestRecord | undefined> {
   const held = fileIds.map((id) => desk.requestOfFile.get(id)).find((id) => id !== undefined)
   let request = desk.actions.now().requests.find(({ id }) => id === held)
   for (const id of fileIds) {
@@ -64,7 +72,7 @@ export async function keepFiles(desk: Desk, fileIds: readonly string[]): Promise
     }
     request = made
     desk.requestOfFile.set(id, made.id)
-    desk.log({ did: 'request_created', subjectType: 'request', subjectId: made.id, label: made.number })
+    desk.log({ did: 'request_created', subjectType: 'request', subjectId: made.id, label: titleOf(made) })
   }
   return request
 }
@@ -85,7 +93,7 @@ async function link(desk: Desk, document: DocumentRecord, requestId: string, cus
     changedAt: new Date().toISOString(),
   }))
   if (linked === null) throw new CannotSave('gone')
-  desk.log({ did: 'linked', subjectType: 'request', subjectId: requestId, label: `${desk.nameOf(document)} – ${linked.number}` })
+  desk.log({ did: 'linked', subjectType: 'request', subjectId: requestId, label: `${desk.nameOf(document)} – ${titleOf(linked)}` })
 }
 
 /** The fields a card can change, as the draft has them. */
@@ -146,20 +154,20 @@ async function saveDocument(desk: Desk, card: DocumentCard): Promise<Saved> {
   return named(made)
 }
 
-export async function saveCard(desk: Desk, card: Card): Promise<Saved | null> {
+export async function saveCard(desk: Desk, card: Card, name?: string): Promise<Saved | null> {
   switch (card.kind) {
     case 'document':
       return saveDocument(desk, card)
     case 'request': {
-      const request = await keepFiles(desk, card.fileIds)
-      return request === undefined ? null : { kind: 'request', id: request.id, name: request.number }
+      const request = await keepFiles(desk, card.fileIds, name)
+      return request === undefined ? null : { kind: 'request', id: request.id, name: titleOf(request) }
     }
     case 'link': {
       const document = desk.actions.now().documents.find(({ id }) => id === card.documentId)
       if (document === undefined || document.status === 'void') throw new CannotSave('gone')
       await link(desk, document, card.requestId)
       const request = desk.actions.now().requests.find(({ id }) => id === card.requestId)
-      return { kind: 'request', id: card.requestId, name: request?.number ?? '' }
+      return { kind: 'request', id: card.requestId, name: request === undefined ? '' : titleOf(request) }
     }
     // Nothing to save: they are made, read or opened where they stand.
     case 'pdf':

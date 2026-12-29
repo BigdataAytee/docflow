@@ -292,6 +292,7 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
         }}
         onReadAgain={(page) => intake.readAgain(request.id, page)}
         onAgree={() => void intake.agree(request.id)}
+        onCall={(name) => void intake.call(request.id, name)}
         onDecline={() => void actions.updateRequest(request.id, declined)}
         onAskAgain={(pages) => intake.askAgain(request.id, pages)}
         onTypeIn={(page, text) => void intake.typeIn(request.id, page.id, text)}

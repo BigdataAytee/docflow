@@ -18,7 +18,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 
 import { todayIso } from '../../domain/dates/calendar'
 import { format } from '../../domain/locale/data/strings'
-import { duplicateVerdict } from '../../domain/requests/duplicates'
+import { duplicateVerdict, sameReference } from '../../domain/requests/duplicates'
+import { called, isCalled, notCalled, titleOf } from '../../domain/requests/title'
 import { fingerprintOf } from '../../domain/requests/fingerprint'
 import { type RequestPage, type RequestRecord } from '../../domain/requests/types'
 import { capturePorts } from '../../features/capture/ports'
@@ -59,6 +60,8 @@ export interface Intake {
   askAgain(requestId: string, pages: readonly RequestPage[]): void
   /** What was read off its pictures is right: onto the record with it. */
   agree(requestId: string): Promise<void>
+  /** What it is called: the buyer's number, as somebody said it is, or '' for none. */
+  call(requestId: string, name: string): Promise<RequestRecord | null>
   /** What a person says is on a page. Nothing takes it away again. */
   typeIn(requestId: string, pageId: string, text: string): Promise<void>
   /** By the request that came second. */
@@ -124,8 +127,8 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
     })
 
   /** Once for each request, when its reference is first known. */
-  const ask = (request: RequestRecord): void => {
-    if (!fresh.current.has(request.id) || !request.buyerReference) return
+  const ask = (request: RequestRecord, again = false): void => {
+    if (!(again || fresh.current.has(request.id)) || !request.buyerReference) return
     fresh.current.delete(request.id)
     const others = here.current.actions.now().requests.filter((held) => held.id !== request.id)
     const verdict = duplicateVerdict({ buyerReference: request.buyerReference }, others)
@@ -141,7 +144,7 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
     if (verdict.kind === 'same_image') {
       // Refused, and NAMED: "already added" with no number is a dead end for
       // somebody holding forty screenshots.
-      setNote({ text: format(strings.requests.sameImage, { number: verdict.request.number }), requestId: into })
+      setNote({ text: format(strings.requests.sameImage, { number: titleOf(verdict.request) }), requestId: into })
       return null
     }
     const reading = readRfq(words, profile)
@@ -254,6 +257,16 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
         const updated = await actions.updateRequest(requestId, (stored) => agreed(stored, actions.now().customers))
         if (updated !== null) ask(updated)
       },
+      async call(requestId, name) {
+        let before = ''
+        const updated = await here.current.actions.updateRequest(requestId, (stored) => {
+          before = stored.buyerReference ?? ''
+          return { ...called(stored, name), changedAt: new Date().toISOString() }
+        })
+        // One it did not have until now: another request may be that very one.
+        if (updated !== null && !sameReference(before, name)) ask(updated, true)
+        return updated
+      },
       async typeIn(requestId, pageId, text) {
         const { actions, profile } = here.current
         const updated = await actions.updateRequest(requestId, (stored) =>
@@ -276,7 +289,8 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
           // What was agreed to there comes across with its pages.
           const { buyerName, buyerReference, deadlineAt, deliveryLocation, lineItems } = from
           const known = Object.fromEntries(Object.entries({ buyerName, buyerReference, deadlineAt, deliveryLocation }).filter(([, value]) => value !== undefined))
-          return withPage(stored, from.pages, { ...known, lineItems, uncertain: [] }, actions.now().customers)
+          // Its own name stays, and what the other was called says nothing of it.
+          return withPage(stored, isCalled(stored) || stored.buyerReference ? notCalled(from.pages) : from.pages, { ...known, lineItems, uncertain: [] }, actions.now().customers)
         })
         if (joined === null) return
         await actions.updateRequest(requestId, () => ({ pages: [] }))

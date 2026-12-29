@@ -12,6 +12,7 @@
 
 import type { IndexEntry } from '../search'
 import type { RequestRecord } from '../../domain/requests/types'
+import { titleOf } from '../../domain/requests/title'
 import { matchRequest } from './match'
 
 export function requestEntries(
@@ -21,8 +22,8 @@ export function requestEntries(
   return requests.map((request) => ({
     id: request.id,
     kind: 'request' as const,
-    label: request.number,
-    terms: [request.number.toLowerCase()],
+    label: titleOf(request),
+    terms: [request.number.toLowerCase(), titleOf(request).toLowerCase()],
     matches: (query) => matchRequest(request, query, nameOf(request.customerId)) !== null,
   }))
 }

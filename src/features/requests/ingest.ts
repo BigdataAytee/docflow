@@ -17,6 +17,7 @@ import type { Customer } from '../../data/repositories'
 import type { PageReading, PageWord, RequestLine, RequestPage, RequestPatch, RequestRecord } from '../../domain/requests/types'
 import type { SeenWord } from '../capture/port'
 import type { RfqReading } from './rfq'
+import { notCalled } from '../../domain/requests/title'
 
 /** What reading a page gave. Words, or why there are none. */
 export interface ReadPage {
@@ -171,7 +172,8 @@ export function withPage(
   const named = request.customerId === undefined && blank(request.buyerName)
   const matched = named ? matchCustomer(reading.buyerName, customers) : undefined
   return {
-    pages: [...request.pages, ...added],
+    // One it did not have, nobody has said is right: it is asked about (`title.ts`).
+    pages: blank(request.buyerReference) && reading.buyerReference !== undefined ? notCalled([...request.pages, ...added]) : [...request.pages, ...added],
     changedAt: added[0]?.addedAt ?? new Date().toISOString(),
     lineItems: [
       ...request.lineItems,
@@ -217,9 +219,10 @@ export function withTyped(
     lineItems: request.lineItems.filter((line) => !before.lineItems.some((gone) => sameLine(gone, line))),
   }
   const { customerId, ...rest } = { ...request, ...cleared }
+  const next = withPage({ ...rest, ...(customerId === undefined ? {} : { customerId }) }, [], read(text), customers)
   return {
     ...cleared,
-    ...withPage({ ...rest, ...(customerId === undefined ? {} : { customerId }) }, [], read(text), customers),
-    pages: request.pages.map((held) => (held.id === pageId ? { ...held, typed: text } : held)),
+    ...next,
+    pages: (next.pages ?? request.pages).map((held) => (held.id === pageId ? { ...held, typed: text } : held)),
   }
 }

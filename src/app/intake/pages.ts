@@ -97,7 +97,7 @@ export function pageWork(deps: PageWorkDeps): PageWork {
         const next = { ...page, ...changes.get(page.id) } as RequestPage
         return changes.has(page.id) ? [next, ...more(next)] : [page]
       })
-      return words === undefined ? { pages } : { ...deps.details({ ...stored, pages }, words), pages }
+      return words === undefined ? { pages } : deps.details({ ...stored, pages }, words)
     })
     if (updated === null && deps.homeOf(requestId) !== home) return change(requestId, changes, words, more)
     if (updated !== null && words !== undefined) deps.onRead(updated)

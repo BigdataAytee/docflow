@@ -8,6 +8,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { likelyNames, matchCustomer, withPage } from './ingest'
+import { titleOf } from '../../domain/requests/title'
+import { toCall } from './details'
 import { readRfq } from './rfq'
 import type { Customer } from '../../data/repositories'
 import type { RequestRecord } from '../../domain/requests/types'
@@ -58,6 +60,16 @@ describe('What the words on a page decide for themselves', () => {
     const found = read(RFQ, [customer('cu_1', 'Someone Else Ltd')])
     expect(found.customerId).toBeUndefined()
     expect(found.buyerName).toContain('Okoro')
+  })
+
+  it('leaves a number that turns up later to be asked about, and not the answer to an older question', () => {
+    const none = existing({ buyerReference: '', pages: [{ id: 'pg_1', text: '', called: true, addedAt: '2026-12-20' }] })
+    const found = { ...none, ...read(RFQ, [], none) } as RequestRecord
+    expect(titleOf(found)).toBe('REQ-0012')
+    expect(toCall(found)?.found).toBe('T-4471')
+    // One that has its name keeps it, whatever the next page says.
+    const named = { ...none, buyerReference: 'PR 0099231' }
+    expect(titleOf({ ...named, ...read(RFQ, [], named) } as RequestRecord)).toBe('PR 0099231')
   })
 
   /** The words can arrive after somebody has started typing. Theirs stands. */

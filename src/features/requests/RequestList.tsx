@@ -37,6 +37,8 @@ import { Thumb } from './Thumb'
 import { UnreadBadge, unreadOf } from './Reading'
 import { Why } from './Why'
 import { keepRequestView, readRequestView, type RequestView } from './viewMode'
+import { titleOf } from '../../domain/requests/title'
+import { toCall } from './details'
 
 export type RequestFilter = 'all' | 'not_quoted' | 'quoted'
 
@@ -284,7 +286,7 @@ export function RequestList({
               ? undefined
               : fullPage(page, imageOf, strings.requests.pageMissing, strings.requests.fileUnnamed)
           }}
-          title={viewing.request.number}
+          title={titleOf(viewing.request)}
           start={viewing.hit?.page ?? 0}
           find={query.trim()}
           onClose={() => setViewing(null)}
@@ -329,7 +331,7 @@ const Rows = memo(function Rows({
       onClick={() =>
         request.pages.length === 0 ? onOpen(request, typed) : onView({ request, hit })
       }
-      aria-label={`${format(strings.requests.pagesOf, { number: request.number })} · ${who}`}
+      aria-label={`${format(strings.requests.pagesOf, { number: titleOf(request) })} · ${who}`}
       className="tap-scale block shrink-0 rounded-lg"
     >
       <Thumb
@@ -375,13 +377,15 @@ const Rows = memo(function Rows({
                   // the picture instead of being squeezed off the side.
                   className="flex min-w-[8rem] flex-1 flex-col items-start gap-1 py-1 text-start"
                 >
-                  <span className="font-semibold tabular-nums">{request.number}</span>
+                  <span className="max-w-full font-semibold tabular-nums [overflow-wrap:anywhere]">{titleOf(request)}</span>
                   <span className="max-w-full truncate text-sm">{who}</span>
-                  {request.buyerReference ? (
-                    <span className="max-w-full truncate text-xs opacity-70">
-                      {request.buyerReference}
+                  {titleOf(request) !== request.number ? (
+                    <span className="text-xs opacity-70 tabular-nums">{request.number}</span>
+                  ) : toCall(request)?.found === undefined ? null : (
+                    <span className="max-w-full text-xs font-semibold text-brand-ink [overflow-wrap:anywhere]">
+                      {format(strings.requests.callToSay, { name: toCall(request)?.found ?? '' })}
                     </span>
-                  ) : null}
+                  )}
                   <span className="text-xs opacity-70 tabular-nums">
                     {strings.requests.received} {showDate(request.receivedAt)}
                   </span>
