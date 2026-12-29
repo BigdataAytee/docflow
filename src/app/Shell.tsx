@@ -34,7 +34,6 @@ import { useCompany } from './context'
 import { useAnnouncedRoute } from './focus'
 import { usePalette } from './PaletteHost'
 import { navDestinations } from './destinations'
-import { useJobs } from './useJobs'
 import { useWide } from './useWide'
 import { Icon, Orbs, applyGlass, glassFactsOf, wantsGlass, type IconName } from '../ui'
 
@@ -48,6 +47,8 @@ import { Icon, Orbs, applyGlass, glassFactsOf, wantsGlass, type IconName } from 
 const NAV_ICONS: readonly IconName[] = ['home', 'users', 'chart-bar', 'settings']
 
 export interface ShellProps {
+  /** How many jobs are waiting, shown on Home. */
+  readonly waiting?: number
   /**
    * Whether this route carries primary navigation.
    *
@@ -72,12 +73,11 @@ function Waiting({ count, className }: { readonly count: number; readonly classN
   )
 }
 
-export function Shell({ nav = true }: ShellProps) {
+export function Shell({ nav = true, waiting = 0 }: ShellProps) {
   const { strings } = useCompany()
   const main = useAnnouncedRoute<HTMLElement>()
   const palette = usePalette()
   const wide = useWide()
-  const waiting = useJobs().jobs?.length ?? 0
 
   /*
    * §F's performance fallback. The two CSS-visible conditions answer

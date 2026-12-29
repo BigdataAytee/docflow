@@ -33,6 +33,7 @@ import { ReviewProvider } from './ReviewHost'
 import { LeavingChat } from './LeavingChat'
 import { MoveOn } from './MoveOn'
 import { Shell } from './Shell'
+import { useJobs } from './useJobs'
 import {
   ANALYTICS, ASSISTANT, DELIVERIES, JOBS,
   CUSTOMERS,
@@ -359,6 +360,7 @@ const MONEY: readonly Part[] = ['documents', 'payments', 'creditNotes']
 const WRITING: readonly Part[] = ['company', 'documents', 'customers']
 
 export function AppRoutes() {
+  const waiting = useJobs().jobs?.length ?? 0
   useEffect(() => {
     void fetchTheRest()
     // What was said to the assistant is not for whoever signs in next.
@@ -399,7 +401,7 @@ export function AppRoutes() {
       <Route
         element={
           <FirstRunGate>
-            <Shell nav />
+            <Shell nav waiting={waiting} />
           </FirstRunGate>
         }
       >
