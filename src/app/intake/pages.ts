@@ -26,7 +26,7 @@ import { placeWords, type ReadPage } from '../../features/requests/ingest'
 import { TookTooLong, inTime } from '../../web/inTime'
 import { lane } from './lane'
 import { LANDED, dropFile, setProgress } from './live'
-import { unsaved } from './unsaved'
+import { holdOpen } from './unsaved'
 
 export interface PageWorkDeps {
   readonly actions: () => AppActions
@@ -67,16 +67,6 @@ const MOST_ASKED = 6
 
 /** Pages of a PDF whose pictures are written together: each write is the whole row. */
 const TOGETHER = 8
-
-/** Until a copy is stored a file exists nowhere else, so closing the app is asked about. */
-const stay = (event: BeforeUnloadEvent): void => event.preventDefault()
-function holdOpen(pageId: string, hold: boolean): void {
-  if (hold) unsaved.add(pageId)
-  else unsaved.delete(pageId)
-  // Only while there is a reason: a page with this set is slower to come back to.
-  if (unsaved.size > 0) window.addEventListener('beforeunload', stay)
-  else window.removeEventListener('beforeunload', stay)
-}
 
 export function pageWork(deps: PageWorkDeps): PageWork {
   const keeping = lane()

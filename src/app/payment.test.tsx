@@ -23,6 +23,7 @@ function open(change: (repositories: Repositories) => Partial<Repositories>) {
   render(<App repositories={{ ...repositories, ...change(repositories) }} companyId={DEV_COMPANY_ID} router="memory" initialPath="/doc/i1" />)
   return state
 }
+const closing = (): boolean => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
 const pay = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(await screen.findByRole('button', { name: 'Record a payment' }))
   await user.click(await screen.findByRole('button', { name: 'Record it' }))
@@ -38,12 +39,15 @@ describe('a payment on an invoice', () => {
     expect(await screen.findByText('Payment saved')).toBeInTheDocument()
     expect(screen.getByText('Making the receipt…')).toBeInTheDocument()
     expect(state.payments).toHaveLength(1)
+    // Nor can the page be closed on it without being asked.
+    expect(closing()).toBe(true)
     // Undone at once: its receipt is waited for, and goes with it.
     await user.click(screen.getByRole('button', { name: /^Undo/ }))
     await user.click(await screen.findByRole('button', { name: 'Undo the payment' }))
     answer()
     await waitFor(() => expect(state.payments).toHaveLength(2))
     await waitFor(() => expect(state.documents.find(({ type }) => type === 'receipt')?.status).toBe('void'))
+    expect(closing()).toBe(false)
   })
 
   it('that nobody answered says so, and tried again is still one', async () => {

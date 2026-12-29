@@ -104,6 +104,7 @@ import { deviceId } from '../device'
 import { buildReference } from '../../features/documents/reference'
 import { freezeLabels, numberingPrefix } from '../../domain/locale/profile'
 import { balanceDue } from '../../domain/payments/balanceStatement'
+import { holdOpen } from '../intake/unsaved'
 import { planSettlement } from '../../features/payments/settleAndBill'
 import type { DocumentRecord } from '../../data/repositories'
 import type { DocumentType } from '../../domain/documents/types'
@@ -1906,13 +1907,16 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
                    * idempotent on both keys (§M). The other order would leave
                    * a receipt for money nothing had recorded.
                    */
+                  // Closed half way, the money would be in and its papers never made.
+                  const held = `payment/${record.id}`
+                  holdOpen(held, true)
                   making.current = settleAndBill({
                     input,
                     customerId: record.customerId,
                   }).catch((cause: unknown) => {
                     setSavingPayment(false)
                     setSettlementProblem(format(strings.payments.notSaved, { reason: cause instanceof Error ? cause.message : String(cause) }))
-                  })
+                  }).finally(() => holdOpen(held, false))
                 }}
               />
             )}

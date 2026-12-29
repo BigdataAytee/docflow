@@ -148,6 +148,8 @@ describe.skipIf(!ENABLED).each(['in this browser', 'with an account'] as const)(
     await page.locator('input[inputmode=decimal]').last().fill('30000')
     await button('Record it').click()
     await page.getByText('Payment saved').waitFor()
+    // Nobody leaves before its papers are made: the page would ask.
+    await page.locator('[data-settlement] button').first().waitFor()
     await shot('sale-7-part-paid')
     await page.goto(`${site.origin}/doc/${bill}`)
     await button('Share PDF').first().waitFor()

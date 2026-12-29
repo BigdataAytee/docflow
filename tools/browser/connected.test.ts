@@ -106,6 +106,8 @@ describe.skipIf(!ENABLED)('records and everywhere they show', () => {
     await page.locator('input[inputmode=decimal]').last().fill('20000')
     await button('Record it').click()
     await page.getByText('Payment saved').waitFor()
+    // Nobody leaves before its papers are made: the page would ask.
+    await page.locator('[data-settlement] button').first().waitFor()
 
     const agree = async () => {
       expect(await text('/')).toContain('₦30,000.00')

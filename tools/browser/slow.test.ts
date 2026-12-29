@@ -220,6 +220,11 @@ describe.skipIf(!ENABLED)('a poor connection', () => {
     await step('issuing it (final, so the account answers first)', () => button(/^Save /).click(), () => page.waitForURL(/\/doc\//))
     await step('the payment sheet', () => button('Record a payment').click(), () => button('Record it').waitFor())
     await step('recording the payment (money, so the same)', () => button('Record it').click(), () => page.getByText('Payment saved').waitFor())
+    note('and its receipt behind it', await (async () => {
+      const since = Date.now()
+      await page.locator('[data-settlement] button').first().waitFor()
+      return Date.now() - since
+    })())
     await context.close()
     mine.forget()
     await slow.stop()
