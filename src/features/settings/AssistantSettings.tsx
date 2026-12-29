@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 
 import { sendKept, stands, useAssistant } from '../../app/assistant/connect'
 import { useCompany } from '../../app/context'
-import type { LoggedAction } from '../../data/assistant'
+import { type LoggedAction, NoAnswer } from '../../data/assistant'
 import { format } from '../../domain/locale/data/strings'
 import { WhatIsMissing } from '../assistant/NotSetUp'
 import { MySettings } from '../assistant/MySettings'
@@ -21,7 +21,7 @@ export function AssistantSettings() {
   const [done, setDone] = useState<readonly LoggedAction[] | null>(null)
   const [all, setAll] = useState(false)
   const [changing, setChanging] = useState(false)
-  const [problem, setProblem] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
   const [mine, setMine] = useState(false)
   const there = assistant !== null && standing !== null
   useEffect(() => {
@@ -39,8 +39,8 @@ export function AssistantSettings() {
   }, [there, assistant, companyId])
 
   const s = strings.assistant
-  // It has worked here before, so what is wrong is the connection.
-  if (known.usable && standing === null) return asked === 'unreachable' && done === null ? <p className="glass rounded-2xl p-4 text-xs">{s.problems['unreachable']}</p> : null
+  // It has worked here before, so it is only just now that it does not.
+  if (known.usable && standing === null) return asked === 'unreachable' && done === null ? <p className="glass rounded-2xl p-4 text-xs">{s.problems[known.why ?? 'failed'] ?? s.problems['failed']}</p> : null
   if (assistant === null || standing === null) {
     if (assistant !== null && standing === null && asked !== 'unreachable') return null
     return (
@@ -53,12 +53,12 @@ export function AssistantSettings() {
   const { on, owner } = standing
   const turn = (): void => {
     setChanging(true)
-    setProblem(false)
+    setProblem(null)
     assistant
       .turn(!on)
       .then(
         stands,
-        () => setProblem(true),
+        (cause: unknown) => setProblem(cause instanceof NoAnswer ? cause.reason : 'failed'),
       )
       .finally(() => setChanging(false))
   }
@@ -82,9 +82,9 @@ export function AssistantSettings() {
       </button>
       <p className="mt-1 text-xs opacity-70">{s.switchWhat}</p>
       {!owner && <p className="mt-1 text-xs opacity-70">{s.switchOwner}</p>}
-      {problem && (
+      {problem !== null && (
         <p role="alert" className="mt-2 text-xs font-medium">
-          {s.problems['unreachable']}
+          {s.problems[problem] ?? s.problems['failed']}
         </p>
       )}
       {on && (

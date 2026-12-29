@@ -25,6 +25,7 @@
     "vitest.setup.ts",
     "eslint.config.js",
     "tools",
+    "worker",
     "supabase/tests",
     "src/data/repositories",
     // The SQLite layer, because `src/data/repositories` now runs its contract

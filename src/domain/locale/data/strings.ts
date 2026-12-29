@@ -2443,7 +2443,7 @@ const EN: UiStrings = {
       cut_short: 'The answer was too long to finish. Ask for less at once.',
       unreachable: 'The assistant cannot be reached. Check your connection. Everything else works as always.',
       slow: 'The assistant is taking too long. Try again.',
-      failed: 'The assistant did not answer. Try again.',
+      failed: 'It could not answer just now. It is not your connection. Try again in a moment.',
       rounds: 'This took too many steps, so I stopped. Try asking for part of it.',
     },
     did: {

@@ -89,6 +89,29 @@ describe('on its way to the browser', () => {
     expect(isDone).toBe(true)
   })
 
+  it('says it is still there while nothing is written, and stops when it is done', async () => {
+    vi.useFakeTimers()
+    try {
+      let finish = (): void => undefined
+      const { body, done } = live(() => new Promise<object>((end) => (finish = () => end({ ok: true }))))
+      const text = new Response(body).text()
+      await vi.advanceTimersByTimeAsync(35_000)
+      finish()
+      await done
+      expect(await text).toBe(`${':\n\n'.repeat(4)}data: {"ok":true}\n\n`)
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('is closed even when what it waited for broke', async () => {
+    const { body, done } = live(() => Promise.reject(new Error('broken')))
+    const text = new Response(body).text()
+    await expect(done).rejects.toThrow('broken')
+    expect(await text).toBe(':\n\n')
+  })
+
   it('is only for whoever asks for it', () => {
     const asks = (method: string, accept: string) => asksLive(new Request('https://x/api/assistant', { method, headers: { accept } }))
     expect(asks('POST', 'text/event-stream')).toBe(true)

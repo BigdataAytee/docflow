@@ -276,6 +276,7 @@ npm run test:browser # the BUILT site in a real browser: records survive, engine
 npm run test:speed  # how long every screen, search, save and drop takes, a year of records in it,
                     # and the first visit, a camera photo and a PDF
 npm run test:buttons # presses every control on every screen: no dead buttons
+npm run test:live   # the site itself, once `main` is out: is the server's half answering?
 npm run test:tail   # the suite, last 30 lines, EXIT CODE INTACT
 ```
 
@@ -344,6 +345,16 @@ nothing**: nothing is called settled, unpaid, unquoted or new from one, and no
 payment is offered over it. `src/app/unavailable.test.tsx` breaks every part on
 every screen and `tools/browser/missing.test.ts` every table the server is asked
 for: a new screen goes in both lists.
+
+### What went wrong is said as what it was
+
+A crash on the server is not "check your connection" (owner, 29 Dec 2026):
+`unreachable` is only for when nothing was reached. `askWorker` asks again twice
+by itself before anybody is told. **A pretend server proves nothing about the real
+one**: every suite answered for the Worker, and one that crashed on every question
+passed them all. `tools/browser/answering.test.ts` runs the Worker's own code
+(`worker/pretend.ts` is as strict as Cloudflare), and `npm run test:live` is run
+after every release.
 
 ### Guards
 

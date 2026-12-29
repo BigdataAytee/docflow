@@ -15,6 +15,7 @@
     "lint:fix": "eslint . --fix",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:live": "node tools/live.mjs",
     "test:tail": "node --experimental-strip-types tools/tail.ts 30 -- npx vitest run",
     "verify": "npm run typecheck && npm run lint && npm run build && npm run policy:check && npm run test",
     "test:browser": "npm run build && cross-env BROWSER=1 vitest run tools/browser --exclude tools/browser/speed.test.ts --exclude tools/browser/waits.test.ts --exclude tools/browser/slow.test.ts",

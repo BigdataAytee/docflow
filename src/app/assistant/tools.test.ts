@@ -88,6 +88,20 @@ beforeEach(() => {
   })
 })
 
+describe('the latest purchase order', () => {
+  const order = (id: string, number: string, reference: string, receivedAt: string) =>
+    ({ id, companyId: 'c', number, buyerName: 'Golden Sugar', buyerReference: reference, receivedAt, changedAt: receivedAt, lineItems: [{ description: 'Hose', quantityMilli: 2000 }], pages: [{ id: `p${id}`, text: '', addedAt: receivedAt, order: {} }] }) as never
+  it('is the first of them, by the day and then by which came last, with no request among them', () => {
+    data = { ...data, orders: [order('o1', 'REQ-0002', 'PO 900', '2026-12-20'), order('o2', 'REQ-0003', 'PO 100', '2026-12-20'), order('o3', 'REQ-0004', 'PO 950', '2026-12-02')] }
+    const { rows, found } = ask('search_records', { kinds: ['purchase_order'] })
+    expect(found).toBe(3)
+    expect(rows.map((row: { request_id: string }) => row.request_id)).toEqual(['o2', 'o1', 'o3'])
+    expect(rows[0]).toMatchObject({ is: 'purchase order', from: 'Golden Sugar' })
+    expect(ask('read_request', { request_id: rows[0].request_id })).toMatchObject({ is: 'purchase order', lines: [{ description: 'Hose', quantity: 2 }] })
+    expect(ask('search_records', { kinds: ['request'] }).rows.map((row: { request_id: string }) => row.request_id)).toEqual(['o2', 'o1', 'o3', 'r1'])
+  })
+})
+
 describe('the owner’s own flow', () => {
   it('reads the enquiry, matches the customer, uses the last price, adds the markup, and only shows it', () => {
     give('f1', RFQ)

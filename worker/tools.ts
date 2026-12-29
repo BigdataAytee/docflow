@@ -106,10 +106,10 @@ export const TOOLS: readonly Tool[] = [
   {
     name: 'search_records',
     description:
-      'Search the business’s own documents, requests (enquiries, and the purchase orders customers sent, with every word read off their pages), customers and saved items, line items and part numbers included. Use it for "show me everything for…" and "find the one with…". Dates and types narrow it.',
+      'Search the business’s own documents, requests (enquiries, and the purchase orders customers sent, with every word read off their pages), customers and saved items, line items and part numbers included. Use it for "show me everything for…" and "find the one with…". Dates and types narrow it. Newest first, so the latest of a kind is the first row.',
     input_schema: shape({
       query: text('A name, number, part number, reference or words. Leave out to list by date or type alone.'),
-      kinds: list(one(['document', 'request', 'customer', 'item'], 'Kind of record.'), 'Only these kinds.'),
+      kinds: list(one(['document', 'request', 'purchase_order', 'customer', 'item'], 'Kind of record.'), 'Only these kinds. A PO, LPO or order from a customer is purchase_order.'),
       document_type: one(DOCUMENT_TYPES, 'Only this type of document.'),
       from: text(`From this day, ${DAY}.`),
       to: text(`Up to this day, ${DAY}.`),
@@ -122,7 +122,7 @@ export const TOOLS: readonly Tool[] = [
   },
   {
     name: 'read_request',
-    description: 'One request in full: who asked, their reference, where it goes, the lines, every word on its pages, and its quotation if it has one.',
+    description: 'One request or purchase order in full: who asked, their reference, where it goes, the lines, every word on its pages, and its quotation if it has one.',
     input_schema: shape({ request_id: text('Its id.') }, ['request_id']),
   },
   {

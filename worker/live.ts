@@ -9,6 +9,8 @@ import type { Answered, Usage } from './model.ts'
 export type Tell = (soFar: string) => void
 
 const EVERY_MS = 80
+/** While it thinks nothing is written, and a phone's network lets go of a line that is silent. */
+const STILL_HERE_MS = 10_000
 
 export const asksLive = (request: Request): boolean => request.method === 'POST' && (request.headers.get('accept') ?? '').includes('text/event-stream')
 
@@ -131,9 +133,13 @@ export function live(work: (tell: Tell) => Promise<object>): { readonly body: Re
   const done = (async () => {
     // At once, so that a slow line knows it was heard.
     void send(':\n\n')
-    const whole = await work(tell)
-    await send(`data: ${JSON.stringify(whole)}\n\n`)
-    await writer.close().catch(() => undefined)
+    const here = setInterval(() => void send(':\n\n'), STILL_HERE_MS)
+    try {
+      await send(`data: ${JSON.stringify(await work(tell))}\n\n`)
+    } finally {
+      clearInterval(here)
+      await writer.close().catch(() => undefined)
+    }
   })()
   return { body: readable, done }
 }

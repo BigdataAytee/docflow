@@ -81,8 +81,12 @@ function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What i
   // As tall as what is in it, up to a third of a phone.
   useLayoutEffect(() => {
     if (box.current === null) return
-    box.current.style.height = 'auto'
-    box.current.style.height = `${Math.min(box.current.scrollHeight, 220)}px`
+    const { current: field } = box
+    field.style.height = 'auto'
+    // Its border is not in what it says it needs, and two points short is a scroll bar on an empty box.
+    const needs = field.scrollHeight + field.offsetHeight - field.clientHeight
+    field.style.height = `${Math.min(needs, 220)}px`
+    field.style.overflowY = needs > 220 ? 'auto' : 'hidden'
   }, [text])
 
   const from = useMemo(() => chat.asked(text, copied), [chat, text, copied])

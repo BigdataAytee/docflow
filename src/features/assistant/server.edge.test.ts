@@ -257,6 +257,26 @@ describe('who is asking', () => {
     const page = async () => new Response('<!doctype html>')
     expect(await people(page)('t')).toBe('no_account')
   })
+  it('is not called nobody because the database is unwell', async () => {
+    for (const status of [500, 503, 429]) {
+      const unwell = (async () => new Response('', { status })) as unknown as typeof fetch
+      await expect(people(async () => answers(project), unwell)('t')).rejects.toThrow(String(status))
+      const later = (async (address: string) => (address.includes('/auth/') ? answers({ id: 'u' }) : new Response('', { status }))) as unknown as typeof fetch
+      await expect(people(async () => answers(project), later)('t')).rejects.toThrow(String(status))
+    }
+  })
+  it('never waits on what another question began, which may have crashed', async () => {
+    const read = vi.fn(async () => answers(project)).mockImplementationOnce(() => new Promise(() => undefined))
+    const personOf = people(read, (async (address: string) => answers(address.includes('/auth/') ? { id: 'u' } : [{ company_id: 'c', role: 'owner' }])) as unknown as typeof fetch)
+    void personOf('the one that crashed')
+    expect(await Promise.race([personOf('t'), new Promise((late) => setTimeout(() => late('still waiting'), 500))])).toMatchObject({ company: 'c' })
+  })
+  it('is asked again after one bad read of where the accounts are', async () => {
+    const read = vi.fn(async () => answers(project)).mockRejectedValueOnce(new Error('not just now'))
+    const personOf = people(read, (async (address: string) => answers(address.includes('/auth/') ? { id: 'u' } : [{ company_id: 'c', role: 'owner' }])) as unknown as typeof fetch)
+    expect(await personOf('t')).toBe('no_account')
+    expect(await personOf('t')).toMatchObject({ company: 'c' })
+  })
 })
 
 describe('what it can do', () => {

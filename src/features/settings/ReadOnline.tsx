@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react'
 
 import { useCompany } from '../../app/context'
-import type { ReaderStanding } from '../../data/pictureReader'
+import { NotReadOnline, type ReaderStanding } from '../../data/pictureReader'
 import { businessReads, onlineReader, readsOnline, setReadsOnline } from '../capture/online'
 
 function Switch({ on, label, disabled = false, onTurn }: { readonly on: boolean; readonly label: string; readonly disabled?: boolean; readonly onTurn: () => void }) {
@@ -36,7 +36,7 @@ export function ReadOnline() {
   const [standing, setStanding] = useState<ReaderStanding | 'asking' | 'unknown'>('asking')
   const [on, setOn] = useState(readsOnline)
   const [changing, setChanging] = useState(false)
-  const [problem, setProblem] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
   useEffect(() => {
     if (reader === null) return
     let here = true
@@ -55,7 +55,7 @@ export function ReadOnline() {
   const owner = standing !== 'unknown' && standing.owner
   const turn = (next: boolean): void => {
     setChanging(true)
-    setProblem(false)
+    setProblem(null)
     void reader
       .turn(next)
       .then(
@@ -63,7 +63,7 @@ export function ReadOnline() {
           businessReads(next)
           setStanding(answer)
         },
-        () => setProblem(true),
+        (cause: unknown) => setProblem(cause instanceof NotReadOnline && cause.reason === 'unreachable' ? 'unreachable' : 'failed'),
       )
       .finally(() => setChanging(false))
   }
@@ -87,9 +87,9 @@ export function ReadOnline() {
           <p className="mt-1 text-xs opacity-70">{s.readOnlineAllWhat}</p>
         </div>
       )}
-      {problem && (
+      {problem !== null && (
         <p role="alert" className="mt-2 text-xs font-medium">
-          {strings.assistant.problems['unreachable']}
+          {strings.assistant.problems[problem]}
         </p>
       )}
     </div>

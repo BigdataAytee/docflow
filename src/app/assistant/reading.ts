@@ -123,7 +123,8 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
       const asked = query.trim()
       const [first, last] = [day(from), day(to)]
       const wanted = new Set<string>(document_type === undefined ? (kinds ?? ['document', 'request', 'customer', 'item']) : ['document'])
-      const entries = searchIndexOf(data, names, profile).filter((entry) => wanted.has(entry.kind))
+      const orders = new Set(wanted.has('request') ? [] : wanted.has('purchase_order') ? data.orders.map(({ id }) => id) : [])
+      const entries = searchIndexOf(data, names, profile).filter((entry) => wanted.has(entry.kind) || orders.has(entry.id))
       const lines = new Map(data.documents.map((document) => [document.id, fold(document.lineItems.map((line) => line.description).join('\n')).tight]))
       const matching = (text: string) => {
         const { tight } = fold(text)
@@ -175,7 +176,9 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
         return [{ item: entry.label } as never]
       })
       const byNumber = (row: object): number => ('document_id' in row && exact.has(String(row.document_id)) ? 0 : 1)
-      const numberOf = (row: object): string => ('number' in row ? String(row.number) : '')
+      // An order is called by the buyer's number, which says nothing of when it came. Ours does.
+      const ours = new Map(together(data).map(({ id, number }) => [id, number]))
+      const numberOf = (row: object): string => ('request_id' in row ? (ours.get(String(row.request_id)) ?? '') : 'number' in row ? String(row.number) : '')
       // Newest first, and of one day's the last number given.
       rows.sort((a, b) => byNumber(a) - byNumber(b) || (b.date ?? '').localeCompare(a.date ?? '') || numberOf(b).localeCompare(numberOf(a), undefined, { numeric: true }))
       return { found: rows.length, ...(rows.length > MOST ? { shown: MOST } : {}), rows: rows.slice(0, MOST) }
