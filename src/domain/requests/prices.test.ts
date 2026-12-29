@@ -61,7 +61,7 @@ describe('the money', () => {
 describe('a link', () => {
   it('is only ever a web address', () => {
     expect(webLink('www.alibaba.com/x')).toBe('https://www.alibaba.com/x')
-    for (const bad of ['javascript:alert(1)', 'data:text/html,x', 'two words', 'nothing', 'file:///etc/x']) expect(webLink(bad)).toBeUndefined()
+    for (const bad of ['javascript:alert(1)', 'javascript://a.b/%0aalert(1)', 'ftp://a.b/x', 'data:text/html,x', 'two words', 'nothing', 'file:///etc/x']) expect(webLink(bad)).toBeUndefined()
   })
 })
 
