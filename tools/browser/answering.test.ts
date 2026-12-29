@@ -35,8 +35,9 @@ describe.skipIf(!ENABLED)('a simple question', () => {
   let broken: ('crash' | 'cut' | 'none')[] = []
   let questions = 0
 
+  // What was found is the first line; under it, what the app has put on the screen.
   const model = ({ messages }: Asked): object => {
-    const results = messages.filter(({ role }) => role === 'tool').map(({ content }) => JSON.parse(content ?? '{}') as { rows?: { request_id: string }[]; number?: string; lines?: { description: string }[] })
+    const results = messages.filter(({ role }) => role === 'tool').map(({ content }) => JSON.parse((content ?? '{}').split('\n')[0] ?? '') as { rows?: { request_id: string }[]; number?: string; lines?: { description: string }[] })
     const opened = results.at(-1)
     if (opened === undefined) return calling('search_records', { kinds: ['purchase_order'] })
     if (opened.rows !== undefined) return calling('read_request', { request_id: opened.rows[0]?.request_id })
@@ -109,6 +110,8 @@ describe.skipIf(!ENABLED)('a simple question', () => {
     await ask()
     await answers().waitFor()
     expect(questions).toBe(3)
+    // The order itself, and not only words about it.
+    await page.getByText('Purchase order PO 12').waitFor()
     await shot('answered')
   })
 
