@@ -1,5 +1,5 @@
 /**
- * Hold to talk, or tap once to start and once to stop. The words land in the
+ * Tap once to start and once to stop, or hold it down. The words land in the
  * box, to be put right before anything is sent.
  */
 import { useEffect, useRef, useState } from 'react'
