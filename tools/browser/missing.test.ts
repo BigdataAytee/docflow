@@ -24,14 +24,14 @@ const tables: Tables = {
   })),
   requests: [{ id: 'c0000000-0000-4000-8000-00000000e001', company_id: COMPANY, number: 'REQ-0001', received_at: '2026-02-01', changed_at: '2026-02-01T00:00:00Z', line_items: [], pages: [], version: 1 }],
 }
-/** What each main screen shows, and the table it is a list of. */
+/** What each main screen shows, and the tables it is made of. */
 const SCREENS = [
   ['/list/quotation', 'QUO-0001', 'documents'],
   ['/list/invoice', 'INV-0001', 'documents'],
   ['/list/waybill', 'WAY-0001', 'documents'],
   ['/customers', 'Okoro & Sons', 'customers'],
   ['/requests', 'REQ-0001', 'requests'],
-  ['/jobs', 'REQ-0001', 'requests'],
+  ['/jobs', 'REQ-0001', 'requests documents'],
   ['/settings', 'Your account', null],
 ] as const
 
@@ -66,7 +66,7 @@ describe.skipIf(!ENABLED)('a database without one of its tables', () => {
     page.on('pageerror', (error) => wrong.push(`without ${table}: ${error.message}`))
     await look(page, '/', 'Outstanding')
     if (table === 'requests' && SHOTS !== undefined) await page.screenshot({ path: `${SHOTS}/missing-home.png`, fullPage: true })
-    for (const [at, shows, list] of SCREENS) await look(page, at, list !== null && list === table ? 'Not available right now' : shows)
+    for (const [at, shows, list] of SCREENS) await look(page, at, table !== null && (list?.split(' ') ?? []).includes(table) ? 'Not available right now' : shows)
     await page.close()
     return wrong
   }
