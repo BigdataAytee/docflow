@@ -14,6 +14,20 @@ interface Project {
   readonly key: string
 }
 
+/** One small question to the database, which is what keeps a quiet one from being put to sleep. */
+export async function keptAwake(read: () => Promise<Response>, ask: typeof fetch = (...given) => fetch(...given)): Promise<boolean> {
+  try {
+    const { url, key } = (await (await read()).json()) as Partial<Project>
+    if (typeof url !== 'string' || !url.startsWith('https://') || typeof key !== 'string') return false
+    // Asked as nobody, so its own rules give back nothing. Asking is the point.
+    const said = await ask(`${url}/rest/v1/companies?select=id&limit=1`, { headers: { apikey: key } })
+    await said.body?.cancel()
+    return said.ok
+  } catch {
+    return false
+  }
+}
+
 export function people(read: () => Promise<Response>, ask: typeof fetch = (...given) => fetch(...given), now: () => number = Date.now) {
   let project: Promise<Project | null> | null = null
   const known = new Map<string, { readonly person: Person; readonly until: number }>()

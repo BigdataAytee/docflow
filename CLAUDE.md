@@ -199,6 +199,14 @@ waybill, and the app says which jobs are still to be done.**
   discount, or from what was ordered with none; the PO's number is on it. "It is already
   done" stops a PO asking. Nothing is asked for from a list that could not be read.
 
+**The fourteenth (owner, 29 Dec 2026): nothing to pay, and nothing that expires.** v6's
+DocFlow Pro (§U) is dropped: no subscription, plan, trial, price, badge or locked feature,
+and no code that could ask for one (`src/sweeps/free.test.ts`). The tables it had are left
+empty in the database. The Worker asks the database one question a day (`triggers`,
+`wrangler.jsonc`), so a business that is away for a week is not put to sleep. **And nobody
+waits for a receipt:** a payment is said to be saved the moment the account has it, its papers
+follow, and one that was not saved says so and is never recorded twice when tried again.
+
 **Download PDF is on every document, in every state** (owner, 28 Dec 2026), and on
 every card in the chat whose document is kept. There is one way a PDF is made
 (`pdfOf`, `src/app/page.ts`), so both give the very same file. **Nothing can be
@@ -409,8 +417,8 @@ unavoidable, `set -o pipefail` first.
 * Add cloud AI calls or silent online fallbacks — §N forbids them; the
   consented carve-out and the amendments above are the only exceptions, and each
   can be switched off.
-* Write to `subscriptions`/`entitlements` from the client — service-role edge
-  functions only.
+* Bring back a subscription, a plan or a price (fourteenth amendment), or write to
+  the `subscriptions`/`entitlements` tables from the client.
 * Weaken RLS, log secrets, or commit keys. `.env` is gitignored; keys live in
   secure storage.
 * Import anything from `legacy/` into `src/`. It is reference, not a library.

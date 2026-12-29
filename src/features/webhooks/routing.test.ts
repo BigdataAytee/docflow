@@ -70,22 +70,4 @@ describe('What the webhooks do about rate limiting, and why (§P, §Q Phase 7)',
     expect(before).not.toMatch(/\.rpc\(|\.insert\(|\.update\(|\.upsert\(|\.delete\(/)
     expect(before.match(/\.from\(/g) ?? []).toHaveLength(1)
   })
-
-  it('limits the store endpoint, because an unsigned caller CAN make it write', () => {
-    // The parked ledger row is written before any signature is verified, and
-    // its id comes out of the body — distinct ids, unbounded rows. So that
-    // one write is bucketed, per company, while the verified path is not
-    // throttled at all: dropping a real store event loses a subscription.
-    const code = sourceOf('store-notifications/index.ts')
-    const park = code.indexOf("from('store_billing_events')")
-    expect(park).toBeGreaterThan(0)
-
-    const limit = code.indexOf('overLimit(admin, STORE_PARK_BUCKET')
-    expect(limit).toBeGreaterThan(0)
-    expect(limit).toBeLessThan(park)
-
-    // And nothing throttles the verified path.
-    expect(code.indexOf('apply_store_billing_event')).toBeGreaterThan(limit)
-    expect(code.match(/overLimit\(/g) ?? []).toHaveLength(1)
-  })
 })

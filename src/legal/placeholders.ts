@@ -55,11 +55,6 @@ export const PLACEHOLDERS: readonly Placeholder[] = [
     why: 'It decides what to say about international transfers, and it is a dashboard setting rather than a fact in the code',
   },
   {
-    token: 'PRO_PRICE',
-    what: 'The subscription price and interval, per store and per currency',
-    why: 'Set in App Store Connect and Play Console. A price written here would go stale the first time either changes',
-  },
-  {
     token: 'EFFECTIVE_DATE',
     what: 'The date these documents take effect',
     why: 'It is the day they are published, which is a decision rather than a fact about the code',

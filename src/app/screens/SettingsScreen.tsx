@@ -26,8 +26,6 @@ import { sampleDocument } from '../../features/onboarding/sampleData'
 import { HOME, ONBOARDING, SETTINGS, SETTINGS_PANELS, type SettingsPanel, settingsPath } from '../paths'
 import { settingsDestinations, settingsGroups } from '../destinations'
 import { DeleteAccount } from '../../features/account/DeleteAccount'
-import { ProSettings } from '../../features/billing/ProSettings'
-import { standing } from '../../domain/billing/entitlement'
 import type { Lifecycle, Refusal } from '../../domain/account/deletion'
 import { Icon, type IconName, PageHeader, SkeletonList } from '../../ui'
 import { useGoBack } from '../useGoBack'
@@ -70,7 +68,6 @@ const PANEL_ICONS: Readonly<Record<SettingsPanel, IconName>> = {
   region: 'language',
   appearance: 'moon',
   data: 'refresh',
-  pro: 'shield',
   account: 'user',
   help: 'help',
   legal: 'file-check',
@@ -406,8 +403,6 @@ function SettingsPanelBody() {
     case 'signature':
       return <DefaultSignature />
 
-    case 'pro':
-      return <ProPanel />
     case 'delete':
       return <DeleteAccountPanel />
   }
@@ -453,26 +448,6 @@ function AccountPanel() {
         />
       )}
     </>
-  )
-}
-
-/**
- * Settings → DocFlow Pro (§U).
- *
- * The entitlement comes from the cache the server signed, read through the
- * domain rules — this panel decides nothing about what was bought, which is
- * §U's first rule about billing. `billingAvailable` is false because Phase 4
- * has not wired StoreKit or Play, and the buttons say so rather than
- * pretending (§N).
- */
-function ProPanel() {
-  return (
-    <ProSettings
-      standing={standing(null, new Date())}
-      billingAvailable={false}
-      onManage={() => undefined}
-      onRestore={() => undefined}
-    />
   )
 }
 

@@ -1,7 +1,7 @@
 /** The Worker's half, with a pretend model and the real count over a real database. */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { people } from '../../../worker/account'
+import { keptAwake, people } from '../../../worker/account'
 import { A_DAY, A_MINUTE, Counter, type Sql } from '../../../worker/counter'
 import { type Answered, costOf, heard, mostFor, spoken } from '../../../worker/model'
 import { PROMPT } from '../../../worker/prompt'
@@ -285,5 +285,20 @@ describe('how long it thinks', () => {
     expect(thinks([said('make an invoice for Okoro'), used('create_document'), got(true)])).toBe(true)
     expect(thinks([said('make an invoice for Okoro'), used('search_records'), got()])).toBe(false)
     expect(thinks([said('who owes me money?'), used('get_money'), got()])).toBe(true)
+  })
+})
+
+describe('the question a day', () => {
+  const file = (body: unknown) => async () => new Response(JSON.stringify(body))
+  it('is asked of the database with the key anybody has, and reads nothing', async () => {
+    const asked = vi.fn(async () => new Response('[]'))
+    expect(await keptAwake(file({ url: 'https://records.example', key: 'public' }), asked as unknown as typeof fetch)).toBe(true)
+    expect(asked).toHaveBeenCalledExactlyOnceWith('https://records.example/rest/v1/companies?select=id&limit=1', { headers: { apikey: 'public' } })
+  })
+  it('is no trouble where there is no account, or nobody answers', async () => {
+    const asked = vi.fn(async () => Promise.reject(new Error('no answer')))
+    expect(await keptAwake(async () => new Response('<!doctype html>'), asked as unknown as typeof fetch)).toBe(false)
+    expect(asked).not.toHaveBeenCalled()
+    expect(await keptAwake(file({ url: 'https://records.example', key: 'public' }), asked as unknown as typeof fetch)).toBe(false)
   })
 })

@@ -49,24 +49,6 @@ export const CALLER_BUCKET: RateBucket = {
   windowSeconds: 60,
 }
 
-/**
- * `store-notifications`, per company — the ONE thing an unsigned caller can
- * make that endpoint do is write a parked ledger row, and the row's id comes
- * out of the body, so distinct ids mean unbounded rows. This bounds it.
- *
- * It is charged on the UNVERIFIED path only. A verified store event is never
- * throttled: dropping one would lose a subscription change, and §U's ordering
- * rules assume every event arrives.
- *
- * A real store sends single figures per company per day; this is orders of
- * magnitude above anything Apple or Google would send and still bounds a flood.
- */
-export const STORE_PARK_BUCKET: RateBucket = {
-  bucket: 'store_notifications_park',
-  limit: 60,
-  windowSeconds: 3600,
-}
-
 /** SHA-256, hex. The same routine the tokens use. */
 export async function hashKey(value: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))

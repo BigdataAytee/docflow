@@ -215,6 +215,8 @@ describe.skipIf(!ENABLED)('a poor connection', () => {
     await page.getByLabel('Unit price').fill('4000')
     typed.push(await step('adding an item', () => button('Add').first().click(), () => page.getByText('Bags of cement').first().waitFor()))
     typed.push(await step('looking it over', () => button('Review').first().click(), () => button(/^Save /).waitFor()))
+    // As long as anybody looks at it before they save it, which is when the draft goes.
+    await page.waitForTimeout(6_000)
     await step('issuing it (final, so the account answers first)', () => button(/^Save /).click(), () => page.waitForURL(/\/doc\//))
     await step('the payment sheet', () => button('Record a payment').click(), () => button('Record it').waitFor())
     await step('recording the payment (money, so the same)', () => button('Record it').click(), () => page.getByText('Payment saved').waitFor())

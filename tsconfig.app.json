@@ -38,8 +38,7 @@
     "supabase/functions/_shared/serverKey.ts",
     "supabase/functions/public-link/rules.ts",
     "worker",
-    "supabase/functions/payment-webhook/rules.ts",
-    "supabase/functions/store-notifications/rules.ts"
+    "supabase/functions/payment-webhook/rules.ts"
   ],
   "exclude": ["legacy"]
 }

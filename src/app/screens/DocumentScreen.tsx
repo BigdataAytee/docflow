@@ -177,9 +177,15 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
    * documents and let the owner open either (§K).
    */
   const [settled, setSettled] = useState<{
-    receiptId: string
+    /** Null while its papers are still being made: the money is already in. */
+    receiptId: string | null
     balanceId: string | null
   } | null>(null)
+  const [isSavingPayment, setSavingPayment] = useState(false)
+  /** A payment nobody answered about keeps its key: tried again, it is the one payment and never two. */
+  const unanswered = useRef<{ readonly of: string; readonly key: string } | null>(null)
+  /** Finished when the papers of the last payment are. */
+  const making = useRef<Promise<void>>(Promise.resolve())
   const [settlementProblem, setSettlementProblem] = useState<string | null>(null)
   const [billProblem, setBillProblem] = useState<string | null>(null)
   const [voidProblem, setVoidProblem] = useState<string | null>(null)
@@ -442,6 +448,10 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
     setSettlementProblem(null)
     const owedBefore = paidSoFar(record.id, total, payments, mineCredits).left
 
+    const about = JSON.stringify([record.id, input.amount.minor, input.reference ?? '', owedBefore.minor])
+    if (unanswered.current?.of !== about) unanswered.current = { of: about, key: `payment.record:${crypto.randomUUID()}` }
+    setSettled(null)
+    setSavingPayment(true)
     const recorded = await actions.recordPayment(
       recordPayment({
         // The repository mints the real id; this one only needs to be stable
@@ -457,7 +467,12 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
         creditNotes: mineCredits,
         ...(input.reference === undefined ? {} : { reference: input.reference }),
       }),
+      unanswered.current.key,
     )
+    unanswered.current = null
+    // The account has the money. Its papers take two more answers, and nobody waits for those.
+    setSavingPayment(false)
+    setSettled({ receiptId: null, balanceId: null })
 
     if (company === null || record.type !== 'invoice') return
 
@@ -531,6 +546,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
             )
       setSettled({ receiptId: receipt.id, balanceId: balance?.id ?? null })
     } catch (cause) {
+      setSettled(null)
       /*
        * THE MONEY LANDED. Whatever went wrong here, the payment is recorded
        * and Outstanding is right — so this says what is missing rather than
@@ -1756,6 +1772,11 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
               the app would quietly mint and number paperwork nobody saw —
               and a receipt the customer is owed would sit unnoticed.
             */}
+            {isSavingPayment && (
+              <p role="status" className="glass rounded-2xl p-3.5 text-[12.5px] font-semibold">
+                {strings.payments.savingPayment}
+              </p>
+            )}
             {settled !== null && (
               <div
                 className="glass space-y-2 rounded-2xl p-3.5"
@@ -1763,16 +1784,20 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
                 data-settlement
               >
                 <p className="text-[12.5px] font-semibold">{strings.payments.settledMade}</p>
+                {settled.receiptId === null ? (
+                  <p className="text-[12px] opacity-70">{format(strings.payments.makingReceipt, { label: typeInSentence(profile, 'receipt') })}</p>
+                ) : (
                 <button
                   type="button"
                   className="glass-pill min-h-tap w-full rounded-full px-4 text-[12.5px] font-semibold text-brand-ink"
-                  onClick={() => navigate(documentPath(settled.receiptId))}
+                  onClick={() => navigate(documentPath(settled.receiptId ?? ''))}
                 >
                   {format(strings.payments.settledReceipt, {
                     reference:
                       documents.find((row) => row.id === settled.receiptId)?.issuedReference ?? '',
                   })}
                 </button>
+                )}
                 {settled.balanceId !== null && (
                   <button
                     type="button"
@@ -1805,15 +1830,18 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
                 onUndo={(payment) => {
                   setSettlementProblem(null)
                   setSettled(null)
-                  const plan = planUndo(payment, documents, payments)
-                  if (plan.kind === 'blocked') {
-                    const reference =
-                      documents.find((row) => row.id === plan.by)?.issuedReference ?? ''
-                    setSettlementProblem(format(strings.payments.undoLater, { reference }))
-                    return
-                  }
                   // The money first, as when it was taken: the papers describe it.
                   void (async () => {
+                    // Its papers may still be on their way, and they are undone with it.
+                    await making.current
+                    const now = actions.now()
+                    const plan = planUndo(payment, now.documents, now.payments)
+                    if (plan.kind === 'blocked') {
+                      const reference = now.documents.find((row) => row.id === plan.by)?.issuedReference ?? ''
+                      setSettlementProblem(format(strings.payments.undoLater, { reference }))
+                      return
+                    }
+                    setSettled(null)
                     await actions.reversePayment(payment.id)
                     for (const id of plan.discard) await actions.discardDraft(id)
                     for (const id of plan.cancel) await actions.transition(id, 'void')
@@ -1878,9 +1906,12 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
                    * idempotent on both keys (§M). The other order would leave
                    * a receipt for money nothing had recorded.
                    */
-                  void settleAndBill({
+                  making.current = settleAndBill({
                     input,
                     customerId: record.customerId,
+                  }).catch((cause: unknown) => {
+                    setSavingPayment(false)
+                    setSettlementProblem(format(strings.payments.notSaved, { reason: cause instanceof Error ? cause.message : String(cause) }))
                   })
                 }}
               />

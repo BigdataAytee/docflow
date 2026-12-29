@@ -131,7 +131,7 @@ how it is used, or ask us to send it somewhere else. Two of those do not need
 to involve us at all:
 
 - **Export** is in the app, on every plan, free, forever — Settings → Data &
-  sync → Back up all my records. A lapsed subscription never locks it.
+  sync → Back up all my records. Nothing ever locks it.
 - **Deletion** is in the app — Settings → Delete this business.
 
 For anything else, write to [[SUPPORT_EMAIL]]. We will answer within one
@@ -220,25 +220,13 @@ wherever we reasonably can.
 
 ## Paying
 
-DocFlow has a free tier that makes documents without limit. Pro adds
-[[PRO_PRICE]], billed by Apple or Google through your device's own
-subscription system.
-
-- The price you see at purchase is the total. There are no fees on top.
-- It renews automatically at the same interval until you cancel.
-- **You cancel in the store, not here** — Settings → your Apple ID or Google
-  Play → Subscriptions. We cannot cancel it for you, and anybody who tells you
-  otherwise is wrong about how store billing works.
-- Cancelling stops the next renewal and leaves the current period running.
-
-Refunds are handled by whichever store took the payment, under their own
-policy — we have no ability to refund a store purchase.
+There is nothing to pay. DocFlow has no subscription, no trial and nothing that
+expires, and it never asks for a card.
 
 ## What never stops working
 
-Everything you have already made stays viewable, shareable and exportable, on
-every plan, including after a subscription lapses and after you stop paying
-altogether. Export is free forever. We will not hold your records to ransom.
+Everything you have already made stays viewable, shareable and exportable.
+Export is free forever. We will not hold your records to ransom.
 
 ## Ending it
 

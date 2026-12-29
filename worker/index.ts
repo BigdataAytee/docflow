@@ -7,7 +7,7 @@
 // @ts-expect-error — given by Cloudflare's own runtime; the app never builds it.
 import { DurableObject } from 'cloudflare:workers'
 
-import { ACCOUNT_FILE, people } from './account.ts'
+import { ACCOUNT_FILE, keptAwake, people } from './account.ts'
 import { Counter, type Sql, type Switched } from './counter.ts'
 import { asksLive, gathered, live } from './live.ts'
 import type { Answered } from './model.ts'
@@ -59,6 +59,10 @@ let personOf: Deps['personOf'] | null = null
 const HEADERS = { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }
 
 export default {
+  /** Every day (`triggers`, wrangler.jsonc): a holiday must not cost anybody their account. */
+  async scheduled(_when: unknown, env: Env): Promise<void> {
+    if (!(await keptAwake(() => env.ASSETS.fetch(`https://docflow${ACCOUNT_FILE}`)))) console.warn('The database did not answer its daily question.')
+  },
   async fetch(request: Request, env: Env, { waitUntil }: { waitUntil(work: Promise<unknown>): void }): Promise<Response> {
     const { origin, pathname } = new URL(request.url)
     const answer = { '/api/assistant': assistant, '/api/read': pictures }[pathname]

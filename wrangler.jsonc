@@ -18,6 +18,8 @@
   // The day's count and the owners' switches.
   "durable_objects": { "bindings": [{ "name": "COUNT", "class_name": "Count" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Count"] }],
+  // One question a day, so a database nobody used this week is not put to sleep.
+  "triggers": { "crons": ["17 5 * * *"] },
   // For branches other than the production one. Nothing above is inherited.
   "previews": {
     "ai": { "binding": "AI" },

@@ -160,12 +160,6 @@ export const PROCESSORS: readonly Processor[] = [
     sees: 'Only the payment events it sends us for payments its own customers make. It receives no customer list and no documents from DocFlow',
     where: 'Nigeria',
   },
-  {
-    name: 'Apple and Google',
-    role: 'App distribution and subscription billing',
-    sees: 'Your subscription status, through their own billing systems. DocFlow never receives or stores a card number',
-    where: 'Per their own terms',
-  },
 ]
 
 export interface StorageKey {

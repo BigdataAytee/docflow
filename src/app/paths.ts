@@ -65,7 +65,6 @@ export const SETTINGS_PANELS = [
   'items',
   'signature',
   'appearance',
-  'pro',
   'data',
   'account',
   'help',

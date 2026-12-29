@@ -109,20 +109,16 @@ describe('The terms cover what the product actually operates', () => {
     expect(terms).toContain('rate limits and usage limits')
   })
 
-  /** §U: store billing cancels in the store, and saying otherwise gets rejected. */
-  it('says cancellation happens in the store, not here', () => {
-    expect(terms).toContain('You cancel in the store, not here')
-    expect(terms).toMatch(/renews automatically/i)
+  /** Fourteenth amendment: the owner promised it, so the terms do. */
+  it('says there is nothing to pay, and nothing that expires', () => {
+    expect(terms).toContain('There is nothing to pay')
+    expect(terms).toMatch(/no subscription, no trial and nothing that\s+expires/)
+    expect(terms).not.toMatch(/renews|billed by|\[\[PRO/)
   })
 
   /** Rule #6, in the terms rather than only in the code. */
-  it('promises export stays free after a subscription lapses', () => {
+  it('promises export stays free', () => {
     expect(terms).toContain('Export is free forever')
-  })
-
-  /** Check 10: the price shown is the total. */
-  it('states there are no fees on top', () => {
-    expect(terms).toContain('There are no fees on top')
   })
 
   /** Check 17, and it has to be in the terms as well as the privacy policy. */

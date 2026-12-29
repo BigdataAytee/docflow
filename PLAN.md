@@ -2906,7 +2906,7 @@ still unproven, which is a different thing from finished.
 
 | # | What | Which gate | What it is waiting for |
 | --- | --- | --- | --- |
-| S1 | The deploy: twenty migrations, three edge functions with `--no-verify-jwt`, both keys rotated | §Q Phase 5 | **Done 2026-09-15** for the first three. Still to push: the migrations after 0041 |
+| S1 | The deploy: twenty migrations, two edge functions with `--no-verify-jwt`, both keys rotated | §Q Phase 5 | **Done 2026-09-15** for the first three. Still to push: the migrations after 0041 . The store-billing one was dropped with the paid plan (owner, 29 Dec 2026) |
 | S2 | Paystack test-mode credentials, and the webhook path end to end | §Q Phase 5 | A merchant account nobody here can open |
 | S3 | `npm run pentest` against a live instance | §Q Phase 7 | Written, proved adversarial against a permissive fake, never run for real. The secrets half does run today, in CI |
 | S4 | The two-company denial suite against the HOSTED project | §Q Phase 1 *(self-imposed)* | **Done 2026-09-15**, `gate:hosted:api`: two real users, A cannot read or write B, anonymous sees nothing, the client cannot upgrade its own plan. Real JWTs against the real project |
