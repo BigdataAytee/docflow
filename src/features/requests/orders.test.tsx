@@ -83,6 +83,23 @@ describe('an order dropped in', () => {
     await screen.findByRole('heading', { name: 'REQ-0001' })
     expect(state.requests.some(isOrder)).toBe(false)
   })
+
+  it('not even when another page of it is read', async () => {
+    const user = userEvent.setup()
+    words.text = 'PURCHASE ORDER'
+    const state = open('/requests', [])
+    await screen.findAllByRole('tab')
+    queueFiles([picture()])
+    await screen.findByRole('heading', { name: 'PO-0001' })
+    await user.click(screen.getByRole('button', { name: 'Actions' }))
+    await user.click(screen.getByRole('button', { name: 'Move to Requests' }))
+    await screen.findByRole('heading', { name: 'REQ-0001' })
+    await user.click(screen.getByRole('button', { name: 'Add another page' }))
+    await user.upload(screen.getByRole('dialog').querySelector<HTMLInputElement>('input[type="file"]') as HTMLInputElement, picture('two.png'))
+    await waitFor(() => expect(state.requests[0]?.pages.map((page) => page.text)).toEqual(['PURCHASE ORDER', 'PURCHASE ORDER']))
+    await new Promise((done) => setTimeout(done, 100))
+    expect(state.requests.some(isOrder)).toBe(false)
+  })
 })
 
 describe('where nobody can tell which it is for', () => {
