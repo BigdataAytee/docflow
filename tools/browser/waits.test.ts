@@ -185,6 +185,11 @@ describe.skipIf(!ENABLED)('the long waits', () => {
   }, 180_000)
 
   it('takes the words of a PDF without reading its picture', async () => {
+    // A browser of its own: the photo before this may still be being read in the other.
+    const mine = browserProfile()
+    const context = await mine.start()
+    const { page } = await openPage(context, site.origin)
+    await setUp(page)
     await page.goto(`${site.origin}/requests`)
     const printer = await context.newPage()
     await printer.setContent('<h1>Request for quotation</h1><p>Our ref: RFQ-90211</p><p>40 conveyor rollers, deliver to Ikorodu before Friday.</p>')
@@ -195,6 +200,8 @@ describe.skipIf(!ENABLED)('the long waits', () => {
     page.on('request', (request) => asked.push(request.url()))
     const seen = await adding(page, { name: 'rfq.pdf', mimeType: 'application/pdf', buffer: Buffer.from(data, 'base64') }, 'Ikorodu')
     note('typed PDF: its words found', seen.words)
+    await context.close()
+    mine.forget()
     if (REPORT) return
     expect(seen.words).toBeLessThan(1_000)
     expect(asked.filter((url) => /tesseract|\/api\/read/.test(url)), 'a typed PDF was sent to a reader').toEqual([])
