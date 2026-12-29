@@ -5,6 +5,7 @@
  */
 import type { Customer, DocumentRecord } from '../../data/repositories'
 import type { DocumentType, LineItem } from '../../domain/documents/types'
+import type { PartPrices } from '../../domain/requests/webPrices'
 import { PPM, mulDivRoundHalfUp } from '../../domain/money/money'
 
 /** A price a part went at before, and where it is written down. */
@@ -74,6 +75,10 @@ export type Card =
   | DocumentCard
   | { readonly kind: 'link'; readonly id: string; readonly documentId: string; readonly requestId: string }
   | { readonly kind: 'pdf'; readonly id: string; readonly documentId: string }
+  /** A request or a purchase order, as the pages that came. */
+  | { readonly kind: 'pages'; readonly id: string; readonly requestId: string }
+  /** What parts sell for on the web, each with its page. */
+  | { readonly kind: 'prices'; readonly id: string; readonly home: string; readonly parts: readonly PartPrices[] }
   | { readonly kind: 'email'; readonly id: string; readonly documentId: string; readonly subject: string; readonly body: string }
   | { readonly kind: 'screen'; readonly id: string; readonly path: string; readonly screen: string }
 

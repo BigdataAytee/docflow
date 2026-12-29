@@ -64,7 +64,7 @@ function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What i
   }, [brought, chat, navigate, location.pathname])
 
   // The document made in answer to the last thing said, and the last of them if there are several.
-  const shownCard = entries.slice(entries.map(({ kind }) => kind).lastIndexOf('said') + 1).filter((entry) => entry.kind === 'card' && ['document', 'pdf'].includes(talk.cards.get(entry.id)?.kind ?? '')).at(-1)?.id ?? null
+  const shownCard = entries.slice(entries.map(({ kind }) => kind).lastIndexOf('said') + 1).filter((entry) => entry.kind === 'card' && ['document', 'pdf', 'pages', 'prices'].includes(talk.cards.get(entry.id)?.kind ?? '')).at(-1)?.id ?? null
   // The newest thing in sight, however it came.
   useLayoutEffect(() => {
     // In braces: a new Chrome answers with a promise, and an effect may not.
@@ -355,7 +355,7 @@ function Row({ entry, chat, talk, onChange }: { entry: Entry; chat: Chat; talk: 
       )
     case 'card': {
       const card = talk.cards.get(entry.id)
-      return card === undefined ? null : <CardEntry chat={chat} card={card} entry={entry} onChange={onChange} />
+      return card === undefined ? null : <CardEntry chat={chat} card={card} entry={entry} busy={talk.busy} onChange={onChange} />
     }
   }
 }

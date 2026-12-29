@@ -156,9 +156,15 @@ export const PROCESSORS: readonly Processor[] = [
   },
   {
     name: 'ExchangeRate-API',
-    role: 'Today’s exchange rates, when you open Find prices on a request',
+    role: 'Today’s exchange rates, when you open Find prices on a request or ask the assistant for prices online',
     sees: 'That somebody asked for the day’s rates, and from which address. Nothing from your records',
     where: 'Per its own terms, at exchangerate-api.com',
+  },
+  {
+    name: 'Tavily',
+    role: 'Searching the web for what a part sells for, when you ask the assistant to',
+    sees: 'The part’s name and number, and your internet address. Never who asked you for it, and nothing else from your records. Only when you ask for prices online',
+    where: 'Per its own terms, at tavily.com',
   },
   {
     name: 'The shop or search engine you tap under Find prices (Google, Jiji, Alibaba, eBay, Amazon)',

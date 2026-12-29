@@ -1,0 +1,121 @@
+/** The conversation of 29 Dec 2026, 18:34: a purchase order asked for, and its part's price looked up online. */
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { Assistant, AssistantAnswer } from '../../data/assistant'
+import { createMemoryRepositories } from '../../data/repositories'
+import { App } from '../App'
+import { DEV_COMPANY_ID, devState } from '../seed'
+import { forgetChat } from './chat'
+import { connectAssistant } from './connect'
+
+const PART = '77A10-20301'
+const ask = vi.fn<Assistant['ask']>()
+const READY = { on: true, owner: true, spent: 0, limit: 10_000 }
+const answer = (text: string, ...calls: (readonly [string, object])[]): AssistantAnswer => ({
+  content: [...(text === '' ? [] : [{ type: 'text', text }]), ...calls.map(([name, input], at) => ({ type: 'tool_use', id: `t${at}`, name, input }))],
+  more: calls.length > 0, spent: 1, limit: 10_000,
+})
+const record = (id: string, of: string, order: boolean) => ({
+  id, companyId: DEV_COMPANY_ID, number: `REQ-000${id}`, buyerName: 'Kano Feeds Ltd', buyerReference: of, receivedAt: `2026-12-2${id}T09:00:00Z`, changedAt: '2026-12-28T09:00:00Z',
+  lineItems: [{ description: 'Valve, transmission control', itemNumber: PART, quantityMilli: 1000 }],
+  pages: [{ id: `p${id}`, text: `PURCHASE ORDER ${of}\n1 ${PART} Valve 1 pc`, called: true, ...(order ? { order: {} } : {}), addedAt: '' }],
+})
+const web = vi.fn()
+let status = 200
+const PAGES = [
+  { url: 'https://dear.example/valve', title: `Valve ${PART}`, content: 'Price $400.00 Add to cart' },
+  { url: 'https://cheap.example/valve', title: `Valve ${PART}`, content: 'R$580.00' },
+  { url: 'https://other.example/valve', title: 'Some other valve 99B10-00001', content: '$1.00' },
+]
+beforeEach(() => {
+  cleanup()
+  localStorage.clear()
+  forgetChat()
+  ask.mockReset()
+  web.mockReset()
+  status = 200
+  vi.stubGlobal('fetch', async (address: string, how?: RequestInit) => {
+    if (address.includes('er-api')) return Response.json({ time_last_update_unix: 1_798_502_551, rates: { USD: 1, NGN: 1400, BRL: 5.6 } })
+    web(address, how)
+    return Response.json({ results: PAGES }, { status })
+  })
+  connectAssistant(null)
+  connectAssistant({ ask, standing: async () => READY, turn: async () => READY, tell: async () => READY, contact: () => Promise.reject(new Error('no')), log: async () => undefined, latest: async () => [] })
+  const state = devState()
+  const [company] = state.companies
+  if (company !== undefined) state.companies[0] = { ...company, name: 'Sola Ventures', phone: '0809 111 2222' }
+  state.requests = [record('1', '4500099', true), record('2', '4500100', true), record('3', 'RFQ 7', false)] as never
+  render(<App repositories={createMemoryRepositories(state)} companyId={DEV_COMPANY_ID} router="memory" initialPath="/assistant" />)
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+  forgetChat()
+  connectAssistant(null)
+})
+async function say(text: string): Promise<void> {
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Ask anything' }), { target: { value: text } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+}
+const lastSent = (): string => JSON.stringify(ask.mock.calls.at(-1)?.[0].at(-1))
+const search = (part = PART) => answer('', ['search_prices', { parts: [{ part_number: part, description: 'Valve for Kano Feeds Ltd forklift' }] }])
+
+describe('a purchase order asked for', () => {
+  it.each(['show me the available purchase in order the latest one', 'what is on the latest PO?'])('is put on the screen itself: %s', async (said) => {
+    ask.mockResolvedValueOnce(answer('', ['read_request', { request_id: '2' }])).mockResolvedValueOnce(answer('From Kano Feeds.'))
+    await say(said)
+    const page = await screen.findByRole('button', { name: /^4500100.*1/ })
+    expect(page).toHaveTextContent('PURCHASE ORDER 4500100')
+    expect(screen.getAllByText('Purchase order 4500100')).toHaveLength(1)
+    await waitFor(() => expect(lastSent()).toContain('on the person’s screen now'))
+    fireEvent.click(page)
+    expect(await screen.findByRole('dialog')).toHaveTextContent('PURCHASE ORDER 4500100')
+  })
+  it('is the newest where many are found, and the model can ask for one by name', async () => {
+    ask.mockResolvedValueOnce(answer('', ['search_records', { kinds: ['purchase_order'] }])).mockResolvedValueOnce(answer('That one.'))
+    await say('show me the latest purchase order')
+    await screen.findByText('Purchase order 4500100')
+    expect(screen.queryByText('Purchase order 4500099')).toBeNull()
+    ask.mockResolvedValueOnce(answer('', ['make_pdf', { document_id: '3' }])).mockResolvedValueOnce(answer('There.'))
+    await say('and the other thing')
+    await screen.findByText('Request RFQ 7')
+  })
+})
+
+describe('prices looked up online', () => {
+  it('are searched for, listed with their pages and in our money, and say nothing of the customer', async () => {
+    ask.mockResolvedValueOnce(answer('', ['read_request', { request_id: '2' }])).mockResolvedValueOnce(search()).mockResolvedValueOnce(answer('The lowest is at cheap.example.'))
+    await say('search the requested for the following online and restart the prices let me see')
+    const list = await screen.findByRole('region', { name: `Prices online for ${PART}` })
+    const rows = within(list).getAllByRole('listitem')
+    expect(rows.map((row) => /₦[\d,.]+/.exec(row.textContent ?? '')?.[0])).toEqual(['₦145,000.00', '₦560,000.00'])
+    expect(within(list).getByRole('link', { name: 'See the page: cheap.example' })).toHaveAttribute('href', 'https://cheap.example/valve')
+    const [, how] = web.mock.calls[0] as [string, RequestInit]
+    expect(String(how.body)).toContain(PART)
+    expect(String(how.body)).not.toMatch(/kano/i)
+    expect(JSON.stringify(how.headers)).not.toMatch(/authorization|key"/i)
+    // The order is not put up again in answer to a search.
+    expect(screen.queryByText('Purchase order 4500100')).toBeNull()
+
+    ask.mockResolvedValueOnce(answer('What markup?'))
+    fireEvent.click(within(list).getByRole('button', { name: 'Use this price: ₦145,000.00, cheap.example' }))
+    await waitFor(() => expect(lastSent()).toContain(`Use ₦145,000.00 for ${PART}, the price from cheap.example.`))
+  })
+  it('go on nothing until the person has seen them and spoken', async () => {
+    const quote = answer('', ['create_document', { type: 'quotation', new_customer: { name: 'Kano Feeds Ltd' }, lines: [{ part_number: PART, description: 'Valve', quantity: 1, unit_price: '145000' }] }])
+    ask.mockResolvedValueOnce(search()).mockResolvedValueOnce(quote).mockResolvedValueOnce(answer('Here.'))
+    await say(`search the price of ${PART} online, it is for Kano Feeds Ltd`)
+    await screen.findByText('1 with no price')
+    ask.mockResolvedValueOnce(quote).mockResolvedValueOnce(answer('Here.'))
+    await say('use the cheapest and quote it')
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Create it' })).toHaveLength(2))
+    expect(screen.getAllByText('1 with no price')).toHaveLength(1)
+  })
+  it('say so when the free search has had enough, and ask nobody else', async () => {
+    status = 429
+    ask.mockResolvedValueOnce(search('88C10-00001')).mockResolvedValueOnce(answer('Later.'))
+    await say('check the price online')
+    await screen.findByText(/free search has reached its limit/)
+    expect(web).toHaveBeenCalledTimes(1)
+  })
+})

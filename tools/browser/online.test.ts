@@ -1,0 +1,103 @@
+// @vitest-environment node
+/** A purchase order asked for in the chat is its own pages, and its part's price is looked up there (owner, 29 Dec 2026). */
+import { readFileSync } from 'node:fs'
+
+import type { BrowserContext, Page } from 'playwright'
+import { PDFDocument, StandardFonts } from 'pdf-lib'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+import { COMPANY, buildForAccount, signedIn, workerAnswers } from './account'
+import { serveSite } from './site'
+import { ENABLED, browserProfile, openPage } from './walk'
+
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }
+const PART = '77A10-20301'
+
+describe.skipIf(!ENABLED)('the assistant, on a purchase order', () => {
+  const profile = browserProfile()
+  let context: BrowserContext
+  let page: Page
+  let complaints: string[]
+  let stop: () => Promise<void>
+  let origin: string
+  let order: Buffer
+  const searched: string[] = []
+  const script: ((id: string) => object[])[] = [
+    () => [{ type: 'tool_use', id: 'a', name: 'search_records', input: { kinds: ['purchase_order'] } }],
+    () => [{ type: 'text', text: 'The latest is from Kano Feeds. Nothing is invoiced yet.' }],
+    () => [{ type: 'tool_use', id: 'b', name: 'search_prices', input: { parts: [{ part_number: PART, description: 'Forklift transmission control valve' }] } }],
+    () => [{ type: 'text', text: 'The lowest is at cheap.example. Check that it is the same valve.' }],
+  ]
+  beforeAll(async () => {
+    const site = await serveSite({ site: buildForAccount() })
+    ;({ origin, stop } = site)
+    context = await profile.start()
+    context.setDefaultTimeout(20_000)
+    await signedIn(context, { companies: [{ id: COMPANY, name: 'Sola Ventures', locale_region: 'NG', locale_language: 'en', currency: 'NGN', address: '12 Creek Road', phone: '0803 000 0000' }] }, {})
+    await workerAnswers(context, '/api/assistant', (_body, method) => {
+      if (method === 'GET') return { ok: true, on: true, owner: true, spent: 0, limit: 10_000, told: '' }
+      const content = (script.shift() ?? (() => [{ type: 'text', text: 'Done.' }]))('')
+      return { ok: true, content, more: content.some((block) => (block as { type: string }).type === 'tool_use'), spent: 0, limit: 10_000 }
+    })
+    await context.route('https://open.er-api.com/**', (route) => route.fulfill({ headers: CORS, json: { time_last_update_unix: 1_798_502_551, rates: { USD: 1, NGN: 1400, BRL: 5.6 } } }))
+    await context.route('https://api.tavily.com/**', (route) => {
+      if (route.request().method() === 'POST') searched.push(route.request().postData() ?? '')
+      return route.fulfill({
+        headers: CORS,
+        json: { results: [
+          { url: 'https://dear.example/valve', title: `Transmission control valve ${PART}`, content: 'TOTAL PRICE $423.80 Add To Cart' },
+          { url: 'https://cheap.example/valve', title: `Control valve assy ${PART}, new`, content: 'R$582.04-1,920.72\nMinimum order quantity: 1 set' },
+          { url: 'https://quiet.example/valve', title: `Valve ${PART}`, content: 'Ask us for a quotation' },
+        ] },
+      })
+    })
+    ;({ page, complaints } = await openPage(context, origin))
+    const file = await PDFDocument.create()
+    const [sheet, font] = [file.addPage([595, 842]), await file.embedFont(StandardFonts.Helvetica)]
+    for (const [at, words] of ['PURCHASE ORDER', 'Kano Feeds Ltd, 4 Mill Road, Kano', 'PO No: 4500012345', `1. ${PART} Transmission control valve 1 pc`].entries()) sheet.drawText(words, { x: 60, y: 760 - at * 30, size: 16, font })
+    order = Buffer.from(await file.save())
+    await page.goto(`${origin}/requests?tab=po`)
+    await page.getByRole('button', { name: '+ New PO' }).click()
+    await page.getByLabel('Add a PDF or file').setInputFiles({ name: 'order.pdf', mimeType: 'application/pdf', buffer: order })
+    await page.waitForURL(/requests\/./)
+    await page.getByRole('button', { name: /^Page 1 of this/ }).waitFor()
+    await page.getByRole('progressbar').first().waitFor({ state: 'detached' })
+    await page.goto(`${origin}/assistant`)
+  }, 110_000)
+  afterAll(async () => {
+    await context.close()
+    await stop()
+    profile.forget()
+  })
+  const shot = async (name: string): Promise<void> => void (process.env['KEEP_SHOTS'] === undefined || (await page.screenshot({ path: `${process.env['KEEP_SHOTS']}/${name}.png` })))
+  const say = async (text: string): Promise<void> => {
+    await page.getByRole('textbox', { name: 'Ask anything' }).fill(text)
+    await page.getByRole('button', { name: 'Send' }).click()
+  }
+
+  it('puts the order itself on the screen, and gives its PDF back as it came', async () => {
+    await say('show me the available purchase in order the latest one')
+    await page.getByText('Nothing is invoiced yet.').waitFor()
+    const picture = page.getByRole('button', { name: /4500012345: / }).locator('img')
+    // The page as it was drawn, and not the small copy that stands in for it.
+    await expect.poll(() => picture.evaluate((one: HTMLImageElement) => one.naturalWidth)).toBeGreaterThan(900)
+    await shot('chat-order')
+    const coming = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Download PDF' }).click()
+    const saved = await coming
+    expect(saved.suggestedFilename()).toBe('order.pdf')
+    expect(readFileSync(await saved.path()).subarray(0, 5).toString()).toBe('%PDF-')
+  })
+
+  it('looks the price up online without sending anybody anywhere else', async () => {
+    await say('search the requested for the following online let me see the prices')
+    await page.getByText('Check that it is the same valve.').waitFor()
+    const rows = await page.getByRole('region', { name: `Prices online for ${PART}` }).getByRole('listitem').allInnerTexts()
+    expect(rows.map((row) => /₦[\d,.]+|Price not shown/.exec(row)?.[0])).toEqual(['₦145,510.00', '₦593,320.00', 'Price not shown'])
+    await shot('chat-prices')
+    expect(searched).toHaveLength(1)
+    expect(searched.join()).not.toMatch(/kano/i)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    expect(complaints).toEqual([])
+  })
+})

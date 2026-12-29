@@ -17,8 +17,12 @@ const SEES = /\b(show|display|open|view|see|preview|print|pdf|bring (it |them |t
 /** Asked for something to be made, rather than about something. */
 export const wantsOne = (said: string): boolean => WANTS.test(said) && !ASKS.test(said)
 export const claimsOne = (said: string): boolean => CLAIMS.some((claim) => claim.test(said))
+/** To be looked up outside, and so not a paper to be put up. */
+export const searchesWeb = (said: string): boolean => /\b(online|web|internet|google)\b/i.test(said) || /\b(search|find|look ?up|check|get)\b[^.?!]{0,60}\bprices?\b/i.test(said)
+/** A question about an order is answered with the order itself. */
+export const asksOfOrder = (said: string): boolean => /\b(l?\.?p\.?o|purchase (in )?order)\b/i.test(said) && !searchesWeb(said)
 /** Asked to have it in front of them. "How do I open one?" is a question. */
-export const wantsToSee = (said: string): boolean => SEES.test(said) && !/^\W*(how|why|who|when|where)\b/i.test(said)
+export const wantsToSee = (said: string): boolean => SEES.test(said) && !searchesWeb(said) && !/^\W*(how|why|who|when|where)\b/i.test(said)
 /** "Display it": the one just talked of. */
 export const thatOne = (said: string): boolean => /\b(it|that|this|them|those|these)\b/i.test(said) || said.trim().split(/\s+/).length <= 2
 
@@ -28,8 +32,11 @@ export const ON_SCREEN = 'The page itself is on the person’s screen now, with 
 
 /** The saved documents a tool has just found or opened, when they are few enough to put on a screen. */
 const FEW = 3
-export function documentsIn(name: string, text: string): readonly string[] {
-  if (name !== 'read_document' && name !== 'search_records') return []
-  const ids = [...new Set([...text.matchAll(/"document_id":"([^"]+)"/g)].map(([, id = '']) => id))]
-  return name === 'read_document' ? ids.slice(0, 1) : ids.length > FEW ? [] : ids
+/** "The latest purchase order" is one, however many are found. "The last invoices" are not. */
+const ONE = /\b(latest|last|newest|most recent)\s+(one\b|((purchase|sales)\s+)?(order|po|lpo|request|rfq|enquiry|quotation|quote|invoice|receipt|way ?bill|document)\b)/i
+export function documentsIn(name: string, text: string, said = ''): readonly string[] {
+  const kind = name === 'read_request' ? 'request' : name === 'read_document' ? 'document' : name === 'search_records' ? '(?:document|request)' : null
+  if (kind === null) return []
+  const ids = [...new Set([...text.matchAll(new RegExp(`"${kind}_id":"([^"]+)"`, 'g'))].map(([, id = '']) => id))]
+  return name !== 'search_records' || ONE.test(said) ? ids.slice(0, 1) : ids.length > FEW ? [] : ids
 }

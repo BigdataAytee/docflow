@@ -14,6 +14,9 @@ import type { LocaleProfile } from '../../domain/locale/profile'
 import type { Card, DocumentCard } from '../../features/assistant/cards'
 import { type Contact, contactWords } from '../../features/contacts/contact'
 import { Said } from '../../features/assistant/said'
+import { formatMoney } from '../../features/customers/formatMoney'
+import { money } from '../../domain/money/money'
+import { together } from '../../domain/requests/order'
 import { shownReference } from '../../features/documents/draftReference'
 import type { SharedFile } from '../../share/port'
 import { TookTooLong, whileMoving } from '../../web/inTime'
@@ -27,7 +30,7 @@ import { type GivenFile, draftName } from './bench'
 import { describing } from './describing'
 import { happened } from './happened'
 import { type Describe, Threads } from './threads'
-import { NOTHING_SHOWN, ON_SCREEN, claimsOne, documentsIn, thatOne, wantsOne, wantsToSee } from './claims'
+import { NOTHING_SHOWN, ON_SCREEN, asksOfOrder, claimsOne, documentsIn, thatOne, wantsOne, wantsToSee } from './claims'
 import { type KeptContact, contactFrom, keepContact, undoContact } from './contacts'
 import { asksBeside, askedIn, onFile, ourOwn } from './enquiry'
 import { logAction, sendKept, toldNow } from './connect'
@@ -124,6 +127,8 @@ export class Chat {
   private threads = new Threads()
   /** That, as it stood when they last asked. */
   private state = ''
+  /** Prices found on the web since they last spoke. */
+  private readonly priced: string[] = []
   private run: ReturnType<typeof benchTools> | null = null
   private readonly files = new Map<string, Given>()
   private readonly saved = new Map<string, string>()
@@ -421,6 +426,8 @@ export class Chat {
       return
     }
 
+    // Seen by the person by now, so "use the cheapest" can mean one of them. Never in the same breath as they were found.
+    for (const price of this.priced.splice(0)) this.said.add(price)
     const words = from === null ? null : this.words(from)
     const left = from === null ? text.trim() : text.replace(from, '').trim()
     // Asked by the app and at once, however long the answer takes.
@@ -448,7 +455,7 @@ export class Chat {
     this.said.add(toldNow())
     this.say([...blocks, left === '' ? this.around.strings.assistant.sentOn : left].map((each) => ({ type: 'text', text: each })))
     this.wants = wantsOne(left)
-    this.seeing = !this.wants && wantsToSee(left) ? left : null
+    this.seeing = !this.wants && (wantsToSee(left) || asksOfOrder(left)) ? left : null
     this.up.clear()
     this.threads.said(left, this.describe())
     // Given with the question, so it is what the question is about.
@@ -523,8 +530,10 @@ export class Chat {
       },
       show: (card, instead) => {
         // On the screen already, in answer to the same thing.
-        if (card.kind === 'pdf' && this.up.has(card.documentId)) return
-        if (card.kind === 'pdf') this.up.add(card.documentId)
+        const paper = card.kind === 'pdf' ? card.documentId : card.kind === 'pages' ? card.requestId : undefined
+        if (paper !== undefined && this.up.has(paper)) return
+        if (paper !== undefined) this.up.add(paper)
+        if (card.kind === 'prices') this.priced.push(...card.parts.flatMap(({ rows }) => rows.flatMap(({ homeMinor }) => (homeMinor === undefined ? [] : [formatMoney(money(card.home, homeMinor))]))))
         this.change({ cards: new Map([...this.talk.cards, [card.id, card]]) })
         if (instead !== undefined) this.entry(instead, { state: 'replaced' })
         this.add({ kind: 'card', id: card.id, state: 'shown' })
@@ -562,7 +571,8 @@ export class Chat {
 
   /** Saved documents as the pages they are, without waiting to be told to. */
   private putUp(ids: readonly string[]): boolean {
-    const held = ids.filter((id) => this.around.actions.now().documents.some((document) => document.id === id))
+    const now = this.around.actions.now()
+    const held = ids.filter((id) => [...now.documents, ...together(now)].some((each) => each.id === id))
     for (const id of held) if (!this.up.has(id)) this.tools()('make_pdf', { document_id: id })
     return held.length > 0
   }
@@ -626,7 +636,7 @@ export class Chat {
             const did = failed === true ? null : happened(name, input, became)
             if (did !== null) this.threads.touched(did)
             if (did?.made === true) this.threads.used(input as Readonly<Record<string, unknown>>)
-            const found = failed === true ? [] : documentsIn(name, text)
+            const found = failed === true ? [] : documentsIn(name, text, this.seeing ?? '')
             if (found.length > 0) this.seen = found
             const isUp = this.seeing !== null && found.length > 0 && this.putUp(found)
             results.push({ type: 'tool_result', tool_use_id: block['id'], content: isUp ? `${text}\n${ON_SCREEN}` : text, ...(failed === true ? { is_error: true } : {}) })

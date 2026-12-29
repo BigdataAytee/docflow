@@ -2,6 +2,7 @@
  * The tools that make something. Each one puts a card in front of the person
  * and writes nothing: that takes their tap (`save.ts`).
  */
+import { together } from '../../domain/requests/order'
 import type { Customer } from '../../data/repositories'
 import { onUsual } from '../../features/documents/onPaper'
 import { type DocumentType, QUANTITY_SCALE, carriesMoney } from '../../domain/documents/types'
@@ -142,6 +143,12 @@ export function makingTools(bench: Bench, looking: Looking, drafting: Drafting):
     },
 
     make_pdf: ({ document_id }: { document_id: string }) => {
+      // Somebody else's paper is shown as it came.
+      const request = together(bench.now()).find(({ id }) => id === document_id)
+      if (request !== undefined) {
+        bench.show({ kind: 'pages', id: bench.nextId(), requestId: request.id })
+        return { status: ON_SCREEN }
+      }
       const document = findDocument(document_id, 'saved document')
       bench.show({ kind: 'pdf', id: bench.nextId(), documentId: document.id })
       return { status: ON_SCREEN }

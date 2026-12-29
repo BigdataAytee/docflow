@@ -217,8 +217,20 @@ never the customer's name. The price brought back is typed, kept on the request'
 its supplier, link, day and rate, and shown in the business's money, cheapest first. "Use
 this" and a markup put it on the quotation, or on the draft there is. The day's rate comes
 from a free service with no account (`src/data/rates.ts`) and can always be written over.
-**No search service, no key, nobody asked to sign up for one** (they refused it twice), and
-the app never reads a price off a page or says it did.
+**No key, and nobody asked to sign up for one** (they refused it twice). Here the app never
+reads a price off a page or says it did; the assistant does (sixteenth amendment).
+
+**The sixteenth (owner, 29 Dec 2026): the assistant searches the web for prices itself, and only
+for nothing.** `search_prices` (`src/app/assistant/searching.ts`, `src/data/webSearch.ts`) asks
+Tavily straight from the browser with the part's name and number, never whose request it is: no
+key, no account, no card, so nothing it could charge. **Nothing that costs money is ever used, or
+offered.** It gives a few searches at a time; past that the chat says so and asks nobody else. A
+price is read off the page by rule and never by the model (`webPrices.ts`): beside the very part
+number, its mark read whole (`R$` is not dollars), and none where that is not sure. It is shown
+with its page, and goes on a document only once the person has seen it and said which.
+**Asking for a request or a purchase order puts its own pages on the screen** (`PagesCard.tsx`),
+with the file to download, as asking for a document always did. A tool the model writes out in
+its answer is done and never read by anybody (`worker/written.ts`).
 
 **Enter never sends** (owner, 29 Dec 2026): in the chat it is a new line, on every
 keyboard, and only the send button sends.

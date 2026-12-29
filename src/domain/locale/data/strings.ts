@@ -762,6 +762,11 @@ export interface UiStrings {
     readonly emailShare: string
     readonly emailAttach: string
     readonly emailDraft: string
+    readonly orderIs: string
+    readonly requestIs: string
+    readonly morePages: string
+    /** What parts sell for on the web. */
+    readonly web: Readonly<Record<'title' | 'from' | 'noPrice' | 'see' | 'use' | 'useSaid' | 'none' | 'limit' | 'unreachable' | 'check', string>>
     readonly openToIssue: string
     readonly goTo: string
     readonly switch: string
@@ -2444,6 +2449,21 @@ const EN: UiStrings = {
     emailShare: 'Send with the PDF',
     emailAttach: 'The PDF is not added by itself here. Save it first, then attach it.',
     emailDraft: 'This is still a draft. Issue it before it goes to anybody.',
+    orderIs: 'Purchase order {number}',
+    requestIs: 'Request {number}',
+    morePages: '{count} more pages',
+    web: {
+      title: 'Prices online for {part}',
+      from: 'from',
+      noPrice: 'Price not shown',
+      see: 'See the page',
+      use: 'Use this price',
+      useSaid: 'Use {price} for {part}, the price from {shop}.',
+      none: 'No page with this part number was found.',
+      limit: 'The free search has reached its limit for now. Try again in about ten minutes.',
+      unreachable: 'The search did not answer. Try again in a moment.',
+      check: 'These are other sellers’ prices, before shipping and duty. Check on the page that it is the same part.',
+    },
     openToIssue: 'Open it to issue it',
     goTo: 'Go there',
     switch: 'Assistant',

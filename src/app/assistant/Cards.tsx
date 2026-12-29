@@ -6,6 +6,7 @@ import { todayIso } from '../../domain/dates/calendar'
 import { format } from '../../domain/locale/data/strings'
 import { displayLabels, pluralLabel } from '../../domain/locale/profile'
 import type { Card } from '../../features/assistant/cards'
+import { PricesCard } from '../../features/assistant/PricesCard'
 import { DocumentCardView } from '../../features/assistant/DocumentCardView'
 import { formatMoney } from '../../features/customers/formatMoney'
 import { LivePreview } from '../../features/documents/LivePreview'
@@ -24,6 +25,7 @@ import { customerPath, documentPath, editDocumentPath, requestPath } from '../pa
 import { useAppData } from '../store'
 import { draftName } from './bench'
 import type { Chat, Entry } from './chat'
+import { PagesCard } from './PagesCard'
 import type { Saved } from './save'
 import { titleOf } from '../../domain/requests/title'
 
@@ -147,7 +149,7 @@ function Email({ chat, card, document }: { chat: Chat; card: Extract<Card, { kin
   )
 }
 
-export function CardEntry({ chat, card, entry, onChange }: { chat: Chat; card: Card; entry: Extract<Entry, { kind: 'card' }>; onChange: () => void }) {
+export function CardEntry({ chat, card, entry, busy, onChange }: { chat: Chat; card: Card; busy: boolean; entry: Extract<Entry, { kind: 'card' }>; onChange: () => void }) {
   const { strings, profile, companyId } = useCompany()
   const data = useAppData()
   const { documents, requests, customers, company } = data
@@ -192,6 +194,12 @@ export function CardEntry({ chat, card, entry, onChange }: { chat: Chat; card: C
         </>
       )
       break
+    case 'pages':
+      body = <PagesCard requestId={card.requestId} />
+      break
+    case 'prices':
+      body = <PricesCard parts={card.parts} home={card.home} busy={busy} onUse={(said) => void chat.send(said)} />
+      break
     case 'email':
       body = document === undefined ? <p className="text-sm">{s.gone}</p> : <Email chat={chat} card={card} document={document} />
       break
@@ -204,7 +212,7 @@ export function CardEntry({ chat, card, entry, onChange }: { chat: Chat; card: C
       )
     }
   }
-  const asks = card.kind !== 'pdf' && card.kind !== 'email'
+  const asks = card.kind === 'document' || card.kind === 'link'
   const done = (): string => {
     if (saved === undefined) return ''
     if (card.kind === 'document') return format(card.changes === undefined ? s.created : s.changed, { type: displayLabels(profile, card.type, null).printedTitle })

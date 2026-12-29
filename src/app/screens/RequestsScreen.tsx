@@ -12,6 +12,7 @@
  * stays blank.
  */
 
+import { saveOriginal } from '../originalFile'
 import { ChainCard } from '../../features/documents/ChainCard'
 import { useCallback, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -38,7 +39,6 @@ import { DuplicateReferencePrompt, WhoPrompt } from '../../features/requests/pro
 import { customerNamed, likelyNames, type NameOption } from '../../features/requests/ingest'
 import { readingOf, reliedOn, type RequestRecord } from '../../domain/requests/types'
 import { useDropped } from '../../features/requests/useDropped'
-import { saveFile } from '../../share/save'
 import { queueFiles } from '../../web/share-target'
 import type { DocumentRecord } from '../../data/repositories'
 import { useQuote } from './useQuote'
@@ -284,15 +284,7 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
         onDecline={() => void actions.updateRequest(request.id, declined)}
         onAskAgain={(pages) => intake.askAgain(request.id, pages)}
         onTypeIn={(page, text) => void intake.typeIn(request.id, page.id, text)}
-        onOpenFile={(file) => {
-          if (file.assetId === undefined) return
-          void repositories.assets.get(file.assetId).then(async (asset) => {
-            if (asset === null) return
-            const { fileBytes } = await import('../../features/requests/files/small')
-            const bytes = await fileBytes(asset.dataUrl, file)
-            await saveFile({ name: file.name === '' ? titleOf(request) : file.name, mimeType: file.type, bytes })
-          })
-        }}
+        onOpenFile={(file) => void saveOriginal(repositories, file, titleOf(request))}
         onDelete={() => {
           void actions.removeRequest(request.id).then(() => navigate(list))
         }}

@@ -165,6 +165,12 @@ export const TOOLS: readonly Tool[] = [
       ['parts'],
     ),
   },
+  {
+    name: 'search_prices',
+    description:
+      'Search the web for what parts sell for now, and put the list on the person’s screen: shop, price, what that is in the business’s own money, and a link to each page. Use it whenever they ask to search, check or find a price online. Read the request or order first for the part numbers. Up to 3 parts.',
+    input_schema: shape({ parts: list(shape({ part_number: text('Exactly as written.'), description: text('What it is and what it is for, such as "Nissan forklift transmission control valve". Never who asked for it.') }, ['part_number']), 'The parts.') }, ['parts']),
+  },
   // Creating. Every one shows a card, and saves nothing until it is confirmed.
   {
     name: 'create_document',
@@ -278,8 +284,8 @@ export const TOOLS: readonly Tool[] = [
   // Acting.
   {
     name: 'make_pdf',
-    description: 'Put a saved document on the person’s screen: the page itself, with buttons to open it and to save or share its PDF. Use it whenever they ask to show, display, see, open, print or share one.',
-    input_schema: shape({ document_id: text('Its id.') }, ['document_id']),
+    description: 'Put a saved document, or the request or purchase order a customer sent, on the person’s screen: the page itself, with buttons to open it and to save or share its PDF. Use it whenever they ask to show, display, see, open, print or share one.',
+    input_schema: shape({ document_id: text('Its document_id, or the request_id of a request or purchase order.') }, ['document_id']),
   },
   {
     name: 'link_to_request',

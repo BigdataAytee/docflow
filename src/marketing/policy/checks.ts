@@ -17,6 +17,7 @@
  */
 
 import { RATES_BY, RATES_FROM } from '../../data/rates'
+import { SEARCH_WITH } from '../../data/webSearch'
 import { SHOPS } from '../../domain/requests/prices'
 import { PROCESSORS } from '../../legal/inventory'
 import { execFileSync } from 'node:child_process'
@@ -108,6 +109,11 @@ export const ALLOWED_DESTINATIONS: readonly Destination[] = [
     what: 'the day’s exchange rates',
     why: 'asked for when Find prices is opened. Nothing of the business is sent.',
     host: new URL(RATES_FROM).hostname,
+  },
+  {
+    what: 'the web search the assistant makes',
+    why: 'only when somebody asks it what a part sells for: the part’s name and number, and never who asked for it. Free, with no key.',
+    host: new URL(SEARCH_WITH).hostname,
   },
   {
     what: 'the page of whoever gives those rates',

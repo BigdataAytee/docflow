@@ -13,6 +13,7 @@ import { changingTools } from './changing'
 import { draftingAt } from './drafting'
 import { makingTools } from './making'
 import { readingTools } from './reading'
+import { searchingTools } from './searching'
 
 export interface Ran {
   readonly text: string
@@ -34,13 +35,14 @@ const NEEDS: Readonly<Record<string, readonly Part[]>> = {
   find_past_prices: ['company', 'documents', 'items'],
   create_request: ['requests'],
   link_to_request: [...WRITING, 'requests'],
+  search_prices: ['company'],
   make_pdf: [...WRITING, 'assets', 'payments', 'creditNotes'],
 }
 
 export function benchTools(bench: Bench): (name: string, input: unknown) => Ran {
   const looking = lookingAt(bench)
   const drafting = draftingAt(bench, looking)
-  const all = { ...readingTools(bench, looking), ...makingTools(bench, looking, drafting), ...changingTools(bench, looking, drafting) }
+  const all = { ...readingTools(bench, looking), ...makingTools(bench, looking, drafting), ...changingTools(bench, looking, drafting), ...searchingTools(bench, looking) }
   return (name, sent) => {
     const tool = TOOLS.find((each) => each.name === name)
     const run = Object.hasOwn(all, name) ? all[name] : undefined

@@ -171,6 +171,8 @@ export async function saveCard(desk: Desk, card: Card): Promise<Saved | null> {
     }
     // Nothing to save: they are made, read or opened where they stand.
     case 'pdf':
+    case 'pages':
+    case 'prices':
     case 'email':
     case 'screen':
       return null

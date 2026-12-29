@@ -4,6 +4,7 @@
  * the app acts on: half a tool call never runs.
  */
 import type { Answered, Usage } from './model.ts'
+import { HALF_WRITTEN } from './written.ts'
 
 /** All of the words so far, each time there are more. */
 export type Tell = (soFar: string) => void
@@ -39,6 +40,7 @@ export const outLoud = (written: string): string =>
   written
     .replace(/<\|channel>thought[\s\S]*?(<channel\|>|$)|<think>[\s\S]*?(<\/think>|$)/g, '')
     .replace(/<[|/a-z]*$/, '')
+    .replace(HALF_WRITTEN, '')
     .trimStart()
 
 type Calls = readonly { readonly index?: number; readonly id?: string | null; readonly function?: { readonly name?: string | null; readonly arguments?: string | null } }[] | null
