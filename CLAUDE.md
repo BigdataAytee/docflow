@@ -78,7 +78,10 @@ the browser (fourth amendment); only the words are sent.
   Its invoice, receipt and waybill are laid out as theirs are: number, L.P.O.,
   date and TIN beside the address, both signatures, and on a bill the ruled table
   and the amount in words. The L.P.O. and TIN are lines of the terms
-  (`src/domain/documents/particulars.ts`). What is made from a document on it
+  (`src/domain/documents/particulars.ts`). **A name and address typed on that paper are
+  the customer and where it goes** (owner, 29 Dec 2026: `onLetter.ts`, `letterParty.ts`):
+  found in the book or added when it is saved, never asked for again, and never wiped by
+  choosing the customer after. What is made from a document on it
   stays on it (`onPaper.ts`). **None of this is on any other design.**
 * **An item from an enquiry goes on a document by a short name**
   (`src/domain/requests/naming.ts`), made only of the buyer's words. The request

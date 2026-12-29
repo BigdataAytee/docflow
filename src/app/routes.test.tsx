@@ -1919,6 +1919,29 @@ describe('Converting a document (§G, §M)', () => {
     }
   })
 
+  it('takes the name and address typed on Sikky’s paper, and issues without asking for them again', async () => {
+    const user = userEvent.setup()
+    const state = renderAt('/edit/doc_quote', (state) => {
+      quote(state)
+      state.documents = state.documents.map(({ customerId: _nobody, ...row }) => ({ ...row, status: 'draft' as const, issuedReference: null, frozenLabels: null, templateId: 'sikky' }))
+      state.companies = state.companies.map((row) => ({ ...row, letterhead: 'sikky' as const }))
+    })
+    const before = state.customers.length
+    while (document.querySelector('[data-template="classic"]') === null) await user.click(await screen.findByRole('button', { name: 'Next' }))
+    const box = screen.getByRole('textbox', { name: /Addressed to/i })
+    await user.clear(box)
+    await user.type(box, 'The Procurement Manager{Enter}Delta Mills Ltd{Enter}2 Dock Road, Apapa')
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.queryByText('Choose who this is for.')).toBeNull()
+    await user.click(screen.getByRole('button', { name: /^Save/ }))
+    await waitFor(() => expect(state.documents[0]?.status).not.toBe('draft'))
+    expect(state.customers).toHaveLength(before + 1)
+    const made = state.customers.find((row) => row.name === 'Delta Mills Ltd')
+    expect(made?.address).toBe('2 Dock Road, Apapa')
+    expect(state.documents[0]?.customerId).toBe(made?.id)
+    expect(state.documents[0]?.deliveryAddress).toContain('2 Dock Road')
+  })
+
   it('drops the prices on the way to a delivery (§G, §I)', async () => {
     const user = userEvent.setup()
     const state = renderAt('/doc/doc_quote', (state) => quote(state))

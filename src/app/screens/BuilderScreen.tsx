@@ -14,6 +14,9 @@
  *    reference or a label on its own.
  */
 
+import { flushSync } from 'react-dom'
+
+import { asLettered, fromLetter, writtenFor } from '../../features/documents/onLetter'
 import { mustCancelFirst } from '../assistant/correct'
 import { paperOf } from '../../features/documents/onPaper'
 import { asFollowing, leftAfter, orderOf, serialsOf } from '../../domain/deliveries/ledger'
@@ -51,6 +54,7 @@ import {
   committed,
   edit,
   goToStep,
+  type DocumentDraft,
   validateForIssue,
 } from '../../features/documents/builder'
 import { BuilderShell } from '../../features/documents/BuilderShell'
@@ -1405,6 +1409,9 @@ function Builder({ now = () => new Date().toISOString() }: { now?: () => string 
    * thing it is ever told.
    */
   const issuing = useRef(false)
+  /** The customer on a letterhead is being put in the book. */
+  const settling = useRef(false)
+  const finish = useRef<() => void>(() => undefined)
   useEffect(() => {
     if (state === null || !state.dirty || issuing.current) return
     const write = () => {
@@ -1434,8 +1441,8 @@ function Builder({ now = () => new Date().toISOString() }: { now?: () => string 
     [company, state, payments, documents, record],
   )
   const problems = useMemo(
-    () => (state === null ? [] : validateForIssue(state.draft, context)),
-    [state, context],
+    () => (state === null ? [] : validateForIssue(missing.includes('customers') ? state.draft : asLettered(state.draft, design.templateId, customers), context)),
+    [state, context, design.templateId, customers, missing],
   )
 
   const customer = customers.find((row) => row.id === state?.draft.customerId)
@@ -1855,6 +1862,30 @@ function Builder({ now = () => new Date().toISOString() }: { now?: () => string 
       : { reference: orderOf(documents, record)?.issuedReference ?? '', going: context.goingOut ?? new Map(), left: following }
 
   const save = () => {
+    if (settling.current) return
+    const found = missing.includes('customers') ? null : fromLetter(state.draft, design.templateId, customers)
+    if (found === null) return finishSaving()
+    settling.current = true
+    // Who the letter names is who it is for: nobody is sent back to say it again.
+    const settle = async (): Promise<Partial<DocumentDraft>> => {
+      if (found.keepAddress !== undefined) await actions.updateCustomer(found.keepAddress.id, { address: found.keepAddress.address })
+      const customerId = found.customerId ?? (found.add === undefined ? undefined : (await actions.addCustomer({ kind: 'company', labels: [], ...found.add })).id)
+      return { ...(customerId === undefined ? {} : { customerId }), ...(found.deliveryAddress === undefined ? {} : { deliveryAddress: found.deliveryAddress }) }
+    }
+    void settle()
+      .then((patch) => {
+        settling.current = false
+        // Drawn before it is saved, so that what is saved is what has them on it.
+        flushSync(() => setState((latest) => (latest === null || Object.keys(patch).length === 0 ? latest : edit(latest, patch))))
+        finish.current()
+      })
+      .catch((cause: unknown) => {
+        settling.current = false
+        setIssueProblem(format(strings.builder.couldNotIssue, { reason: String(cause) }))
+      })
+  }
+
+  const finishSaving = () => {
     // Refused where it can be put right: each line says how many are left.
     const tooMuch = problems.find((one) => one.field === 'over_delivered' || one.field === 'not_ordered')
     if (tooMuch !== undefined) {
@@ -1990,6 +2021,8 @@ function Builder({ now = () => new Date().toISOString() }: { now?: () => string 
       })
   }
 
+  finish.current = finishSaving
+
   const enquiry = requestBehind(id ?? '', requests)
 
   return (
@@ -2069,7 +2102,7 @@ function Builder({ now = () => new Date().toISOString() }: { now?: () => string 
           // the customer on the document without anything being retyped (§G).
           void actions.addCustomer(fresh).then((created) => {
             setState((latest) =>
-              latest === null ? latest : edit(latest, { customerId: created.id, ...(latest.draft.type === 'waybill' || !latest.draft.deliveryAddress ? {} : { deliveryAddress: '' }) }),
+              latest === null ? latest : edit(latest, { customerId: created.id, ...writtenFor(latest.draft, created.name) }),
             )
           })
         }}

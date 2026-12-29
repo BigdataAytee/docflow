@@ -111,6 +111,8 @@ import type { DocumentType } from '../../domain/documents/types'
 import { displayStatus, issueContextOf, totalOf } from '../derive'
 import { settingsPath } from '../paths'
 import { validateForIssue } from '../../features/documents/builder'
+import { templateIdOf } from '../../features/documents/composition'
+import { asLettered } from '../../features/documents/onLetter'
 import { ChainCard } from '../../features/documents/ChainCard'
 import { goodsOf, orderOf } from '../../domain/deliveries/ledger'
 import { GoodsBar } from '../../features/deliveries/GoodsBar'
@@ -833,7 +835,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
   /** What a draft still wants before it can be issued (§G step 5). */
   const missing =
     record.status === 'draft'
-      ? validateForIssue(draftOf(record), issueContextOf(company, record, payments, { documents, record, lines: record.lineItems }))
+      ? validateForIssue(unread.includes('customers') ? draftOf(record) : asLettered(draftOf(record), templateIdOf(record.templateId), customers), issueContextOf(company, record, payments, { documents, record, lines: record.lineItems }))
       : []
 
   /** Each opens the one place that does the job; none does it here twice. */

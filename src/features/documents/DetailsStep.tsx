@@ -26,6 +26,7 @@ import type { CreditNote, Payment } from '../../domain/payments/ledger'
 import { CustomerPicker } from '../customers/CustomerPicker'
 import type { NewCustomer } from '../customers/CustomerSheet'
 import type { BilledInvoice } from '../customers/balance'
+import { writtenFor } from './onLetter'
 import type { DocumentDraft } from './builder'
 
 export interface DetailsStepProps {
@@ -398,7 +399,7 @@ export function DetailsStep({
           payments={payments}
           creditNotes={creditNotes}
           // What was written for the last one is not for this one.
-          onSelect={(id) => onChange({ customerId: id, ...(draft.type === 'waybill' || !draft.deliveryAddress ? {} : { deliveryAddress: '' }) })}
+          onSelect={(id) => onChange({ customerId: id, ...writtenFor(draft, customers.find((each) => each.id === id)?.name ?? '') })}
           onAdd={onAddCustomer}
           showBalance={showsMoney && owedKnown}
           region={region}
