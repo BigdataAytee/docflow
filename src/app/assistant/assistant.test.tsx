@@ -705,6 +705,18 @@ describe('words that look like a customer asking', () => {
     await waitFor(() => expect(ask).toHaveBeenCalledTimes(2))
     expect(wire(1)).toContain('PR 0099231')
   })
+  it('keep what was written for a name when they are quoted first', async () => {
+    const saved = open()
+    ask.mockResolvedValueOnce(answer('', QUOTE)).mockResolvedValue(answer('Quoted.'))
+    await box()
+    drop(['rfq.txt', RFQ])
+    fireEvent.change(await screen.findByRole('textbox', { name: /number/ }), { target: { value: 'PR 0099231/B' } })
+    await say('add 50% to the prices and quote this')
+    await screen.findByText('Quoted.')
+    fireEvent.click(screen.getByRole('button', { name: 'Create it' }))
+    await screen.findByText('In Requests, as PR 0099231/B')
+    expect((await saved.requests())[0]?.buyerReference).toBe('PR 0099231/B')
+  })
   it('are asked for a name on the card the assistant puts up, and several files once each is kept', async () => {
     const saved = open()
     const words = 'Okoro called, he wants a gearbox for his Hilux'

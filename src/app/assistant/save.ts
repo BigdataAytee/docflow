@@ -19,6 +19,8 @@ export interface Desk {
   readonly take: Intake['take']
   readonly takeText: Intake['takeText']
   readonly call: Intake['call']
+  /** What they have written that it is called, by whichever button it is kept. */
+  readonly calledSoFar: (fileIds: readonly string[]) => string | undefined
   /** The words themselves, of what was written in the chat and is no file. */
   readonly wordsOf: (id: string) => string | undefined
   readonly fileOf: (id: string) => File | undefined
@@ -47,7 +49,7 @@ export class CannotSave extends Error {
 }
 
 /** `name` is what they said it is called, '' for no number of its own. Not said, it is asked about once it is kept. */
-export async function keepFiles(desk: Desk, fileIds: readonly string[], name?: string): Promise<RequestRecord | undefined> {
+export async function keepFiles(desk: Desk, fileIds: readonly string[], name = desk.calledSoFar(fileIds)): Promise<RequestRecord | undefined> {
   const kept = await keep(desk, fileIds)
   return kept === undefined || name === undefined ? kept : ((await desk.call(kept.id, name)) ?? kept)
 }

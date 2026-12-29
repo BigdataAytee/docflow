@@ -88,6 +88,14 @@ describe('What a request is called', () => {
     expect(screen.getAllByText('0007123').length).toBeGreaterThan(0)
   })
 
+  it('is not a new question when it is only said in full', async () => {
+    // The two were seen to have one number when they came, and kept apart.
+    open('/requests/r1', stored(), stored({ id: 'r2', number: 'REQ-0002' }))
+    press(await question(), 'Yes, that is it')
+    await heading('RFQ 0007123')
+    expect(screen.queryByText(/already has reference/)).toBeNull()
+  })
+
   it('says so when another request has that very number', async () => {
     open('/requests/r1', stored({ buyerReference: '', pages: [{ id: 'p1', text: 'please quote cement', addedAt: '2026-12-20T09:00:00Z' }] }), stored({ id: 'r2', number: 'REQ-0002' }))
     const ask = await question()

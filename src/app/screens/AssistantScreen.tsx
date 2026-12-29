@@ -97,8 +97,9 @@ function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What i
   }
   const send = (what: string, words: string | null = null): void => {
     if (busy || what.trim() === '') return
+    if (alone && named !== null) chat.callAs([only.id], named)
     emptied()
-    void chat.send(what, words, words !== refused)
+    void chat.send(what, words, words !== refused, words === null ? null : named)
   }
   /** The enquiry goes in, and whatever else was in the box stays. */
   const addWords = (words: string, name: string): void => {
@@ -408,7 +409,7 @@ function KeptEntry({ saved, chat }: { saved: Extract<Entry, { kind: 'kept' }>['s
 function AskEntry({ entry, chat }: { entry: Extract<Entry, { kind: 'ask' }>; chat: Chat }) {
   const { strings } = useCompany()
   const s = strings.assistant
-  const [typed, setTyped] = useState<string | null>(null)
+  const [typed, setTyped] = useState<string | null>(chat.calledSoFar(entry.fileIds) ?? null)
   const found = chat.numberOn(entry.fileIds)
   const name = typed ?? found ?? ''
   const keep = (): void => void chat.keep(entry.id, name)
@@ -421,7 +422,15 @@ function AskEntry({ entry, chat }: { entry: Extract<Entry, { kind: 'ask' }>; cha
         <p className="text-sm opacity-70">{s.saving}</p>
       ) : (
         <>
-          <NameField found={found} value={name} onChange={setTyped} onDone={keep} />
+          <NameField
+            found={found}
+            value={name}
+            onChange={(next) => {
+              setTyped(next)
+              chat.callAs(entry.fileIds, next)
+            }}
+            onDone={keep}
+          />
           <div className="flex flex-wrap gap-2">
             <button type="button" className={CHIP} onClick={keep}>
               {s.saveRequest}

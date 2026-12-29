@@ -109,6 +109,8 @@ export class Chat {
   private messages: AssistantMessage[] = []
   private notes: string[] = []
   private said = new Said()
+  /** What they wrote that a file or some words are called. */
+  private names = new Map<string, string>()
   /** What it is about by now, so that nothing is lost by talking of something else. */
   private threads = new Threads()
   /** That, as it stood when they last asked. */
@@ -211,6 +213,7 @@ export class Chat {
     this.notes = []
     this.said = new Said()
     this.threads = new Threads()
+    this.names = new Map()
     this.state = ''
     this.run = null
     this.files.clear()
@@ -375,6 +378,14 @@ export class Chat {
     return numberIn(words, this.around.profile)
   }
 
+  /** Written by hand, and not lost if it is quoted before it is kept. */
+  callAs(ids: readonly string[], name: string): void {
+    for (const id of ids) this.names.set(id, name)
+  }
+  calledSoFar(ids: readonly string[]): string | undefined {
+    return this.names.get(ids[0] ?? '')
+  }
+
   private async allRead(): Promise<void> {
     await new Promise<void>((done) => this.reading.add(() => Promise.resolve(done())))
   }
@@ -385,7 +396,7 @@ export class Chat {
    * `from` is the part of it a customer wrote. Where they are not the whole of
    * it the rest is what to do with it; `ask` is false when they were told no already.
    */
-  async send(text: string, from: string | null = null, ask = true): Promise<void> {
+  async send(text: string, from: string | null = null, ask = true, name: string | null = null): Promise<void> {
     if (this.talk.busy || text.trim() === '') return
     const { files, request, changing } = this.talk
     // Nothing but somebody's details: it is theirs to keep, and nothing to answer.
@@ -405,6 +416,7 @@ export class Chat {
     }
 
     const words = from === null ? null : this.words(from)
+    if (words !== null && name !== null) this.callAs([words.id], name)
     const left = from === null ? text.trim() : text.replace(from, '').trim()
     // Asked by the app and at once, however long the answer takes.
     const asks = [...(words === null || !ask ? [] : [words.id]), ...files.flatMap(({ id }) => (this.files.get(id)?.enquiry === true ? [id] : []))].filter((id) => !this.requestOfFile.has(id) && !this.left.has(id))
@@ -752,6 +764,7 @@ export class Chat {
       take,
       takeText,
       call,
+      calledSoFar: (ids) => this.calledSoFar(ids),
       wordsOf: (id) => {
         const file = this.files.get(id)
         return file?.typed === true ? file.text : undefined
