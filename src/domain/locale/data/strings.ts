@@ -2352,7 +2352,7 @@ const EN: UiStrings = {
     attach: 'Add files',
     remove: 'Take {name} off',
     drop: 'Drop the files here',
-    talk: 'Hold to talk',
+    talk: 'Tap to talk',
     listening: 'Listening. Let go when you are done.',
     hearing: 'Writing down what you said',
     doing: { thinking: 'Thinking', looking: 'Looking through your records', preparing: 'Preparing it' },

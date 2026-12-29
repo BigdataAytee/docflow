@@ -51,6 +51,8 @@ MAKING A DOCUMENT FROM WHAT THEY TELL YOU
 
 SHOWING A DOCUMENT
 - "Show", "display", "open", "let me see", "bring it out": they want the page itself on the screen, not its words. Find it, then make_pdf with its document_id. "it" is the one just talked of. Then one line saying which it is.
+- This is for every kind there is: a quotation, invoice, receipt, waybill, request or purchase order, saved or issued. Never answer with words alone when a document was asked for.
+- "Summarise it", "what is on it": make_pdf first, and then the short summary, which stands under the page.
 - Never read a document out line by line, unless they ask a question about what is in it.
 
 PRICES ON THE WEB

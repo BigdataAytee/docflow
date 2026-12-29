@@ -50,6 +50,9 @@ describe('listening', () => {
     engine.says('twenty bags', 'of cement')
     expect(onWords).toHaveBeenLastCalledWith('twenty bags of cement')
     await browserListener.stop()
+    // The last word is still being said.
+    expect(engine.stop).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(350)
     expect(engine.stop).toHaveBeenCalledOnce()
     engine.onend?.()
     await expect(answer).resolves.toEqual({ text: 'twenty bags of cement', partial: false })
@@ -65,7 +68,6 @@ describe('listening', () => {
     ['service-not-allowed', 'no_service'],
     ['audio-capture', 'no_microphone'],
     ['network', 'no_connection'],
-    ['no-speech', 'nothing_captured'],
     ['something new', 'engine_failed'],
   ])('says why: %s', async (error, refusal) => {
     const { answer, engine } = listen()
@@ -80,6 +82,80 @@ describe('listening', () => {
     engine.onerror?.({ error: 'network' })
     engine.onend?.()
     await expect(answer).resolves.toEqual({ text: 'three rolls', partial: true })
+  })
+
+  it('goes on through every pause until it is told to stop', async () => {
+    const onListening = vi.fn()
+    const onWords = vi.fn()
+    const { answer, engine } = listen({ onListening, onWords })
+    engine.onstart?.()
+    await vi.advanceTimersByTimeAsync(3_000)
+    engine.says('make a quotation')
+    engine.onend?.()
+    await vi.advanceTimersByTimeAsync(60)
+    const second = made[1] as FakeService
+    second.onstart?.()
+    await vi.advanceTimersByTimeAsync(8_000)
+    // Nothing said in this one at all.
+    second.onerror?.({ error: 'no-speech' })
+    second.onend?.()
+    await vi.advanceTimersByTimeAsync(60)
+    const third = made[2] as FakeService
+    third.onstart?.()
+    third.says('make a')
+    expect(onWords).toHaveBeenLastCalledWith('make a quotation make a')
+    third.says('for two pumps')
+    expect(onListening).toHaveBeenCalledOnce()
+    await browserListener.stop()
+    await vi.advanceTimersByTimeAsync(350)
+    third.onend?.()
+    await expect(answer).resolves.toEqual({ text: 'make a quotation for two pumps', partial: false })
+    expect(made).toHaveLength(3)
+  })
+
+  it('can be finished between two turns, and never starts another', async () => {
+    const { answer, engine } = listen()
+    engine.onstart?.()
+    engine.says('three rolls')
+    engine.onend?.()
+    await browserListener.stop()
+    await expect(answer).resolves.toEqual({ text: 'three rolls', partial: false })
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(made).toHaveLength(1)
+  })
+
+  it('stops by itself when nothing more is said, and does not try for ever', async () => {
+    const { answer, engine } = listen()
+    engine.onstart?.()
+    engine.says('three rolls')
+    await vi.advanceTimersByTimeAsync(25_350)
+    engine.onend?.()
+    await expect(answer).resolves.toEqual({ text: 'three rolls', partial: false })
+    const broken = listen()
+    for (let turn = 0; turn < 10; turn += 1) {
+      ;(made.at(-1) as FakeService).onend?.()
+      await vi.advanceTimersByTimeAsync(60)
+    }
+    await expect(broken.answer).rejects.toMatchObject({ refusal: 'nothing_captured' })
+    expect(made).toHaveLength(5)
+  })
+
+  it('takes plain English where the country’s own is not known', async () => {
+    const { engine } = listen()
+    engine.onerror?.({ error: 'language-not-supported' })
+    engine.onend?.()
+    await vi.advanceTimersByTimeAsync(60)
+    expect(made[1]?.lang).toBe('en')
+  })
+
+  it('keeps the last try at a sentence, and every sentence', async () => {
+    const onWords = vi.fn()
+    const { engine } = listen({ onWords })
+    const heard = (...pieces: [string, number][]) => engine.onresult?.({ results: pieces.map(([transcript, confidence]) => Object.assign([{ transcript, confidence }], { isFinal: true })) })
+    heard(['I went', 0], ['I want two', 0], ['I want to pumps', 0.9])
+    expect(onWords).toHaveBeenLastCalledWith('I want to pumps')
+    heard(['two bags', 0.9], ['two rolls', 0.9])
+    expect(onWords).toHaveBeenLastCalledWith('two bags two rolls')
   })
 
   it('gives up on a service that never starts', async () => {
@@ -98,6 +174,7 @@ describe('listening', () => {
     second.engine.onstart?.()
     second.engine.says('three rolls')
     await vi.advanceTimersByTimeAsync(20_000)
+    await browserListener.stop()
     second.engine.onend?.()
     await expect(second.answer).resolves.toEqual({ text: 'three rolls', partial: false })
   })
@@ -107,7 +184,7 @@ describe('listening', () => {
     engine.onstart?.()
     engine.says('three rolls')
     await browserListener.stop()
-    await vi.advanceTimersByTimeAsync(8_000)
+    await vi.advanceTimersByTimeAsync(8_350)
     await expect(answer).resolves.toEqual({ text: 'three rolls', partial: false })
   })
 

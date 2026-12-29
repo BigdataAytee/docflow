@@ -8,8 +8,8 @@ import { useCompany } from '../../app/context'
 import { Icon } from '../../ui'
 import { CaptureError, type CaptureRefusal, type SpeechPort } from '../capture/port'
 
-/** Shorter than this was a tap, and they are still talking. */
-const A_TAP_MS = 350
+/** Shorter than this was a tap, however slow a finger: they are still talking. */
+const A_TAP_MS = 800
 
 type At = 'quiet' | 'starting' | 'listening' | 'hearing'
 
@@ -20,7 +20,6 @@ export function HoldToTalk({ speech, onHeard, disabled }: { speech: SpeechPort; 
   const [why, setWhy] = useState<CaptureRefusal | null>(null)
   const [words, setWords] = useState('')
   const pressed = useRef(0)
-  const letGo = useRef(false)
 
   useEffect(() => {
     let here = true
@@ -43,13 +42,15 @@ export function HoldToTalk({ speech, onHeard, disabled }: { speech: SpeechPort; 
   const listen = async (): Promise<void> => {
     setWhy(null)
     setWords('')
-    letGo.current = false
     setAt('starting')
     try {
       const { text } = await speech.listen({
         locale: profile.locale,
-        // Let go while the browser was still asking about the microphone.
-        onListening: () => (letGo.current ? finish() : setAt('listening')),
+        onListening: () => {
+          // Held from when it could hear, and not from when it was pressed.
+          if (pressed.current !== 0) pressed.current = Date.now()
+          setAt('listening')
+        },
         onWords: setWords,
       })
       onHeard(text)
@@ -68,9 +69,8 @@ export function HoldToTalk({ speech, onHeard, disabled }: { speech: SpeechPort; 
     if (pressed.current === 0) return
     const held = Date.now() - pressed.current
     pressed.current = 0
-    if (held < A_TAP_MS) return
-    letGo.current = true
-    if (at === 'listening') finish()
+    // Let go before the microphone was on: nothing has been said yet, so it goes on listening.
+    if (held >= A_TAP_MS && at === 'listening') finish()
   }
   const finish = (): void => {
     setAt('hearing')

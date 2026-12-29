@@ -30,7 +30,7 @@ import { type GivenFile, draftName } from './bench'
 import { describing } from './describing'
 import { happened } from './happened'
 import { type Describe, Threads } from './threads'
-import { NOTHING_SHOWN, ON_SCREEN, asksOfOrder, claimsOne, documentsIn, thatOne, wantsOne, wantsToSee } from './claims'
+import { AND_SUMMARY, NOTHING_SHOWN, ON_SCREEN, asksOfOrder, claimsOne, documentsIn, namedIn, thatOne, wantsOne, wantsSummary, wantsToSee } from './claims'
 import { type KeptContact, contactFrom, keepContact, undoContact } from './contacts'
 import { asksBeside, askedIn, onFile, ourOwn } from './enquiry'
 import { logAction, sendKept, toldNow } from './connect'
@@ -577,6 +577,22 @@ export class Chat {
     return held.length > 0
   }
 
+  /** A summary asked for goes under the page, and never in its place. */
+  private under(text: string): string {
+    return this.seeing !== null && wantsSummary(this.seeing) ? text.replace(ON_SCREEN, AND_SUMMARY) : text
+  }
+
+  /** It answered in words alone: the paper they named, else the one just talked of, else the one it named. */
+  private pointedAt(said: string, words: string): readonly string[] {
+    const now = this.around.actions.now()
+    const papers = [
+      ...now.documents.map(({ id, issuedReference }) => ({ id, names: [issuedReference] })),
+      ...together(now).map((each) => ({ id: each.id, names: [each.number, titleOf(each)] })),
+    ]
+    const named = namedIn(said, papers)
+    return named.length > 0 ? named : thatOne(said) && this.seen.length > 0 ? this.seen : namedIn(words, papers)
+  }
+
   private async answer(signal: AbortSignal): Promise<void> {
     let reason = 'rounds'
     const before = this.talk.cards.size
@@ -612,7 +628,7 @@ export class Chat {
           }
         }
         // Answered without looking again: "display it" is still about the one just found.
-        if (!answer.more && this.seeing !== null && this.talk.cards.size === before && thatOne(this.seeing)) this.putUp(this.seen)
+        if (!answer.more && this.seeing !== null && this.talk.cards.size === before) this.putUp(this.pointedAt(this.seeing, words))
         for (const block of answer.content)
           if (block.type === 'text' && typeof block['text'] === 'string' && block['text'].trim() !== '')
             this.add({ kind: 'answer', id: this.id('answer'), text: block['text'].trim() })
@@ -639,7 +655,7 @@ export class Chat {
             const found = failed === true ? [] : documentsIn(name, text, this.seeing ?? '')
             if (found.length > 0) this.seen = found
             const isUp = this.seeing !== null && found.length > 0 && this.putUp(found)
-            results.push({ type: 'tool_result', tool_use_id: block['id'], content: isUp ? `${text}\n${ON_SCREEN}` : text, ...(failed === true ? { is_error: true } : {}) })
+            results.push({ type: 'tool_result', tool_use_id: block['id'], content: this.under(isUp ? `${text}\n${ON_SCREEN}` : text), ...(failed === true ? { is_error: true } : {}) })
         }
         this.say(results)
       }

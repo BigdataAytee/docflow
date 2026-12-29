@@ -62,7 +62,9 @@ the browser (fourth amendment); only the words are sent.
   Losing somebody's work is still never allowed: "Saved" means saved.
 * **Voice is the browser's own service** (Web Speech), and no model is shipped.
   The sound goes to the browser's maker, only after a tap on the microphone; the
-  sheet and the privacy text say so.
+  sheet and the privacy text say so. **It listens until the person finishes** (29 Dec 2026):
+  a phone stops at every pause, so it is started again and the words added to
+  (`src/features/capture/speech.ts`), until a tap, or 25 seconds of nothing.
 * **The assistant's button is on Home even where it cannot answer**, and says
   plainly why. Switched off by the owner, it is not shown.
 
@@ -229,7 +231,10 @@ price is read off the page by rule and never by the model (`webPrices.ts`): besi
 number, its mark read whole (`R$` is not dollars), and none where that is not sure. It is shown
 with its page, and goes on a document only once the person has seen it and said which.
 **Asking for a request or a purchase order puts its own pages on the screen** (`PagesCard.tsx`),
-with the file to download, as asking for a document always did. A tool the model writes out in
+with the file to download, as asking for a document always did. **Any document asked
+for is shown as its page, however it is asked** ("give me the invoice", "let me see the quote"),
+and a summary, where one is asked for, comes under the page and never in its place
+(`claims.ts`; owner, 29 Dec 2026). A tool the model writes out in
 its answer is done and never read by anybody (`worker/written.ts`).
 
 **Enter never sends** (owner, 29 Dec 2026): in the chat it is a new line, on every

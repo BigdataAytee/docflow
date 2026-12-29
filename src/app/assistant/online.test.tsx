@@ -22,6 +22,7 @@ const record = (id: string, of: string, order: boolean) => ({
   pages: [{ id: `p${id}`, text: `PURCHASE ORDER ${of}\n1 ${PART} Valve 1 pc`, called: true, ...(order ? { order: {} } : {}), addedAt: '' }],
 })
 const web = vi.fn()
+let state: ReturnType<typeof devState>
 let status = 200
 const PAGES = [
   { url: 'https://dear.example/valve', title: `Valve ${PART}`, content: 'Price $400.00 Add to cart' },
@@ -42,7 +43,7 @@ beforeEach(() => {
   })
   connectAssistant(null)
   connectAssistant({ ask, standing: async () => READY, turn: async () => READY, tell: async () => READY, contact: () => Promise.reject(new Error('no')), log: async () => undefined, latest: async () => [] })
-  const state = devState()
+  state = devState()
   const [company] = state.companies
   if (company !== undefined) state.companies[0] = { ...company, name: 'Sola Ventures', phone: '0809 111 2222' }
   state.requests = [record('1', '4500099', true), record('2', '4500100', true), record('3', 'RFQ 7', false)] as never
@@ -79,6 +80,38 @@ describe('a purchase order asked for', () => {
     ask.mockResolvedValueOnce(answer('', ['make_pdf', { document_id: '3' }])).mockResolvedValueOnce(answer('There.'))
     await say('and the other thing')
     await screen.findByText('Request RFQ 7')
+  })
+})
+
+describe('any document asked for', () => {
+  const INVOICE = {
+    id: 'd3', companyId: DEV_COMPANY_ID, type: 'invoice', status: 'issued', currency: 'NGN', issueDate: '2026-12-01', issuedReference: 'INV-0003', totalMinor: 500_000,
+    lineItems: [{ id: 'l', description: 'Hose', quantityMilli: 1000, unitPriceMinor: 500_000, taxable: false }],
+    frozenLabels: { printedTitle: 'INVOICE', partyLabel: 'To', signatureCaption: 'Signature', language: 'en' },
+  }
+  const shown = () => screen.findByRole('button', { name: 'Download PDF' })
+  beforeEach(() => {
+    state.documents.push(INVOICE as never)
+  })
+  it.each(['give me the invoice for the hose', 'let me see INV-0003', 'what is on the last invoice?'])('is on the screen even where it was answered in words alone: %s', async (said) => {
+    ask.mockResolvedValueOnce(answer('It is INV-0003, for one hose.'))
+    await say(said)
+    await shown()
+  })
+  it('has its summary under it, and never instead of it', async () => {
+    ask.mockResolvedValueOnce(answer('', ['read_document', { document_id: 'd3' }])).mockResolvedValueOnce(answer('One hose, ₦5,000.'))
+    await say('give me a summary of the invoice')
+    const button = await shown()
+    const words = await screen.findByText('One hose, ₦5,000.')
+    expect(button.compareDocumentPosition(words) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(lastSent()).toContain('it stands under the page')
+    expect(screen.getAllByRole('button', { name: 'Download PDF' })).toHaveLength(1)
+  })
+  it('and not for a question that is not about one', async () => {
+    ask.mockResolvedValueOnce(answer('Okoro owes on INV-0003.'))
+    await say('who owes me money?')
+    await screen.findByText(/Okoro owes/)
+    expect(screen.queryByRole('button', { name: 'Download PDF' })).toBeNull()
   })
 })
 
