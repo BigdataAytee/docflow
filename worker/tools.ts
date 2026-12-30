@@ -85,6 +85,11 @@ export const TAKEN_OFF = [
 
 const FULL: Schema = { type: 'boolean', description: 'True ONLY when the person asked for the full wording of the items. Otherwise leave it out: the app cuts a long specification to a short name.' }
 
+const taxes = {
+  vat_percent: { type: 'number', description: 'VAT added, 7.5 for 7.5%. Only one the person asked for or the source states. 0 takes it off. An order’s own is put on by the app.' } satisfies Schema,
+  withholding_percent: { type: 'number', description: 'Withholding tax taken off an invoice, the same way.' } satisfies Schema,
+}
+
 const terms = {
   buyer_reference: text('The buyer’s own reference for their enquiry.'),
   delivery_place: text('Where the goods are to go.'),
@@ -188,10 +193,11 @@ export const TOOLS: readonly Tool[] = [
         full_wording: FULL,
         markup_percent: { type: 'number', description: 'Added by the app to every price on it. Only one the person asked for.' },
         discount_percent: { type: 'number', description: 'Off the whole document. Only one the person asked for.' },
+        ...taxes,
         template: one(TEMPLATES, 'The design, which people also call a preset or a template. "CK" is sikky. Leave out for the usual one.'),
         ...terms,
         file_ids: list(text('Such as f1.'), 'The files this answers. They are kept as a request linked to it, both ways.'),
-        request_id: text('Or the request already saved that this answers.'),
+        request_id: text('Or the request already saved that this answers. For an invoice, the purchase order it bills: always give it.'),
         replaces_card: text('The card this one takes the place of, when they asked for a change.'),
       },
       ['type', 'lines'],
@@ -251,6 +257,7 @@ export const TOOLS: readonly Tool[] = [
         expected_date: text(`On a waybill, the day it should arrive, ${DAY}.`),
         markup_percent: { type: 'number', description: 'On every price. Only one the person asked for.' },
         discount_percent: { type: 'number', description: 'Off the whole. Only one the person asked for. 0 takes it off.' },
+        ...bare(taxes),
         template: one(TEMPLATES, 'The design.'),
         take_off: list(one(TAKEN_OFF, 'What.'), 'Things to take off it altogether.'),
         take_off_terms: list(text('Words of the line.'), 'Other lines of its terms to take off.'),

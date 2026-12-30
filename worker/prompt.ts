@@ -46,6 +46,7 @@ MAKING A DOCUMENT FROM WHAT THEY TELL YOU
 - Details they did not give are left out, and the card is shown anyway. Say in a few words what is blank. Ask only when there is no item at all to put on it.
 - When a note says there is no address for the customer, show the card all the same and end your answer by asking for it: "What is their address?" When they tell you, put it on the same card with change_document customer_address. If they say they have none, leave it.
 - They often speak rather than type, so words can be misheard. "CK", "Sicky", "Sikki" and "Seeky" are all the Sikky design (template sikky). A preset, a template and a design are the same thing.
+- An invoice for a purchase order: read_request, then create_document type invoice with that request_id, every line and its price as the order has it. The app puts on the VAT, withholding tax, discount and delivery charge it states, and its address. Read the notes: when the two totals differ, say both and what is missing.
 - An L.P.O., P.O. or PR number is buyer_reference. A TIN goes in other_terms, written "TIN NO: " and then the number.
 - Look in the records only when they point at them: "the same as last time", "for my usual price", "from that request".
 

@@ -22,9 +22,17 @@ export function detailsFrom(seen: SeenOnPicture): PageDetails {
     // Shown as it is written, because nobody here knows which half is the month.
     ...(seen.deadline !== undefined && deadline.day === undefined ? { deadlineSaid: seen.deadline } : {}),
     ...(seen.deliveryLocation === undefined ? {} : { deliveryLocation: seen.deliveryLocation }),
-    lineItems: seen.lines.map(({ quantity, ...line }) => ({ ...line, quantityMilli: Math.round((quantity ?? 0) * 1000) })),
+    lineItems: seen.lines.map(({ quantity, unitPrice: _each, amount: _all, ...line }) => ({ ...line, quantityMilli: Math.round((quantity ?? 0) * 1000) })),
   }
   return Object.keys(found).length === 1 && found.lineItems.length === 0 ? { state: 'none' } : { state: 'offered', found }
+}
+
+/** Its prices, sums and address as rows, which is how `orderMoney.ts` and `orderAddress.ts` read any order. Empty where it had none. */
+export function moneyFrom(seen: SeenOnPicture): string {
+  const rows = seen.lines.flatMap(({ itemNumber, description, quantity, unit, unitPrice, amount }) =>
+    unitPrice === undefined || quantity === undefined ? [] : [[itemNumber, description, quantity, unit, unitPrice, amount ?? unitPrice].filter((each) => each !== undefined).join(' ')],
+  )
+  return [...rows, ...(seen.sums ?? []), ...(seen.address === undefined ? [] : [`Bill to: ${seen.address}`])].join('\n')
 }
 
 const offers = (page: RequestPage): readonly FoundOnPage[] => (page.details?.state === 'offered' ? [page.details.found] : [])
@@ -96,5 +104,6 @@ export function inWords(seen: SeenOnPicture): string {
     ...seen.lines.map((line, index) =>
       [`${index + 1}. ${line.itemNumber ?? ''}`.trim(), line.description, line.quantity === undefined ? 'quantity not given' : `${line.quantity} ${line.unit ?? ''}`.trim()].join(' | '),
     ),
+    ...[moneyFrom(seen)].filter((money) => money !== ''),
   ].join('\n')
 }

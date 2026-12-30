@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { createMemoryRepositories, type MemoryState } from '../data/repositories/memory/store'
 import type { DocumentRecord } from '../data/repositories'
 import type { RequestRecord } from '../domain/requests/types'
+import { shownTotalOf } from './derive'
 import { App } from './App'
 import { DEV_COMPANY_ID, devState } from './seed'
 
@@ -84,6 +85,22 @@ describe('on the order', () => {
     await waitFor(() => expect(state.documents).toHaveLength(1))
     expect(state.documents[0]?.lineItems[0]).toMatchObject({ description: 'Hydraulic hose', quantityMilli: 12_000 })
     expect(state.documents[0]?.lineItems[0]?.unitPriceMinor).toBeUndefined()
+  })
+  const PRICED = `OKORO & SONS\n4 Mill Road, Kano\nPO No: 4500012345\nRef RFQ 0080743\n1 HYDRAULIC HOSE 12 PCS 4,000.00 48,000.00\nVAT 7.5% 3,600.00\nWHT 2% 960.00\nTotal 50,640.00`
+  it.each([['with a quotation at another price', [QUOTE]], ['without one', []]])('is billed what the order says it comes to, %s', async (_how, documents) => {
+    const user = userEvent.setup()
+    const state = open('/requests/2', [ASKED, { ...ORDER, buyerName: 'Okoro & Sons', pages: [{ id: 'pg_2', text: PRICED, order: {}, addedAt: '' }] }], documents)
+    await user.click(await screen.findByRole('button', { name: 'Make invoice' }))
+    await waitFor(() => expect(state.documents.some(({ type }) => type === 'invoice')).toBe(true))
+    const made = state.documents.find(({ type }) => type === 'invoice')
+    expect(made).toMatchObject({ customerId: 'cus_1', taxRatePpm: 75_000, whtRatePpm: 20_000, deliveryAddress: '4 Mill Road, Kano', lineItems: [{ quantityMilli: 12_000, unitPriceMinor: 4_000_00 }] })
+    expect(made === undefined ? null : shownTotalOf(made)?.minor).toBe(50_640_00)
+  })
+  it('says so in the draft where it does not come to the same', async () => {
+    const user = userEvent.setup()
+    open('/requests/2', [ASKED, { ...ORDER, pages: [{ id: 'pg_2', text: `${ORDER.pages[0]?.text ?? ''}\nLevy 7.00\nTotal 99,000.00`, order: {}, addedAt: '' }] }], [QUOTE])
+    await user.click(await screen.findByRole('button', { name: 'Make invoice' }))
+    expect(await screen.findByText(/The purchase order comes to .*99,000\.00/)).toBeInTheDocument()
   })
   it('the waybill is one tap too', async () => {
     const user = userEvent.setup()

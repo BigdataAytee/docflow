@@ -14,6 +14,8 @@ export interface SeenLine {
   readonly name?: string
   readonly quantity?: number
   readonly unit?: string
+  readonly unitPrice?: string
+  readonly amount?: string
 }
 export interface SeenOnPicture {
   readonly buyer?: string
@@ -21,6 +23,9 @@ export interface SeenOnPicture {
   /** As the page writes it: which half is the month is settled later, or not at all. */
   readonly deadline?: string
   readonly deliveryLocation?: string
+  readonly address?: string
+  /** The rows of sums under an order's table, as written. */
+  readonly sums?: readonly string[]
   readonly lines: readonly SeenLine[]
   /** When the picture is somebody's details and nothing else: a card, the foot of an email. */
   readonly contact?: Contact

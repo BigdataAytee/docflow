@@ -24,6 +24,8 @@ describe.skipIf(!ENABLED)('the assistant, on a purchase order', () => {
   const searched: string[] = []
   let questions = 0
   const script: ((id: string) => object[])[] = [
+    () => [{ type: 'tool_use', id: 'a', name: 'create_document', input: { type: 'invoice', buyer_reference: 'PO 4500012345', new_customer: { name: 'Kano Feeds Ltd' }, lines: [{ part_number: PART, description: 'Transmission control valve', quantity: 1, unit_price: '3000000.00' }] } }],
+    () => [{ type: 'text', text: 'It comes to the same as the order.' }],
     () => [{ type: 'tool_use', id: 'b', name: 'search_prices', input: { parts: [{ part_number: PART, description: 'Forklift transmission control valve' }] } }],
     () => [{ type: 'text', text: 'The lowest is at cheap.example. Check that it is the same valve.' }],
   ]
@@ -54,7 +56,10 @@ describe.skipIf(!ENABLED)('the assistant, on a purchase order', () => {
     ;({ page, complaints } = await openPage(context, origin))
     const file = await PDFDocument.create()
     const [sheet, font] = [file.addPage([595, 842]), await file.embedFont(StandardFonts.Helvetica)]
-    for (const [at, words] of ['PURCHASE ORDER', 'Kano Feeds Ltd, 4 Mill Road, Kano', 'PO No: 4500012345', `1. ${PART} Transmission control valve 1 pc`].entries()) sheet.drawText(words, { x: 60, y: 760 - at * 30, size: 16, font })
+    for (const [at, words] of ['PURCHASE ORDER', 'Kano Feeds Ltd, 4 Mill Road, Kano', 'PO No: 4500012345'].entries()) sheet.drawText(words, { x: 60, y: 760 - at * 30, size: 16, font })
+    // As a printed order has it: a table in columns, and the sums under it.
+    for (const [at, row] of [['1', `${PART} Transmission control valve`, '1', '3,000,000.00', '3,000,000.00'], ['', 'Subtotal', '', '', '3,000,000.00'], ['', 'VAT (7.5%)', '', '', '225,000.00'], ['', 'Withholding tax (2%)', '', '', '-60,000.00'], ['', 'Total', '', '', '3,165,000.00']].entries())
+      for (const [column, words] of row.entries()) if (words !== '') sheet.drawText(words, { x: [60, 80, 330, 370, 470][column] ?? 0, y: 600 - at * 24, size: 11, font })
     order = Buffer.from(await file.save())
     await page.goto(`${origin}/requests?tab=po`)
     await page.getByRole('button', { name: '+ New PO' }).click()
@@ -112,6 +117,17 @@ describe.skipIf(!ENABLED)('the assistant, on a purchase order', () => {
     const saved = await coming
     expect(saved.suggestedFilename()).toBe('order.pdf')
     expect(readFileSync(await saved.path()).subarray(0, 5).toString()).toBe('%PDF-')
+  })
+
+  it('bills what the order comes to, with its VAT, its withholding tax and its address', async () => {
+    await say('now generate the invoice for it')
+    await page.getByText('It comes to the same as the order.').waitFor()
+    const card = page.locator('[data-card]').last()
+    await card.getByText('The same total as the purchase order').waitFor()
+    const sheet = await card.locator('article').first().innerText()
+    for (const each of ['3,000,000.00', '225,000.00', '60,000.00', '3,165,000.00', '4 Mill Road, Kano', '4500012345']) expect(sheet).toContain(each)
+    await card.scrollIntoViewIfNeeded()
+    await shot('chat-bill')
   })
 
   it('looks the price up online without sending anybody anywhere else', async () => {

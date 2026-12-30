@@ -12,7 +12,9 @@ interface Said {
     readonly reference?: string
     readonly deadline?: string
     readonly delivery_location?: string
-    readonly lines: readonly { readonly item_number?: string; readonly description: string; readonly name?: string; readonly quantity?: number; readonly unit?: string }[]
+    readonly lines: readonly { readonly item_number?: string; readonly description: string; readonly name?: string; readonly quantity?: number; readonly unit?: string; readonly unit_price?: string; readonly amount?: string }[]
+    readonly address?: string
+    readonly sums?: readonly string[]
   }
 }
 
@@ -26,7 +28,7 @@ export function createPictureReader(client: SupabaseClient): PictureReader {
       return {
         ...rest,
         ...(delivery_location === undefined ? {} : { deliveryLocation: delivery_location }),
-        lines: lines.map(({ item_number, ...line }) => ({ ...line, ...(item_number === undefined ? {} : { itemNumber: item_number }) })),
+        lines: lines.map(({ item_number, unit_price, ...line }) => ({ ...line, ...(unit_price === undefined ? {} : { unitPrice: unit_price }), ...(item_number === undefined ? {} : { itemNumber: item_number }) })),
       }
     },
     standing: () => ask<ReaderStanding>(),

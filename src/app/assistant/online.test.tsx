@@ -61,6 +61,24 @@ async function say(text: string): Promise<void> {
 const lastSent = (): string => JSON.stringify(ask.mock.calls.at(-1)?.[0].at(-1))
 const search = (part = PART) => answer('', ['search_prices', { parts: [{ part_number: part, description: 'Valve for Kano Feeds Ltd forklift' }] }])
 
+it('a bill made for an order is linked to it, and is asked for no more', async () => {
+  const [, order] = state.requests
+  state.requests[1] = { ...order, pages: [{ ...order?.pages[0], text: `KANO FEEDS LTD\n4 Mill Road, Kano\nPURCHASE ORDER 4500100\n1 ${PART} Valve 1 pc 3,000,000.00 3,000,000.00\nVAT 7.5% 225,000.00\nWHT 2% 60,000.00\nTotal 3,165,000.00` }] } as never
+  cleanup()
+  forgetChat()
+  render(<App repositories={createMemoryRepositories(state)} companyId={DEV_COMPANY_ID} router="memory" initialPath="/assistant" />)
+  ask
+    .mockResolvedValueOnce(answer('', ['create_document', { type: 'invoice', request_id: '2', new_customer: { name: 'Kano Feeds Ltd' }, lines: [{ part_number: PART, description: 'Valve', quantity: 1, unit_price: '3000000' }] }]))
+    .mockResolvedValueOnce(answer('There it is.'))
+  await say('make the invoice for PO 4500100')
+  fireEvent.click(await screen.findByRole('button', { name: 'Create it' }))
+  await waitFor(() => expect(state.documents.some(({ type, taxRatePpm }) => type === 'invoice' && taxRatePpm === 75_000)).toBe(true))
+  const made = state.documents.find(({ taxRatePpm }) => taxRatePpm === 75_000)
+  await waitFor(() => expect(state.requests[1]?.quotationId).toBe(made?.id))
+  expect(made).toMatchObject({ status: 'draft', whtRatePpm: 20_000 })
+  expect(state.customers.find(({ id }) => id === made?.customerId)).toMatchObject({ name: 'Kano Feeds Ltd', address: '4 Mill Road, Kano' })
+})
+
 describe('a purchase order asked for', () => {
   it.each(['can you show me the recent po', 'show me the available purchase in order the latest one', 'Show me the latest PO', 'bring out the PO PDF', 'give me PO 4500100', 'show me the last order from Kano Feeds'])('is on the screen at once, and nobody is asked: %s', async (said) => {
     await say(said)

@@ -549,3 +549,81 @@ describe('keeping a contact', () => {
     expect(run('add_customer', { name: 'Flour Mills', is_new: true }).failed).toBeUndefined()
   })
 })
+
+/** AN INVOICE FOR A PURCHASE ORDER comes to what the order comes to (owner, 30 Dec 2026). */
+describe('an invoice for a purchase order', () => {
+  const PO = (total: string): string => `KANO FEEDS LIMITED
+4 Mill Road, Bompai, Kano
+Tel: 08030000000
+PURCHASE ORDER
+PO No: 4500012345
+Vendor: Sikky Ventures, 9 Creek Road, Apapa
+1 77A10-20301 TRANSMISSION CONTROL VALVE 1 PC 3,000,000.00 3,000,000.00
+Subtotal 3,000,000.00
+VAT 7.5% 225,000.00
+Withholding Tax 2% 60,000.00
+Total ${total}`
+  const LINES = [{ part_number: '77A10-20301', description: 'Transmission control valve', quantity: 1, unit_price: '3000000.00' }]
+  const order = (text: string, more: object = {}) => ({ id: 'po', companyId: 'c', number: 'REQ-0009', receivedAt: '2026-12-22', changedAt: '2026-12-22', lineItems: [], pages: [{ id: 'pp', text, order: {}, addedAt: '' }], ...more })
+  const have = (text = PO('3,165,000.00'), more: object = {}): void => { data = { ...data, orders: [order(text, more)] } as unknown as AppData }
+  const total = () => shownTotalOf(draftFrom(last(), ''))?.minor
+
+  it.each([
+    ['by its id', { request_id: 'po' }],
+    ['by its number', { buyer_reference: '4500012345' }],
+    ['as the one just opened', {}],
+  ])('named %s, has its VAT, its withholding tax, its number and its address', (_how, named) => {
+    have()
+    ask('read_request', { request_id: 'po' })
+    const made = ask('create_document', { type: 'invoice', new_customer: { name: 'Kano Feeds Limited' }, lines: LINES, ...named })
+    expect(made.total).toContain('3,165,000.00')
+    expect(last()).toMatchObject({ requestId: 'po', taxRatePpm: 75_000, whtRatePpm: 20_000, orderTotalMinor: 316_500_000, customerAddress: '4 Mill Road, Bompai, Kano' })
+    expect(last().terms).toContain('4500012345')
+    expect(made.notes.join(' ')).not.toContain('There is no address')
+  })
+  it('is the same where the model put the tax on as goods, or left the price out', () => {
+    have()
+    ask('read_request', { request_id: 'po' })
+    ask('create_document', { type: 'invoice', request_id: 'po', new_customer: { name: 'Kano Feeds Limited' }, lines: [...LINES, { description: 'VAT 7.5%', quantity: 1, unit_price: '225000.00' }] })
+    expect(total()).toBe(316_500_000)
+    ask('create_document', { type: 'invoice', request_id: 'po', new_customer: { name: 'Kano Feeds Limited' }, lines: [{ part_number: '77A10-20301', description: 'Transmission control valve', quantity: 1 }] })
+    expect(total()).toBe(316_500_000)
+  })
+  it('puts its address on this one alone for somebody who has another', () => {
+    have(undefined, { customerId: 'gs' })
+    data = { ...data, customers: [{ id: 'gs', companyId: 'c', kind: 'company', name: 'Kano Feeds Limited', address: '1 Old Road, Jos', labels: [] }] } as AppData
+    ask('read_request', { request_id: 'po' })
+    ask('create_document', { type: 'invoice', request_id: 'po', lines: LINES })
+    expect(last()).toMatchObject({ customerId: 'gs', deliveryAddress: expect.stringContaining('4 Mill Road') })
+    expect(last().customerAddress).toBeUndefined()
+  })
+  it('puts nothing on where the sum is not the order’s, and says both', () => {
+    have(PO('3,170,000.00'))
+    ask('read_request', { request_id: 'po' })
+    const made = ask('create_document', { type: 'invoice', request_id: 'po', new_customer: { name: 'Kano Feeds Limited' }, lines: LINES })
+    expect(made.notes.join(' ')).toContain('3,170,000.00')
+    expect(last().taxRatePpm).toBeUndefined()
+    expect(last().orderTotalMinor).toBe(317_000_000)
+  })
+  it('is not put on a bill for something else', () => {
+    have()
+    ask('read_request', { request_id: 'po' })
+    hear('invoice for Okoro, 5 cement at 9,000')
+    ask('create_document', { type: 'invoice', new_customer: { name: 'Okoro' }, lines: [{ description: 'cement', quantity: 5, unit_price: '9000' }] })
+    expect(last()).not.toHaveProperty('orderTotalMinor')
+    expect(last().requestId).toBeUndefined()
+    // The same customer, and other goods.
+    hear('and one for Kano Feeds Limited, 5 cement at 9,000')
+    ask('create_document', { type: 'invoice', new_customer: { name: 'Kano Feeds Limited' }, lines: [{ description: 'cement', quantity: 5, unit_price: '9000' }] })
+    expect(last()).not.toHaveProperty('orderTotalMinor')
+  })
+  it('VAT and withholding tax can be put on and taken off by saying so, and only one that was said', () => {
+    hear('invoice for Okoro, 5 cement at 9,000, VAT 7.5%')
+    ask('create_document', { type: 'invoice', new_customer: { name: 'Okoro' }, lines: [{ description: 'cement', quantity: 5, unit_price: '9000' }], vat_percent: 7.5 })
+    expect(total()).toBe(4_837_500)
+    const { id } = last()
+    expect(run('change_document', { document_id: id, withholding_percent: 6 }).failed).toBe(true)
+    ask('change_document', { document_id: id, vat_percent: 0 })
+    expect(total()).toBe(4_500_000)
+  })
+})

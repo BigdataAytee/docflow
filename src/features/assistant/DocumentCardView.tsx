@@ -66,6 +66,8 @@ export function DocumentCardView({
   if (newCustomer !== undefined) fact('new', format(s.newCustomer, { name: newCustomer.name }))
   else if (card.customerId === undefined) fact('nobody', s.noCustomer)
   if (priced && card.markupPpm > 0 && blank.length < card.lines.length) fact('markup', format(s.markup, { percent: card.markupPpm / 10_000 }))
+  if (priced && card.orderTotalMinor !== undefined)
+    fact('order', total?.minor === card.orderTotalMinor ? s.asOrder : <strong className="font-semibold">{format(s.notAsOrder, { total: amount(card.orderTotalMinor) })}</strong>)
   if (blank.length > 0) fact('blank', <strong className="font-semibold">{format(s.blank, { count: blank.length })}</strong>)
   for (const line of card.lines) {
     if (line.quantityUnsure === true) fact(`q${line.id}`, format(s.checkQuantity, { line: line.description }))

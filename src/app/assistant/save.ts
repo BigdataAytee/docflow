@@ -12,7 +12,7 @@ import { customerNamed } from '../../features/requests/ingest'
 import type { Intake } from '../intake/Intake'
 import { replacementOf, whyNotCorrected } from './correct'
 import type { AppActions } from '../store'
-import { together } from '../../domain/requests/order'
+import { isOrder, together } from '../../domain/requests/order'
 import { isCalled, titleOf } from '../../domain/requests/title'
 
 export interface Desk {
@@ -102,13 +102,13 @@ async function link(desk: Desk, document: DocumentRecord, requestId: string, cus
 
 /** The fields a card can change, as the draft has them. */
 const changeable = ({
-  lineItems, terms, validUntil, dueDate, templateId, discountRatePpm, deliveryAddress, customerId, issueDate, driverName, vehicleNumber, dispatchDate, expectedDate,
+  lineItems, terms, validUntil, dueDate, templateId, discountRatePpm, taxRatePpm, whtRatePpm, deliveryAddress, customerId, issueDate, driverName, vehicleNumber, dispatchDate, expectedDate,
 }: DocumentRecord) => ({
-  lineItems, terms, validUntil, dueDate, templateId, discountRatePpm, deliveryAddress, customerId, issueDate, driverName, vehicleNumber, dispatchDate, expectedDate,
+  lineItems, terms, validUntil, dueDate, templateId, discountRatePpm, taxRatePpm, whtRatePpm, deliveryAddress, customerId, issueDate, driverName, vehicleNumber, dispatchDate, expectedDate,
 })
 
 async function saveDocument(desk: Desk, card: DocumentCard): Promise<Saved> {
-  const { company, documents, requests } = desk.actions.now()
+  const { company, documents } = desk.actions.now()
   if (company === null) throw new CannotSave('gone')
   // Only for somebody who still has none: an address in the book is not written over from here.
   const keepAddress = async (id: string | undefined): Promise<void> => {
@@ -137,7 +137,7 @@ async function saveDocument(desk: Desk, card: DocumentCard): Promise<Saved> {
     return named(now)
   }
 
-  if (card.requestId !== undefined && !requests.some(({ id }) => id === card.requestId)) throw new CannotSave('gone')
+  if (card.requestId !== undefined && !together(desk.actions.now()).some(({ id }) => id === card.requestId)) throw new CannotSave('gone')
   if (card.corrects !== undefined) {
     const { id } = card.corrects.original
     const original = documents.find((each) => each.id === id)
@@ -154,7 +154,9 @@ async function saveDocument(desk: Desk, card: DocumentCard): Promise<Saved> {
   )
   desk.log({ did: 'draft_created', subjectType: 'document', subjectId: made.id, label: desk.nameOf(made) })
   // Only a quotation answers an enquiry; an invoice made from one is not its quotation.
-  if (request !== undefined && card.type === 'quotation') await link(desk, made, request)
+  // An order's link is to its bill.
+  const answers = together(desk.actions.now()).find(({ id }) => id === request)
+  if (request !== undefined && answers !== undefined && card.type === (isOrder(answers) ? 'invoice' : 'quotation')) await link(desk, made, request)
   return named(made)
 }
 

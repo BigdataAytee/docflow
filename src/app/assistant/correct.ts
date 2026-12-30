@@ -42,8 +42,8 @@ export const mustCancelFirst = (original: Pick<DocumentRecord, 'type' | 'status'
 
 /** What a copy holds that no card shows: its links, its look and its settled figures. Never its number, its signatures or its status. */
 export function carriedFrom(original: DocumentRecord): Partial<DocumentRecord> {
-  const { signatureAssetId, convertedFromId, linkedInvoiceId, paymentId, showLogo, brandColour, taxRatePpm, whtRatePpm, paymentLinks, balanceAfterMinor, invoiceTotalMinor, paidBeforeMinor, nothingToDeliver } = original
-  const all = { signatureAssetId, convertedFromId, linkedInvoiceId, paymentId, showLogo, brandColour, taxRatePpm, whtRatePpm, paymentLinks, balanceAfterMinor, invoiceTotalMinor, paidBeforeMinor, nothingToDeliver }
+  const { signatureAssetId, convertedFromId, linkedInvoiceId, paymentId, showLogo, brandColour, paymentLinks, balanceAfterMinor, invoiceTotalMinor, paidBeforeMinor, nothingToDeliver } = original
+  const all = { signatureAssetId, convertedFromId, linkedInvoiceId, paymentId, showLogo, brandColour, paymentLinks, balanceAfterMinor, invoiceTotalMinor, paidBeforeMinor, nothingToDeliver }
   return {
     ...(Object.fromEntries(Object.entries(all).filter(([, value]) => value !== undefined)) as Partial<DocumentRecord>),
     // An offer taken back is no basis for a new version of it: that one starts afresh.

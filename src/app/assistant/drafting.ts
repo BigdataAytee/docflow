@@ -7,7 +7,7 @@ import type { DocumentRecord } from '../../data/repositories'
 import { onUsual } from '../../features/documents/onPaper'
 import { designsFor } from '../../pdf/templates'
 import { addDays } from '../../domain/dates/calendar'
-import { QUANTITY_SCALE } from '../../domain/documents/types'
+import { QUANTITY_SCALE, carriesMoney } from '../../domain/documents/types'
 import { particularsOf } from '../../domain/documents/particulars'
 import { money, percentToPpm } from '../../domain/money/money'
 import { typedMinor } from '../../domain/money/typed'
@@ -46,6 +46,10 @@ export interface Contact {
   readonly phone?: string
   readonly email?: string
   readonly address?: string
+}
+export interface TaxInput {
+  readonly vat_percent?: number
+  readonly withholding_percent?: number
 }
 export const SHOWN = 'The person can see it. It is NOT saved until they press the button on it.'
 
@@ -105,6 +109,21 @@ export function draftingAt(bench: Bench, looking: Looking) {
     if (percent !== 0 && !bench.said.number(percent)) throw new NotLikeThat(`Nobody asked for a ${what} of ${percent}%. Ask the person.`)
     if (percent < 0 || (what === 'discount' && percent > 100)) throw new NotLikeThat(`A ${what} of ${percent}% cannot be given.`)
     return percentToPpm(percent)
+  }
+
+  /** VAT and what is withheld: a rate they said, one off their order, or the business's own from Settings. */
+  const taxesFrom = ({ vat_percent: vat, withholding_percent: held }: TaxInput, card: Pick<DocumentCard, 'type'>): Partial<DocumentCard> => {
+    const { company } = bench.now()
+    if (held !== undefined && held !== 0 && card.type !== 'invoice') throw new NotLikeThat('Withholding tax goes on a bill only.')
+    if (vat !== undefined && !carriesMoney(card.type)) throw new NotLikeThat('It carries no money, so no tax.')
+    const rate = (percent: number, what: string, usual: number | undefined): number => {
+      if (percent > 100) throw new NotLikeThat(`A ${what} of ${percent}% cannot be right.`)
+      return percentToPpm(percent) === usual ? percentToPpm(percent) : ratePpm(percent, what)
+    }
+    return {
+      ...(vat === undefined ? {} : { taxRatePpm: rate(vat, 'tax', company?.taxRatePpm) }),
+      ...(held === undefined ? {} : { whtRatePpm: rate(held, 'withholding tax', company?.whtRatePpm) }),
+    }
   }
 
   /** On every price there is, one that was said for a single line included. */
@@ -228,6 +247,8 @@ export function draftingAt(bench: Bench, looking: Looking) {
     ...(record.terms === undefined ? {} : { terms: record.terms }),
     ...(record.templateId === undefined ? {} : { templateId: record.templateId }),
     ...(record.discountRatePpm === undefined ? {} : { discountRatePpm: record.discountRatePpm }),
+    ...(record.taxRatePpm === undefined ? {} : { taxRatePpm: record.taxRatePpm }),
+    ...(record.whtRatePpm === undefined ? {} : { whtRatePpm: record.whtRatePpm }),
   })
 
   /** One that has been issued stays as it is, whatever was asked: this is a new draft to take its place. */
@@ -278,8 +299,8 @@ export function draftingAt(bench: Bench, looking: Looking) {
   const settledStays = (card: DocumentCard): void => {
     const record = card.changes ?? card.corrects?.original
     if (record === undefined || !isSettled(record)) return
-    const figures = ({ lineItems, discountRatePpm, customerId, issueDate }: DocumentRecord): string =>
-      JSON.stringify([lineItems.map(({ quantityMilli, unitPriceMinor }) => [quantityMilli, unitPriceMinor]), discountRatePpm ?? 0, customerId, record.paymentId === undefined ? '' : issueDate])
+    const figures = ({ lineItems, discountRatePpm, taxRatePpm, whtRatePpm, customerId, issueDate }: DocumentRecord): string =>
+      JSON.stringify([lineItems.map(({ quantityMilli, unitPriceMinor }) => [quantityMilli, unitPriceMinor]), discountRatePpm ?? 0, taxRatePpm ?? 0, whtRatePpm ?? 0, customerId, record.paymentId === undefined ? '' : issueDate])
     if (figures(draftFrom(card, '')) !== figures(record))
       throw new NotLikeThat('It comes from a payment that is recorded, so its amounts, its customer and the day the money came are not changed. The wording, the address, the terms and the design can be. If the payment itself is wrong, that is put right by hand: show_screen document.')
   }
@@ -288,7 +309,7 @@ export function draftingAt(bench: Bench, looking: Looking) {
     settledStays(card)
     const to = addressOf(card, bench.now().customers)
     const isAsked = to?.wanted === true && (card.customerAddress ?? '').trim() === ''
-    const notes = isAsked ? [...about, `There is no address for ${to.name}. Ask the person for it, and put it on with change_document customer_address.`] : about
+    const notes = isAsked ? [...about, `There is no address for ${to.name}.${/(?:purchase|order)/i.test(about.join(' ')) ? ' If the order has their address on it, which is not ours, put that on now. Otherwise ask' : ' Ask'} the person for it, and put it on with change_document customer_address.`] : about
     const original = card.corrects?.original
     const shown = { ...card, id: bench.nextId() }
     bench.show(shown, instead)
@@ -309,6 +330,6 @@ export function draftingAt(bench: Bench, looking: Looking) {
     }
   }
 
-  return { lineFrom, ratePpm, designOnly, markedUp, termsFrom, customerFrom, contactSaid, addressFrom, draftAt, showDocument, isKnown, isKnownPlace, taxName }
+  return { lineFrom, ratePpm, taxesFrom, designOnly, markedUp, termsFrom, customerFrom, contactSaid, addressFrom, draftAt, showDocument, isKnown, isKnownPlace, taxName }
 }
 export type Drafting = ReturnType<typeof draftingAt>

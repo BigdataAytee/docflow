@@ -13,7 +13,7 @@ import { type CardLine, type DocumentCard, addressOf, linesOf } from '../../feat
 import { formatMoney } from '../../features/customers/formatMoney'
 import { lettered } from '../../pdf/letterhead/sikky'
 import { type Bench, type Looking, type Tools, NotLikeThat } from './bench'
-import type { Contact, Drafting, LineInput, TermsInput } from './drafting'
+import type { Contact, Drafting, LineInput, TaxInput, TermsInput } from './drafting'
 import { priceAt } from './past'
 
 interface LineChange extends Partial<LineInput> {
@@ -24,7 +24,7 @@ interface LineChange extends Partial<LineInput> {
 export type TakenOff =
   | 'buyer_reference' | 'delivery_place' | 'delivery_time' | 'availability' | 'vat_note' | 'all_terms' | 'valid_until' | 'due_date'
   | 'customer' | 'addressed_to' | 'driver' | 'vehicle' | 'dispatch_date' | 'expected_date'
-interface ChangeInput extends TermsInput {
+interface ChangeInput extends TermsInput, TaxInput {
   readonly document_id: string
   readonly change_lines?: readonly LineChange[]
   readonly remove_lines?: readonly number[]
@@ -48,7 +48,7 @@ interface ChangeInput extends TermsInput {
 
 export function changingTools(bench: Bench, looking: Looking, drafting: Drafting): Tools {
   const { known, referenceOf, find, day } = looking
-  const { lineFrom, ratePpm, designOnly, markedUp, termsFrom, customerFrom, addressFrom, draftAt, showDocument, isKnown, isKnownPlace, taxName } = drafting
+  const { lineFrom, ratePpm, taxesFrom, designOnly, markedUp, termsFrom, customerFrom, addressFrom, draftAt, showDocument, isKnown, isKnownPlace, taxName } = drafting
 
   const changedLine = (line: CardLine, change: LineChange, card: DocumentCard, notes: string[], inFull: boolean): CardLine => {
     let next = line
@@ -207,7 +207,7 @@ export function changingTools(bench: Bench, looking: Looking, drafting: Drafting
       let card = without(before, take_off, take_off_terms)
       card = { ...card, lines: linesAfter(card, input, notes) }
       card = toSomebody(card, input, notes)
-      card = { ...card, ...termsFrom(input, card), ...deliveryOf(card, input) }
+      card = { ...card, ...termsFrom(input, card), ...deliveryOf(card, input), ...taxesFrom(input, card) }
       card = { ...card, ...addressedOn(card, input) }
       const [on, until] = [day(input.issue_date), day(input.valid_until)]
       if (markup_percent !== undefined) card = { ...card, ...markedUp(card, ratePpm(markup_percent, 'markup')) }

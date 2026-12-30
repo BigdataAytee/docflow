@@ -23,6 +23,9 @@ import { asFollowing, leftAfter, orderOf, serialsOf } from '../../domain/deliver
 import type { AgainstOrder } from '../../features/deliveries/GoodsRows'
 import { rememberStep, takeStep } from '../../features/documents/builderStep'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { orderWords, statedTotal } from '../../domain/requests/orderMoney'
+import { shownTotalOf } from '../derive'
+import { formatMoney } from '../../features/customers/formatMoney'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { useCompany } from '../context'
@@ -1198,7 +1201,7 @@ function Builder({ now = () => new Date().toISOString() }: { now?: () => string 
   const heardCustomerName = (location.state as { heardCustomerName?: string } | null)
     ?.heardCustomerName
   const { profile, strings } = useCompany()
-  const { company, customers, documents, payments, creditNotes, assets, requests, loading, actions, missing } =
+  const { company, customers, documents, payments, creditNotes, assets, requests, orders, loading, actions, missing } =
     useAppData()
   const navigate = useNavigate()
 
@@ -2024,6 +2027,9 @@ function Builder({ now = () => new Date().toISOString() }: { now?: () => string 
   finish.current = finishSaving
 
   const enquiry = requestBehind(id ?? '', requests)
+  // The order this bills, and what it says it comes to.
+  const billing = state.draft.type === 'invoice' ? requestBehind(id ?? '', orders) : undefined
+  const orderTotal = billing === undefined ? undefined : statedTotal(orderWords(billing), state.draft.currency)
 
   return (
     <BuilderShell
@@ -2070,6 +2076,11 @@ function Builder({ now = () => new Date().toISOString() }: { now?: () => string 
         >
           {format(strings.requests.fromRequest, { number: titleOf(enquiry) })}
         </button>
+      )}
+      {orderTotal !== undefined && orderTotal !== shownTotalOf({ ...state.draft, status: 'draft', taxRatePpm: effectiveTaxPpm ?? 0, whtRatePpm: effectiveWhtPpm ?? 0 } as DocumentRecord)?.minor && (
+        <p role="status" className="glass mb-3 rounded-2xl px-4 py-3 text-sm font-medium">
+          {format(strings.assistant.notAsOrder, { total: formatMoney(money(state.draft.currency, orderTotal)) })}
+        </p>
       )}
       <StepBody
         step={state.step}

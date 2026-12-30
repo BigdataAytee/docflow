@@ -127,6 +127,9 @@ export function lookingAt(bench: Bench) {
     return text
   }
 
-  return { known, referenceOf, statusOf, find, findDocument, numbered, documentRow, owedOn, balancesOf, currency, day }
+  /** Purchase orders opened in this conversation, the last one last. */
+  const ordersRead: string[] = []
+
+  return { known, ordersRead, referenceOf, statusOf, find, findDocument, numbered, documentRow, owedOn, balancesOf, currency, day }
 }
 export type Looking = ReturnType<typeof lookingAt>

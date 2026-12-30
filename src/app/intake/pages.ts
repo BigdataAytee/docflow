@@ -20,7 +20,7 @@ import { fileBytes, packedFile, smallPdf } from '../../features/requests/files/s
 import { kindOf, lookAgain, nameOf, readOther, readPicture } from '../../features/requests/files/land'
 import { seenOn } from '../../features/capture/online'
 import { NotReadOnline } from '../../data/pictureReader'
-import { detailsFrom } from '../../features/requests/details'
+import { detailsFrom, moneyFrom } from '../../features/requests/details'
 import { openPdf, type PdfPage } from '../../features/requests/files/pdf'
 import { placeWords, type ReadPage } from '../../features/requests/ingest'
 import { TookTooLong, inTime } from '../../web/inTime'
@@ -117,12 +117,15 @@ export function pageWork(deps: PageWorkDeps): PageWork {
       const [first] = there.pages.flatMap((held, index) => (held.fingerprint === page.fingerprint ? [index] : []))
       const key = page.fingerprint === undefined ? undefined : `${page.fingerprint}:${at - (first ?? at)}`
       let details: PageDetails
+      let money = ''
       try {
-        details = detailsFrom(await seenOn(picture, key, again))
+        const seen = await seenOn(picture, key, again)
+        details = detailsFrom(seen)
+        money = moneyFrom(seen)
       } catch (cause) {
         details = { state: 'unread', why: cause instanceof NotReadOnline ? cause.reason : 'failed' }
       }
-      await change(requestId, new Map([[pageId, { details }]]))
+      await change(requestId, new Map([[pageId, { details, ...(money === '' ? {} : { money }) }]]))
     })
 
   const look = (requestId: string, pageId: string, dataUrl: string, from?: Blob, printed = ''): void => {

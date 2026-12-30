@@ -130,6 +130,8 @@ export interface RequestPage {
   readonly text: string
   /** What a person says is on it, when the reader could not. Searched first. */
   readonly typed?: string
+  /** The prices, the sums under them and the address, as they were read off its picture (`orderMoney.ts`). */
+  readonly money?: string
   /** A second reading of a page the first was unsure of. Searched, never shown whole. */
   readonly also?: string
   /** The first look was doubtful and the second has not been taken yet. */

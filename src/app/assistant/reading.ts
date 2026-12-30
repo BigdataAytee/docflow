@@ -27,7 +27,7 @@ const MOST_PRICES = 5
 
 export function readingTools(bench: Bench, looking: Looking): Tools {
   const { profile } = bench
-  const { known, referenceOf, find, findDocument, numbered, documentRow, owedOn, balancesOf, currency, day } = looking
+  const { known, ordersRead, referenceOf, find, findDocument, numbered, documentRow, owedOn, balancesOf, currency, day } = looking
   const priceRow = (price: PastPrice) => ({
     document_id: price.documentId,
     line_id: price.lineId,
@@ -196,6 +196,7 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
       const data = bench.now()
       const { customers } = data
       const request = find(together(data), request_id, 'request')
+      if (isOrder(request)) ordersRead.push(request.id)
       const offered = offeredOn(request)
       // The names off a picture are surer than the words this device made out on it.
       const words = request.pages.filter((page) => page.details?.state !== 'offered').map(reliedOn).join('\n\n')
@@ -206,7 +207,7 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
         quantity: line.quantityMilli === 0 ? 'not given' : line.quantityMilli / QUANTITY_SCALE,
         unit: line.unit,
       })
-      for (const text of [words, ...details]) if (text !== undefined) bench.said.add(text)
+      for (const text of [words, ...request.pages.map(({ money }) => money), ...details]) if (text !== undefined) bench.said.add(text)
       for (const line of [...request.lineItems, ...(offered?.lineItems ?? [])]) bench.said.add(`${line.itemNumber ?? ''} ${line.description} ${line.quantityMilli / QUANTITY_SCALE}`)
       return {
         request_id: request.id,
@@ -235,6 +236,8 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
         ...(request.pages.some((page) => page.reading === 'waiting' || page.details?.state === 'waiting') ? { still_being_read: true } : {}),
         ...(request.pages.some((page) => page.unsure || page.reading === 'poor') ? { some_words_doubtful: true } : {}),
         words,
+        ...(request.pages.some(({ money }) => money !== undefined) ? { prices_and_sums: request.pages.flatMap(({ money }) => money ?? []).join('\n') } : {}),
+        ...(isOrder(request) ? { about_its_invoice: 'make its bill with create_document and this request_id, with its lines and prices: the app puts on its VAT, withholding tax, discount, delivery charge, number and address itself.' } : {}),
       }
     },
 

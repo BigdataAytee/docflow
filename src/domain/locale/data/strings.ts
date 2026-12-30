@@ -740,6 +740,8 @@ export interface UiStrings {
     readonly pricedFrom: string
     readonly pricedFromSaved: string
     readonly checkQuantity: string
+    readonly asOrder: string
+    readonly notAsOrder: string
     readonly corrects: string
     readonly cancelFirst: string
     readonly newCustomer: string
@@ -2428,6 +2430,8 @@ const EN: UiStrings = {
     pricedFrom: '{line}: price from {document}, {date}',
     pricedFromSaved: '{line}: its last price',
     checkQuantity: 'Check the quantity: {line}',
+    asOrder: 'The same total as the purchase order',
+    notAsOrder: 'The purchase order comes to {total}. This does not: check it before you send it.',
     corrects: 'A corrected copy of {reference}, which stays exactly as it is',
     cancelFirst: 'Cancel {reference} before you issue this one',
     newCustomer: '{name} is new, and is added to your customers with this',

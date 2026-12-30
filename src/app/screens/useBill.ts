@@ -13,6 +13,10 @@ import type { DocumentRecord } from '../../data/repositories'
 import { todayIso } from '../../domain/dates/calendar'
 import { withParticular } from '../../domain/documents/particulars'
 import { quotationFromRequest } from '../../domain/requests/convert'
+import { orderAddressOf, orderBill } from '../../features/requests/orderBill'
+import { addressedTo } from '../../domain/documents/addressed'
+import { lettered } from '../../pdf/letterhead/sikky'
+import { orderWords } from '../../domain/requests/orderMoney'
 import { orderNumberOn } from '../../domain/requests/order'
 import type { Work } from '../../domain/requests/orderWork'
 import { conversionsOf, convertDocument } from '../../features/documents/convert'
@@ -57,6 +61,19 @@ export function useBill(today = todayIso()): ((work: Work<DocumentRecord>) => Pr
         offer = buyer === undefined ? offerCustomer : undefined
         draft = { type: 'invoice', status: 'draft', currency: company.currency, lineItems: built.lineItems, totalMinor: 0, issueDate: today, ...(buyer === undefined ? {} : { customerId: buyer }) }
       }
+      // What the order says it will pay is what it is billed (owner, 30 Dec 2026).
+      const words = orderWords(settled)
+      const { lineItems, rates } = orderBill(words, draft.currency, order.id, draft.lineItems)
+      if (rates.taxRatePpm !== undefined) {
+        const { discountRatePpm: _quoted, ...rest } = draft
+        draft = rest
+      }
+      draft = { ...draft, lineItems, ...rates }
+      const who = customers.find(({ id }) => id === draft.customerId)
+      const name = who?.name ?? offer ?? ''
+      const at = orderAddressOf(words, name, company.name)
+      if (at !== undefined && at.trim() !== (who?.address ?? '').trim())
+        draft = { ...draft, deliveryAddress: company.letterhead !== undefined && name !== '' && addressedTo(at, name).to === undefined ? lettered('invoice', name, at) : at }
       const number = orderNumberOn(settled)
       const isOnPaper = quotation === undefined ? onUsual(company).templateId !== undefined : paperOf(quotation).templateId !== undefined
       const terms = withParticular(onSamePaper(quotation, draft, company).terms, 'order', isOnPaper ? number.replace(/^l?po\s+/i, '') : number)

@@ -62,6 +62,10 @@ export interface DocumentCard {
   readonly terms?: string
   readonly templateId?: string
   readonly discountRatePpm?: number
+  readonly taxRatePpm?: number
+  readonly whtRatePpm?: number
+  /** What the purchase order it bills comes to, as printed on it: said on the card where this does not. */
+  readonly orderTotalMinor?: number
   /** What it answers, kept as a request beside it. */
   readonly fileIds: readonly string[]
   readonly requestId?: string
@@ -118,7 +122,7 @@ export function draftFrom(card: DocumentCard, companyId: string, signatureAssetI
   // What the card has is all there is: a thing taken off it is not found again underneath.
   const {
     customerId: _who, validUntil: _until, dueDate: _due, deliveryAddress: _to, driverName: _driver, vehicleNumber: _vehicle,
-    dispatchDate: _left, expectedDate: _expected, terms: _terms, templateId: _design, discountRatePpm: _off, ...held
+    dispatchDate: _left, expectedDate: _expected, terms: _terms, templateId: _design, discountRatePpm: _off, taxRatePpm: _tax, whtRatePpm: _held, ...held
   }: DocumentRecord = card.changes ?? {
       id: card.id,
       companyId,
@@ -150,5 +154,8 @@ export function draftFrom(card: DocumentCard, companyId: string, signatureAssetI
     ...(card.terms === undefined ? {} : { terms: card.terms }),
     ...(card.templateId === undefined ? {} : { templateId: card.templateId }),
     ...(card.discountRatePpm === undefined ? {} : { discountRatePpm: card.discountRatePpm }),
+    ...(card.taxRatePpm === undefined ? {} : { taxRatePpm: card.taxRatePpm }),
+    // Withheld from a bill and from nothing else.
+    ...(card.whtRatePpm === undefined || card.type !== 'invoice' ? {} : { whtRatePpm: card.whtRatePpm }),
   }
 }

@@ -239,6 +239,16 @@ no model is asked** (`src/app/assistant/showing.ts`): under half a second from S
 (`tools/browser/online.test.ts`). Where more was asked than to see it, it is up before the answer. A tool the model writes out in
 its answer is done and never read by anybody (`worker/written.ts`).
 
+**The seventeenth (owner, 30 Dec 2026): an invoice for a purchase order comes to what the order
+comes to.** Its VAT, tax withheld, discount, delivery charge, number and address are put on by the
+app, off the order's own words (`src/domain/requests/orderMoney.ts`, `orderAddress.ts`), in the chat
+(`src/app/assistant/billing.ts`) and from "Make invoice" on the order (`orderBill.ts`). They are used
+only where the invoice's own sum then comes to a total the order prints, to the kobo; where it does
+not, nothing is put on and the card and the draft say what the order comes to. Where the order and
+the quotation differ, the order is what is billed. An address on the order goes in the book for
+somebody who has none, and on that invoice alone for somebody who has another. What a picture of an
+order says of its prices is kept on its page (`RequestPage.money`), so no column was added.
+
 **Enter never sends** (owner, 29 Dec 2026): in the chat it is a new line, on every
 keyboard, and only the send button sends.
 
