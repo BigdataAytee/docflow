@@ -36,6 +36,7 @@ import { fullPage, previewOf, type ImageOf } from './preview'
 import { Thumb } from './Thumb'
 import { UnreadBadge, unreadOf } from './Reading'
 import { Why } from './Why'
+import { isSheet } from './SheetTable'
 import { keepRequestView, readRequestView, type RequestView } from './viewMode'
 import { nextStep, type Quoting } from './nextStep'
 import { titleOf } from '../../domain/requests/title'
@@ -383,7 +384,7 @@ const Rows = memo(function Rows({
   const face = (request: RequestRecord, hit: Hit | null, who: string, frame: string) => {
     const next = nextStep(request, { quotations, onQuote, onOpenQuotation }, strings, profile)
     return (
-      <div className={`shrink-0 ${frame.includes('w-full') ? '' : 'w-28'}`}>
+      <div className={`shrink-0 ${frame.includes('w-full') ? '' : frame.includes('w-44') ? 'w-44' : 'w-28'}`}>
         <button
           type="button"
           onClick={() => (request.pages.length === 0 ? onOpen(request, typed) : onView({ request, hit }))}
@@ -438,7 +439,8 @@ const Rows = memo(function Rows({
               nameOf(request.customerId) || request.buyerName || linkOf?.(request)?.who || strings.requests.buyerUnknown
             return (
               <li key={request.id} className="row-lazy raised flex flex-wrap gap-3 rounded-2xl bg-surface p-2">
-                {face(request, hit, who, 'h-36 w-28')}
+                {/* A sheet is wider than it is tall, and is to be read. */}
+                {face(request, hit, who, request.pages[0] !== undefined && isSheet(request.pages[0]) ? 'h-36 w-44' : 'h-36 w-28')}
                 <button
                   type="button"
                   onClick={() => onOpen(request, typed)}

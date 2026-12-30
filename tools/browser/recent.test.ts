@@ -81,8 +81,24 @@ describe.skipIf(!ENABLED)('a spreadsheet, the latest, and the chats before', () 
     expect(await fits()).toBe(true)
     await shot('sheet-all')
     await page.goto(`${origin}/requests`)
-    await page.getByText('A100210').first().waitFor()
-    await shot('list')
+    // Its small picture is the table too: headings, lines and columns, all inside the frame.
+    const small = page.locator('[data-sheet]').first()
+    const drawn = () => small.evaluate((all) => {
+      const rows = [...(all.firstElementChild?.children ?? [])].map((row) => [...row.children])
+      const lefts = rows.map((row) => row.map((cell) => Math.round(cell.getBoundingClientRect().left)).join())
+      return { rows: rows.map((row) => row.map((cell) => cell.textContent)), lined: new Set(lefts).size, over: all.scrollWidth - all.clientWidth }
+    })
+    await small.waitFor()
+    for (const [name, look] of [['list', 'Gallery'], ['tiles', 'Tiles']] as const) {
+      await page.getByLabel(look, { exact: true }).first().click()
+      const { rows, lined, over } = await drawn()
+      expect(rows).toHaveLength(4)
+      expect(rows[0]).toEqual(HEADS.slice(1))
+      expect(rows[1]).toEqual(['A100210', expect.stringMatching(/^FILTER, OIL/), '20', 'Each'])
+      expect(lined).toBe(1)
+      expect(over).toBeLessThanOrEqual(1)
+      await shot(name)
+    }
   }, 40_000)
 
   it('is a table in the chat, whether it is shown or asked for as one', async () => {

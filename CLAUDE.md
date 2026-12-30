@@ -257,7 +257,8 @@ back to.**
 
 * **A spreadsheet is drawn as one** wherever its page is shown (`sheetRows.ts`, `SheetTable.tsx`), out of
   the words kept for it, so one added before is too: no empty columns, what is wanted and how many across
-  a phone, "Show all columns" for the rest. Asked for in the chat, a request's items are put in a table by
+  a phone, "Show all columns" for the rest. Its small picture in Requests is that same table, headings and lines and all
+  (`Thumb.tsx`), wide enough to be read, and never its words run together. Asked for in the chat, a request's items are put in a table by
   the app, no model asked (`wantsTable`, `claims.ts`; `showing.ts`); any other table the model writes, and
   only when asked (`Answer.tsx`).
 * **"The latest" is the last put in** (`cameAt`, to the second), never the one being worked on. What was
