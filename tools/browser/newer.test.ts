@@ -24,7 +24,7 @@ describe.skipIf(!ENABLED)('a newer version', () => {
   /** The same app with another name, as the next deploy would be. */
   const deploy = (name: string): void => {
     const index = readFileSync(join(process.cwd(), 'dist/index.html'), 'utf8')
-    writeFileSync(join(site, 'index.html'), index.replace('<head>', `<head><meta name="made" content="${name}">`))
+    writeFileSync(join(site, 'index.html'), index.replace('<head>', `<head><meta name="made" content="${name}"><link rel="author" href="/assets/${name}.js">`))
     const worker = readFileSync(join(process.cwd(), 'dist/sw.js'), 'utf8')
     writeFileSync(join(site, 'sw.js'), worker.replace(/docflow-app-\w+/, `docflow-app-${name}`))
   }
@@ -86,6 +86,19 @@ describe.skipIf(!ENABLED)('a newer version', () => {
     await look(page)
     await expect.poll(() => made(page), { timeout: 15_000 }).toBe('five')
     expect(new URL(page.url()).pathname).toBe('/assistant')
+
+    // One that took over before the page was listening: nobody is told twice, and it was never found out.
+    await page.addInitScript("navigator.serviceWorker.addEventListener('controllerchange', (event) => event.stopImmediatePropagation())")
+    await page.reload()
+    deploy('six')
+    await look(page)
+    await expect.poll(() => kept(page), { timeout: 15_000 }).toEqual(['docflow-app-five', 'docflow-app-six'])
+    await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    await expect.poll(() => made(page), { timeout: 15_000 }).toBe('six')
+    // And it stays there: one that thought itself behind for ever would open again and again.
+    await page.evaluate('window.stayed = true')
+    await page.waitForTimeout(5_000)
+    expect(await page.evaluate('window.stayed')).toBe(true)
     expect(complaints).toEqual([])
   }, 90_000)
 })

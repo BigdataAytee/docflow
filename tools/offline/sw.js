@@ -39,6 +39,11 @@ self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(APP).then((cache) => Promise.all(FILES.map((path) => keep(cache, path)))).then(() => self.skipWaiting()))
 })
 
+// Asked at install and not always heard: the browser may go on waiting for the version before it.
+self.addEventListener('message', (event) => {
+  if (event.data === 'TAKE_OVER') event.waitUntil(self.skipWaiting())
+})
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {

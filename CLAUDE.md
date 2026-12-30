@@ -373,7 +373,8 @@ or a barcode is fetched when one is used, never ahead.
 **A new version reaches a tab nobody closes.** The kept copy takes over as soon
 as it is whole, and an open page moves on to it by itself on Home or in the chat, with nothing
 typed, open, being kept or being talked about (`src/app/MoveOn.tsx`,
-`tools/browser/newer.test.ts`).
+`tools/browser/newer.test.ts`). It does not count on being told once: it looks for itself, and lets
+in a version the browser has left waiting (`src/web/offline.ts`).
 
 **And nothing is waited for for ever.** Whatever may never answer (a worker, a
 picture, a server) goes through `src/web/inTime`, and when it is given up on the
