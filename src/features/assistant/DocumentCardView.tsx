@@ -13,11 +13,21 @@ import { useCompany } from '../../app/context'
 import { carriesMoney } from '../../domain/documents/types'
 import { format } from '../../domain/locale/data/strings'
 import { displayLabels } from '../../domain/locale/profile'
-import { money } from '../../domain/money/money'
+import { PercentField } from '../../ui/PercentField'
+import { regionProfile } from '../../features/settings/region'
+import { money, percentToPpm } from '../../domain/money/money'
 import { formatMoney } from '../customers/formatMoney'
 import { LivePreview } from '../documents/LivePreview'
 import { type DocumentCard, NEW_CUSTOMER, addressOf, type PastPrice, draftFrom, priceOf } from './cards'
 import { titleOf } from '../../domain/requests/title'
+
+const taxName = (region: string, otherwise: string): string => {
+  try {
+    return regionProfile(region).taxLabel
+  } catch {
+    return otherwise
+  }
+}
 
 export function DocumentCardView({
   card,
@@ -25,6 +35,7 @@ export function DocumentCardView({
   today,
   onUsePrice,
   onAddress,
+  onRates,
   children,
 }: {
   readonly card: DocumentCard
@@ -33,6 +44,7 @@ export function DocumentCardView({
   /** Absent once the card is saved or replaced: there is nothing left to change. */
   readonly onUsePrice?: (lineId: string) => void
   readonly onAddress?: (address: string) => void
+  readonly onRates?: (rates: Pick<DocumentCard, 'discountRatePpm' | 'taxRatePpm' | 'whtRatePpm'>) => void
   /** What to do with it, straight under it: past the notes nobody looks for a button. */
   readonly children?: ReactNode
 }) {
@@ -55,6 +67,11 @@ export function DocumentCardView({
   const said = (line: string, { reference, on, unitPriceMinor }: PastPrice, [dated, saved]: readonly [string, string]): string =>
     format(reference === '' ? saved : dated, { line, price: amount(unitPriceMinor), document: reference, date: on === undefined ? '' : showDate(on) })
 
+  const rates: [key: 'taxRatePpm' | 'whtRatePpm' | 'discountRatePpm', label: string][] = [
+    ['taxRatePpm', `${taxName(data.company?.localeRegion ?? '', strings.settings.tax)} %`],
+    ...(card.type === 'invoice' ? [['whtRatePpm', s.withholdingPercent] as ['whtRatePpm', string]] : []),
+    ['discountRatePpm', `${strings.totals.discount} %`],
+  ]
   const facts: ReactNode[] = []
   const fact = (key: string, body: ReactNode): void => void facts.push(<li key={key}>{body}</li>)
   if (card.corrects !== undefined) {
@@ -99,6 +116,16 @@ export function DocumentCardView({
         <LivePreview document={document} templateId={design.templateId} composeOptions={composeOptions} brandColour={design.brandColour} />
       </div>
       {children}
+      {(card.type === 'invoice' || card.type === 'quotation') && onRates !== undefined && (
+        <div className="mt-3 flex flex-wrap gap-3">
+          {rates.map(([key, label]) => (
+            <label key={key} className="flex min-w-[92px] flex-1 flex-col justify-end text-[13px] font-semibold">
+              {label}
+              <PercentField value={(card[key] ?? 0) / 10_000} onValue={(percent) => onRates({ [key]: percentToPpm(percent) })} label={label} className="recessed mt-1 min-h-tap w-full rounded-xl px-3 text-base font-normal tabular-nums" />
+            </label>
+          ))}
+        </div>
+      )}
       {to?.wanted === true && onAddress !== undefined && (
         <label className="mt-3 block text-[13px] font-semibold">
           {format(s.askAddress, { name: to.name })}

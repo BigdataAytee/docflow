@@ -5,9 +5,12 @@
  */
 import type { LineItem } from '../../domain/documents/types'
 import { addressOn } from '../../domain/requests/orderAddress'
+import { type OrderRead, firstOf } from '../../domain/requests/orderLayout'
 import { type OrderTerms, type PricedLine, extraLines, pricedOn, termsOn } from '../../domain/requests/orderMoney'
 
-export const orderAddressOf = addressOn
+/** Down the columns first: across them, an address runs into whatever is beside it. */
+export const orderAddressOf = ({ words, columns }: OrderRead, buyer: string | undefined, ours: string | undefined): string | undefined =>
+  (columns === undefined ? undefined : addressOn(columns, buyer, ours)) ?? addressOn(words, buyer, ours)
 
 export interface OrderBill {
   readonly lineItems: readonly LineItem[]
@@ -26,17 +29,17 @@ const named = (line: PricedLine, kept: readonly LineItem[], taken: Set<string>):
 
 const ratesOf = ({ discountRatePpm, taxRatePpm, whtRatePpm }: OrderTerms): OrderBill['rates'] => ({ taxRatePpm, whtRatePpm, ...(discountRatePpm === 0 ? {} : { discountRatePpm }) })
 
-export function orderBill(text: string, currency: string, orderId: string, kept: readonly LineItem[]): OrderBill {
+export function orderBill(order: OrderRead, currency: string, orderId: string, kept: readonly LineItem[]): OrderBill {
   const withExtras = (lines: readonly LineItem[], terms: OrderTerms): OrderBill => ({
     lineItems: [...lines.map((line) => ({ ...line, taxable: true })), ...extraLines(terms, (at) => `${orderId}-extra-${at}`)],
     rates: ratesOf(terms),
   })
   const isPriced = kept.length > 0 && kept.every(({ unitPriceMinor }) => unitPriceMinor !== undefined)
   const comesTo = kept.reduce((sum, { unitPriceMinor = 0, quantityMilli }) => sum + Math.round((unitPriceMinor * quantityMilli) / 1000), 0)
-  const quoted = isPriced ? termsOn(text, comesTo, currency) : null
+  const quoted = isPriced ? firstOf(order, (text) => termsOn(text, comesTo, currency)) : null
   if (quoted !== null) return withExtras(kept, quoted)
 
-  const read = pricedOn(text, currency)
+  const read = firstOf(order, (text) => pricedOn(text, currency))
   if (read !== null) {
     const taken = new Set<string>()
     return withExtras(

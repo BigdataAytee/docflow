@@ -16,7 +16,8 @@ import { quotationFromRequest } from '../../domain/requests/convert'
 import { orderAddressOf, orderBill } from '../../features/requests/orderBill'
 import { addressedTo } from '../../domain/documents/addressed'
 import { lettered } from '../../pdf/letterhead/sikky'
-import { orderWords } from '../../domain/requests/orderMoney'
+import { buyerOn } from '../../domain/requests/orderAddress'
+import { readOrder } from '../../domain/requests/orderLayout'
 import { orderNumberOn } from '../../domain/requests/order'
 import type { Work } from '../../domain/requests/orderWork'
 import { conversionsOf, convertDocument } from '../../features/documents/convert'
@@ -37,7 +38,9 @@ export function useBill(today = todayIso()): ((work: Work<DocumentRecord>) => Pr
       if (invoice.document !== undefined) return void navigate(invoice.step === 'started' ? editDocumentPath(invoice.document.id) : documentPath(invoice.document.id))
       if (company === null) return
       const settled = offeredOn(order) === null ? order : ((await actions.updateRequest(order.id, (stored) => agreed(stored, customers, false))) ?? order)
-      const buyer = settled.customerId ?? of?.customerId ?? customerNamed(settled.buyerName || of?.buyerName, customers)?.id
+      const read = readOrder(settled)
+      const buyerName = settled.buyerName || of?.buyerName || buyerOn(read.columns ?? read.words, company.name) || ''
+      const buyer = settled.customerId ?? of?.customerId ?? customerNamed(buyerName, customers)?.id
 
       let draft: Parameters<typeof actions.createDraftWithKey>[0]
       let key: string
@@ -56,14 +59,13 @@ export function useBill(today = todayIso()): ((work: Work<DocumentRecord>) => Pr
       } else {
         // An order that could not be read may answer a request that could.
         const lines = settled.lineItems.length > 0 || of === undefined ? settled : { ...settled, lineItems: of.lineItems }
-        const { type: _offer, offerCustomer, ...built } = quotationFromRequest({ ...lines, buyerName: settled.buyerName || (of?.buyerName ?? '') }, { currency: company.currency })
+        const { type: _offer, offerCustomer, ...built } = quotationFromRequest({ ...lines, buyerName }, { currency: company.currency })
         key = `order.bill:${order.id}:${order.quotationId ?? 'first'}`
         offer = buyer === undefined ? offerCustomer : undefined
         draft = { type: 'invoice', status: 'draft', currency: company.currency, lineItems: built.lineItems, totalMinor: 0, issueDate: today, ...(buyer === undefined ? {} : { customerId: buyer }) }
       }
       // What the order says it will pay is what it is billed (owner, 30 Dec 2026).
-      const words = orderWords(settled)
-      const { lineItems, rates } = orderBill(words, draft.currency, order.id, draft.lineItems)
+      const { lineItems, rates } = orderBill(read, draft.currency, order.id, draft.lineItems)
       if (rates.taxRatePpm !== undefined) {
         const { discountRatePpm: _quoted, ...rest } = draft
         draft = rest
@@ -71,7 +73,7 @@ export function useBill(today = todayIso()): ((work: Work<DocumentRecord>) => Pr
       draft = { ...draft, lineItems, ...rates }
       const who = customers.find(({ id }) => id === draft.customerId)
       const name = who?.name ?? offer ?? ''
-      const at = orderAddressOf(words, name, company.name)
+      const at = orderAddressOf(read, name, company.name)
       if (at !== undefined && at.trim() !== (who?.address ?? '').trim())
         draft = { ...draft, deliveryAddress: company.letterhead !== undefined && name !== '' && addressedTo(at, name).to === undefined ? lettered('invoice', name, at) : at }
       const number = orderNumberOn(settled)

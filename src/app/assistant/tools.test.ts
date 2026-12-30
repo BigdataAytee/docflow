@@ -581,6 +581,14 @@ Total ${total}`
     expect(last().terms).toContain('4500012345')
     expect(made.notes.join(' ')).not.toContain('There is no address')
   })
+  it('is made out to whoever ordered, where the model named nobody', () => {
+    have(PO('3,165,000.00').replace('Withholding Tax 2% 60,000.00', 'WHT -60,000.00'))
+    data = { ...data, company: { ...data.company, name: 'Sikky Venture Limited' } } as AppData
+    ask('read_request', { request_id: 'po' })
+    ask('create_document', { type: 'invoice', request_id: 'po', lines: LINES })
+    expect(last()).toMatchObject({ newCustomer: { name: 'KANO FEEDS LIMITED' }, whtRatePpm: 20_000, customerAddress: '4 Mill Road, Bompai, Kano' })
+    expect(total()).toBe(316_500_000)
+  })
   it('is the same where the model put the tax on as goods, or left the price out', () => {
     have()
     ask('read_request', { request_id: 'po' })

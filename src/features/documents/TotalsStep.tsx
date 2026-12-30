@@ -21,6 +21,7 @@ import { useCompany } from '../../app/context'
 import { shared } from '../../domain/locale/profile'
 import { format } from '../../domain/locale/data/strings'
 import { TYPE_PALETTE } from '../../ui'
+import { PercentField } from '../../ui/PercentField'
 import { carriesMoney, type DocumentType } from '../../domain/documents/types'
 import { computeTotals } from '../../domain/money/totals'
 import { money, type Money, percentToPpm } from '../../domain/money/money'
@@ -170,11 +171,10 @@ export function TotalsStep({
           value={totals.discount.minor === 0 ? '—' : `−${formatMoney(totals.discount)}`}
           tone="off"
           control={
-            <input
-              inputMode="decimal"
-              value={String(discountPercent)}
-              onChange={(event) => onRates({ discountPercent: Number(event.target.value) || 0 })}
-              aria-label={strings.totals.discount}
+            <PercentField
+              value={discountPercent}
+              onValue={(discountPercent) => onRates({ discountPercent })}
+              label={strings.totals.discount}
               className="sunken w-[52px] rounded-[9px] py-1.5 text-center text-[11.5px]"
             />
           }
@@ -202,11 +202,10 @@ export function TotalsStep({
           tone={totals.tax.minor === 0 ? 'off' : undefined}
           note={draft.taxRatePpm === undefined ? strings.totals.fromSettings : strings.totals.onThisOne}
           control={
-            <input
-              inputMode="decimal"
-              value={String(taxPercent)}
-              onChange={(event) => onRates({ taxPercent: Number(event.target.value) || 0 })}
-              aria-label={taxLabel}
+            <PercentField
+              value={taxPercent}
+              onValue={(taxPercent) => onRates({ taxPercent })}
+              label={taxLabel}
               className="sunken w-[52px] rounded-[9px] py-1.5 text-center text-[11.5px]"
             />
           }
@@ -225,11 +224,10 @@ export function TotalsStep({
               draft.whtRatePpm === undefined ? strings.totals.fromSettings : strings.totals.onThisOne
             }
             control={
-              <input
-                inputMode="decimal"
-                value={String(whtPercent)}
-                onChange={(event) => onRates({ whtPercent: Number(event.target.value) || 0 })}
-                aria-label={strings.totals.withholding}
+              <PercentField
+              value={whtPercent}
+              onValue={(whtPercent) => onRates({ whtPercent })}
+              label={strings.totals.withholding}
                 className="sunken w-[52px] rounded-[9px] py-1.5 text-center text-[11.5px]"
               />
             }

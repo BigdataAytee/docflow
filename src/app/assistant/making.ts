@@ -42,7 +42,7 @@ const nearly = (name: string, customers: readonly Customer[]): readonly Customer
 export function makingTools(bench: Bench, looking: Looking, drafting: Drafting): Tools {
   const { profile } = bench
   const { find, findDocument, documentRow, currency } = looking
-  const { orderFor, asOrdered, addressed } = billingAt(bench, looking)
+  const { orderFor, asOrdered, addressed, buyerOf } = billingAt(bench, looking)
   const { lineFrom, ratePpm, taxesFrom, designOnly, markedUp, termsFrom, customerFrom, contactSaid, addressFrom, draftAt, showDocument } = drafting
   return {
     create_document: (input: DocumentInput) => {
@@ -66,11 +66,13 @@ export function makingTools(bench: Bench, looking: Looking, drafting: Drafting):
       // What is on their own order has been said.
       if (billed !== undefined) for (const each of [billed.words, billed.number]) if (each !== '') bench.said.add(each)
       const theirs = customers.find(({ id }) => id === billed?.order?.customerId)
-      const who = held !== undefined ? { held } : named !== undefined ? customerFrom(named, notes) : theirs === undefined ? undefined : { held: theirs }
+      const orderedBy = billed === undefined ? undefined : buyerOf(billed)
+      if (billed !== undefined && orderedBy !== undefined) bench.said.add(orderedBy)
+      const who = held !== undefined ? { held } : named !== undefined ? customerFrom(named, notes) : theirs !== undefined ? { held: theirs } : orderedBy === undefined ? undefined : customerFrom({ name: orderedBy }, notes)
       if (who === undefined) notes.push('It names no customer.')
       const near = who === undefined || 'held' in who ? [] : nearly(who.made.name, customers)
       if (near.length > 0)
-        notes.push(`${named?.name ?? ''} is taken as somebody new. In the book there is ${near.map((each) => `${each.name} (customer_id ${each.id})`).join(' and ')}. Unless they have said already, ask in one question which they mean, and put it right with change_document customer_id.`)
+        notes.push(`${who !== undefined && 'made' in who ? who.made.name : ''} is taken as somebody new. In the book there is ${near.map((each) => `${each.name} (customer_id ${each.id})`).join(' and ')}. Unless they have said already, ask in one question which they mean, and put it right with change_document customer_id.`)
       // An order is linked to its bill, and to nothing else that is made of it.
       const isBill = type === 'invoice'
       const request = isBill ? (billed?.order?.id ?? answers?.id) : answers === undefined || isOrder(answers) ? undefined : answers.id

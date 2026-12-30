@@ -734,6 +734,18 @@ export class Chat {
     this.change({ cards: new Map([...this.talk.cards, [cardId, { ...card, customerAddress }]]) })
   }
 
+  /** VAT, tax withheld and discount, written on the card itself. */
+  rates(cardId: string, rates: Pick<DocumentCard, 'discountRatePpm' | 'taxRatePpm' | 'whtRatePpm'>): void {
+    const card = this.talk.cards.get(cardId)
+    if (card?.kind !== 'document') return
+    const changed: DocumentCard = { ...card, ...rates }
+    const start = `On ${cardId} the person set the rates themselves:`
+    const at = this.notes.findIndex((note) => note.startsWith(start))
+    if (at !== -1) this.notes.splice(at, 1)
+    this.notes.push(`${start} VAT ${(changed.taxRatePpm ?? 0) / 10_000}%, withholding tax ${(changed.whtRatePpm ?? 0) / 10_000}%, discount ${(changed.discountRatePpm ?? 0) / 10_000}%.`)
+    this.change({ cards: new Map([...this.talk.cards, [cardId, changed]]) })
+  }
+
   async confirm(cardId: string): Promise<void> {
     const card = this.talk.cards.get(cardId)
     const entry = this.talk.entries.find((each) => each.id === cardId)

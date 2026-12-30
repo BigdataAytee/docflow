@@ -247,7 +247,10 @@ only where the invoice's own sum then comes to a total the order prints, to the 
 not, nothing is put on and the card and the draft say what the order comes to. Where the order and
 the quotation differ, the order is what is billed. An address on the order goes in the book for
 somebody who has none, and on that invoice alone for somebody who has another. What a picture of an
-order says of its prices is kept on its page (`RequestPage.money`), so no column was added.
+order says of its prices is kept on its page (`RequestPage.money`), so no column was added. A PDF's words are put back where they stood on the
+page first (`orderLayout.ts`): across for the sums, down for the address and who ordered. VAT, tax
+withheld and discount have boxes on the card in the chat and in the editor's totals, typed as a
+person types them (`src/ui/PercentField.tsx`).
 
 **Enter never sends** (owner, 29 Dec 2026): in the chat it is a new line, on every
 keyboard, and only the send button sends.

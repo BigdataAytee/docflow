@@ -263,7 +263,7 @@ export function CardEntry({ chat, card, entry, busy, onChange }: { chat: Chat; c
   return (
     <section data-card={card.id} data-company={companyId} className={`raised scroll-mt-28 rounded-2xl bg-surface p-4 ${state === 'replaced' ? 'opacity-60' : ''}`}>
       {card.kind === 'document' ? (
-        <DocumentCardView card={card} data={data} today={todayIso()} {...(state === 'shown' ? { onUsePrice: (line: string) => chat.usePrice(card.id, line), onAddress: (address: string) => chat.address(card.id, address) } : {})}>
+        <DocumentCardView card={card} data={data} today={todayIso()} {...(state === 'shown' ? { onUsePrice: (line: string) => chat.usePrice(card.id, line), onAddress: (address: string) => chat.address(card.id, address), onRates: (rates: Parameters<typeof chat.rates>[1]) => chat.rates(card.id, rates) } : {})}>
           {foot}
         </DocumentCardView>
       ) : (

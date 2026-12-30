@@ -58,7 +58,7 @@ describe.skipIf(!ENABLED)('the assistant, on a purchase order', () => {
     const [sheet, font] = [file.addPage([595, 842]), await file.embedFont(StandardFonts.Helvetica)]
     for (const [at, words] of ['PURCHASE ORDER', 'Kano Feeds Ltd, 4 Mill Road, Kano', 'PO No: 4500012345'].entries()) sheet.drawText(words, { x: 60, y: 760 - at * 30, size: 16, font })
     // As a printed order has it: a table in columns, and the sums under it.
-    for (const [at, row] of [['1', `${PART} Transmission control valve`, '1', '3,000,000.00', '3,000,000.00'], ['', 'Subtotal', '', '', '3,000,000.00'], ['', 'VAT (7.5%)', '', '', '225,000.00'], ['', 'Withholding tax (2%)', '', '', '-60,000.00'], ['', 'Total', '', '', '3,165,000.00']].entries())
+    for (const [at, row] of [['1', `${PART} Transmission control valve`, '1', '3,000,000.00', '3,000,000.00'], ['', 'Subtotal', '', '', '3,000,000.00'], ['', 'VAT', '', '', '225,000.00'], ['', 'WHT', '', '', '-60,000.00'], ['', 'MISC CHARGES', '', '', '0.00'], ['', 'GRAND TOTAL: NGN', '', '', '3,165,000.00']].entries())
       for (const [column, words] of row.entries()) if (words !== '') sheet.drawText(words, { x: [60, 80, 330, 370, 470][column] ?? 0, y: 600 - at * 24, size: 11, font })
     order = Buffer.from(await file.save())
     await page.goto(`${origin}/requests?tab=po`)
@@ -128,6 +128,15 @@ describe.skipIf(!ENABLED)('the assistant, on a purchase order', () => {
     for (const each of ['3,000,000.00', '225,000.00', '60,000.00', '3,165,000.00', '4 Mill Road, Kano', '4500012345']) expect(sheet).toContain(each)
     await card.scrollIntoViewIfNeeded()
     await shot('chat-bill')
+    // And in the editor: what is withheld is there, and 7.5 can be typed.
+    for (const [label, value] of [['VAT %', '7.5'], ['Withholding tax %', '2']] as const) expect(await card.getByRole('textbox', { name: label }).inputValue()).toBe(value)
+    await card.getByRole('textbox', { name: 'Withholding tax %' }).scrollIntoViewIfNeeded()
+    await shot('chat-bill-rates')
+    const vat = card.getByRole('textbox', { name: 'VAT %' })
+    await vat.fill('')
+    await vat.pressSequentially('7.5')
+    expect(await vat.inputValue()).toBe('7.5')
+    await card.getByText('The same total as the purchase order').waitFor()
   })
 
   it('looks the price up online without sending anybody anywhere else', async () => {

@@ -39,13 +39,14 @@ const KINDS = {
   discount: /\bdiscount\b|\brebate\b/i,
 }
 type Kind = keyof typeof KINDS
-const EXTRA = /\b(?:deliver(?:y|ies)|transport(?:ation)?|freight|haulage|logistics|handling|installation|shipping|carriage|packing|packaging|insurance|service charge)\b/i
+const EXTRA = /\b(?:deliver(?:y|ies)|transport(?:ation)?|freight|haulage|logistics|handling|installation|shipping|carriage|packing|packaging|insurance|service charge|misc(?:ellaneous)?\.?(?: charges?)?|(?:other|additional|extra) charges?)\b/i
 /** The number a tax office gave somebody, and no tax on anything. */
 const A_NUMBER = /\b(?:reg(?:istration)?|tin|no|number|id)\b\.?\s*[:#]?\s*[\w-]*\d{5}/i
 const TOTAL = /\btotal\b|\bnet (?:payable|amount|pay)\b|\bamount (?:payable|due)\b|\b(?:order|po) value\b/i
 const BEFORE = /\bsub-?\s?total\b|\bbefore\b|\bexcl/i
 
-const FIGURE = /(?<![\w.,/-])(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,3})?)(?![\w/]|[.,]\d|-\w|\s?%)/g
+/** Taken off is printed with a minus as often as not. A dash inside a number is a part's or a day's. */
+const FIGURE = /(?<![\w.,/]|[\w.,/][-−–])(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,3})?)(?![\w/]|[.,]\d|-\w|\s?%)/g
 const PERCENT = /(\d{1,2}(?:\.\d{1,3})?)\s?%/g
 
 interface Seen {
@@ -56,7 +57,7 @@ interface Seen {
   readonly isMoney: boolean
 }
 /** NGN3,000,000 and ₦3,000,000 are figures with a word stuck to them. */
-const loosened = (row: string): string => row.replace(/\b(?:NGN|N|GHS|KES|ZAR|USD|GBP|EUR)(?=\d{1,3}(?:,\d{3}|\.\d{2}\b))/g, (word) => ' '.repeat(word.length))
+const loosened = (row: string): string => row.replace(/\b(?:NGN|N|GHS|KES|ZAR|USD|GBP|EUR)(?=[-−–]?\d{1,3}(?:,\d{3}|\.\d{2}\b))/g, (word) => ' '.repeat(word.length))
 const figuresIn = (row: string): Seen[] =>
   [...loosened(row).matchAll(FIGURE)].map((found) => ({ at: found.index, length: found[0].length, value: Number(found[0].replaceAll(',', '')), isMoney: /,|\.\d{2}$/.test(found[0]) }))
 const rowsOf = (words: string): string[] => words.split('\n').map((row) => row.trim()).filter((row) => row !== '')
@@ -81,7 +82,10 @@ const sumOf = (goods: number, extras: readonly Extra[], currency: string, rates:
 /** The last total it states, whether or not anybody can say how it was come to. */
 export function statedTotal(words: string, currency: string): number | undefined {
   if (!isOurs(words, currency)) return undefined
-  return totalsIn(rowsOf(words), minorUnitsFor(currency)).at(-1)
+  const rows = rowsOf(words)
+  const scale = minorUnitsFor(currency)
+  // The one called grand is the one, wherever on the page it was drawn.
+  return totalsIn(rows.filter((row) => /\bgrand\s+total\b/i.test(row)), scale).at(-1) ?? totalsIn(rows, scale).at(-1)
 }
 function totalsIn(rows: readonly string[], scale: number): number[] {
   return rows.flatMap((row, at) => {
@@ -108,13 +112,13 @@ export function termsOn(words: string, goodsMinor: number, currency: string): Or
   const said = (kind: Kind): readonly string[] => rows.filter((row) => KINDS[kind].test(row) && !A_NUMBER.test(row) && (kind !== 'tax' || !KINDS.wht.test(row) || /\bvat\b/i.test(row)))
   const isOf = (rate: number): boolean => rate > 0 && rate < 400_000
   /** Every rate it could be: as it is printed, or as its amount makes it. */
-  const ratesOf = (kind: Kind, base: number): number[] => {
+  const ratesOf = (kind: Kind, ...bases: readonly number[]): number[] => {
     const about = said(kind)
     if (about.length === 0) return [0]
     const percents = about.flatMap((row) => [...row.matchAll(PERCENT)].map((found) => Math.round(Number(found[1]) * 10_000)))
-    const amounts = about.flatMap((row) => figuresIn(row).filter(({ isMoney }) => isMoney).map(({ value }) => Math.round((minor(value) / base) * 1_000_000)))
+    const amounts = about.flatMap((row) => figuresIn(row).filter(({ isMoney }) => isMoney).flatMap(({ value }) => bases.map((base) => Math.round((minor(value) / base) * 1_000_000))))
     // A table read in columns has its figures somewhere else: only a rate somebody would charge.
-    const loose = percents.length + amounts.length > 0 ? [] : [...printed].map((each) => (each / base) * 1_000_000).filter((rate) => Number.isInteger(rate) && rate % 5_000 === 0)
+    const loose = percents.length + amounts.length > 0 ? [] : [...printed].flatMap((each) => bases.map((base) => (each / base) * 1_000_000)).filter((rate) => Number.isInteger(rate) && rate % 5_000 === 0)
     return [...new Set([...percents, ...amounts, ...loose].filter(isOf)), 0]
   }
 
@@ -123,7 +127,7 @@ export function termsOn(words: string, goodsMinor: number, currency: string): Or
     const [first] = figures
     if (!EXTRA.test(row) || TOTAL.test(row) || KINDS.tax.test(row) || first === undefined || row.length > 80) return []
     const label = row.slice(0, first.at).replace(/^\s*\d{1,2}[.)]?\s+/, '').replace(/[\s:.\-–|₦$£€]+$/, '').replace(/\s+(?:NGN|N|\d+)$/, '').trim()
-    return EXTRA.test(label) ? [{ label, minor: minor((figures.at(-1) ?? first).value) }] : []
+    return EXTRA.test(label) && figures.at(-1)?.value !== 0 ? [{ label, minor: minor((figures.at(-1) ?? first).value) }] : []
   })
   const extrasTried: (readonly Extra[])[] = [[], ...(charged.length === 0 ? [] : [true, false].map((taxable) => charged.map((each) => ({ ...each, taxable }))))]
 
@@ -132,7 +136,9 @@ export function termsOn(words: string, goodsMinor: number, currency: string): Or
     const whole = goodsMinor + extras.reduce((sum, each) => sum + each.minor, 0)
     for (const discount of ratesOf('discount', whole)) {
       const net = sumOf(goodsMinor, extras, currency, { discount, tax: 0, wht: 0 }).net.minor
-      for (const tax of ratesOf('tax', net))
+      // Taxed on all of it, or on the goods and not on what carried them.
+      const goodsNet = sumOf(goodsMinor, [], currency, { discount, tax: 0, wht: 0 }).net.minor
+      for (const tax of ratesOf('tax', net, goodsNet))
         for (const wht of ratesOf('wht', net)) {
           const sum = sumOf(goodsMinor, extras, currency, { discount, tax, wht })
           const explained = [goodsMinor, whole, net, net + sum.tax.minor, net - sum.wht.minor, sum.payable.minor]
@@ -143,7 +149,11 @@ export function termsOn(words: string, goodsMinor: number, currency: string): Or
     }
   }
   const most = Math.max(...found.map(({ used }) => used))
-  const best = found.filter(({ used }) => used === most).map(({ terms }) => terms)
+  const all = found.filter(({ used }) => used === most).map(({ terms }) => terms)
+  // 7.5% of the goods and carriage, before 8.25% of the goods alone: one is a rate somebody charges.
+  const isARate = (rate: number): boolean => rate % 5_000 === 0
+  const plain = all.filter(({ discountRatePpm, taxRatePpm, whtRatePpm }) => [discountRatePpm, taxRatePpm, whtRatePpm].every(isARate))
+  const best = plain.length > 0 ? plain : all
   const [one] = best
   if (one === undefined) return null
   // Two ways to the same total are two different invoices.

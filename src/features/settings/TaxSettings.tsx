@@ -13,6 +13,7 @@ import { format } from '../../domain/locale/data/strings'
 import { computeTotals } from '../../domain/money/totals'
 import { percentToPpm } from '../../domain/money/money'
 import { quantity } from '../../domain/documents/types'
+import { PercentField } from '../../ui/PercentField'
 import { formatMoney } from '../customers/formatMoney'
 
 export interface TaxSettingsProps {
@@ -63,22 +64,20 @@ export function TaxSettings({
           <span className="text-sm opacity-70">
             {format(strings.settings.taxRate, { label: taxLabel })}
           </span>
-          <input
-            inputMode="decimal"
-            value={String(taxPercent)}
-            onChange={(event) => onTaxPercent(Number(event.target.value) || 0)}
-            aria-label={format(strings.settings.taxRate, { label: taxLabel })}
+          <PercentField
+            value={taxPercent}
+            onValue={onTaxPercent}
+            label={format(strings.settings.taxRate, { label: taxLabel })}
             className="sunken min-h-tap w-20 max-w-[45%] shrink rounded-lg px-3 text-end text-sm"
           />
         </label>
 
         <label className="flex items-center justify-between gap-3">
           <span className="text-sm opacity-70">{strings.settings.withholdingRate}</span>
-          <input
-            inputMode="decimal"
-            value={String(whtPercent)}
-            onChange={(event) => onWhtPercent(Number(event.target.value) || 0)}
-            aria-label={strings.settings.withholdingRate}
+          <PercentField
+            value={whtPercent}
+            onValue={onWhtPercent}
+            label={strings.settings.withholdingRate}
             className="sunken min-h-tap w-20 max-w-[45%] shrink rounded-lg px-3 text-end text-sm"
           />
         </label>
