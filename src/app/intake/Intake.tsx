@@ -198,9 +198,12 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
     if (!found.sure && isWaiting && !again) return
     fresh.current.delete(request.id)
     const first = found.request
-    if (!found.sure || again || request.quotationId !== undefined) {
+    // Read at last, after its copy was: the one that was here first is never the one to go.
+    const isOlder = request.number.localeCompare(first.number) < 0
+    if (!found.sure || again || isOlder || request.quotationId !== undefined) {
       const reference = sameReference(paper.number, paperOf(first).number) ? paper.number : ''
-      return setRepeated((held) => new Map(held).set(request.id, { requestId: first.id, reference }))
+      const [later, earlier] = isOlder ? [first, request] : [request, first]
+      return setRepeated((held) => new Map(held).set(later.id, { requestId: earlier.id, reference }))
     }
     const isCopy = paper.words !== '' && paper.words === paperOf(first).words
     if (isCopy) {

@@ -54,7 +54,7 @@ describe.skipIf(!ENABLED)('every design as a PDF', () => {
     await site.stop()
   })
 
-  it.each(TEMPLATES.map((each, at) => [each.name, TYPES[at % 4] ?? 'invoice'] as const))('%s, on the %s', async (name, type) => {
+  it.each(TEMPLATES.map((each, at) => [each.name, TYPES[at % 4] ?? 'invoice', at >= 4] as const))('%s, on the %s', async (name, type, isAgain) => {
     if (type === 'receipt') {
       await page.goto(`${site.origin}/new/receipt`)
       await button('New sale / cash payment').click()
@@ -82,6 +82,8 @@ describe.skipIf(!ENABLED)('every design as a PDF', () => {
     await button(new RegExp(`^${name}`)).first().click()
     await button('Review').first().click()
     await button(/^Save /).click()
+    // The very same goods to the same customer today, once more: it asks.
+    if (isAgain && type !== 'receipt') await button('Issue this one too').click()
     await page.waitForURL(/\/doc\//)
     await page.getByText(new RegExp(`${name} · A4`)).waitFor()
     await button('Share PDF').first().click()
