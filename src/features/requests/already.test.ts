@@ -24,7 +24,7 @@ describe('an enquiry that is here already', () => {
   it('is another when the number, the customer or the kind of paper is another', () => {
     expect(heldAlready(paperIn(RFQ.replace('0080743', '0080744')), [kept()])).toBeUndefined()
     expect(likeness({ ...paperOf(kept()), customerId: 'one' }, paperOf(kept({ customerId: 'two' })))).toBeNull()
-    expect(heldAlready(paperOf(kept()), [kept({ buyerReference: 'PO 0080743', pages: [{ id: 'p', text: '', addedAt: '', order: {} }] })])).toBeUndefined()
+    expect(heldAlready(paperOf(kept({ buyerReference: '0080743' })), [kept({ buyerReference: '0080743', pages: [{ id: 'p', text: '', addedAt: '', order: {} }] })])).toBeUndefined()
     // A short number two customers can both have.
     expect(likeness(paperOf(kept({ buyerReference: '12' })), paperOf(kept({ buyerReference: '12', buyerName: 'Okoro' })))).toBeNull()
   })
