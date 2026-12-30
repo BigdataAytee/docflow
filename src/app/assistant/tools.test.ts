@@ -635,3 +635,13 @@ Total ${total}`
     expect(total()).toBe(4_500_000)
   })
 })
+
+it('counts one purchase order as one, however many papers it wants and however often it was put in, and never with the requests', () => {
+  const put = (id: string, text: string, order?: object) => ({ id, companyId: 'c', number: `REQ-000${id}`, receivedAt: '2026-12-30', changedAt: '2026-12-30T09:00:00Z', lineItems: [], pages: [{ id: `p${id}`, text, addedAt: '', ...(order === undefined ? {} : { order }) }] })
+  const requests = ['2', '3', '4', '5', '6', '7'].map((id) => put(id, 'Kindly quote'))
+  const orders = [put('8', 'PO No: 4500012345', {}), put('9', 'PURCHASE ORDER No. 4500012345', {})]
+  data = { ...data, documents: [], requests, orders } as unknown as AppData
+  const said = ask('get_jobs', {})
+  expect(said).toMatchObject({ purchase_orders_to_finish: { how_many: 1, each: [{ number: 'PO 4500012345', wants: ['No invoice yet', 'No waybill yet'] }] }, requests_to_quote: { how_many: 6 } })
+  expect(said.requests_to_quote.each).toHaveLength(6)
+})

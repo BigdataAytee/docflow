@@ -1170,6 +1170,7 @@ export interface UiStrings {
     readonly toMake: string
     readonly toQuote: string
     readonly missing: string
+    readonly neither: string
     readonly started: string
     readonly part: string
     readonly made: string
@@ -2946,6 +2947,7 @@ const EN: UiStrings = {
     toMake: '{label} to make',
     toQuote: 'Requests to quote',
     missing: 'No {label} yet',
+    neither: 'No {first} or {second} yet',
     started: 'The {label} is started, not finished',
     part: 'Some of the goods have still to go',
     made: '{label} made',

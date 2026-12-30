@@ -14,8 +14,8 @@ const SHOWN = 3
 /** One of each kind before two of any, so a week of bills does not hide the first request. */
 function firstOf(jobs: readonly Job<DocumentRecord>[]): readonly Job<DocumentRecord>[] {
   const each = (['invoice', 'waybill', 'answer'] as const).flatMap((kind) => jobs.find((job) => job.kind === kind) ?? [])
-  const chosen = new Set([...each, ...jobs].slice(0, Math.max(SHOWN, each.length)))
-  return jobs.filter((job) => chosen.has(job)).slice(0, SHOWN)
+  const chosen = new Set([...new Set([...each, ...jobs])].slice(0, SHOWN))
+  return jobs.filter((job) => chosen.has(job))
 }
 
 export function JobsCard({ jobs }: { readonly jobs: readonly Job<DocumentRecord>[] }) {

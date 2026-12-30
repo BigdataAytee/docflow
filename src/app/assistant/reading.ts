@@ -19,7 +19,6 @@ import { type Bench, type Looking, type Tools, MOST } from './bench'
 import { cameAt } from '../../domain/requests/came'
 import { titleOf } from '../../domain/requests/title'
 import { isOrder, together } from '../../domain/requests/order'
-import { labelInSentence } from '../../domain/locale/profile'
 import { orderLinks } from '../../domain/requests/orderMatch'
 import { jobsOf } from '../useJobs'
 import { saidOf } from '../../features/jobs/words'
@@ -292,21 +291,24 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
       const { orders, requests, documents, customers } = bench.now()
       const jobs = jobsOf(orders, requests, documents).jobs ?? []
       const names = customerNames(customers)
+      const row = (record: RequestRecord, of?: RequestRecord) => ({
+        request_id: record.id,
+        number: titleOf(record),
+        customer: names.get(record.customerId ?? of?.customerId ?? '') ?? (record.buyerName || of?.buyerName),
+        came: localDay(record.receivedAt),
+        deadline: record.deadlineAt,
+      })
+      // Counted here and in two lists: added up from one list, one order was told to somebody as three (30 Dec 2026).
+      const list = (rows: readonly object[]) => ({ how_many: rows.length, ...(rows.length > MOST ? { shown: MOST } : {}), each: rows.slice(0, MOST) })
       return {
-        jobs_waiting: jobs.length,
-        ...(jobs.length > MOST ? { shown: MOST } : {}),
-        jobs: jobs.slice(0, MOST).map((job) => {
-          const record = job.kind === 'answer' ? job.request : job.work.order
-          const of = job.kind === 'answer' ? undefined : job.work.of
-          return {
-            request_id: record.id,
-            number: titleOf(record),
-            customer: names.get(record.customerId ?? of?.customerId ?? '') ?? (record.buyerName || of?.buyerName),
-            wants: job.kind === 'answer' ? labelInSentence(profile, 'quotation') : saidOf(job.kind, job.work, bench.strings, profile),
-            came: localDay(record.receivedAt),
-            deadline: record.deadlineAt,
-          }
-        }),
+        purchase_orders_to_finish: list(
+          jobs.flatMap((job) =>
+            job.kind === 'answer'
+              ? []
+              : [{ ...row(job.work.order, job.work.of), wants: (['invoice', 'waybill'] as const).filter((kind) => job.work[kind].step !== 'done').map((kind) => saidOf(kind, job.work, bench.strings, profile)) }],
+          ),
+        ),
+        requests_to_quote: list(jobs.flatMap((job) => (job.kind === 'answer' ? [row(job.request)] : []))),
       }
     },
 

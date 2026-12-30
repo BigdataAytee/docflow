@@ -39,21 +39,20 @@ describe('Home', () => {
     const user = userEvent.setup()
     open('/', [ASKED, ORDER, request('3'), request('4')], [QUOTE])
     const card = await screen.findByRole('region', { name: 'Jobs to do' })
-    expect(within(card).getByRole('heading', { name: '4 jobs to do' })).toBeInTheDocument()
-    expect(badge()).toBe('4')
-    // One of each kind, before two of any.
+    expect(within(card).getByRole('heading', { name: '3 jobs to do' })).toBeInTheDocument()
+    expect(badge()).toBe('3')
     expect(within(card).getAllByRole('listitem').map((row) => row.textContent)).toEqual([
-      expect.stringContaining('No invoice yet'), expect.stringContaining('No waybill yet'), expect.stringContaining('Not quoted yet'),
+      expect.stringContaining('No invoice or waybill yet'), expect.stringContaining('Not quoted yet'), expect.stringContaining('Not quoted yet'),
     ])
-    await user.click(within(card).getByRole('button', { name: 'PO 4500012345: No invoice yet' }))
+    await user.click(within(card).getByRole('button', { name: 'PO 4500012345: No invoice or waybill yet' }))
     expect(await screen.findByRole('heading', { name: 'PO 4500012345' })).toBeInTheDocument()
   })
   it('does not let a week of orders hide the first request', async () => {
     const more = ['5', '6', '7'].map((id) => request(id, { pages: [{ id: `pg_${id}`, text: `PO No: 450009999${id}`, order: {}, addedAt: '' }] }))
     open('/', [...more, request('3')])
     const card = await screen.findByRole('region', { name: 'Jobs to do' })
-    expect(within(card).getAllByRole('listitem').map((row) => /No invoice|No waybill|Not quoted/.exec(row.textContent ?? '')?.[0])).toEqual(['No invoice', 'No waybill', 'Not quoted'])
-    await userEvent.setup().click(within(card).getByRole('button', { name: 'See all 7' }))
+    expect(within(card).getAllByRole('listitem').map((row) => /No invoice|No waybill|Not quoted/.exec(row.textContent ?? '')?.[0])).toEqual(['No invoice', 'No invoice', 'Not quoted'])
+    await userEvent.setup().click(within(card).getByRole('button', { name: 'See all 4' }))
     expect(await screen.findByRole('region', { name: 'Requests to quote' })).toBeInTheDocument()
   })
   it('says nothing where nothing is waiting', async () => {
@@ -131,7 +130,7 @@ it('an invoice names the order it is for', async () => {
 it('every job is on its own screen, each with what does it', async () => {
   const user = userEvent.setup()
   const state = open('/jobs', [ASKED, ORDER, request('3', { lineItems: [{ description: 'Hose', quantityMilli: 1_000 }] })], [QUOTE])
-  for (const name of ['Invoices to make', 'Waybills to make', 'Requests to quote']) expect(await screen.findByRole('region', { name })).toBeInTheDocument()
+  for (const name of ['Invoices to make', 'Requests to quote']) expect(await screen.findByRole('region', { name })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Make quotation: REQ-0003' }))
   await waitFor(() => expect(state.requests.find(({ id }) => id === '3')?.quotationId).toBeDefined())
 })

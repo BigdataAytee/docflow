@@ -196,6 +196,9 @@ waybill, and the app says which jobs are still to be done.**
   invoice, so no column was added), has its number among its terms, or came of the request
   or quotation it answers; never two orders' at once. Every paper of the chain shows the PO
   (`ChainCard`).
+* **One PO is one job** (owner, 30 Dec 2026), by the first paper it wants, and one put in twice (a PDF and
+  a photograph) is one: same number, and nothing that says it is another customer's (`asOne`). The assistant
+  is given orders and requests in two lists, each counted by the app.
 * The jobs are POs with no invoice, POs with goods still to go, and requests with no
   quotation: a card first on Home, a count on the menu, `/jobs` with a button that does each.
   A request that has been ordered is not asked to be quoted. In the app only; nothing is

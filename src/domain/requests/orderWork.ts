@@ -35,6 +35,8 @@ export interface Work<D> {
   readonly waybill: { readonly step: Step; readonly document?: D; readonly from?: D }
   /** Somebody said it is all done. */
   readonly finished: boolean
+  /** The order this one is another copy of, or itself: a PDF and a photograph of one order are one order. */
+  readonly one?: string
 }
 
 const bare = (number: string): string => number.toLowerCase().replace(/^\s*(?:l\.?\s?p\.?\s?o\.?|p\.?\s?o\.?|purchase order)(?![a-z])\s*(?:(?:no|number)\b\.?)?/, '').replace(/[^\p{L}\p{N}]/gu, '')
@@ -101,7 +103,39 @@ export function orderWork<D extends WorkDocument>(orders: readonly RequestRecord
       finished: isFinished(order),
     })
   }
-  return work
+  return asOne(work)
+}
+
+/** The same order, put in twice: its own number, and nothing that says it is somebody else's. */
+function isSame(a: RequestRecord, b: RequestRecord): boolean {
+  const number = bare(orderNumberOn(a))
+  if (number.length < 3 || !/\d/.test(number) || number !== bare(orderNumberOn(b))) return false
+  if (a.customerId !== undefined && b.customerId !== undefined) return a.customerId === b.customerId
+  // A short number is one that two customers can both have.
+  const [one, other] = [a, b].map(({ buyerName = '' }) => buyerName.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''))
+  return number.replace(/\D/g, '').length > 4 || (one !== '' && one === other)
+}
+
+const FAR: readonly Step[] = ['todo', 'started', 'part', 'done']
+/** What is done for one copy is done for the other, and it is all asked for once. */
+function asOne<D>(work: ReadonlyMap<string, Work<D>>): ReadonlyMap<string, Work<D>> {
+  const groups: Work<D>[][] = []
+  for (const each of work.values()) {
+    const group = groups.find(([first]) => first !== undefined && isSame(first.order, each.order))
+    if (group === undefined) groups.push([each])
+    else group.push(each)
+  }
+  if (groups.length === work.size) return work
+  return new Map(
+    groups.flatMap((group) => {
+      const main = group.find(({ quotation }) => quotation !== undefined) ?? group[0]
+      if (main === undefined || group.length === 1) return group.map((each) => [each.order.id, each] as const)
+      const furthest = <K extends 'invoice' | 'waybill'>(kind: K): Work<D>[K] =>
+        [main, ...group].reduce((best, each) => (FAR.indexOf(each[kind].step) > FAR.indexOf(best[kind].step) ? each : best))[kind]
+      const all = { ...main, invoice: furthest('invoice'), waybill: furthest('waybill'), finished: group.some(({ finished }) => finished), one: main.order.id }
+      return group.map(({ order }) => [order.id, { ...all, order }] as const)
+    }),
+  )
 }
 
 function delivery<D extends WorkDocument>(documents: readonly D[], from: D | undefined, isBilled: boolean, waybills: readonly D[]): Work<D>['waybill'] {
@@ -119,7 +153,7 @@ function delivery<D extends WorkDocument>(documents: readonly D[], from: D | und
   return { step: last === undefined ? 'todo' : 'part', ...known, ...next }
 }
 
-/** One thing to do, for the list of them. */
+/** One thing to do, for the list of them. An order is one, by the first paper it wants: never one for each. */
 export type Job<D> =
   | { readonly kind: 'invoice' | 'waybill'; readonly id: string; readonly work: Work<D> }
   | { readonly kind: 'answer'; readonly id: string; readonly request: RequestRecord }
@@ -127,13 +161,13 @@ export type Job<D> =
 const isBeingRead = ({ pages }: RequestRecord): boolean => pages.some((page) => page.reading === 'waiting' || page.details?.state === 'waiting')
 const byAge = (a: RequestRecord, b: RequestRecord): number => a.receivedAt.localeCompare(b.receivedAt) || a.number.localeCompare(b.number)
 
-/** Bills first, then goods, then offers: the money that is nearest. The oldest of each is first, and what has a deadline before that. */
+/** One for each order and each request (owner, 30 Dec 2026). Bills first, then goods, then offers: the money that is nearest. The oldest of each is first, and what has a deadline before that. */
 export function jobsIn<D extends WorkDocument>(requests: readonly RequestRecord[], documents: readonly D[], work: ReadonlyMap<string, Work<D>>, { ordersOf }: OrderLinks): readonly Job<D>[] {
-  const open = [...work.values()].filter(({ order, finished }) => !finished && !isBeingRead(order)).sort((a, b) => byAge(a.order, b.order))
+  const open = [...work.values()].filter(({ order, finished, one }) => !finished && !isBeingRead(order) && (one === undefined || one === order.id)).sort((a, b) => byAge(a.order, b.order))
   const quotations = documents.filter(({ type }) => type === 'quotation')
   return [
     ...open.filter(({ invoice }) => invoice.step !== 'done').map((one) => ({ kind: 'invoice' as const, id: one.order.id, work: one })),
-    ...open.filter(({ waybill }) => waybill.step !== 'done').map((one) => ({ kind: 'waybill' as const, id: one.order.id, work: one })),
+    ...open.filter(({ invoice, waybill }) => invoice.step === 'done' && waybill.step !== 'done').map((one) => ({ kind: 'waybill' as const, id: one.order.id, work: one })),
     ...requests
       // Ordered already: what it wants now is its bill.
       .filter((request) => !ordersOf.has(request.id) && liveQuotationFor(request, quotations) === undefined)

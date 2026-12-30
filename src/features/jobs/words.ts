@@ -13,6 +13,12 @@ export function saidOf(kind: Kind, work: Work<unknown>, strings: UiStrings, prof
   return format(step === 'started' ? words.started : words.missing, { label: labelInSentence(profile, kind) })
 }
 
+/** All an order wants, in one line: it is one job, however many papers that is. */
+export function wantsOf(work: Work<unknown>, strings: UiStrings, profile: LocaleProfile): string {
+  if (work.invoice.step === 'todo' && work.waybill.step === 'todo') return format(strings.jobs.neither, { first: labelInSentence(profile, 'invoice'), second: labelInSentence(profile, 'waybill') })
+  return saidOf(work.invoice.step === 'done' ? 'waybill' : 'invoice', work, strings, profile)
+}
+
 /** On an order's row: the first thing it is waiting for, and nothing when that is nothing. */
 export function missingFrom(work: Work<unknown> | undefined, strings: UiStrings, profile: LocaleProfile): string | undefined {
   const next = work === undefined || work.finished ? undefined : (['invoice', 'waybill'] as const).find((kind) => work[kind].step !== 'done')

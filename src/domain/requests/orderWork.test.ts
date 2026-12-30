@@ -31,7 +31,9 @@ describe('an order that has just come', () => {
     const { said, work, jobs } = steps([QUOTE])
     expect(said('o2')).toEqual(['todo', 'todo'])
     expect(work.get('o2')).toMatchObject({ quotation: { id: 'q1' }, waybill: { from: { id: 'q1' } }, of: { id: 'r1' } })
-    expect(jobs).toEqual(['invoice:o2', 'waybill:o2'])
+    // One order is one job, whatever it wants.
+    expect(jobs).toEqual(['invoice:o2'])
+    expect(steps([QUOTE, paper('i1', 'invoice', { convertedFromId: 'q1' })]).jobs).toEqual(['waybill:o2'])
   })
 
   it('has nothing to make a waybill of while there is only a draft', () => {
@@ -93,12 +95,27 @@ describe('the jobs', () => {
     expect(steps([QUOTE], [done]).jobs).toEqual([])
     // Saying which request it is for does not undo that.
     expect(steps([QUOTE], [changed(done, pinned(done, 'r1'))]).jobs).toEqual([])
-    expect(steps([QUOTE], [changed(done, finished(done, false))]).jobs).toHaveLength(2)
+    expect(steps([QUOTE], [changed(done, finished(done, false))]).jobs).toHaveLength(1)
   })
   it('have every request with no quotation, the nearest deadline first, and not one that is ordered', () => {
     const open = (id: string, more: Partial<RequestRecord> = {}) => record(id, more)
     const requests = [open('r5', { receivedAt: '2026-11-01' }), open('r6', { deadlineAt: '2026-12-10' }), { ...ASKED, quotationId: undefined } as unknown as RequestRecord, open('r7', { quotationId: 'q1' })]
-    expect(steps([QUOTE], [YES], requests).jobs).toEqual(['invoice:o2', 'waybill:o2', 'answer:r6', 'answer:r5'])
+    expect(steps([QUOTE], [YES], requests).jobs).toEqual(['invoice:o2', 'answer:r6', 'answer:r5'])
+  })
+  it('have an order put in twice once, and what is done for one copy is done for both', () => {
+    const photo = order('o3', 'PURCHASE ORDER No. 4500012345', { receivedAt: '2026-12-02' })
+    expect(steps([QUOTE], [YES, photo]).jobs).toEqual(['invoice:o2'])
+    expect(steps([QUOTE], [photo, YES]).jobs).toEqual(['invoice:o2'])
+    const bill = paper('i1', 'invoice', { convertedFromId: 'q1' })
+    expect(steps([QUOTE, bill], [YES, photo]).said('o3')).toEqual(['done', 'todo'])
+    expect(steps([QUOTE, bill], [YES, photo]).jobs).toEqual(['waybill:o2'])
+    expect(steps([QUOTE], [YES, changed(photo, finished(photo, true))]).jobs).toEqual([])
+  })
+  it('have two orders that only share a number twice', () => {
+    const [a, b] = [order('o2', 'PO No: 4500012345', { customerId: 'a' }), order('o3', 'PO No: 4500012345', { customerId: 'b' })]
+    expect(steps([], [a, b], []).jobs).toHaveLength(2)
+    const [c, d] = [order('o2', 'PO No: 112', { buyerName: 'Kano Feeds' }), order('o3', 'PO No: 112', { buyerName: 'Okoro & Sons' })]
+    expect(steps([], [c, d], []).jobs).toHaveLength(2)
   })
   it('wait for an order to be read', () => {
     const reading = { ...YES, pages: YES.pages.map((page) => ({ ...page, reading: 'waiting' as const })) }

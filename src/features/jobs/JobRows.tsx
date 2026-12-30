@@ -5,7 +5,7 @@ import type { Job } from '../../domain/requests/orderWork'
 import { titleOf } from '../../domain/requests/title'
 import type { RequestRecord } from '../../domain/requests/types'
 import { Icon, type IconName, TYPE_PALETTE } from '../../ui'
-import { saidOf } from './words'
+import { wantsOf } from './words'
 
 const PAPER = { invoice: 'invoice', waybill: 'waybill', answer: 'quotation' } as const
 
@@ -24,7 +24,7 @@ export function JobRows({ jobs, nameOf, onOpen, act }: JobRowsProps) {
     <ul className="glass overflow-hidden rounded-[18px]">
       {jobs.map((job) => {
         const record = job.kind === 'answer' ? job.request : job.work.order
-        const said = job.kind === 'answer' ? strings.requests.notQuoted : saidOf(job.kind, job.work, strings, profile)
+        const said = job.kind === 'answer' ? strings.requests.notQuoted : wantsOf(job.work, strings, profile)
         const from = who(record) ?? (job.kind === 'answer' ? undefined : (who(job.work.of) ?? nameOf(job.work.quotation?.customerId)))
         const doing = act?.(job)
         const icon: IconName = TYPE_PALETTE[PAPER[job.kind]].icon

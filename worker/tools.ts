@@ -148,7 +148,7 @@ export const TOOLS: readonly Tool[] = [
   },
   {
     name: 'get_jobs',
-    description: 'The jobs still to be done: purchase orders with no invoice or waybill yet, and requests not quoted. Use it for "what have I to do?". show_screen jobs has a button that does each.',
+    description: 'What is still to be done, in two lists that are never added together or mixed up: purchase orders (a customer has ordered) with no invoice or waybill yet, and requests (a customer only asked for a price) not quoted. Say how_many as it is given, one purchase order being one however many papers it wants. Asked about orders, answer with the purchase orders. Use it for "what have I to do?" and "which orders are not done?". show_screen jobs has a button that does each.',
     input_schema: shape({}),
   },
   {
