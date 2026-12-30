@@ -803,6 +803,8 @@ describe('words that look like a customer asking', () => {
     drop(['rfq.txt', RFQ])
     fireEvent.click(await screen.findByRole('button', { name: 'Yes, add it' }))
     await screen.findByText(/^In Requests, as /)
+    // Read behind it, a moment after it is kept.
+    await waitFor(async () => expect((await saved.requests())[0]?.lineItems).toHaveLength(2))
     fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
     // Laid out some other way, with the same number and the same things on it.
     drop(['again.txt', RFQ.replace('REQUEST FOR QUOTATION', 'REQUEST FOR QUOTATION\n(sent again by our store)')])

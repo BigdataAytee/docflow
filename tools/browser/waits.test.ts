@@ -154,23 +154,22 @@ describe.skipIf(!ENABLED)('the long waits', () => {
   }, 120_000)
 
   it('shows a camera photo has landed at once, and reads it', async () => {
-    const [phone, large] = [
+    const [phone, slower, large] = [
       Buffer.from(await cameraPhoto(page), 'base64'),
-      REPORT ? Buffer.from(await cameraPhoto(page, 8160, 6120), 'base64') : undefined,
+      Buffer.from(await cameraPhoto(page, 4000, 3000, ['Our ref: RFQ-71455', '45 bags of cement', 'Deliver to Ikorodu']), 'base64'),
+      REPORT ? Buffer.from(await cameraPhoto(page, 8160, 6120, ['Our ref: RFQ-93218', '70 bags of cement', 'Deliver to Yaba']), 'base64') : undefined,
     ]
     await page.goto(`${site.origin}/requests`)
     await page.waitForTimeout(1_000)
     // The engine is started once; what it costs is counted here, once.
     for (const [what, buffer, rate] of [
       ['12 MP photo, first of the day', phone, 1],
-      ['12 MP photo, slow phone', phone, SLOW],
+      ['12 MP photo, slow phone', slower, SLOW],
       ['50 MP photo, slow phone', large, SLOW],
     ] as const) {
       if (buffer === undefined) continue
       await at(rate)
-      // Not the same picture twice: that is refused, by name.
-      const own = Buffer.concat([buffer, Buffer.from(what)])
-      const seen = await adding(page, { name: 'IMG_1.jpg', mimeType: 'image/jpeg', buffer: own }, 'cement')
+      const seen = await adding(page, { name: 'IMG_1.jpg', mimeType: 'image/jpeg', buffer }, 'cement')
       note(`${what}: a sign of it`, seen.sign)
       note(`${what}: the request open`, seen.request)
       note(`${what}: its words read`, seen.words)

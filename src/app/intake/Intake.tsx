@@ -199,7 +199,7 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
     fresh.current.delete(request.id)
     const first = found.request
     // Read at last, after its copy was: the one that was here first is never the one to go.
-    const isOlder = request.number.localeCompare(first.number) < 0
+    const isOlder = !again && request.number.localeCompare(first.number) < 0
     if (!found.sure || again || isOlder || request.quotationId !== undefined) {
       const reference = sameReference(paper.number, paperOf(first).number) ? paper.number : ''
       const [later, earlier] = isOlder ? [first, request] : [request, first]

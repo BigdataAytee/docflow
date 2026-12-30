@@ -158,7 +158,7 @@ describe.skipIf(!ENABLED)('a purchase order', () => {
   }, 100_000)
 
   it('photographed, or sent as any other file, is kept small too', async () => {
-    await drop('po', 'photo.jpg', 'image/jpeg', Buffer.from(await cameraPhoto(page), 'base64'))
+    await drop('po', 'photo.jpg', 'image/jpeg', Buffer.from(await cameraPhoto(page, 4000, 3000, ['PO No: 662277', '45 bags of cement', 'Deliver to Ikorodu']), 'base64'))
     const seen = await kept()
     expect(seen.bytes).toBeLessThan(260 * KB)
     expect(Math.max(seen.width, seen.height)).toBe(2_000)
