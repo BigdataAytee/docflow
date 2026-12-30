@@ -9,6 +9,7 @@
  */
 import type { AssetRecord, Company, Customer, DocumentRecord, Expense, Kept, Last, MutationContext, News, Repositories, RequestRecord, SavedItem, ShareEvent } from '../repositories'
 import { isDraft } from '../../domain/documents/lifecycle'
+import { forgetChats } from '../chats'
 import type { SessionService } from '../session'
 import { TookTooLong, inTime } from '../../web/inTime'
 import { type Change, Queue, type Table } from './queue'
@@ -271,13 +272,13 @@ export function leavingNothing(session: SessionService, { waiting, kept }: Repos
     ...session,
     async current() {
       const stage = await session.current()
-      if (stage.kind === 'signed_out') await kept?.clear()
+      if (stage.kind === 'signed_out') await Promise.all([kept?.clear(), forgetChats()])
       return stage
     },
     async signOut() {
       if ((waiting?.standing().pending ?? 0) > 0) await inTime(waiting?.empty() ?? Promise.resolve(), LAST_CHANCE_MS).catch(() => undefined)
       await session.signOut()
-      await kept?.clear()
+      await Promise.all([kept?.clear(), forgetChats()])
     },
   }
 }

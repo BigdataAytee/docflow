@@ -6,7 +6,7 @@
  */
 import type { Customer } from '../../data/repositories'
 import type { SeenOnPicture } from '../../data/pictureReader'
-import type { FoundOnPage, PageDetails, RequestPage, RequestPatch, RequestRecord } from '../../domain/requests/types'
+import type { FoundOnPage, PageDetails, RequestLine, RequestPage, RequestPatch, RequestRecord } from '../../domain/requests/types'
 import { withPage } from './ingest'
 import { called, isCalled } from '../../domain/requests/title'
 import { isOrder, orderTitle } from '../../domain/requests/order'
@@ -72,6 +72,9 @@ export function agreed(request: RequestRecord, customers: readonly Customer[], s
   // Its number was among what they were shown and said yes to. One they were not shown is still asked about.
   return patch.buyerReference === undefined || !seen ? { ...patch, pages } : { ...patch, ...called({ ...request, pages }, isOrder(request) ? orderTitle(request) : withItsWord(patch.buyerReference, wordsOn(request))) }
 }
+
+/** What is wanted: as it is on the request, or as it was read off the picture and not yet said yes to. */
+export const itemsOf = (request: RequestRecord): readonly RequestLine[] => (request.lineItems.length > 0 ? request.lineItems : (offeredOn(request)?.lineItems ?? []))
 
 /** What is written on it, as far as it can be relied on. */
 const wordsOn = (request: RequestRecord): string => request.pages.map(({ typed, text }) => typed ?? text).join('\n')

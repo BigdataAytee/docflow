@@ -26,6 +26,7 @@ import { useCompany } from '../context'
 import { HOME } from '../paths'
 import { useAppData } from '../store'
 import { titleOf } from '../../domain/requests/title'
+import { RecentBeside, RecentPanel } from '../assistant/Recent'
 import { AskToKeep } from '../assistant/AskToKeep'
 
 const { speech } = capturePorts()
@@ -47,13 +48,19 @@ function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What i
   const s = strings.assistant
   const [text, setText] = useState('')
   const [settings, setSettings] = useState(false)
-  const [ending, setEnding] = useState(false)
+  /** What they were about to go to, while they are asked about what is not saved. '' is a new chat. */
+  const [ending, setEnding] = useState<string | null>(null)
+  const [recent, setRecent] = useState(false)
+  const [isLost, setLost] = useState(false)
   /** What was copied into the box. */
   const [copied, setCopied] = useState('')
   const box = useRef<HTMLTextAreaElement>(null)
   const end = useRef<HTMLDivElement>(null)
   const over = useDropped((files) => chat.give(files))
   const { entries, asks, files, request, busy, changing, saying } = talk
+
+  // Gone to look at something else, and perhaps for good.
+  useEffect(() => () => chat.putDown(), [chat])
 
   // "Ask the assistant" on a request brings it along, once.
   const brought = (location.state as { request?: string } | null)?.request
@@ -109,6 +116,17 @@ function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What i
     }
     void chat.keep(ask.id, name, rest !== '')
   }
+  const goTo = (id: string): void => {
+    setLost(false)
+    if (id === '') chat.clear()
+    else void chat.goBack(id).then((isBack) => setLost(!isBack))
+  }
+  /** A document nobody has saved is asked about first, whichever way out it is. */
+  const leaveFor = (id: string): void => {
+    if (id === chat.current()) return
+    if (chat.unsaved().length > 0) setEnding(id)
+    else goTo(id)
+  }
   const [ask] = asks
   const reading = files.filter((file) => file.state === 'reading')
   const enquiries = files.filter((file) => file.enquiry)
@@ -124,8 +142,11 @@ function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What i
         backLabel={strings.common.back}
         trailing={
           <div className="flex items-center gap-2">
+            <button type="button" onClick={() => setRecent(true)} aria-label={s.recent.title} title={s.recent.title} className="tap-scale grid size-11 shrink-0 place-items-center rounded-full border border-current text-white xl:hidden">
+              <Icon name="list" size={1.15} />
+            </button>
             {entries.length > 0 && (
-              <button type="button" onClick={() => (chat.unsaved().length > 0 ? setEnding(true) : chat.clear())} className="tap-scale min-h-tap rounded-full border border-current px-4 text-[13px] font-semibold text-white">
+              <button type="button" onClick={() => leaveFor('')} className="tap-scale min-h-tap rounded-full border border-current px-4 text-[13px] font-semibold text-white">
                 {s.newChat}
               </button>
             )}
@@ -137,12 +158,24 @@ function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What i
           </div>
         }
       />
-      {ending && (
+      <RecentBeside current={chat.current()} kept={talk.kept} onOpen={leaveFor} />
+      {recent && (
+        <RecentPanel
+          current={chat.current()}
+          kept={talk.kept}
+          onClose={() => setRecent(false)}
+          onOpen={(id) => {
+            setRecent(false)
+            leaveFor(id)
+          }}
+        />
+      )}
+      {ending !== null && (
         <SaveFirst
-          onBack={() => setEnding(false)}
+          onBack={() => setEnding(null)}
           onDone={() => {
-            setEnding(false)
-            chat.clear()
+            setEnding(null)
+            goTo(ending)
           }}
         />
       )}
@@ -155,6 +188,7 @@ function Conversation({ chat, talk, mine }: { chat: Chat; talk: Talk; /** What i
       )}
 
       <div role="log" aria-label={s.title} className="mx-auto w-full max-w-2xl flex-1 space-y-4 px-4 py-5">
+        {isLost && <p role="alert" className="text-sm font-medium">{s.recent.lost}</p>}
         {entries.length === 0 && (
           <div className="space-y-4">
             <p className="text-[15px] leading-relaxed">{s.intro}</p>

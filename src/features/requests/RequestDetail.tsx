@@ -30,13 +30,14 @@ import { readingOf, type PageFile, type RequestLine, type RequestPage, type Requ
 import { money } from '../../domain/money/money'
 import { formatMoney } from '../customers/formatMoney'
 import { Field } from './Field'
-import { matchRequest } from './match'
+import { highlights, matchRequest } from './match'
 import { ReadingNote, understood } from './Reading'
 import { Offered } from './Offered'
 import { offeredOn } from './details'
 import { nameOf } from '../../domain/requests/naming'
 import { PageViewer } from './PageViewer'
 import { fullPage, smallPage, type ImageOf } from './preview'
+import { SheetPage, isSheet } from './SheetTable'
 import { Thumb } from './Thumb'
 import { Marked } from './Why'
 import { Sheet } from '../../ui/Sheet'
@@ -235,7 +236,12 @@ export function RequestDetail({
       <h2 className="sr-only">{strings.requests.pages}</h2>
       <ul className="mt-4 grid grid-cols-2 gap-2">
         {request.pages.map((page, index) => (
-          <li key={page.id} className={alone || byHand(page) ? 'col-span-2' : ''}>
+          <li key={page.id} className={alone || byHand(page) || isSheet(page) ? 'col-span-2' : ''}>
+            {isSheet(page) ? (
+              <div className="overflow-hidden rounded-lg border border-edge/10">
+                <SheetPage page={page} lit={find === '' ? [] : highlights(page, find)} />
+              </div>
+            ) : (
             <button
               type="button"
               onClick={() => setZoomed(index)}
@@ -244,6 +250,7 @@ export function RequestDetail({
             >
               <Thumb preview={previewOf(page)} whole={byHand(page)} className={byHand(page) ? 'w-full' : alone ? 'h-72 w-full' : 'h-60 w-full'} />
             </button>
+            )}
             <ReadingNote
               page={page}
               onRetry={() => onReadAgain(page)}

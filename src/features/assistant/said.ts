@@ -103,6 +103,11 @@ export class Said {
   private readonly numbers = new Set<number>()
   private readonly heard: { readonly text: string; readonly tight: string; readonly at: readonly number[] }[] = []
 
+  /** Everything heard, to be heard again when a conversation is gone back to. */
+  all(): string[] {
+    return [...new Set(this.heard.map(({ text }) => text))]
+  }
+
   add(text: string): void {
     for (const value of numbersIn(text)) this.numbers.add(value)
     const { tight, tightAt } = fold(text)

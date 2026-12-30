@@ -296,6 +296,14 @@ function headingsIn(cells: readonly string[]): Columns | null {
   return columns.quantity < 0 || columns.description < 0 ? null : columns
 }
 
+/** The first of them say what is wanted; a price is there for whoever wants it. */
+const BESIDE = /^(?:line|s\/?n|no\.?|#|sl\.?(?:\s*no\.?)?|(?:unit\s+)?(?:price|rate|cost)|(?:net\s+|line\s+|total\s+)?(?:amount|total|value))$/i
+/** Which of a sheet's columns say what is wanted, how many, and for how much. Null where its headings do not say. */
+export function columnsWorthHaving(cells: readonly string[]): readonly number[] | null {
+  const columns = headingsIn(cells)
+  return columns === null ? null : cells.flatMap((cell, at) => (Object.values(columns).includes(at) || BESIDE.test(cell) ? [at] : []))
+}
+
 function lineUnder(columns: Columns, cells: readonly string[]): RequestLine | null {
   const { quantity: many = '', description = '', number = '', unit = '' } = Object.fromEntries(
     Object.entries(columns).map(([name, at]) => [name, cells[at]]),

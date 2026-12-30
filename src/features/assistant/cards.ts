@@ -80,7 +80,7 @@ export type Card =
   | { readonly kind: 'link'; readonly id: string; readonly documentId: string; readonly requestId: string }
   | { readonly kind: 'pdf'; readonly id: string; readonly documentId: string }
   /** A request or a purchase order, as the pages that came. */
-  | { readonly kind: 'pages'; readonly id: string; readonly requestId: string }
+  | { readonly kind: 'pages'; readonly id: string; readonly requestId: string; /** Asked for as a table. */ readonly table?: true }
   /** What parts sell for on the web, each with its page. */
   | { readonly kind: 'prices'; readonly id: string; readonly home: string; readonly parts: readonly PartPrices[] }
   | { readonly kind: 'email'; readonly id: string; readonly documentId: string; readonly subject: string; readonly body: string }

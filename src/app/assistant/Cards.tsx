@@ -195,7 +195,7 @@ export function CardEntry({ chat, card, entry, busy, onChange }: { chat: Chat; c
       )
       break
     case 'pages':
-      body = <PagesCard requestId={card.requestId} />
+      body = <PagesCard requestId={card.requestId} table={card.table === true} />
       break
     case 'prices':
       body = <PricesCard parts={card.parts} home={card.home} busy={busy} onUse={(said) => void chat.send(said)} />

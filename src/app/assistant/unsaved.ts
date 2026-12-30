@@ -16,7 +16,9 @@ export const unsavedIs = (tell: () => boolean): void => {
 /** In the conversation going on now, and not said no to. */
 export const anyUnsaved = (): boolean => waiting()
 
-type Held = Readonly<Record<string, readonly DocumentCard[]>>
+/** `chat` is the conversation it is in, which may have been kept as well. */
+export type LeftCard = DocumentCard & { readonly chat?: string }
+type Held = Readonly<Record<string, readonly LeftCard[]>>
 
 /** By business: two people may share a computer, and neither is shown the other's. */
 function held(): Held {
@@ -29,7 +31,7 @@ function held(): Held {
 }
 
 /** From the last time, for this business and no other. */
-export function leftBefore(companyId: string): readonly DocumentCard[] {
+export function leftBefore(companyId: string): readonly LeftCard[] {
   const cards = held()[companyId]
   return Array.isArray(cards) ? cards : []
 }
@@ -40,12 +42,12 @@ const stay = (event: BeforeUnloadEvent): void => event.preventDefault()
 export const stopHolding = (): void => window.removeEventListener('beforeunload', stay)
 
 /** Written down as they change, and closing the tab is asked about while there are any. */
-export function writeDown(companyId: string, cards: readonly DocumentCard[]): void {
+export function writeDown(companyId: string, cards: readonly DocumentCard[], chat: string): void {
   if (cards.length > 0) window.addEventListener('beforeunload', stay)
   else window.removeEventListener('beforeunload', stay)
   const { [companyId]: _, ...others } = held()
   // The files themselves are gone with the page; what was made from them is not.
-  const all: Held = cards.length === 0 ? others : { ...others, [companyId]: cards.map((card) => ({ ...card, fileIds: [] })) }
+  const all: Held = cards.length === 0 ? others : { ...others, [companyId]: cards.map((card) => ({ ...card, fileIds: [], chat })) }
   try {
     if (Object.keys(all).length === 0) globalThis.localStorage?.removeItem(KEY)
     else globalThis.localStorage?.setItem(KEY, JSON.stringify(all))

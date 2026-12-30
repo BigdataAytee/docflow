@@ -28,3 +28,38 @@ describe('the paper that was asked for, found on this device', () => {
   it('takes "the invoice" for the newest only where nothing was talked of before', () => expect([found('show me the invoice', true), found('show me the invoice')]).toEqual([['INV-0003', true], null]))
   it('calls nothing the latest out of a list that could not be read', () => expect(found('show me the last invoice', true, { ...DATA, missing: ['documents'] } as AppData)).toBeNull())
 })
+
+/** Two of one day, one put in after the other, and the older being worked on. */
+const page = (addedAt: string, text = '') => ({ id: addedAt, addedAt, text })
+const DAY = {
+  ...DATA, orders: [],
+  requests: [
+    { ...asked('0021', '2026-12-30', 'Dangote'), pages: [page('2026-12-30T14:20:00Z')] },
+    { ...asked('0009', '2026-12-30', 'Honey Mills'), pages: [page('2026-12-30T15:05:00Z')] },
+    { ...asked('0003', '2026-12-29', 'Bare'), lineItems: [], pages: [page('2026-12-29T09:00:00Z')] },
+  ],
+} as unknown as AppData
+const talkedOf = (said: string, seen: readonly string[]) => {
+  const { ids, whole, table } = shownFor(said, DAY, false, seen) ?? {}
+  return ids === undefined ? null : [ids.join(' '), whole, table === true]
+}
+
+describe('the latest is the last to come in (owner, 30 Dec 2026)', () => {
+  it.each([
+    'show me the latest request', 'give me the latest', 'the latest one', 'what is the latest request?', 'bring out the latest chat', 'show me the latest one I uploaded', 'the most recent request that came in', 'open the newest', 'ok now show me the last one I added', 'show it, the latest one',
+  ])('%s, and never the one being worked on', (said) => expect(talkedOf(said, ['0021'])).toEqual(['0009', true, false]))
+  it('is the newest document while a document is talked of', () => expect(talkedOf('show me the latest one', ['INV-0001'])).toEqual(['INV-0003', true, false]))
+  it('leaves what is to be done with it to be understood', () => expect(['quote the latest request', 'make a quotation for the latest one', 'who sent the latest request?', 'how much is the latest one worth'].map((said) => talkedOf(said, ['0021']))).toEqual([null, null, null, null]))
+  it('takes "the request" for the one being talked of', () => expect([talkedOf('show me the request', ['0021']), talkedOf('show me the request', [])]).toEqual([['0021', true, false], null]))
+})
+
+describe('what is on a request, in a table', () => {
+  it.each([
+    'Make a table for me on it', 'Display it for me in tabe', 'show it in a table', 'put it in a tabular form', 'make it a table', 'can you arrange it in a table for me please',
+    'bring out the content of the request for me and arrange everything in a table for me',
+  ])('%s', (said) => expect(talkedOf(said, ['0021'])).toEqual(['0021', true, true]))
+  it('is of the latest where that is asked for', () => expect(talkedOf('show me the latest request in a table', ['0021'])).toEqual(['0009', true, true]))
+  it('is left to be worked out where the app cannot make one of it', () =>
+    expect(['put the unpaid invoices in a table', 'make a table of what Okoro owes', 'show INV-0001 in a table', 'show REQ-0003 in a table'].map((said) => talkedOf(said, ['0021']))).toEqual([null, null, null, null]))
+  it('is not a table that is for sale', () => expect(['quote 5 tables for Okoro', 'make an invoice for a table at 9,000', 'I need a quotation for a table top', 'make a quotation for a wooden table'].map((said) => talkedOf(said, ['0021']))).toEqual([null, null, null, null]))
+})

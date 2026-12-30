@@ -85,6 +85,17 @@ const NOTHING_MUCH = new Set(wordsIn('back that this the one now let lets return
 /** What people say of a business, which is seldom what is after it: "Flour Mills" is Flour Mills Plc. */
 const calledBy = (name: string): string => wordsIn(name.replace(/(\s+(plc|ltd|limited|llc|inc|nig(eria)?|company|co|enterprises?|ventures|(and|&) sons)\.?)+$/i, '')).join(' ')
 
+export interface ThreadsKept {
+  readonly threads: readonly Thread[]
+  readonly turns: readonly Turn[]
+  readonly usual: Usual
+  readonly markups: readonly number[]
+  readonly standing: readonly string[]
+  readonly always: readonly string[]
+  readonly count: number
+  readonly last: string | null
+}
+
 export class Threads {
   private threads: Thread[] = []
   private turns: Turn[] = []
@@ -101,6 +112,26 @@ export class Threads {
   private together: readonly string[] = []
   /** They asked to go back, and it could be any of these. */
   private either: readonly string[] = []
+
+  /** All of it, to be put away with the conversation. */
+  kept(): ThreadsKept {
+    const { threads, turns, usual, markups, standing, count, last } = this
+    return { threads, turns, usual, markups, standing, always: [...this.always], count, last }
+  }
+  static from({ threads, turns, usual, markups, standing, always, count, last }: ThreadsKept): Threads {
+    const made = new Threads()
+    Object.assign(made, { threads: [...threads], turns: [...turns], usual, markups: [...markups], standing: [...standing], count, last })
+    for (const each of always) made.always.add(each)
+    return made
+  }
+  /** Whose it is and its number, of the last thing worked on. */
+  about(describe: Describe): string | undefined {
+    for (const { refs } of this.newest()) {
+      const names = describe(refs)?.names ?? []
+      if (names.length > 0) return [...new Set(names)].slice(0, 3).join(' · ')
+    }
+    return undefined
+  }
 
   private newest = (): Thread[] => [...this.threads].sort((a, b) => b.at - a.at)
 

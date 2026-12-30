@@ -1,13 +1,16 @@
 /** A request or a purchase order in the chat: the very pages that came, and the file itself (owner, 29 Dec 2026). */
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { format } from '../../domain/locale/data/strings'
 import { isOrder, together } from '../../domain/requests/order'
+import { QUANTITY_SCALE } from '../../domain/documents/types'
 import { titleOf } from '../../domain/requests/title'
-import type { PageFile } from '../../domain/requests/types'
+import type { PageFile, RequestPage, RequestRecord } from '../../domain/requests/types'
 import { PageViewer } from '../../features/requests/PageViewer'
+import { itemsOf, offeredOn } from '../../features/requests/details'
 import { fullPage } from '../../features/requests/preview'
+import { SheetPage, Table, isSheet } from '../../features/requests/SheetTable'
 import { useCompany } from '../context'
 import { usePictures } from '../intake/pictures'
 import { saveOriginal } from '../originalFile'
@@ -18,7 +21,51 @@ const OTHER = 'raised tap-scale min-h-tap rounded-full bg-surface px-5 text-sm f
 /** The rest are a tap away: each is a whole page to fetch. */
 const FIRST = 3
 
-export function PagesCard({ requestId }: { readonly requestId: string }) {
+const SheetBox = ({ page }: { readonly page: RequestPage }) => (
+  <div className="-mx-3">
+    <SheetPage page={page} />
+  </div>
+)
+
+function Items({ request }: { readonly request: RequestRecord }) {
+  const { strings } = useCompany()
+  const { assistant: s, items: words } = strings
+  const lines = itemsOf(request)
+  // Some are written with their number in front, which is in its own column here.
+  const isNumbered = lines.length > 1 && lines.every(({ description }, at) => description.startsWith(`${at + 1} `))
+  const rows = lines.map((line, at) => [String(at + 1), line.itemNumber ?? '', isNumbered ? line.description.slice(String(at + 1).length + 1) : line.description, line.quantityMilli === 0 ? '' : String(line.quantityMilli / QUANTITY_SCALE), line.unit ?? ''])
+  // A column nobody filled in is only in the way.
+  const kept = [0, 1, 2, 3, 4].filter((column) => rows.some((row) => row[column] !== ''))
+  const heads = [s.tableNo, s.tablePart, words.description, words.quantity, words.unit]
+  return <Table label={s.inTable} heads={kept.map((column) => heads[column] ?? '')} rows={rows.map((row) => kept.map((column) => ({ text: row[column] ?? '', at: 0 })))} />
+}
+
+/** Who, by when and where to: only what is known. */
+function Facts({ request }: { readonly request: RequestRecord }) {
+  const { strings, showDate } = useCompany()
+  const { customers } = useAppData()
+  const { requests: words } = strings
+  const offered = offeredOn(request)
+  const deadline = request.deadlineAt ?? offered?.deadlineAt
+  const facts = [
+    [words.buyer, customers.find(({ id }) => id === request.customerId)?.name ?? request.buyerName ?? offered?.buyerName],
+    [words.reference, request.buyerReference ?? offered?.buyerReference],
+    [words.deadline, deadline === undefined ? offered?.deadlineSaid : showDate(deadline)],
+    [words.delivery, request.deliveryLocation ?? offered?.deliveryLocation],
+  ].filter(([, said]) => said !== undefined && said !== '')
+  return facts.length === 0 ? null : (
+    <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[13px]">
+      {facts.map(([label, said]) => (
+        <Fragment key={label}>
+          <dt className="opacity-70">{label}</dt>
+          <dd className="font-medium [overflow-wrap:anywhere]">{said}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  )
+}
+
+export function PagesCard({ requestId, table = false }: { readonly requestId: string; /** What is on it, as a table and not as it came. */ readonly table?: boolean }) {
   const { strings, repositories } = useCompany()
   const request = together(useAppData()).find(({ id }) => id === requestId)
   const imageOf = usePictures()
@@ -34,12 +81,19 @@ export function PagesCard({ requestId }: { readonly requestId: string }) {
     return page === undefined ? undefined : fullPage(page, imageOf, words.pageMissing, words.fileUnnamed)
   }
   const files = [...new Map(request.pages.flatMap(({ file }): [string, PageFile][] => (file?.assetId === undefined ? [] : [[file.assetId, file]]))).values()]
-  const more = request.pages.length - FIRST
+  // A sheet is the fuller of the two: it is what they sent.
+  const sheets = request.pages.filter(isSheet)
+  const isTable = table && (sheets.length > 0 || itemsOf(request).length > 0)
+  const more = isTable ? 0 : request.pages.length - FIRST
   return (
     <>
       <p className="text-sm font-semibold">{format(isOrder(request) ? s.orderIs : s.requestIs, { number: title })}</p>
+      {isTable && <Facts request={request} />}
       <div className="mt-2 space-y-2">
-        {request.pages.slice(0, FIRST).map((page, index) => {
+        {isTable && sheets.map((page) => <SheetBox key={page.id} page={page} />)}
+        {isTable && sheets.length === 0 && <Items request={request} />}
+        {!isTable && request.pages.slice(0, FIRST).map((page, index) => {
+          if (isSheet(page)) return <SheetBox key={page.id} page={page} />
           const shown = pageAt(index)
           return (
             <button key={page.id} type="button" onClick={() => setOpen(index)} aria-label={`${title}: ${format(words.pageAlt, { n: String(index + 1) })}`} className="block w-full overflow-hidden rounded-xl border border-edge/10 bg-surface text-start">

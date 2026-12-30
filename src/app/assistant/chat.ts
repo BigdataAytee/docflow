@@ -14,10 +14,13 @@ import { label } from '../../domain/locale/profile'
 import type { LocaleProfile } from '../../domain/locale/profile'
 import type { Card, DocumentCard } from '../../features/assistant/cards'
 import { type Contact, contactWords } from '../../features/contacts/contact'
+import { type KeptChat, cardAsKept, oneLine, settledEntries } from './kept'
+import { putChat, wholeChat } from '../../data/chats'
+import { newestFirst } from '../../domain/requests/came'
 import { Said } from '../../features/assistant/said'
 import { formatMoney } from '../../features/customers/formatMoney'
 import { money } from '../../domain/money/money'
-import { together } from '../../domain/requests/order'
+import { isOrder, together } from '../../domain/requests/order'
 import { shownReference } from '../../features/documents/draftReference'
 import type { SharedFile } from '../../share/port'
 import { TookTooLong, whileMoving } from '../../web/inTime'
@@ -31,16 +34,16 @@ import { type GivenFile, draftName } from './bench'
 import { describing } from './describing'
 import { happened } from './happened'
 import { type Describe, Threads } from './threads'
-import { AND_SUMMARY, NOTHING_SHOWN, ON_SCREEN, asksOfOrder, claimsOne, documentsIn, namedIn, thatOne, wantsOne, wantsSummary, wantsToSee } from './claims'
+import { AND_SUMMARY, NOTHING_SHOWN, ON_SCREEN, asksOfOrder, claimsOne, documentsIn, namedIn, thatOne, wantsOne, wantsSummary, wantsTable, wantsToSee } from './claims'
 import { type KeptContact, contactFrom, keepContact, undoContact } from './contacts'
 import { asksBeside, askedIn, onFile, ourOwn } from './enquiry'
 import { logAction, sendKept, toldNow } from './connect'
 import { lookedAt } from './read'
 import { CannotSave, type Desk, type Saved, keepFiles, saveCard } from './save'
 import { talkingIs } from './talking'
-import { stopHolding, unsavedIs, writeDown } from './unsaved'
+import { type LeftCard, stopHolding, unsavedIs, writeDown } from './unsaved'
 import { benchTools } from './tools'
-import { trimmed } from './trim'
+import { lastOf, trimmed } from './trim'
 import { type Shown, shownFor } from './showing'
 import { customerNames } from '../derive'
 import { titleOf } from '../../domain/requests/title'
@@ -96,13 +99,17 @@ export interface Talk {
   readonly doing: 'thinking' | 'looking' | 'preparing'
   /** The card the next message is about. */
   readonly changing: string | null
+  /** How often it has been put away. */
+  readonly kept: number
 }
 
+/** Written down this long after the last thing happened. */
+const KEEP_MS = 400
 const OVER_MS = 30 * 60_000
 const QUIET_MS = 150_000
 /** A quotation takes four or five. Past this it is going round in circles. */
 const ROUNDS = 12
-const NOTHING: Talk = { entries: [], cards: new Map(), asks: [], files: [], request: null, busy: false, saying: '', doing: 'thinking', changing: null }
+const NOTHING: Talk = { entries: [], cards: new Map(), asks: [], files: [], request: null, busy: false, saying: '', doing: 'thinking', changing: null, kept: 0 }
 
 /** More than these in one file is an address book, which Customers imports. */
 const MOST_CONTACTS = 10
@@ -158,6 +165,12 @@ export class Chat {
   private seen: readonly string[] = []
   /** The ones on the screen in answer to it. */
   private readonly up = new Set<string>()
+  /** They asked for a table of it. */
+  private isTable = false
+  /** What was in Requests when they last spoke. Null before they have. */
+  private known: Set<string> | null = null
+  private at = Date.now()
+  private keeping: ReturnType<typeof setTimeout> | undefined
   private readonly madePdf = new Set<string>()
   private readonly pdfs = new Map<string, { readonly page: string; readonly file: Promise<SharedFile> }>()
 
@@ -182,8 +195,9 @@ export class Chat {
     this.talk = { ...this.talk, ...next }
     // Before anybody is told: a phone may close it at any moment.
     const cards = this.unsaved()
-    if (!this.isOver && (cards.length > 0 || this.isWritten)) writeDown(this.companyId, cards)
+    if (!this.isOver && (cards.length > 0 || this.isWritten)) writeDown(this.companyId, cards, this.conversation)
     this.isWritten = cards.length > 0
+    this.keepSoon()
     for (const tell of this.watching) tell()
   }
   private id(kind: string): string {
@@ -213,10 +227,17 @@ export class Chat {
     this.change({})
   }
   /** Left when the app was last closed: in front of them again, as they were. */
-  bringBack(cards: readonly DocumentCard[]): void {
+  async bringBack(cards: readonly LeftCard[]): Promise<void> {
     if (this.isBack) return
     this.isBack = true
-    for (const each of cards) {
+    // In the conversation they were made in, where that was kept: the same one in two would be made twice.
+    const [from] = cards.flatMap(({ chat }) => chat ?? [])
+    const isThere = from !== undefined && this.talk.entries.length === 0 && (await this.goBack(from))
+    for (const { chat: _chat, ...each } of cards) {
+      if (isThere && this.talk.entries.some((entry) => entry.kind === 'card' && entry.id === each.id)) {
+        this.declined.delete(each.id)
+        continue
+      }
       const card = { ...each, id: this.id('card') }
       this.talk = { ...this.talk, cards: new Map([...this.talk.cards, [card.id, card]]), entries: [...this.talk.entries, { kind: 'card', id: card.id, state: 'shown' }] }
       this.threads.touched({ on: [], now: card.id, made: true, did: `shown as ${card.id} the last time, not saved` })
@@ -224,8 +245,93 @@ export class Chat {
     this.change({})
   }
 
+  // --- Put away, and gone back to -----------------------------------------------
+
+  readonly current = (): string => this.conversation
+  /** Behind whatever is being done, and once when several things happen together. */
+  private keepSoon(): void {
+    if (this.isOver || this.talk.entries.length === 0) return
+    this.at = Date.now()
+    clearTimeout(this.keeping)
+    this.keeping = setTimeout(() => void this.keepNow(), KEEP_MS)
+  }
+  /** As it stands. Nothing of it leaves this device. */
+  async keepNow(): Promise<void> {
+    clearTimeout(this.keeping)
+    this.keeping = undefined
+    const { entries, cards } = this.talk
+    const said = entries.find((entry) => entry.kind === 'said')
+    if (this.isOver || said === undefined) return
+    const about = this.threads.about(this.describe())
+    const canKeep = (id: string): boolean => this.requestOfFile.has(id) || this.files.get(id)?.typed === true
+    const whole: KeptChat = {
+      entries,
+      cards: [...cards.values()].map((card) => cardAsKept(card, canKeep)),
+      messages: lastOf(this.messages),
+      notes: this.notes,
+      said: this.said.all(),
+      names: [...this.names],
+      threads: this.threads.kept(),
+      state: this.state,
+      files: [...this.files.values()].map(({ file: _file, ...rest }) => rest),
+      saved: [...this.saved],
+      requestOfFile: [...this.requestOfFile],
+      declined: [...this.declined],
+      left: [...this.left],
+      contacts: [...this.contacts],
+      counted: this.counted,
+      seen: this.seen,
+      known: [...(this.known ?? [])],
+      at: this.at,
+    }
+    await putChat({ id: this.conversation, companyId: this.companyId, at: new Date(this.at).toISOString(), said: oneLine(said.text === '' ? said.names.join(', ') : said.text), ...(about === undefined ? {} : { about: oneLine(about) }) }, whole)
+    // The list has it now.
+    this.talk = { ...this.talk, kept: this.talk.kept + 1 }
+    for (const tell of this.watching) tell()
+  }
+  /** Goes on from where it was left. False when it is not there any more. */
+  async goBack(id: string): Promise<boolean> {
+    if (id === this.conversation) return true
+    const kept = (await wholeChat(id)) as KeptChat | undefined
+    if (kept === undefined || this.isOver) return false
+    this.clear()
+    this.conversation = id
+    this.messages = [...kept.messages]
+    this.notes = [...kept.notes]
+    for (const text of kept.said) this.said.add(text)
+    this.names = new Map(kept.names)
+    this.threads = Threads.from(kept.threads)
+    this.state = kept.state
+    // What was read off it is here. The file itself is where it was kept, or on their phone.
+    for (const file of kept.files) this.files.set(file.id, { ...file, file: new File([file.typed === true ? file.text : ''], file.name, { type: 'text/plain' }) })
+    for (const [card, record] of kept.saved) this.saved.set(card, record)
+    for (const [file, request] of kept.requestOfFile) this.requestOfFile.set(file, request)
+    for (const each of kept.left) this.left.add(each)
+    for (const [entry, contact] of kept.contacts) this.contacts.set(entry, contact)
+    this.counted = kept.counted
+    this.seen = kept.seen
+    this.known = new Set(kept.known)
+    const entries = settledEntries(kept.entries)
+    // Asked about when it was left, so it is not asked about again. The button is still on it.
+    for (const entry of entries) if (entry.kind === 'card' && entry.state === 'shown') this.declined.add(entry.id)
+    // Left before it was answered.
+    const isCut = kept.messages.at(-1)?.role === 'user' && entries.at(-1)?.kind !== 'problem'
+    this.change({ ...NOTHING, kept: this.talk.kept, cards: new Map(kept.cards.map((card) => [card.id, card])), entries: isCut ? [...entries, { kind: 'problem', id: this.id('problem'), reason: 'cut', again: true }] : entries })
+    // Looked at is not worked on: it keeps its place in the list until something is said.
+    clearTimeout(this.keeping)
+    this.keeping = undefined
+    this.at = kept.at
+    return true
+  }
+
+  /** The app is being put down, and may not be picked up again. */
+  putDown(): void {
+    if (this.keeping !== undefined) void this.keepNow()
+  }
+
   clear(): void {
-    this.stop()
+    if (this.talk.busy) this.stop()
+    void this.keepNow()
     this.messages = []
     this.notes = []
     this.said = new Said()
@@ -238,9 +344,12 @@ export class Chat {
     this.requestOfFile.clear()
     this.left.clear()
     this.declined.clear()
+    this.contacts.clear()
     this.seen = []
+    this.known = null
+    this.isTable = false
     this.conversation = crypto.randomUUID()
-    this.change(NOTHING)
+    this.change({ ...NOTHING, kept: this.talk.kept })
   }
 
   // --- What is given to it ---------------------------------------------------
@@ -374,7 +483,7 @@ export class Chat {
     this.change({ files: this.talk.files.filter((file) => file.id !== id) })
   }
   about(id: string): void {
-    const request = this.around.actions.now().requests.find((each) => each.id === id)
+    const request = together(this.around.actions.now()).find((each) => each.id === id)
     if (request !== undefined) this.change({ request: { id, number: titleOf(request) } })
   }
   notAbout(): void {
@@ -384,6 +493,10 @@ export class Chat {
     this.change({ changing: id })
   }
 
+  /** Its words came back with the conversation, and it did not. */
+  private isLost(id: string): boolean {
+    return !this.requestOfFile.has(id) && this.files.get(id)?.file.size === 0 && this.files.get(id)?.text !== ''
+  }
   fileNames(ids: readonly string[]): string[] {
     return ids.map((id) => this.files.get(id)?.name ?? id)
   }
@@ -440,11 +553,14 @@ export class Chat {
     this.up.clear()
     // On this device already, so on the screen before anybody is asked anything.
     const paper = files.length > 0 || request !== null || changing !== null || words !== null ? null : shownFor(left, this.around.actions.now(), this.messages.length === 0, this.seen)
+    this.isTable = paper?.table === true || (paper === null && wantsTable(left))
     if (paper !== null) this.putUp(paper.ids)
     if (paper?.whole === true) return this.shownAtOnce(left, paper)
 
     const blocks: string[] = []
+    const cameSince = this.cameSince()
     if (paper !== null) blocks.push(this.beside(paper.ids))
+    if (cameSince !== null) blocks.push(cameSince)
     for (const note of this.notes) blocks.push(`<note>${inside(note)}</note>`)
     this.notes = []
     if (changing !== null) blocks.push(`<note>This is about ${changing}.</note>`)
@@ -470,10 +586,23 @@ export class Chat {
     this.threads.said(left, this.describe())
     // Given with the question, so it is what the question is about.
     for (const { id } of files) this.threads.touched({ on: [id], now: id })
-    if (request !== null) this.threads.touched({ on: [request.id], now: request.id })
+    if (request !== null) {
+      this.threads.touched({ on: [request.id], now: request.id })
+      this.seen = [request.id]
+    }
     if (changing !== null) this.threads.touched({ on: [changing], now: changing, made: true })
     this.state = this.threads.state(this.describe())
     await this.answer(signal)
+  }
+
+  /** Put in Requests while they were talking of something else, which the model has no other way to know. */
+  private cameSince(): string | null {
+    const all = together(this.around.actions.now())
+    const before = this.known
+    this.known = new Set(all.map(({ id }) => id))
+    const ours = new Set(this.requestOfFile.values())
+    const [last] = before === null ? [] : all.filter(({ id }) => !before.has(id) && !ours.has(id)).sort(newestFirst)
+    return last === undefined ? null : `<note>Put in ${isOrder(last) ? 'the purchase orders' : 'Requests'} since they last spoke: ${inside(titleOf(last))}, request_id ${last.id}. It is the latest. "The latest" is that one, and not the one being worked on.</note>`
   }
 
   /** What is on it, for whoever is to say something about it: there is nothing left to look up. */
@@ -523,6 +652,7 @@ export class Chat {
   }
   /** For good: what is still on its way back may not hold the page open. What is written down stays. */
   end(): void {
+    clearTimeout(this.keeping)
     this.isOver = true
     stopHolding()
     this.stop()
@@ -571,7 +701,8 @@ export class Chat {
         this.add({ kind: 'contact', id, state: 'saving' })
         return this.keepOne(id, contact, customerId)
       },
-      show: (card, instead) => {
+      show: (given, instead) => {
+        const card: Card = given.kind === 'pages' && this.isTable ? { ...given, table: true } : cardAsKept(given, (id) => !this.isLost(id))
         // On the screen already, in answer to the same thing.
         const paper = card.kind === 'pdf' ? card.documentId : card.kind === 'pages' ? card.requestId : undefined
         if (paper !== undefined && this.up.has(paper)) return
@@ -616,8 +747,10 @@ export class Chat {
   private putUp(ids: readonly string[]): boolean {
     const now = this.around.actions.now()
     const held = ids.filter((id) => [...now.documents, ...together(now)].some((each) => each.id === id))
-    for (const id of held) if (!this.up.has(id)) this.tools()('make_pdf', { document_id: id })
-    return held.length > 0
+    // A table was asked for: a document's page is not one, and what the model writes will be.
+    const asked = this.isTable ? held.filter((id) => together(now).some((each) => each.id === id)) : held
+    for (const id of asked) if (!this.up.has(id)) this.tools()('make_pdf', { document_id: id })
+    return asked.length > 0
   }
 
   /** A summary asked for goes under the page, and never in its place. */
@@ -694,7 +827,11 @@ export class Chat {
             const text = failed === true ? became : `${became}${carried}`
             const did = failed === true ? null : happened(name, input, became)
             if (did !== null) this.threads.touched(did)
-            if (did?.made === true) this.threads.used(input as Readonly<Record<string, unknown>>)
+            if (did?.made === true) {
+              this.threads.used(input as Readonly<Record<string, unknown>>)
+              // "It" is what was just made, and no longer what it was made from.
+              if (did.now !== undefined && this.talk.cards.get(did.now)?.kind === 'document') this.seen = []
+            }
             const found = failed === true ? [] : documentsIn(name, text, this.seeing ?? '')
             if (found.length > 0) this.seen = found
             const isUp = this.seeing !== null && found.length > 0 && this.putUp(found)
@@ -762,7 +899,10 @@ export class Chat {
       this.threads.touched({ on: [cardId], now: saved.id, made: saved.kind === 'document', did: saved.kind === 'document' ? 'saved as a draft' : 'saved' })
       this.notes.push(`The person pressed the button on ${cardId}. It is saved: ${saved.kind}_id ${saved.id}, ${saved.name}${saved.kind === 'document' ? ', a draft, with no number until it is issued' : ''}.`)
       // Behind it, so that it is there when they want it.
-      if (saved.kind === 'document') this.pdf(saved.id)
+      if (saved.kind === 'document') {
+        this.seen = [saved.id]
+        this.pdf(saved.id)
+      }
     } catch (cause) {
       this.entry(cardId, { state: 'shown', problem: this.whyNot(cause) })
     } finally {
@@ -775,7 +915,7 @@ export class Chat {
   /** Asked once: not again after a no, nor over what is in there already. False when there is nothing to ask. */
   askFor(fileIds: readonly string[], wanted = false): boolean {
     const [first = ''] = fileIds
-    if (this.requestOfFile.has(first)) return false
+    if (this.requestOfFile.has(first) || this.isLost(first)) return false
     if (!wanted && this.left.has(first)) return false
     if (!this.talk.asks.some((ask) => ask.fileIds.includes(first))) this.change({ asks: [...this.talk.asks, { id: this.id('ask'), fileIds, ...(wanted ? { wanted } : {}) }] })
     return true
@@ -805,6 +945,7 @@ export class Chat {
     try {
       const request = await keepFiles(this.desk(), ask.fileIds, name)
       if (request === undefined) throw new CannotSave('gone')
+      this.seen = [request.id]
       this.threads.touched({ on: ask.fileIds, now: request.id, did: `kept as request ${titleOf(request)}` })
       this.notes.push(`The person added ${ask.fileIds.join(', ')} to Requests: request_id ${request.id}, ${titleOf(request)}.`)
       if (!more) this.change({ files: this.talk.files.filter(({ id }) => !ask.fileIds.includes(id)) })
@@ -857,7 +998,7 @@ export class Chat {
         const file = this.files.get(id)
         return file?.typed === true ? file.text : undefined
       },
-      fileOf: (id) => this.files.get(id)?.file,
+      fileOf: (id) => (this.isLost(id) ? undefined : this.files.get(id)?.file),
       requestOfFile: this.requestOfFile,
       conversation: this.conversation,
       nameOf: (document) => this.name(document),
@@ -911,6 +1052,9 @@ export class Chat {
 }
 
 let chat: Chat | null = null
+globalThis.document?.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') chat?.putDown()
+})
 unsavedIs(() => (chat?.unsaved().length ?? 0) > 0)
 talkingIs(() => {
   const now = chat?.now()

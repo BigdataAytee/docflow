@@ -768,6 +768,11 @@ export interface UiStrings {
     readonly orderIs: string
     readonly others: string
     readonly requestIs: string
+    readonly tableNo: string
+    readonly tablePart: string
+    readonly inTable: string
+    readonly tableIs: string
+    readonly recent: Readonly<Record<'title' | 'none' | 'what' | 'now' | 'today' | 'yesterday' | 'close' | 'lost', string>>
     readonly morePages: string
     /** What parts sell for on the web. */
     readonly web: Readonly<Record<'title' | 'from' | 'noPrice' | 'see' | 'use' | 'useSaid' | 'none' | 'limit' | 'unreachable' | 'check', string>>
@@ -831,6 +836,9 @@ export interface UiStrings {
     readonly itemsNone: string
     readonly pages: string
     readonly pageAlt: string
+    readonly sheet: string
+    readonly sheetAll: string
+    readonly sheetFewer: string
     readonly pageMissing: string
     readonly pageClose: string
     readonly readOff: string
@@ -2459,6 +2467,20 @@ const EN: UiStrings = {
     orderIs: 'Purchase order {number}',
     others: 'There are {count} more. Say the number or the customer to see another.',
     requestIs: 'Request {number}',
+    tableNo: 'No.',
+    tablePart: 'Part number',
+    inTable: 'What they asked for, in a table',
+    tableIs: 'A table',
+    recent: {
+      title: 'Recent chats',
+      none: 'Your chats will be listed here, so you can go back to one and carry on.',
+      what: 'Kept on this device until you sign out.',
+      now: 'Open now',
+      today: 'Today',
+      yesterday: 'Yesterday',
+      close: 'Close',
+      lost: 'That chat could not be opened. It is no longer on this device.',
+    },
     morePages: '{count} more pages',
     web: {
       title: 'Prices online for {part}',
@@ -2504,6 +2526,7 @@ const EN: UiStrings = {
       too_often: 'That is a lot of questions at once. Try again in a minute.',
       too_long: 'This conversation has grown too long. Start a new chat.',
       busy: 'The assistant is busy just now. Try again in a minute. Everything else works as always.',
+      cut: 'This was left before it was answered.',
       not_made: 'The document was not made. Press Try again, or say it once more.',
       cut_short: 'The answer was too long to finish. Ask for less at once.',
       unreachable: 'The assistant cannot be reached. Check your connection. Everything else works as always.',
@@ -2576,6 +2599,9 @@ const EN: UiStrings = {
     itemsNone: 'Nothing read off the pages yet',
     pages: 'Pages',
     pageAlt: 'Page {n} of this enquiry',
+    sheet: 'The table on this page',
+    sheetAll: 'Show all {count} columns',
+    sheetFewer: 'Show fewer columns',
     pageMissing: 'This page is missing its picture.',
     pageClose: 'Close this page',
     readOff: 'Read off the pages. Change anything that is wrong.',

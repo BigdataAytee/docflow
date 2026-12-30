@@ -252,6 +252,22 @@ page first (`orderLayout.ts`): across for the sums, down for the address and who
 withheld and discount have boxes on the card in the chat and in the editor's totals, typed as a
 person types them (`src/ui/PercentField.tsx`).
 
+**The eighteenth (owner, 30 Dec 2026): a table is a table, the latest is the latest, and chats are gone
+back to.**
+
+* **A spreadsheet is drawn as one** wherever its page is shown (`sheetRows.ts`, `SheetTable.tsx`), out of
+  the words kept for it, so one added before is too: no empty columns, what is wanted and how many across
+  a phone, "Show all columns" for the rest. Asked for in the chat, a request's items are put in a table by
+  the app, no model asked (`wantsTable`, `claims.ts`; `showing.ts`); any other table the model writes, and
+  only when asked (`Answer.tsx`).
+* **"The latest" is the last put in** (`cameAt`, to the second), never the one being worked on. What was
+  put in Requests while they talked of something else is told to the model in a `<note>`. "It" is what was
+  shown or made last.
+* **Recent chats**, a panel at the side: the last 30, on this device only (`src/data/chats.ts`,
+  `docflow-chats`), gone at sign-out. One is gone back to with its cards, its thread and what was heard,
+  and nothing more is sent than was before. A file itself is not kept with it, only its words. A document
+  not saved is asked about before going to another, and comes back in the chat it was made in.
+
 **Enter never sends** (owner, 29 Dec 2026): in the chat it is a new line, on every
 keyboard, and only the send button sends.
 

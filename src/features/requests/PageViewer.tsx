@@ -20,6 +20,7 @@ import { format } from '../../domain/locale/data/strings'
 import { MAX_ZOOM, clampPan, clampZoom, focusOn, meantBy, widthZoom } from './gesture'
 import { excerptOf, highlights, wordsUnder } from './match'
 import type { Preview } from './preview'
+import { SheetPage, isSheet } from './SheetTable'
 import { Marked, MarkedText } from './Why'
 
 export interface PageViewerProps {
@@ -217,7 +218,12 @@ export function PageViewer({ count, pageAt, start = 0, find = '', title, onClose
           className={`h-full w-full ${held ? '' : 'motion-safe:transition-transform motion-safe:duration-150'}`}
           style={{ transform: `translate(${at.x}px, ${at.y}px) scale(${at.scale})` }}
         >
-          {page.kind === 'image' ? (
+          {page.kind === 'text' && page.page !== undefined && isSheet(page.page) ? (
+            // Moved about in its own box, so a finger on it turns no pages.
+            <div className="mx-3 h-full overflow-y-auto rounded-2xl bg-surface" onPointerDown={(event) => event.stopPropagation()}>
+              <SheetPage key={index} page={page.page} lit={lit} />
+            </div>
+          ) : page.kind === 'image' ? (
             <>
               <img
                 key={index}

@@ -30,6 +30,9 @@ export interface Told {
   readonly state: string
 }
 
+/** As much as would ever be sent again, for a conversation put away. */
+export const lastOf = (messages: readonly AssistantMessage[]): readonly AssistantMessage[] => messages.slice(messages.flatMap((message, index) => (begins(message) ? [index] : [])).at(-WHOLE) ?? 0)
+
 export function trimmed(messages: readonly AssistantMessage[], { context, state }: Told): readonly AssistantMessage[] {
   const starts = messages.flatMap((message, index) => (begins(message) ? [index] : [])).slice(-WHOLE)
   return starts.flatMap((start, at): AssistantMessage[] => {

@@ -32,7 +32,7 @@ export function SaveFirst({ before = false, onBack, onDone }: SaveFirstProps) {
 
   // Back in the conversation, where they can be changed as before.
   useEffect(() => {
-    if (before && chat !== null) chat.bringBack(leftBefore(companyId))
+    if (before && chat !== null) void chat.bringBack(leftBefore(companyId))
   }, [before, chat, companyId])
 
   if (chat === null || cards.length === 0) return null

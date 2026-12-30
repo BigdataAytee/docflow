@@ -25,9 +25,19 @@ const NAMED = /\b(the|that|this|my|our|a|last|latest|his|her|their|\w+(’|')s) 
 
 /** What it says is wanted under the page as well. */
 export const wantsSummary = (said: string): boolean => SUMS.test(said) && !searchesWeb(said) && (PAPER.test(said) || thatOne(said))
+/** However a phone spells it: "in tabe", "in a tabel", "tabular form". */
+const TABLE = String.raw`(?:table|tabe|tabel|tabl|teble|tabble|tabular)(?:[ -]*(?:form|format|view))?\b(?!\s*(?:top|cloth|lamp|fan|saw|leg|cover|water|salt|\d))`
+const IN_TABLE = new RegExp(
+  String.raw`\b(?:in|into|as)\s+(?:a\s+|an\s+|the\s+|one\s+)?(?:\w+\s+)?${TABLE}|\b(?:make|create|draw|do|give|show|display|build|prepare|generate|want|need|put|get|see|arrange|bring)\b(?:\s+(?:me|us|it|them|this|that|these|everything|all|out|up|for|a|an|the|one|nice|simple|proper|good|clean|small))*\s+${TABLE}`,
+  'gi',
+)
+/** Wanted in rows and columns. A table that is for sale has a number before it, or a word for whose it is after. */
+export const wantsTable = (said: string): boolean => said.search(IN_TABLE) !== -1 && !searchesWeb(said) && !/\b(quotation|quote|invoice|receipt|way ?bill|delivery note)s?\b[^.?!]{0,30}\bfor (?:a|one|the) (?:\w+ )?table\b/i.test(said)
+/** The rest of what they said, which is what the table is of. */
+export const withoutTable = (said: string): string => said.replace(IN_TABLE, (words) => (/\b(it|this|that|them|these)\b/i.test(words) ? ' it ' : ' '))
 const isGiven = (said: string): boolean => GIVES.test(said) && !FOR_THESE.test(said) && !MAKES.test(said)
 /** Asked for something to be made, rather than about something. */
-export const wantsOne = (said: string): boolean => !ASKS.test(said) && !isGiven(said) && (MAKES.test(said) || !wantsSummary(said)) && WANTS.test(SEES.test(said) || SUMS.test(said) ? said.replace(NAMED, '') : said)
+export const wantsOne = (said: string): boolean => !wantsTable(said) && !ASKS.test(said) && !isGiven(said) && (MAKES.test(said) || !wantsSummary(said)) && WANTS.test(SEES.test(said) || SUMS.test(said) ? said.replace(NAMED, '') : said)
 export const claimsOne = (said: string): boolean => CLAIMS.some((claim) => claim.test(said))
 /** To be looked up outside, and so not a paper to be put up. */
 export const searchesWeb = (said: string): boolean => /\b(online|web|internet|google)\b/i.test(said) || /\b(search|find|look ?up|check|get)\b[^.?!]{0,60}\bprices?\b/i.test(said)

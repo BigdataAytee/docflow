@@ -263,6 +263,12 @@ export const STORAGE_KEYS: readonly StorageKey[] = [
     lifetime: 'Until you sign out',
   },
   {
+    key: 'docflow-chats',
+    purpose: 'With an account: your last 30 chats with the assistant, so you can go back to one and carry on. They stay on this device',
+    essential: true,
+    lifetime: 'Until you sign out',
+  },
+  {
     key: 'docflow.waiting.',
     purpose: 'With an account: changes you have made that have not reached it yet, so none is lost',
     essential: true,
