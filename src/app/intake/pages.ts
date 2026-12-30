@@ -38,6 +38,8 @@ export interface PageWorkDeps {
   readonly details: (stored: RequestRecord, words: string) => RequestPatch
   /** The words of a request changed, and its details with them. */
   readonly onRead: (request: RequestRecord) => void
+  /** What one of its pictures asks for is known, or never will be. */
+  readonly onSeen: (request: RequestRecord) => void
   readonly onProblem: (requestId: string, cause: unknown) => void
 }
 
@@ -125,7 +127,8 @@ export function pageWork(deps: PageWorkDeps): PageWork {
       } catch (cause) {
         details = { state: 'unread', why: cause instanceof NotReadOnline ? cause.reason : 'failed' }
       }
-      await change(requestId, new Map([[pageId, { details, ...(money === '' ? {} : { money }) }]]))
+      const updated = await change(requestId, new Map([[pageId, { details, ...(money === '' ? {} : { money }) }]]))
+      if (updated !== null) deps.onSeen(updated)
     })
 
   const look = (requestId: string, pageId: string, dataUrl: string, from?: Blob, printed = ''): void => {

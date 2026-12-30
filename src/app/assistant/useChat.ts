@@ -12,9 +12,9 @@ import { useAssistant } from './connect'
 export function useChat(): { readonly chat: Chat; readonly talk: Talk } | null {
   const { companyId, profile, strings } = useCompany()
   const { actions } = useAppData()
-  const { take, takeText, call } = useIntake()
+  const { take, takeText, call, homeOf } = useIntake()
   const { assistant } = useAssistant()
-  const chat = assistant === null ? null : chatFor(companyId, { assistant, actions, take, takeText, call, profile, strings, today: () => todayIso() })
+  const chat = assistant === null ? null : chatFor(companyId, { assistant, actions, take, takeText, call, homeOf, profile, strings, today: () => todayIso() })
   const talk = useSyncExternalStore(chat?.watch ?? (() => () => undefined), () => chat?.now() ?? null)
   return chat === null || talk === null ? null : { chat, talk }
 }

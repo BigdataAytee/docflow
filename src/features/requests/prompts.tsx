@@ -41,7 +41,7 @@ export function DuplicateReferencePrompt({
   return (
     <Sheet label={strings.requests.duplicateTitle}>
       <p className="text-sm">
-        {format(strings.requests.sameReference, { number: isOrder(request) ? titleOf(request) : request.number, reference })}
+        {format(reference === '' ? strings.requests.sameThings : strings.requests.sameReference, { number: isOrder(request) ? titleOf(request) : request.number, reference })}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button

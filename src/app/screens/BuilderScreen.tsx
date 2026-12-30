@@ -46,6 +46,7 @@ import {
   label as typeLabel,
   labelInSentence as typeInSentence,
   numberingPrefix,
+  displayLabels,
 } from '../../domain/locale/profile'
 import { format } from '../../domain/locale/data/strings'
 import { percentToPpm } from '../../domain/money/money'
@@ -108,6 +109,9 @@ import { CURRENCY_CODES } from '../../domain/locale/data/currencies'
 import { localDay, todayIso } from '../../domain/dates/calendar'
 import { usableMethodCount } from '../../features/payments/readiness'
 import { titleOf } from '../../domain/requests/title'
+import { sameDocument } from '../../domain/documents/same'
+import { AlreadyMade } from '../../features/documents/AlreadyMade'
+import { addOnce } from '../addOnce'
 
 /**
  * The next reference that is not already taken, for one type (§M).
@@ -1237,6 +1241,9 @@ function Builder({ now = () => new Date().toISOString() }: { now?: () => string 
   // seeded together, and they freeze together at issue (§H, Rule #5).
   const [design, setDesign] = useState<Design>(() => designOf(undefined, null))
   const [issueProblem, setIssueProblem] = useState<string | null>(null)
+  /** One just like it that is here already, asked about before this is issued as well. */
+  const [twin, setTwin] = useState<DocumentRecord | null>(null)
+  const twinWanted = useRef(false)
   const [signing, setSigning] = useState(false)
   const [signProblem, setSignProblem] = useState<string | null>(null)
 
@@ -1889,6 +1896,7 @@ function Builder({ now = () => new Date().toISOString() }: { now?: () => string 
       })
   }
 
+  const enquiry = requestBehind(id ?? '', requests)
   const finishSaving = () => {
     // Refused where it can be put right: each line says how many are left.
     const tooMuch = problems.find((one) => one.field === 'over_delivered' || one.field === 'not_ordered')
@@ -1917,6 +1925,9 @@ function Builder({ now = () => new Date().toISOString() }: { now?: () => string 
         )
       return
     }
+
+    const same = twinWanted.current ? undefined : sameDocument({ ...record, ...state.draft }, documents.filter((each) => enquiry === undefined || (requestBehind(each.id, requests) ?? enquiry).id === enquiry.id))
+    if (same !== undefined) return setTwin(same)
 
     let issued
     try {
@@ -2026,8 +2037,6 @@ function Builder({ now = () => new Date().toISOString() }: { now?: () => string 
   }
 
   finish.current = finishSaving
-
-  const enquiry = requestBehind(id ?? '', requests)
   // The order this bills, and what it says it comes to.
   const billing = state.draft.type === 'invoice' ? requestBehind(id ?? '', orders) : undefined
   const orderTotal = billing === undefined ? undefined : (firstOf(readOrder(billing), (words) => statedTotal(words, state.draft.currency)) ?? undefined)
@@ -2083,6 +2092,18 @@ function Builder({ now = () => new Date().toISOString() }: { now?: () => string 
           {format(strings.assistant.notAsOrder, { total: formatMoney(money(state.draft.currency, orderTotal)) })}
         </p>
       )}
+      {twin !== null && (
+        <AlreadyMade
+          name={twin.issuedReference ?? displayLabels(profile, twin.type, null).printedTitle}
+          onOpen={() => navigate(documentPath(twin.id))}
+          onAnother={() => {
+            twinWanted.current = true
+            setTwin(null)
+            finish.current()
+          }}
+          onClose={() => setTwin(null)}
+        />
+      )}
       <StepBody
         step={state.step}
         draft={state.draft}
@@ -2112,7 +2133,7 @@ function Builder({ now = () => new Date().toISOString() }: { now?: () => string 
           // One write path: the store creates it and reloads, and the draft
           // points at the new id — so the name typed into the search becomes
           // the customer on the document without anything being retyped (§G).
-          void actions.addCustomer(fresh).then((created) => {
+          void addOnce(actions, fresh).then((created) => {
             setState((latest) =>
               latest === null ? latest : edit(latest, { customerId: created.id, ...writtenFor(latest.draft, created.name) }),
             )

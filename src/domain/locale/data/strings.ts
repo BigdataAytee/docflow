@@ -725,6 +725,7 @@ export interface UiStrings {
     readonly saving: string
     readonly attachIt: string
     readonly keepYes: string
+    readonly already: Readonly<Record<'kept' | 'page' | 'pageWhat' | 'pageYes' | 'document' | 'another', string>>
     readonly failedToSave: string
     readonly gone: string
     readonly movedOn: string
@@ -800,6 +801,8 @@ export interface UiStrings {
     readonly did: Readonly<Record<string, string>>
     readonly screens: Readonly<Record<string, string>>
   }
+  /** One just like it is here already, asked when it is about to be issued. */
+  readonly documentTwin: Readonly<Record<'title' | 'why' | 'open' | 'another', string>>
   readonly requests: {
     readonly title: string
     readonly tile: string
@@ -894,6 +897,9 @@ export interface UiStrings {
     readonly reading: string
     readonly sameImage: string
     readonly sameReference: string
+    readonly sameThings: string
+    readonly heldAlready: string
+    readonly putTogether: string
     readonly addToThat: string
     readonly keepSeparate: string
     readonly createQuotation: string
@@ -2425,6 +2431,14 @@ const EN: UiStrings = {
     saving: 'Saving',
     attachIt: 'Attach it',
     keepYes: 'Yes, add it',
+    already: {
+      kept: 'You already have this: {number}. It was not added again.',
+      page: 'This looks like {number}, which you already have.',
+      pageWhat: 'Is it another page of that one? Then it goes with it, and nothing is added twice.',
+      pageYes: 'Yes, put it there',
+      document: 'You already have this one: {document}. It was not made again.',
+      another: 'Make another anyway',
+    },
     failedToSave: 'It was not saved. {reason}',
     gone: 'What this was about is no longer there.',
     movedOn: 'It has been changed or issued since this was shown. Ask again.',
@@ -2560,6 +2574,12 @@ const EN: UiStrings = {
       tax: 'Go to tax',
     },
   },
+  documentTwin: {
+    title: 'You already have this one: {document}',
+    why: 'Same customer, same items, same prices, same day.',
+    open: 'Open that one',
+    another: 'Issue this one too',
+  },
   requests: {
     title: 'Requests',
     tile: 'Requests',
@@ -2660,6 +2680,9 @@ const EN: UiStrings = {
     /* The duplicate checks. */
     sameImage: 'That is already on {number}.',
     sameReference: '{number} already has reference {reference}.',
+    sameThings: '{number} asks for the very same things.',
+    heldAlready: 'You already have this: {number}. It was not added again.',
+    putTogether: 'This is {number} again. It was put with it, and not added twice.',
     addToThat: 'Add to {number}',
     keepSeparate: 'Keep as separate',
     /* The two options, neither of them forced. */

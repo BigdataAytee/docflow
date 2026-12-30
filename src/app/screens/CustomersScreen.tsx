@@ -2,6 +2,7 @@
  * Customers, the contact page and the statement (§G, §L5).
  */
 
+import { addOnce } from '../addOnce'
 import { awaitingDelivery } from '../../domain/deliveries/ledger'
 import { Awaiting } from '../AwaitingDelivery'
 import { useMemo, useState } from 'react'
@@ -73,7 +74,7 @@ export function CustomersScreen() {
               setAdding(false)
               // Straight to the new contact page: the owner just described
               // this customer, so the next thing they want is that customer.
-              void actions.addCustomer(fresh).then((created) => navigate(customerPath(created.id)))
+              void addOnce(actions, fresh).then((created) => navigate(customerPath(created.id)))
             }}
           />
         </div>

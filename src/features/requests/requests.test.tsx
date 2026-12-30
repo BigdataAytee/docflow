@@ -489,6 +489,42 @@ describe('Guard — a repeated buyer reference asks instead of duplicating', () 
   })
 })
 
+describe('Guard — the same enquiry is in here once (owner, 30 Dec 2026)', () => {
+  const both = [
+    { itemNumber: '32A66-10101', description: 'Hydraulic hose assembly', quantityMilli: 12_000 },
+    { itemNumber: 'P012717', description: 'Filter element, fuel', quantityMilli: 6_000 },
+  ]
+  it('puts another picture of it with the one that is there, by itself, and says so', async () => {
+    const user = userEvent.setup()
+    shrink.mockResolvedValue(OTHER_PIXEL)
+    readImage.mockResolvedValue({ text: RFQ, partial: false })
+    const { repositories } = renderAt('/requests', withRequest(stored({ lineItems: both })))
+    await dropIn(user)
+    expect(await screen.findByText(/^This is REQ-0001 again/)).toBeInTheDocument()
+    await waitFor(async () => {
+      const rows = await repositories.requests.list(DEV_COMPANY_ID)
+      expect(rows).toHaveLength(1)
+      // The picture is not lost, and nothing is asked for twice.
+      expect(rows[0]?.pages).toHaveLength(2)
+      expect(rows[0]?.lineItems).toHaveLength(2)
+    })
+  })
+
+  it('asks about two that were in here before, and not again once told they are two', async () => {
+    window.localStorage.clear()
+    const twice = (state: MemoryState) => {
+      withRequest(stored({ lineItems: both }))(state)
+      state.requests.push(stored({ id: 'req_two', number: 'REQ-0002', lineItems: both, pages: [{ ...page('def456'), id: 'other' }] }))
+    }
+    renderAt('/requests/req_two', twice)
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep as separate' }))
+    cleanup()
+    renderAt('/requests', twice)
+    await screen.findAllByText(/REQ-0002/)
+    expect(screen.queryByText(/already has reference/)).toBeNull()
+  })
+})
+
 describe('Guard — several pages hang on one request', () => {
   it('adds another page in one tap, with the same processing', async () => {
     const user = userEvent.setup()

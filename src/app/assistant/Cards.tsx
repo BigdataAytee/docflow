@@ -155,7 +155,7 @@ export function CardEntry({ chat, card, entry, busy, onChange }: { chat: Chat; c
   const { documents, requests, customers, company } = data
   const navigate = useNavigate()
   const s = strings.assistant
-  const { state, saved } = entry
+  const { state, saved, there } = entry
   const live = state === 'shown' || state === 'saving'
 
   const nameOf = (document: DocumentRecord): string => {
@@ -222,7 +222,20 @@ export function CardEntry({ chat, card, entry, busy, onChange }: { chat: Chat; c
 
   const foot = (
     <>
-      {asks && live && (
+      {asks && live && there !== undefined && (
+        <div role="alert" className="mt-4">
+          <p className="text-sm font-semibold">{format(s.already.document, { document: there.name })}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" onClick={() => navigate(pathOf(there, documents))} className={MAIN}>
+              {s.open}
+            </button>
+            <button type="button" onClick={() => void chat.confirm(card.id, true)} className={OTHER}>
+              {s.already.another}
+            </button>
+          </div>
+        </div>
+      )}
+      {asks && live && there === undefined && (
         <>
         {card.kind === 'document' && <p className="mt-3 text-[13px] font-medium">{format(s.notYet, { button: yes })}</p>}
         <div className="mt-4 flex flex-wrap gap-2">

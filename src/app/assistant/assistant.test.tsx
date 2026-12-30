@@ -792,9 +792,44 @@ describe('words that look like a customer asking', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
     await paste(WANTED)
+    await screen.findByText(/^You already have this: /)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(await saved.requests()).toHaveLength(1)
+  })
+
+  it('are known in another file, and by their number are offered as a page of the one that is there', async () => {
+    const saved = open()
+    await box()
+    drop(['rfq.txt', RFQ])
     fireEvent.click(await screen.findByRole('button', { name: 'Yes, add it' }))
     await screen.findByText(/^In Requests, as /)
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    // Laid out some other way, with the same number and the same things on it.
+    drop(['again.txt', RFQ.replace('REQUEST FOR QUOTATION', 'REQUEST FOR QUOTATION\n(sent again by our store)')])
+    await screen.findByText(/^You already have this: /)
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(await saved.requests()).toHaveLength(1)
+    // Its second page.
+    drop(['two.txt', 'REQUEST FOR QUOTATION\nFROM: FLOUR MILLS PLC\nREF: PR 0099231\n3  32A68-00777  FAN BELT  6 PCS'])
+    fireEvent.click(await screen.findByRole('button', { name: 'Yes, put it there' }))
+    await waitFor(async () => expect((await saved.requests())[0]?.pages).toHaveLength(2))
+    expect(await saved.requests()).toHaveLength(1)
+  })
+
+  it('make one quotation: a second is shown the first, and made only for whoever says so', async () => {
+    const saved = open()
+    await box()
+    const card: Call = ['create_document', { type: 'quotation', customer_id: 'fmn', lines: [{ description: 'PUMP', quantity: 4, unit_price: 500 }] }]
+    ask.mockResolvedValueOnce(answer('', card)).mockResolvedValueOnce(answer('One.')).mockResolvedValueOnce(answer('', card)).mockResolvedValueOnce(answer('Two.'))
+    await say('quote Flour Mills 4 pumps at 500')
+    fireEvent.click(await screen.findByRole('button', { name: 'Create it' }))
+    await screen.findByText(/is saved as a draft/)
+    await say('quote Flour Mills 4 pumps at 500')
+    fireEvent.click(await screen.findByRole('button', { name: 'Create it' }))
+    await screen.findByText(/^You already have this one: /)
+    expect(await saved.documents()).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Make another anyway' }))
+    await waitFor(async () => expect(await saved.documents()).toHaveLength(3))
   })
   it('are quoted from where it says they are kept, with the request sent along', async () => {
     open()

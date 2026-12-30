@@ -15,7 +15,7 @@
 import { saveOriginal } from '../originalFile'
 import { ChainCard } from '../../features/documents/ChainCard'
 import { useCallback, useMemo, useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { NotHere } from '../Unavailable'
 import { useCompany } from '../context'
@@ -129,7 +129,7 @@ export function RequestsScreen({ today = todayIso() }: { today?: string }) {
             className="raised tap-scale mx-4 mt-4 block min-h-tap rounded-xl bg-surface p-3 text-start text-sm"
           >
             <span className="block font-semibold">{isOrder(later) ? titleOf(later) : later.number}</span>
-            {format(strings.requests.sameReference, { number: isOrder(first) ? titleOf(first) : first.number, reference })}
+            {format(reference === '' ? strings.requests.sameThings : strings.requests.sameReference, { number: isOrder(first) ? titleOf(first) : first.number, reference })}
           </button>
         )
       })}
@@ -222,6 +222,8 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
     return likelyNames(request.pages.map(reliedOn).join('\n'), customers)
   }, [request, order, customers])
 
+  // The same as another, and put with it while it was open.
+  if (request === undefined && id !== undefined && intake.homeOf(id) !== id) return <Navigate to={requestPath(intake.homeOf(id))} replace />
   if (request === undefined) {
     return (
       <div className="px-4 py-10">

@@ -36,10 +36,12 @@ import { happened } from './happened'
 import { type Describe, Threads } from './threads'
 import { AND_SUMMARY, NOTHING_SHOWN, ON_SCREEN, asksOfOrder, claimsOne, documentsIn, namedIn, thatOne, wantsOne, wantsSummary, wantsTable, wantsToSee } from './claims'
 import { type KeptContact, contactFrom, keepContact, undoContact } from './contacts'
+import { type Held, heldAlready, paperIn } from '../../features/requests/already'
+import type { RequestRecord } from '../../domain/requests/types'
 import { asksBeside, askedIn, onFile, ourOwn } from './enquiry'
 import { logAction, sendKept, toldNow } from './connect'
 import { lookedAt } from './read'
-import { CannotSave, type Desk, type Saved, keepFiles, saveCard } from './save'
+import { CannotSave, MadeAlready, type Desk, type Saved, keepFiles, saveCard } from './save'
 import { talkingIs } from './talking'
 import { type LeftCard, stopHolding, unsavedIs, writeDown } from './unsaved'
 import { benchTools } from './tools'
@@ -55,6 +57,7 @@ export interface Around {
   readonly take: Intake['take']
   readonly takeText: Intake['takeText']
   readonly call: Intake['call']
+  readonly homeOf: Intake['homeOf']
   readonly profile: LocaleProfile
   readonly strings: UiStrings
   readonly today: () => IsoDay
@@ -64,6 +67,8 @@ export interface Given extends GivenFile {
   readonly state: 'reading' | 'read' | 'unread'
   /** It reads like somebody asking for prices. */
   readonly enquiry: boolean
+  /** Of the file itself, to know it again by. */
+  readonly print?: string | undefined
 }
 
 /** Whether what came goes in Requests. Asked over the chat, one at a time, until it is answered. */
@@ -72,6 +77,8 @@ export interface Ask {
   readonly fileIds: readonly string[]
   /** They asked for it themselves, or the assistant did for them. */
   readonly wanted?: boolean
+  /** One it may be another page of. */
+  readonly into?: string
   readonly busy?: boolean
   readonly problem?: string | undefined
 }
@@ -79,8 +86,8 @@ export interface Ask {
 export type Entry =
   | { readonly kind: 'said'; readonly id: string; readonly text: string; readonly names: readonly string[] }
   | { readonly kind: 'answer'; readonly id: string; readonly text: string }
-  | { readonly kind: 'card'; readonly id: string; readonly state: 'shown' | 'replaced' | 'saving' | 'saved'; readonly saved?: Saved; readonly problem?: string }
-  | { readonly kind: 'kept'; readonly id: string; readonly saved: Saved }
+  | { readonly kind: 'card'; readonly id: string; readonly state: 'shown' | 'replaced' | 'saving' | 'saved'; readonly saved?: Saved; readonly problem?: string | undefined; /** One just like it, there before. */ readonly there?: Saved | undefined }
+  | { readonly kind: 'kept'; readonly id: string; readonly saved: Saved; /** It was there before, and was not added again. */ readonly before?: boolean }
   /** Saved by itself, and taken back by a tap. */
   | { readonly kind: 'contact'; readonly id: string; readonly state: 'saving' | 'saved' | 'undone' | 'failed'; readonly kept?: KeptContact; readonly problem?: string }
   | { readonly kind: 'problem'; readonly id: string; readonly reason: string; readonly again: boolean }
@@ -214,7 +221,7 @@ export class Chat {
   /** Documents shown, not saved, and not said no to. */
   unsaved(): DocumentCard[] {
     return this.talk.entries.flatMap((entry) => {
-      const card = entry.kind === 'card' && entry.state === 'shown' && !this.declined.has(entry.id) ? this.talk.cards.get(entry.id) : undefined
+      const card = entry.kind === 'card' && entry.state === 'shown' && entry.there === undefined && !this.declined.has(entry.id) ? this.talk.cards.get(entry.id) : undefined
       return card?.kind === 'document' ? [card] : []
     })
   }
@@ -362,7 +369,7 @@ export class Chat {
       this.files.set(id, given)
       this.change({ files: [...this.talk.files, given] })
       this.reading.add(async () => {
-        const { text, contacts } = await lookedAt(file)
+        const { text, contacts, print } = await lookedAt(file)
         if (this.conversation !== conversation) return
         const words = contacts.length > 0 ? null : this.contactWords(text, true)
         const people = contacts.length > 0 ? contacts : words === null ? [] : [await contactFrom(words, this.around.assistant)]
@@ -377,10 +384,11 @@ export class Chat {
           await this.keepContacts(people)
           return
         }
-        const read: Given = { ...given, text, state: text === '' ? 'unread' : 'read', enquiry: onFile(text, this.phone()) }
+        const read: Given = { ...given, text, state: text === '' ? 'unread' : 'read', enquiry: onFile(text, this.phone()), print }
         this.files.set(id, read)
         this.change({ files: this.talk.files.map((each) => (each.id === id ? read : each)) })
-        if (read.enquiry) this.askFor([id])
+        const there = this.alreadyIn(id)
+        if (read.enquiry || there?.sure === true) this.askFor([id])
       })
     }
   }
@@ -483,8 +491,8 @@ export class Chat {
     this.change({ files: this.talk.files.filter((file) => file.id !== id) })
   }
   about(id: string): void {
-    const request = together(this.around.actions.now()).find((each) => each.id === id)
-    if (request !== undefined) this.change({ request: { id, number: titleOf(request) } })
+    const request = together(this.around.actions.now()).find((each) => each.id === this.around.homeOf(id))
+    if (request !== undefined) this.change({ request: { id: request.id, number: titleOf(request) } })
   }
   notAbout(): void {
     this.change({ request: null })
@@ -883,15 +891,16 @@ export class Chat {
     this.change({ cards: new Map([...this.talk.cards, [cardId, changed]]) })
   }
 
-  async confirm(cardId: string): Promise<void> {
+  /** `another` is that one just like it is there, and they want this one too. */
+  async confirm(cardId: string, another = false): Promise<void> {
     const card = this.talk.cards.get(cardId)
     const entry = this.talk.entries.find((each) => each.id === cardId)
     if (card === undefined || entry?.kind !== 'card' || entry.state !== 'shown') return
-    this.entry(cardId, { state: 'saving', problem: undefined })
+    this.entry(cardId, { state: 'saving', problem: undefined, there: undefined })
     // One after another: five cards for one new buyer add that buyer once.
     const done = await this.alone()
     try {
-      const saved = await saveCard(this.desk(), card)
+      const saved = await saveCard(this.desk(), card, another)
       if (saved === null) throw new CannotSave('gone')
       this.saved.set(cardId, saved.id)
       this.entry(cardId, { state: 'saved', saved })
@@ -904,6 +913,12 @@ export class Chat {
         this.pdf(saved.id)
       }
     } catch (cause) {
+      if (cause instanceof MadeAlready) {
+        const { document } = cause
+        this.entry(cardId, { state: 'shown', there: { kind: 'document', id: document.id, name: this.name(document) } })
+        this.notes.push(`${cardId} was NOT saved: there is one like it already, ${this.name(document)}, document_id ${document.id}. The person is being shown that one.`)
+        return
+      }
       this.entry(cardId, { state: 'shown', problem: this.whyNot(cause) })
     } finally {
       done()
@@ -916,9 +931,32 @@ export class Chat {
   askFor(fileIds: readonly string[], wanted = false): boolean {
     const [first = ''] = fileIds
     if (this.requestOfFile.has(first) || this.isLost(first)) return false
+    const there = this.alreadyIn(first)
+    if (there?.sure === true) {
+      this.isThere(first, there.request)
+      return false
+    }
     if (!wanted && this.left.has(first)) return false
-    if (!this.talk.asks.some((ask) => ask.fileIds.includes(first))) this.change({ asks: [...this.talk.asks, { id: this.id('ask'), fileIds, ...(wanted ? { wanted } : {}) }] })
+    if (!this.talk.asks.some((ask) => ask.fileIds.includes(first)))
+      this.change({ asks: [...this.talk.asks, { id: this.id('ask'), fileIds, ...(wanted ? { wanted } : {}), ...(there === undefined ? {} : { into: titleOf(there.request) }) }] })
     return true
+  }
+  /** The very file, the very words, or the same enquiry in another file (owner, 30 Dec 2026). */
+  private alreadyIn(fileId: string): Held | undefined {
+    const file = this.files.get(fileId)
+    if (file === undefined) return undefined
+    const all = together(this.around.actions.now())
+    const { print } = file
+    const same = print === undefined ? undefined : all.find(({ pages }) => pages.some((page) => page.fingerprint === print))
+    if (same !== undefined) return { request: same, sure: true }
+    return file.text === '' ? undefined : heldAlready(paperIn(file.text), all)
+  }
+  /** Said, and not put in a second time. What is said of it next is about the one that is there. */
+  private isThere(fileId: string, request: RequestRecord): void {
+    this.requestOfFile.set(fileId, request.id)
+    this.threads.touched({ on: [fileId], now: request.id })
+    this.notes.push(`${fileId} is in ${isOrder(request) ? 'the purchase orders' : 'Requests'} already: request_id ${request.id}, ${titleOf(request)}. It was not added again.`)
+    this.add({ kind: 'kept', id: this.id('kept'), saved: { kind: 'request', id: request.id, name: titleOf(request) }, before: true })
   }
   inRequests(fileId: string): boolean {
     return this.requestOfFile.has(fileId)
@@ -943,7 +981,7 @@ export class Chat {
     // After a card being saved, which may be keeping the very same thing.
     const done = await this.alone()
     try {
-      const request = await keepFiles(this.desk(), ask.fileIds, name)
+      const request = await keepFiles(this.desk(), ask.fileIds, ask.into === undefined ? name : undefined)
       if (request === undefined) throw new CannotSave('gone')
       this.seen = [request.id]
       this.threads.touched({ on: ask.fileIds, now: request.id, did: `kept as request ${titleOf(request)}` })
@@ -965,9 +1003,9 @@ export class Chat {
   }
   /** What is in Requests by now, by whichever button, is said in the chat and not asked about. */
   private answered(): void {
-    const { requests } = this.around.actions.now()
+    const all = together(this.around.actions.now())
     for (const ask of this.talk.asks) {
-      const request = requests.find(({ id }) => id === this.requestOfFile.get(ask.fileIds[0] ?? ''))
+      const request = all.find(({ id }) => id === this.around.homeOf(this.requestOfFile.get(ask.fileIds[0] ?? '') ?? ''))
       if (request === undefined) continue
       this.change({ asks: this.talk.asks.filter(({ id }) => id !== ask.id) })
       this.add({ kind: 'kept', id: this.id('kept'), saved: { kind: 'request', id: request.id, name: titleOf(request) } })
@@ -987,8 +1025,10 @@ export class Chat {
   }
 
   private desk(): Desk {
-    const { actions, take, takeText, call } = this.around
+    const { actions, take, takeText, call, homeOf } = this.around
     return {
+      homeOf,
+      alreadyIn: (id) => this.alreadyIn(id),
       actions,
       take,
       takeText,

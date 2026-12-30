@@ -66,17 +66,18 @@ async function ofOther(bytes: Uint8Array): Promise<Looked> {
 }
 
 /** Empty when nothing could be read in it, and never a wait without an end. */
-export async function lookedAt(file: File): Promise<Looked> {
+export async function lookedAt(file: File): Promise<Looked & { readonly print?: string }> {
   try {
     const bytes = new Uint8Array(await inTime(file.arrayBuffer(), OPEN_MS))
     const kind = kindOf(bytes, file.type)
+    const print = await fingerprintOf(bytes)
     const { text, contacts } =
       kind === 'pdf'
-        ? { text: await wordsOfPdf(bytes, await fingerprintOf(bytes)), contacts: [] }
+        ? { text: await wordsOfPdf(bytes, print), contacts: [] }
         : kind === 'picture'
-          ? await wordsOfOne(file, await fingerprintOf(bytes))
+          ? await wordsOfOne(file, print)
           : await ofOther(bytes)
-    return { text: text.trim().slice(0, MOST_WORDS), contacts }
+    return { text: text.trim().slice(0, MOST_WORDS), contacts, ...(print === null ? {} : { print }) }
   } catch (cause) {
     console.warn('A file was not read:', cause)
     return { text: '', contacts: [] }

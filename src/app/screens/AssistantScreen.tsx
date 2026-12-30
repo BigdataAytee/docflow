@@ -373,7 +373,7 @@ function Row({ entry, chat, talk, onChange }: { entry: Entry; chat: Chat; talk: 
     case 'answer':
       return <Answer text={entry.text} />
     case 'kept':
-      return <KeptEntry saved={entry.saved} chat={chat} busy={talk.busy} />
+      return <KeptEntry saved={entry.saved} before={entry.before === true} chat={chat} busy={talk.busy} />
     case 'contact':
       return <ContactEntry entry={entry} chat={chat} />
     case 'problem':
@@ -395,7 +395,7 @@ function Row({ entry, chat, talk, onChange }: { entry: Entry; chat: Chat; talk: 
 }
 
 /** In Requests by now, and the next thing to do with it. */
-function KeptEntry({ saved, chat, busy }: { saved: Extract<Entry, { kind: 'kept' }>['saved']; chat: Chat; busy: boolean }) {
+function KeptEntry({ saved, before, chat, busy }: { before: boolean; saved: Extract<Entry, { kind: 'kept' }>['saved']; chat: Chat; busy: boolean }) {
   const { strings } = useCompany()
   const { documents, requests } = useAppData()
   const navigate = useNavigate()
@@ -403,7 +403,7 @@ function KeptEntry({ saved, chat, busy }: { saved: Extract<Entry, { kind: 'kept'
   const request = requests.find(({ id }) => id === saved.id)
   return (
     <div role="status" className="flex flex-wrap items-center justify-between gap-2">
-      <p className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{format(s.requestKept, { number: request === undefined ? saved.name : titleOf(request) })}</p>
+      <p className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{format(before ? s.already.kept : s.requestKept, { number: request === undefined ? saved.name : titleOf(request) })}</p>
       <div className="flex flex-wrap gap-2">
         {!busy && request !== undefined && request.quotationId === undefined && (
           <button type="button" className={CHIP} onClick={() => void chat.quote(request.id)}>

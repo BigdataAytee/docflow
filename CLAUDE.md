@@ -272,6 +272,20 @@ back to.**
   and nothing more is sent than was before. A file itself is not kept with it, only its words. A document
   not saved is asked about before going to another, and comes back in the chat it was made in.
 
+**The nineteenth (owner, 30 Dec 2026): nothing is kept twice, whichever way it comes in.**
+
+* **A request or an order that is here already is not added again** (`src/features/requests/already.ts`): the
+  same file, the same words, or the same number asking for the same things. In the chat it says "You already
+  have this" and asks nothing; what is said next is about the one that is there. In Requests a second picture of
+  it is put with the first by itself, and an exact copy of its words is not kept. One number with other things on
+  it may be its next page: that is asked, and never decided. A different number, customer or kind of paper is
+  another. Two that were in here before are asked about once.
+* **A document just like one that is here** (`src/domain/documents/same.ts`: customer, day, lines and prices), a
+  second quotation for a request, a second bill for an order: the one there is is shown, with "Make another
+  anyway", in the chat and when one is issued by hand. Only a person can say two are wanted.
+* **A customer typed in who is in the book** is that one (`src/app/addOnce.ts`), with what was blank filled in. The
+  same name with another number is somebody else.
+
 **Enter never sends** (owner, 29 Dec 2026): in the chat it is a new line, on every
 keyboard, and only the send button sends.
 

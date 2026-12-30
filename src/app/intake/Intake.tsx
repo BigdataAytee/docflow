@@ -27,7 +27,8 @@ import { type RequestPage, type RequestRecord, reliedOn } from '../../domain/req
 import { capturePorts } from '../../features/capture/ports'
 import { kindOf, nameOf } from '../../features/requests/files/land'
 import { withPage, withTyped } from '../../features/requests/ingest'
-import { agreed } from '../../features/requests/details'
+import { heldAlready, likeness, paperIn, paperOf } from '../../features/requests/already'
+import { agreed, declined } from '../../features/requests/details'
 import { type RfqReading, readRfq, readTyped, referenceFrom } from '../../features/requests/rfq'
 import { useCompany } from '../context'
 import { useAppData } from '../store'
@@ -44,7 +45,7 @@ export interface Note {
   readonly requestId?: string | undefined
 }
 
-/** A reference on two requests: the one that had it first, and what it is. */
+/** The one that had it first, and the number they share: '' when it is what they ask for that is the same. */
 export interface Repeated {
   readonly requestId: string
   readonly reference: string
@@ -64,6 +65,8 @@ export interface Intake {
   agree(requestId: string): Promise<void>
   /** What it is called: the buyer's number, as somebody said it is, or '' for none. */
   call(requestId: string, name: string): Promise<RequestRecord | null>
+  /** Which one it is now: it may have been the same as another, and put with it. */
+  homeOf(requestId: string): string
   /** What a person says is on a page. Nothing takes it away again. */
   /** Put in the other list. */
   turn(requestId: string, into: 'order' | 'request'): Promise<void>
@@ -90,6 +93,26 @@ function typed(words: string, order: boolean, profile: LocaleProfile): RfqReadin
   return number === undefined ? rest : { ...rest, buyerReference: number }
 }
 
+/** Somebody has said these are two. On this device: a question asked again on another costs a tap. */
+const APART = 'docflow-apart'
+const pair = (one: string, other: string): string => [one, other].sort().join('+')
+const apartNow = (): readonly string[] => {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(APART) ?? '[]')
+    return Array.isArray(kept) ? kept.map(String) : []
+  } catch {
+    return []
+  }
+}
+const areApart = (one: string, other: string): boolean => apartNow().includes(pair(one, other))
+const saidApart = (one: string, other: string): void => {
+  try {
+    localStorage.setItem(APART, JSON.stringify([...apartNow(), pair(one, other)].slice(-200)))
+  } catch {
+    // No room, or not allowed: it is asked again the next time.
+  }
+}
+
 /** Longer than a file takes, even one the phone has to fetch from its own cloud. */
 const LAND_MS = 60_000
 
@@ -112,8 +135,8 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
   const moved = useRef(new Map<string, string>())
   const line = useRef<Promise<unknown>>(Promise.resolve())
 
+  const [homeOf] = useState(() => (id: string): string => moved.current.get(id) ?? id)
   const [work] = useState<PageWork>(() => {
-    const homeOf = (id: string): string => moved.current.get(id) ?? id
     return pageWork({
       actions: () => here.current.actions,
       assetOf: (id) => here.current.repositories.assets.get(id),
@@ -123,6 +146,7 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
       details: (stored, words) =>
         withPage(stored, [], reading(words, isOrder(stored)), here.current.actions.now().customers),
       onRead: (request) => void sorted(request),
+      onSeen: (request) => void ask(request),
       onProblem: (id, cause) => setNote({ text: failure(cause), requestId: homeOf(id) }),
     })
   })
@@ -143,7 +167,7 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
       setNote({ text: strings.requests.orderSorted, requestId: request.id })
       return ask(order)
     }
-    ask(request)
+    return ask(request)
   }
   const turnedInto = (stored: RequestRecord, into: 'order' | 'request') => turned(stored, into, (words) => referenceFrom(words, here.current.profile))
 
@@ -157,17 +181,55 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
             : String(cause),
     })
 
-  /** Once for each request, when its reference is first known. */
-  const ask = (request: RequestRecord, again = false): void => {
-    if (!(again || fresh.current.has(request.id)) || !request.buyerReference) return
+  /**
+   * Whether it is one that is here already (owner, 30 Dec 2026), each time more
+   * is known of it. Certain, it is put with that one and nobody is asked. Once
+   * somebody has worked on it (`again`), or quoted it, it is only ever asked.
+   */
+  const ask = async (request: RequestRecord, again = false): Promise<void> => {
+    if (!(again || fresh.current.has(request.id))) return
+    const { actions, strings } = here.current
+    const others = together(actions.now()).filter((held) => held.id !== request.id && isOrder(held) === isOrder(request) && held.pages.length > 0)
+    const paper = paperOf(request)
+    const found = heldAlready(paper, others)
+    if (found === undefined) return
+    const isWaiting = request.pages.some((page) => page.reading === 'waiting' || page.details?.state === 'waiting')
+    // What is still being read may yet say for certain.
+    if (!found.sure && isWaiting && !again) return
     fresh.current.delete(request.id)
-    const { requests, orders } = here.current.actions.now()
-    // An order is the same as another order. The enquiry it answers is matched, not joined to.
-    const others = (isOrder(request) ? orders : requests).filter((held) => held.id !== request.id)
-    const verdict = duplicateVerdict({ buyerReference: request.buyerReference }, others)
-    if (verdict.kind !== 'same_reference') return
-    const found = { requestId: verdict.request.id, reference: request.buyerReference }
-    setRepeated((held) => new Map(held).set(request.id, found))
+    const first = found.request
+    if (!found.sure || again || request.quotationId !== undefined) {
+      const reference = sameReference(paper.number, paperOf(first).number) ? paper.number : ''
+      return setRepeated((held) => new Map(held).set(request.id, { requestId: first.id, reference }))
+    }
+    const isCopy = paper.words !== '' && paper.words === paperOf(first).words
+    if (isCopy) {
+      moved.current.set(request.id, first.id)
+      await actions.removeRequest(request.id)
+    } else await join(request.id, first.id, true)
+    setNote({ text: format(isCopy ? strings.requests.heldAlready : strings.requests.putTogether, { number: titleOf(first) }), requestId: first.id })
+  }
+
+  /** One request out of two, and nothing of either lost. */
+  const join = async (requestId: string, into: string, same = false): Promise<void> => {
+    const { actions } = here.current
+    // The pages are on the other request before they leave this one: an
+    // app closed between the two has them twice, never not at all.
+    const joined = await actions.updateRequest(into, (stored) => {
+      const from = together(actions.now()).find((held) => held.id === requestId)
+      if (from === undefined) return null
+      moved.current.set(requestId, into)
+      // What was agreed to there comes across with its pages.
+      const { buyerName, buyerReference, deadlineAt, deliveryLocation, lineItems } = from
+      const known = Object.fromEntries(Object.entries({ buyerName, buyerReference, deadlineAt, deliveryLocation }).filter(([, value]) => value !== undefined))
+      // It says nothing that one does not: there is nothing more to agree to.
+      const pages = same && stored.lineItems.length >= paperOf(from).goods.length ? (declined(from).pages ?? from.pages) : from.pages
+      // Its own name stays, and what the other was called says nothing of it.
+      return withPage(stored, isCalled(stored) || stored.buyerReference ? notCalled(pages) : pages, { ...known, lineItems, uncertain: [] }, actions.now().customers)
+    })
+    if (joined === null) return
+    await actions.updateRequest(requestId, () => ({ pages: [] }))
+    await actions.removeRequest(requestId)
   }
 
   /** Puts one page where it belongs, or says why not. Everything goes through here, in turn. */
@@ -179,6 +241,13 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
       // somebody holding forty screenshots.
       setNote({ text: format(strings.requests.sameImage, { number: titleOf(verdict.request) }), requestId: into })
       return null
+    }
+    if (into === undefined && words !== '') {
+      const held = heldAlready(paperIn(words), together(actions.now()))
+      if (held?.sure === true) {
+        setNote({ text: format(strings.requests.heldAlready, { number: titleOf(held.request) }) })
+        return null
+      }
     }
     const { customers } = actions.now()
     if (into !== undefined) {
@@ -287,7 +356,7 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
       async agree(requestId) {
         const { actions } = here.current
         const updated = await actions.updateRequest(requestId, (stored) => agreed(stored, actions.now().customers))
-        if (updated !== null) ask(updated)
+        if (updated !== null) void ask(updated)
       },
       async call(requestId, name) {
         let before = ''
@@ -296,7 +365,7 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
           return { ...called(stored, name), changedAt: new Date().toISOString() }
         })
         // One it did not have until now: another request may be that very one.
-        if (updated !== null && !sameReference(before, name)) ask(updated, true)
+        if (updated !== null && !sameReference(before, name)) void ask(updated, true)
         return updated
       },
       async turn(requestId, into) {
@@ -311,29 +380,16 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
         const updated = await actions.updateRequest(requestId, (stored) =>
           withTyped(stored, pageId, text.trim(), (words) => typed(words, isOrder(stored), profile), actions.now().customers),
         )
-        if (updated !== null) ask(updated)
+        if (updated !== null) void ask(updated)
       },
+      homeOf,
       clearNote: () => setNote(null),
       async answer(requestId, answer) {
         const found = repeatedNow.current.get(requestId)
         setRepeated((held) => new Map([...held].filter(([id]) => id !== requestId)))
-        if (found === undefined || answer === 'separate') return
-        const { actions } = here.current
-        // The pages are on the other request before they leave this one: an
-        // app closed between the two has them twice, never not at all.
-        const joined = await actions.updateRequest(found.requestId, (stored) => {
-          const from = together(actions.now()).find((held) => held.id === requestId)
-          if (from === undefined) return null
-          moved.current.set(requestId, found.requestId)
-          // What was agreed to there comes across with its pages.
-          const { buyerName, buyerReference, deadlineAt, deliveryLocation, lineItems } = from
-          const known = Object.fromEntries(Object.entries({ buyerName, buyerReference, deadlineAt, deliveryLocation }).filter(([, value]) => value !== undefined))
-          // Its own name stays, and what the other was called says nothing of it.
-          return withPage(stored, isCalled(stored) || stored.buyerReference ? notCalled(from.pages) : from.pages, { ...known, lineItems, uncertain: [] }, actions.now().customers)
-        })
-        if (joined === null) return
-        await actions.updateRequest(requestId, () => ({ pages: [] }))
-        await actions.removeRequest(requestId)
+        if (found === undefined) return
+        if (answer === 'separate') return saidApart(requestId, found.requestId)
+        await join(requestId, found.requestId)
       },
     }
     // Everything it uses is read when it is used.
@@ -347,6 +403,18 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
   useEffect(() => {
     if (loading || resumed.current) return
     resumed.current = true
+    // Put in twice before the app looked for it: asked about, since nobody knows what was done with either.
+    const twice = new Map<string, Repeated>()
+    const { requests, orders } = here.current.actions.now()
+    for (const list of [requests, orders]) {
+      const inOrder = [...list].filter(({ pages }) => pages.length > 0).sort((a, b) => a.number.localeCompare(b.number))
+      inOrder.forEach((request, at) => {
+        const paper = paperOf(request)
+        const first = inOrder.slice(0, at).find((held) => !twice.has(held.id) && likeness(paper, paperOf(held)) === 'same' && !areApart(request.id, held.id))
+        if (first !== undefined) twice.set(request.id, { requestId: first.id, reference: sameReference(paper.number, paperOf(first).number) ? paper.number : '' })
+      })
+    }
+    if (twice.size > 0) setRepeated((held) => new Map([...twice, ...held]))
     for (const request of together(here.current.actions.now())) {
       const files = new Set<string>()
       for (const page of request.pages) {
