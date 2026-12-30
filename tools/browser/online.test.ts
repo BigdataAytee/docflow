@@ -67,6 +67,9 @@ describe.skipIf(!ENABLED)('the assistant, on a purchase order', () => {
     await page.waitForURL(/requests\/./)
     await page.getByRole('button', { name: /^Page 1 of this/ }).waitFor()
     await page.getByRole('progressbar').first().waitFor({ state: 'detached' })
+    // Until its picture is drawn and kept, which is behind its words. Left before that, the time below was
+    // the drawing of it and not the showing: 1,000 ms on some machines and 180 on others, for the same app.
+    await page.waitForFunction(() => [...document.querySelectorAll('main img')].some((img) => (img as HTMLImageElement).naturalWidth > 1000))
     await page.goto(`${origin}/assistant`)
   }, 110_000)
   afterAll(async () => {
