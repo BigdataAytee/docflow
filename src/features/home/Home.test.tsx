@@ -239,3 +239,14 @@ describe('The logo holder shows the logo (§G)', () => {
     expect(document.querySelector('header img')).toBeNull()
   })
 })
+
+describe('Where Requests is on Home (owner, 31 Dec 2026)', () => {
+  it('is straight under the two round controls, and before the four documents', () => {
+    home({ onVoice: vi.fn(), onScan: vi.fn(), onOpenRequests: vi.fn(), untreatedRequests: 6 })
+    const names = screen.getAllByRole('button').map((each) => each.getAttribute('aria-label') ?? '')
+    const at = names.indexOf('Photograph a document')
+    expect(names[at - 1]).toBe('Say it out loud')
+    expect(names[at + 1]).toMatch(/^6 /)
+    expect(names[at + 2]).toMatch(/Invoice/)
+  })
+})

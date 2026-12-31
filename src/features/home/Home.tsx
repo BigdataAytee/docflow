@@ -506,6 +506,60 @@ export function Home({
           )}
 
           <ul className="grid grid-cols-2 gap-3 pt-3">
+            {/* First, straight under the two round controls (owner, 31 Dec 2026): it is what arrives first. */}
+            {onOpenRequests !== undefined && (
+              <li className="col-span-2 min-w-0">
+                <button
+                  type="button"
+                  onClick={onOpenRequests}
+                  data-requests-card
+                  /*
+                    FULL WIDTH, and deliberately not a fifth coloured plate in
+                    the 2-up grid: five tiles in two columns leave one hanging,
+                    and the hanging one would read as a fourth-and-a-half
+                    document type. A strip says "different kind of thing"
+                    without a word of explanation.
+                  */
+                  className="glass tap-scale relative flex min-h-tap w-full min-w-0 items-center gap-3 rounded-[18px] p-3 text-start"
+                  aria-label={
+                    untreatedRequests === null
+                      ? `${strings.requests.title}: ${strings.unavailable.figure}`
+                      : (untreatedRequests ?? 0) === 0
+                      ? strings.requests.title
+                      : untreatedRequests === 1
+                        ? strings.requests.oneCount
+                        : format(strings.requests.countLine, {
+                            count: String(untreatedRequests ?? 0),
+                          })
+                  }
+                >
+                  <span
+                    aria-hidden="true"
+                    className="raised-soft grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[11px] bg-surface"
+                  >
+                    <Icon name="list" size={1.15} />
+                  </span>
+                  <span className="min-w-0 flex-1 text-[14px] font-semibold [overflow-wrap:anywhere]">
+                    {strings.requests.tile}
+                  </span>
+                  {/*
+                    The badge appears only when something is waiting. A zero
+                    in a circle is a notification that nothing happened.
+                  */}
+                  {untreatedRequests === null && <span className="text-xs opacity-70">{strings.unavailable.figure}</span>}
+                  {(untreatedRequests ?? 0) > 0 && (
+                    <span
+                      aria-hidden="true"
+                      data-requests-count
+                      className="rounded-full bg-status-warn-tint px-2.5 py-0.5 text-[12px] font-semibold tabular-nums text-status-warn"
+                    >
+                      {untreatedRequests}
+                    </span>
+                  )}
+                </button>
+              </li>
+            )}
+
             {DOCUMENT_TYPES.map((type) => {
               const palette = TYPE_PALETTE[type]
               return (
@@ -595,59 +649,6 @@ export function Home({
                 </li>
               )
             })}
-
-            {onOpenRequests !== undefined && (
-              <li className="col-span-2 min-w-0">
-                <button
-                  type="button"
-                  onClick={onOpenRequests}
-                  data-requests-card
-                  /*
-                    FULL WIDTH, and deliberately not a fifth coloured plate in
-                    the 2-up grid: five tiles in two columns leave one hanging,
-                    and the hanging one would read as a fourth-and-a-half
-                    document type. A strip says "different kind of thing"
-                    without a word of explanation.
-                  */
-                  className="glass tap-scale relative flex min-h-tap w-full min-w-0 items-center gap-3 rounded-[18px] p-3 text-start"
-                  aria-label={
-                    untreatedRequests === null
-                      ? `${strings.requests.title}: ${strings.unavailable.figure}`
-                      : (untreatedRequests ?? 0) === 0
-                      ? strings.requests.title
-                      : untreatedRequests === 1
-                        ? strings.requests.oneCount
-                        : format(strings.requests.countLine, {
-                            count: String(untreatedRequests ?? 0),
-                          })
-                  }
-                >
-                  <span
-                    aria-hidden="true"
-                    className="raised-soft grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[11px] bg-surface"
-                  >
-                    <Icon name="list" size={1.15} />
-                  </span>
-                  <span className="min-w-0 flex-1 text-[14px] font-semibold [overflow-wrap:anywhere]">
-                    {strings.requests.tile}
-                  </span>
-                  {/*
-                    The badge appears only when something is waiting. A zero
-                    in a circle is a notification that nothing happened.
-                  */}
-                  {untreatedRequests === null && <span className="text-xs opacity-70">{strings.unavailable.figure}</span>}
-                  {(untreatedRequests ?? 0) > 0 && (
-                    <span
-                      aria-hidden="true"
-                      data-requests-count
-                      className="rounded-full bg-status-warn-tint px-2.5 py-0.5 text-[12px] font-semibold tabular-nums text-status-warn"
-                    >
-                      {untreatedRequests}
-                    </span>
-                  )}
-                </button>
-              </li>
-            )}
           </ul>
 
           {attention.length > 0 && (
