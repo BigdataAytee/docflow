@@ -3,6 +3,7 @@
  * address typed on the paper are the customer and where it goes, exactly as if
  * they had been put in on the first step. On no other design.
  */
+import { inTheBook } from '../../domain/customers/former'
 import type { Customer } from '../../data/repositories'
 import { addressedTo } from '../../domain/documents/addressed'
 import { namedOn, partyOn, sameName } from '../../domain/documents/letterParty'
@@ -22,9 +23,10 @@ export interface FromLetter {
 const blank = (text: string | undefined): boolean => (text ?? '').trim() === ''
 
 /** What the letter says that the draft does not, or null where there is nothing. */
-export function fromLetter(draft: DocumentDraft, templateId: TemplateId, customers: readonly Customer[]): FromLetter | null {
+export function fromLetter(draft: DocumentDraft, templateId: TemplateId, all: readonly Customer[]): FromLetter | null {
   if (templateById(templateId).letterhead !== true) return null
-  const held = customers.find(({ id }) => id === draft.customerId)
+  const held = all.find(({ id }) => id === draft.customerId)
+  const customers = inTheBook(all)
   const party = partyOn(draft.deliveryAddress, held === undefined ? customers.map(({ name }) => name) : [held.name])
   const named = held === undefined && blank(draft.customerId) && party.name !== undefined ? party.name : undefined
   const known = held ?? (named === undefined ? undefined : customers.find(({ name }) => sameName(name, named)))

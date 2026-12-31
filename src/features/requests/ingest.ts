@@ -13,6 +13,7 @@
  * belongs to, and who sent it, when nothing in the image says.
  */
 
+import { inTheBook } from '../../domain/customers/former'
 import type { Customer } from '../../data/repositories'
 import type { PageReading, PageWord, RequestLine, RequestPage, RequestPatch, RequestRecord } from '../../domain/requests/types'
 import type { SeenWord } from '../capture/port'
@@ -119,7 +120,7 @@ export function customerNamed(
 ): Customer | undefined {
   const wanted = name?.toLocaleLowerCase().trim() ?? ''
   if (wanted === '') return undefined
-  return customers.find((customer) => customer.name.toLocaleLowerCase().trim() === wanted)
+  return inTheBook(customers).find((customer) => customer.name.toLocaleLowerCase().trim() === wanted)
 }
 
 /** The contact this enquiry is from, when the words name one we already have. */
@@ -135,7 +136,7 @@ export function matchCustomer(
     // A screenshot says "Okoro & Sons Ltd" where the contact says "Okoro &
     // Sons". One containing the other is the same business far more often
     // than it is two, and the worst case is a name shown that a tap corrects.
-    customers.find((customer) => {
+    inTheBook(customers).find((customer) => {
       const existing = customer.name.toLocaleLowerCase()
       return existing.length > 3 && (wanted.includes(existing) || existing.includes(wanted))
     })

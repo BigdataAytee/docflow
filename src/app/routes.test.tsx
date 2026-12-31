@@ -3607,7 +3607,7 @@ describe('Editing a quotation that was sent (§G, Rule #5, §M)', () => {
     expect(state.documents.find((d) => d.supersedesId === 'doc_rev2')).toBeTruthy()
   })
 
-  it('prints which offer it replaces, so the customer can tell (§G)', async () => {
+  it('does not print which offer it replaces: that is the business’s own affair (owner, 31 Dec 2026)', async () => {
     const user = userEvent.setup()
     renderAt('/edit/doc_rev2', (seed) => {
       offer()(seed)
@@ -3638,8 +3638,8 @@ describe('Editing a quotation that was sent (§G, Rule #5, §M)', () => {
     for (let step = 0; step < 4; step += 1) {
       await user.click(await screen.findByRole('button', { name: 'Next' }))
     }
-    // The real page, as it will print: the reference alone cannot say this.
-    expect(await screen.findByText('Replaces QUO-0009')).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('article')?.textContent).toContain('Bag of cement'))
+    expect(document.body.textContent).not.toContain('Replaces QUO-0009')
   })
 })
 
@@ -3888,7 +3888,7 @@ describe('Void and reissue a receipt (§G, Rule #5, §V)', () => {
     expect(screen.queryByText(/Replaced by Rev/)).not.toBeInTheDocument()
   })
 
-  it('prints what it replaces, so one payment is never read as two (§V)', async () => {
+  it('does not print what it replaces (owner, 31 Dec 2026)', async () => {
     const user = userEvent.setup()
     renderAt('/edit/doc_rct2', (seed) => {
       withReceipt({ status: 'void' })(seed)
@@ -3932,8 +3932,8 @@ describe('Void and reissue a receipt (§G, Rule #5, §V)', () => {
      */
     await user.click(await screen.findByRole('button', { name: 'Review' }))
 
-    // The real page: no "Rev" on a receipt, just what it replaces.
-    expect(await screen.findByText('Replaces REC-0003')).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('article')?.textContent).toContain('Payment received'))
+    expect(document.body.textContent).not.toContain('Replaces REC-0003')
   })
 })
 

@@ -45,6 +45,8 @@ export interface SavedFieldProps {
   readonly inputMode?: 'text' | 'email' | 'tel' | 'url'
   readonly autoComplete?: string
   readonly maxLength?: number
+  /** Several lines, and Enter begins another. */
+  readonly rows?: number
 }
 
 /**
@@ -66,6 +68,7 @@ export function SavedField({
   inputMode = 'text',
   autoComplete,
   maxLength,
+  rows,
 }: SavedFieldProps) {
   const { strings } = useCompany()
   const s = strings.settings
@@ -161,6 +164,18 @@ export function SavedField({
         </span>
       </div>
 
+      {rows !== undefined ? (
+        <textarea
+          rows={rows}
+          value={local}
+          onChange={(event) => type(event.target.value)}
+          onBlur={() => commit(local)}
+          aria-label={label}
+          aria-invalid={state === 'failed'}
+          {...(placeholder === undefined ? {} : { placeholder })}
+          className="sunken w-full resize-none rounded-lg px-3 py-2.5 text-sm leading-relaxed"
+        />
+      ) : (
       <input
         value={local}
         onChange={(event) => type(event.target.value)}
@@ -174,6 +189,7 @@ export function SavedField({
         {...(maxLength === undefined ? {} : { maxLength })}
         className="sunken min-h-tap w-full rounded-lg px-3 text-sm"
       />
+      )}
     </label>
   )
 }

@@ -64,7 +64,6 @@ function Beside({ model }: { model: PageModel }) {
     ...(order === undefined ? [] : [`${BESIDE.order}: ${order}`]),
     ...(on === null ? [] : [`${BESIDE.date}: ${two(on.day)}/${two(on.month)}/${on.year}`]),
     ...(tin === undefined ? [] : [`${BESIDE.tin}: ${tin}`]),
-    ...(model.replacesLine === null ? [] : [model.replacesLine]),
     ...model.dates.slice(1).map(({ label, value }) => `${label}: ${value}`),
   ]
   return (
@@ -124,7 +123,6 @@ function Letter({ model, first }: { model: PageModel; first: boolean }) {
         </div>
         <div className="shrink-0 text-end text-[15px] leading-[21px]">
           <p className="tabular-nums">{model.reference}</p>
-          {model.replacesLine !== null && <p>{model.replacesLine}</p>}
           {model.dates.slice(1).map(({ label, value }) => (
             <p key={label} className="tabular-nums">{label}: {value}</p>
           ))}

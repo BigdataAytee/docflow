@@ -4,9 +4,43 @@
  */
 import { useState } from 'react'
 
-import { stands, useAssistant } from '../../app/assistant/connect'
+import { learn, stands, useAssistant } from '../../app/assistant/connect'
 import { useCompany } from '../../app/context'
-import { Sheet, SheetHead } from '../../ui'
+import { format } from '../../domain/locale/data/strings'
+import { Icon, Sheet, SheetHead } from '../../ui'
+
+/** What it was put right about in the chat, each of which can be taken out. */
+function Learned({ lessons }: { readonly lessons: readonly string[] }) {
+  const { strings } = useCompany()
+  const s = strings.assistant.mine
+  const [failed, setFailed] = useState(false)
+  if (lessons.length === 0) return null
+  const forget = (lesson: string): void => {
+    setFailed(false)
+    learn((kept) => kept.filter((each) => each !== lesson)).catch(() => setFailed(true))
+  }
+  return (
+    <section aria-label={s.learned} className="mt-4">
+      <h3 className="text-sm font-semibold">{s.learned}</h3>
+      <p className="mt-1 text-[13px] opacity-70">{s.learnedWhat}</p>
+      <ul className="mt-2 space-y-1">
+        {[...lessons].reverse().map((lesson) => (
+          <li key={lesson} className="flex items-center gap-2 rounded-xl bg-ink/5 ps-3 text-[13px]">
+            <span className="min-w-0 flex-1 py-2 [overflow-wrap:anywhere]">{lesson}</span>
+            <button type="button" aria-label={format(s.forget, { what: lesson })} onClick={() => forget(lesson)} className="tap-scale grid size-11 shrink-0 place-items-center">
+              <Icon name="x" size={0.9} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {failed && (
+        <p role="alert" className="mt-2 text-sm font-medium">
+          {s.failed}
+        </p>
+      )}
+    </section>
+  )
+}
 
 /** As long as the Worker takes: `MAX_TOLD`. */
 const MOST = 2_000
@@ -44,6 +78,7 @@ export function MySettings({ onClose }: { readonly onClose: () => void }) {
         onChange={(event) => setWords(event.target.value)}
         className="recessed mt-3 w-full resize-none rounded-2xl px-4 py-3 text-[15px]"
       />
+      <Learned lessons={standing?.learned ?? []} />
       {owner && (
         <>
           <ul aria-label={s.ideas} className="mt-2 flex flex-wrap gap-2">

@@ -7,6 +7,7 @@
  * for the full wording. Only the buyer's own words are ever used.
  */
 import type { LineItem } from '../documents/types'
+import { plainly } from './plainly'
 import type { RequestLine, RequestRecord } from './types'
 
 /** Up to here a description is already a name. */
@@ -68,29 +69,38 @@ export function unspecified(description: string, isEnquiry = false): string {
   return measure === undefined || new RegExp(`\\b${measure}$`, 'i').test(name) ? name : `${name}, ${measure}`
 }
 
+/** How the number was written before 31 Dec 2026, and how it is now. */
 const NUMBERED = /^(\S(?:.{0,38}\S)?) – (.+)$/
+const NUMBER_LAST = /^(.+), (\S*\d\S*)$/
 /** Lines somebody else's system wrote at length, called by short names, or null where there are none. */
 export function shortened(lines: readonly LineItem[]): LineItem[] | null {
   let changed = false
   const next = lines.map((line) => {
-    const [, number, rest = line.description] = NUMBERED.exec(line.description) ?? []
+    const [, before, after] = NUMBERED.exec(line.description) ?? []
+    const [, first, last] = before === undefined ? (NUMBER_LAST.exec(line.description) ?? []) : []
+    const rest = after ?? first ?? line.description
     const name = unspecified(rest)
     if (name === tidy(rest)) return line
     changed = true
-    return { ...line, description: number === undefined ? name : `${number} – ${name}` }
+    return { ...line, description: lineDescription({ description: name, quantityMilli: 0, itemNumber: before ?? last ?? '' }) }
   })
   return changed ? next : null
 }
 
 /** What it is called: as whoever read it named it, or cut from its own words. */
-export const nameOf = (line: RequestLine): string => (line.name === undefined || line.name.trim() === '' ? shortName(line.description) : line.name)
+export function nameOf(line: RequestLine): string {
+  const number = line.itemNumber?.trim() ?? ''
+  const name = plainly(line.name === undefined || line.name.trim() === '' ? shortName(line.description) : line.name, number)
+  if (number === '' || !name.includes(number)) return name
+  // It is said once, after the name.
+  const without = tidy(name.split(number).join(' ').replace(/\b(?:p\/?n|part\s*(?:no|number))\b[\s.:#-]*(?=$|[,;)])/i, '').replace(/\(\s*\)/g, ' ')).replace(/\s+([,;])/g, '$1').replace(/^[\s,;:–-]+|[\s,;:–-]+$/g, '')
+  return /\p{L}{2}/u.test(without) ? without : name
+}
 
 /**
  * The description a quotation line carries for an RFQ line.
  *
- * The part number first, where a buyer checking a quotation against their own
- * RFQ looks. Separated by an en dash rather than a colon: a colon reads as a
- * label, and this is one phrase.
+ * What it is, then its part number: "Oil filter, LF-100" (owner, 31 Dec 2026).
  */
 export function lineDescription(line: RequestLine): string {
   const number = line.itemNumber?.trim() ?? ''
@@ -99,7 +109,13 @@ export function lineDescription(line: RequestLine): string {
   if (description === '') return number
   // Already quoted in the text — an OCR'd line often carries both — so it is
   // not said twice.
-  return description.includes(number) ? description : `${number} – ${description}`
+  return description.includes(number) ? description : `${description}, ${number}`
+}
+/** As a line was written before 31 Dec 2026, on drafts that still are. */
+const writtenBefore = (line: RequestLine, wording: Wording): string => {
+  const number = line.itemNumber?.trim() ?? ''
+  const name = wording === 'full' ? line.description.trim() : line.name?.trim() || shortName(line.description)
+  return number === '' || name === '' || name.includes(number) ? name || number : `${number} – ${name}`
 }
 
 export type Wording = 'short' | 'full'
@@ -118,9 +134,9 @@ export function reworded(lines: readonly LineItem[], request: Pick<RequestRecord
   let changed = false
   const next = lines.map((line) => {
     // The assistant gives a line an id of its own, so there it is known by what it says.
-    const asked =
-      request.lineItems.find((_, index) => quotedLineId(request.id, index) === line.id) ?? request.lineItems.find((each) => line.description === wordedAs(each, other))
-    if (asked === undefined || line.description !== wordedAs(asked, other)) return line
+    const isSo = (each: RequestLine): boolean => [wordedAs(each, other), writtenBefore(each, other)].includes(line.description)
+    const asked = request.lineItems.find((_, index) => quotedLineId(request.id, index) === line.id) ?? request.lineItems.find(isSo)
+    if (asked === undefined || !isSo(asked)) return line
     const description = wordedAs(asked, wording)
     if (description === line.description) return line
     changed = true

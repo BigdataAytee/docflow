@@ -8,6 +8,7 @@
  * names on every control, and no spinner or blank frame at any point.
  */
 
+import { inTheBook } from '../../domain/customers/former'
 import { type ReactNode, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useCompany } from '../../app/context'
@@ -47,7 +48,10 @@ export function CustomerList({
 }: CustomerListProps) {
   const { companyId, repositories, strings } = useCompany()
   const [read, setCustomers] = useState<Customer[] | null>(null)
-  const customers = useMemo(() => (held === undefined ? read : [...held].sort((a, b) => a.name.localeCompare(b.name))), [held, read])
+  const customers = useMemo(() => {
+    const rows = held ?? read
+    return rows === null ? null : [...inTheBook(rows)].sort((a, b) => a.name.localeCompare(b.name))
+  }, [held, read])
   const [lost, setLost] = useState(false)
   const [query, setQuery] = useState('')
   const [selectedLabels, setSelectedLabels] = useState<readonly string[]>([])

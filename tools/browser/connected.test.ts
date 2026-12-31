@@ -161,7 +161,6 @@ describe.skipIf(!ENABLED)('records and everywhere they show', () => {
     await button('Edit').click()
     await page.getByLabel('Name').fill('Okoro Trading')
     await page.getByLabel('Phone').fill('0803 555 0142')
-    await page.getByText(/they stay/).waitFor()
     await button('Save').click()
     expect(await page.getByRole('link', { name: 'Chat' }).getAttribute('href')).toBe('https://wa.me/2348035550142')
     expect(await text('/list/invoice')).toContain('Okoro Trading')

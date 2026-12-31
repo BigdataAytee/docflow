@@ -2,6 +2,7 @@
  * Customers, the contact page and the statement (§G, §L5).
  */
 
+import { inTheBook } from '../../domain/customers/former'
 import { addOnce } from '../addOnce'
 import { awaitingDelivery } from '../../domain/deliveries/ledger'
 import { Awaiting } from '../AwaitingDelivery'
@@ -60,7 +61,7 @@ export function CustomersScreen() {
         onAdd={() => setAdding(true)}
         importer={
           <ImportCustomers
-            customers={customers}
+            customers={inTheBook(customers)}
             onAdd={(fresh, added) => actions.addCustomers(fresh, added)}
           />
         }
@@ -91,7 +92,7 @@ export function ContactScreen({ today = todayIso() }: { today?: string }) {
   const payments = owedKnown(data)
   const navigate = useNavigate()
 
-  const customer = customers.find((row) => row.id === customerId)
+  const customer = inTheBook(customers).find((row) => row.id === customerId)
   const [editing, setEditing] = useState(false)
 
   const invoices = useMemo(() => billedInvoices(documents), [documents])
@@ -139,11 +140,6 @@ export function ContactScreen({ today = todayIso() }: { today?: string }) {
   if (customer === undefined) return <NotHere to={CUSTOMERS} />
 
   if (editing) {
-    // Not known to be free of papers is not free of them.
-    const named =
-      payments === null ||
-      documents.some((row) => row.customerId === customer.id) ||
-      payments.some((row) => row.customerId === customer.id)
     return (
       <div className="px-4 pb-28 pt-4">
         <CustomerSheet
@@ -160,9 +156,6 @@ export function ContactScreen({ today = todayIso() }: { today?: string }) {
               })
               .then(() => setEditing(false))
           }
-          {...(named
-            ? { whyNotRemove: payments === null ? strings.unavailable.body : format(strings.customers.inUse, { name: customer.name }) }
-            : { onRemove: () => void actions.removeCustomer(customer.id) })}
         />
       </div>
     )
@@ -171,6 +164,7 @@ export function ContactScreen({ today = todayIso() }: { today?: string }) {
   return (
     <ContactPage
       onEdit={() => setEditing(true)}
+      onRemove={() => actions.deleteCustomer(customer.id).then(() => navigate(CUSTOMERS))}
       region={company?.localeRegion ?? ''}
       customer={customer}
       invoices={invoices}

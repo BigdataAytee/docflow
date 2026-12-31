@@ -340,7 +340,8 @@ export interface UiStrings {
     readonly remove: string
     readonly removeAsk: string
     readonly removeWhy: string
-    readonly inUse: string
+    readonly removeWithPapers: string
+    readonly removeFailed: string
   }
   readonly contact: {
     readonly chat: string
@@ -523,6 +524,8 @@ export interface UiStrings {
     readonly businessPhone: string
     readonly businessEmail: string
     readonly businessWebsite: string
+    readonly quotationNote: string
+    readonly quotationNoteHint: string
     /** The logo holder and the two ways to fill it (§F, §Q). */
     readonly noLogoYet: string
     readonly uploadLogo: string
@@ -792,7 +795,12 @@ export interface UiStrings {
       readonly examples: readonly string[]
       readonly save: string
       readonly failed: string
+      readonly learned: string
+      readonly learnedWhat: string
+      readonly forget: string
     }
+    readonly noted: string
+    readonly notedUndone: string
     readonly done: string
     readonly doneNothing: string
     readonly seeAll: string
@@ -1592,6 +1600,9 @@ export interface UiStrings {
     readonly noteToCustomer: string
     readonly terms: string
     readonly termsHint: string
+    readonly everyQuotation: string
+    readonly everyQuotationDone: string
+    readonly everyQuotationFailed: string
     readonly fromSettings: string
     readonly onThisOne: string
     readonly driver: string
@@ -2035,7 +2046,8 @@ const EN: UiStrings = {
     remove: 'Delete this customer',
     removeAsk: 'Delete {name}?',
     removeWhy: 'This cannot be undone.',
-    inUse: '{name} is named on documents or payments, so they stay. You can still change their details.',
+    removeWithPapers: 'They go from your customers. The documents already made for them stay as they are.',
+    removeFailed: 'They could not be deleted. Check your connection and try again.',
   },
   contact: {
     chat: 'Chat',
@@ -2210,6 +2222,8 @@ const EN: UiStrings = {
     businessPhone: 'Phone',
     businessEmail: 'Email',
     businessWebsite: 'Website',
+    quotationNote: 'Note to the customer on every quotation',
+    quotationNoteHint: 'Availability, delivery, how long the price stands. One to a line.',
     businessAddress: 'Address',
     noLogoYet: 'No logo yet',
     uploadLogo: 'Upload',
@@ -2523,7 +2537,12 @@ const EN: UiStrings = {
       examples: ['Prices are valid for 14 days.', 'Delivery takes 2 weeks.', 'Keep answers short.', 'Tell me when a price is far from the last one.'],
       save: 'Save my settings',
       failed: 'It could not be saved. Check your connection and try again.',
+      learned: 'What it has learned from you',
+      learnedWhat: 'When you correct it, it keeps what you said and follows it from then on.',
+      forget: 'Forget this: {what}',
     },
+    noted: 'Noted for next time',
+    notedUndone: 'Forgotten',
     done: 'What it has done',
     doneNothing: 'Nothing yet.',
     seeAll: 'See all of it',
@@ -3397,6 +3416,9 @@ const EN: UiStrings = {
     noteToCustomer: 'NOTE TO CUSTOMER',
     terms: 'Terms on this one',
     termsHint: 'Delivery time, availability, how VAT stands. One to a line.',
+    everyQuotation: 'Use this on every quotation',
+    everyQuotationDone: 'Every new quotation will say this.',
+    everyQuotationFailed: 'It could not be saved. Try again.',
     fromSettings: 'From Settings',
     onThisOne: 'Set on this one',
     ratesFromSettings: 'Tax rates come from Settings → Tax, and are saved onto the document when you issue it.',

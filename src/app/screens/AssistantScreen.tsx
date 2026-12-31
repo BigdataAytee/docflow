@@ -376,6 +376,8 @@ function Row({ entry, chat, talk, onChange }: { entry: Entry; chat: Chat; talk: 
       return <KeptEntry saved={entry.saved} before={entry.before === true} chat={chat} busy={talk.busy} />
     case 'contact':
       return <ContactEntry entry={entry} chat={chat} />
+    case 'noted':
+      return <NotedEntry entry={entry} chat={chat} />
     case 'problem':
       return (
         <div role="alert" className="space-y-2">
@@ -392,6 +394,31 @@ function Row({ entry, chat, talk, onChange }: { entry: Entry; chat: Chat; talk: 
       return card === undefined ? null : <CardEntry chat={chat} card={card} entry={entry} busy={talk.busy} onChange={onChange} />
     }
   }
+}
+
+/** What it is to do from now on, in their own words, and a way to say it was not meant. */
+function NotedEntry({ entry, chat }: { entry: Extract<Entry, { kind: 'noted' }>; chat: Chat }) {
+  const { strings } = useCompany()
+  const s = strings.assistant
+  const [state, setState] = useState<'ready' | 'busy' | 'failed'>('ready')
+  const undo = (): void => {
+    setState('busy')
+    chat.unlearn(entry.id).then(() => setState('ready'), () => setState('failed'))
+  }
+  return (
+    <div role="status" className="flex items-center justify-between gap-2 rounded-2xl bg-ink/5 px-4 py-2">
+      <div className="min-w-0 text-[13px] [overflow-wrap:anywhere]">
+        <p className="font-semibold">{entry.undone === true ? s.notedUndone : s.noted}</p>
+        {entry.undone !== true && entry.lessons.map((each) => <p key={each} className="opacity-70">{each}</p>)}
+        {state === 'failed' && <p className="font-medium">{s.mine.failed}</p>}
+      </div>
+      {entry.undone !== true && (
+        <button type="button" className={CHIP} disabled={state === 'busy'} onClick={undo}>
+          {s.contact.undo}
+        </button>
+      )}
+    </div>
+  )
 }
 
 /** In Requests by now, and the next thing to do with it. */

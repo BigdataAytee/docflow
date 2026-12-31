@@ -20,6 +20,9 @@ const FORM = /^(?:ltd|limited|plc|llc|inc)\b/i
 const tidy = (line: string): string => line.trim().replace(/[,;:]+$/, '').trim()
 export const sameName = (a: string, b: string): boolean => tidy(a).replace(/\.$/, '').toLocaleLowerCase() === tidy(b).replace(/\.$/, '').toLocaleLowerCase() && tidy(a) !== ''
 
+/** `The Procurement Manager` is who opens it, and no name of a business. */
+export const isPost = (line: string): boolean => POST.test(line.trim()) && !COMPANY.test(line)
+
 /** `known` are the names in the book: one of those on a line of its own is who it is, wherever it stands. */
 export function partyOn(text: string | undefined, known: readonly string[] = []): LetterParty {
   const lines = (text ?? '').split('\n').map((line) => line.trim()).filter((line) => line !== '')
@@ -27,7 +30,7 @@ export function partyOn(text: string | undefined, known: readonly string[] = [])
   if (at >= 0) return { attention: lines.slice(0, at), name: tidy(lines[at] ?? ''), address: lines.slice(at + 1).join('\n') }
 
   let first = 0
-  while (first < lines.length && POST.test(lines[first] ?? '') && !COMPANY.test(lines[first] ?? '')) first += 1
+  while (first < lines.length && isPost(lines[first] ?? '')) first += 1
   const attention = lines.slice(0, first)
   const [line = '', ...under] = lines.slice(first)
   // `Okoro & Sons, 12 Allen Avenue, Ikeja`, all on one line.
@@ -41,5 +44,5 @@ export function partyOn(text: string | undefined, known: readonly string[] = [])
 /** The same letter with this name on it: what was written stays, and is not asked for again. */
 export function namedOn(text: string, name: string): string {
   const { attention, address } = partyOn(text, [name])
-  return [...attention, name, address].filter((each) => each !== '').join('\n')
+  return [...attention.filter((each) => !sameName(each, name)), name, address].filter((each) => each !== '').join('\n')
 }

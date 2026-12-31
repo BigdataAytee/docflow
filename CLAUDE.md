@@ -286,6 +286,23 @@ back to.**
 * **A customer typed in who is in the book** is that one (`src/app/addOnce.ts`), with what was blank filled in. The
   same name with another number is somebody else.
 
+**The twentieth (owner, 31 Dec 2026): their quotation as they want it, and what is put right stays right.**
+
+* **A note is on every quotation from the start** (`src/domain/documents/quotationNote.ts`): on Sikky's account their
+  four lines, on anybody else's nothing until they write one. It is changed on one quotation, or for good in Settings or
+  with "Use this on every quotation". Kept beside the numbering (`numberingPrefixes.quotationNote`), so no column was added.
+  A thing said again takes the place of the line that said it (`terms.ts`). **Where the note speaks of VAT, VAT is said there
+  and is not in the sum** on a quotation, asked for or not, unless they plainly say to put it in the total. Bills are as they were.
+* **An item is its name and then its part number** ("Oil filter, LF-100"): no sizes, colours or weights where the maker's number
+  is known (`plainly.ts`), except what is bought by its size. Every word is still on the request and one tap away.
+* **What is put right in the chat is remembered** (`src/app/assistant/learning.ts`): a sentence that says how things are to be
+  every time, by rule and never from the model, in their words, never an amount. It is said ("Noted for next time", with
+  Undo), listed under My settings, kept in the Worker, the owner's for the whole business and anybody else's for them alone.
+* **A contact is deleted from its own page** (`former.ts`): really gone where nothing was made for them, and otherwise out of
+  every list while their documents stay as they are. No tool of the assistant's does it.
+* **"Replaces QUO-…" is said in the app and never on the page.** An address prints on the lines it was written on, and who it
+  is for is said once. **A PDF is called by the buyer's number** (`fileNameOf`: `RFQ-0042-Quotation.pdf`), and by ours where there is none.
+
 **Enter never sends** (owner, 29 Dec 2026): in the chat it is a new line, on every
 keyboard, and only the send button sends.
 

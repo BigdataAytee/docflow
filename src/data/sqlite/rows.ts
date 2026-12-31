@@ -106,7 +106,7 @@ export const toCompany = (row: SqlRow): Company => ({
   localeRegion: requiredText(row['locale_region'], 'locale_region'),
   localeLanguage: requiredText(row['locale_language'], 'locale_language'),
   currency: requiredText(row['currency'], 'currency'),
-  numberingPrefixes: parseJson<Partial<Record<DocumentType, string>>>(row['numbering_prefixes'], {}),
+  numberingPrefixes: parseJson<Company['numberingPrefixes']>(row['numbering_prefixes'], {}),
   bankFields: parseJson<Record<string, string>>(row['bank_fields'], {}),
   enabledPaymentMethods: parseJson<string[]>(row['enabled_payment_methods'], []),
   ...optional('paymentLinks', parseJson<SavedPaymentLink[] | undefined>(row['payment_links'], undefined)),

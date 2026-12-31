@@ -7,6 +7,7 @@
  * (Rule #3). The link is written on the request, which is the half that decides
  * the status; the quotation's screen reads it back.
  */
+import { startsWith } from '../../domain/documents/quotationNote'
 import { useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 
@@ -41,6 +42,7 @@ export function useQuote(today = todayIso()): ((request: RequestRecord, seen: bo
           lineItems: built.lineItems,
           issueDate: today,
           totalMinor: 0,
+          ...startsWith(company, 'quotation'),
           ...(built.customerId === undefined ? {} : { customerId: built.customerId }),
           // What every other new document starts with.
           ...(company.defaultSignatureAssetId ? { signatureAssetId: company.defaultSignatureAssetId } : {}),

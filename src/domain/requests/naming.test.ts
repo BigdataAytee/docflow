@@ -38,13 +38,17 @@ describe('An item is called by a short name (owner, 28 Dec 2026)', () => {
 describe('A quotation from a request uses them, and every word is one tap away', () => {
   const { lineItems } = quotationFromRequest(request, { currency: 'NGN' })
   it('by default', () => {
-    expect(lineItems.map((line) => line.description)).toEqual(['Centrifugal sewage pump unit, X1100F', 'X1100F – Sewage pump', 'Washers'])
+    expect(lineItems.map((line) => line.description)).toEqual(['Centrifugal sewage pump unit, X1100F', 'Sewage pump, X1100F', 'Washers'])
   })
   it('puts every word back, and takes them off again', () => {
     const full = reworded(lineItems, request, 'full')!
     expect(full[0]?.description).toBe(PUMP)
     expect(reworded(full, request, 'full')).toBeNull()
     expect(reworded(full, request, 'short')).toEqual(lineItems)
+  })
+  it('knows a draft from when the number came first', () => {
+    const before = [{ ...lineItems[1]!, description: 'X1100F – Sewage pump' }]
+    expect(reworded(before, request, 'full')?.[0]?.description).toBe(PUMP)
   })
   it('never writes over what a person wrote', () => {
     const mine: LineItem[] = lineItems.map((line, at) => (at === 0 ? { ...line, description: 'The big pump' } : line))
@@ -65,10 +69,11 @@ describe('a long description, however it got there', () => {
     for (const typed of ['Steel plate, 5m, 2m, 10mm', 'Supply and installation of one 20kVA generator at the Apapa office, with the cable and one year of service'])
       expect(unspecified(typed)).toBe(typed)
   })
-  it('is cut on a document’s lines, keeping the part number in front', () => {
+  it('is cut on a document’s lines, keeping the part number, wherever it stood', () => {
     const line = (description: string) => ({ id: description, description, quantityMilli: 1000, unitPriceMinor: 0 }) as unknown as Parameters<typeof shortened>[0][number]
     const [first, second] = shortened([line(`10044 – ${RUN}`), line('Fan belt')]) ?? []
-    expect(first?.description).toBe('10044 – Sewage pump unit centrifugal')
+    expect(first?.description).toBe('Sewage pump unit centrifugal, 10044')
+    expect(shortened([line(`${RUN}, X1100F`)])?.[0]?.description).toBe('Sewage pump unit centrifugal, X1100F')
     expect(second?.description).toBe('Fan belt')
     expect(shortened([line('Fan belt')])).toBeNull()
   })

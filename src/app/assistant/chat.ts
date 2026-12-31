@@ -39,7 +39,8 @@ import { type KeptContact, contactFrom, keepContact, undoContact } from './conta
 import { type Held, heldAlready, paperIn } from '../../features/requests/already'
 import type { RequestRecord } from '../../domain/requests/types'
 import { asksBeside, askedIn, onFile, ourOwn } from './enquiry'
-import { logAction, sendKept, toldNow } from './connect'
+import { learn, logAction, sendKept, toldNow } from './connect'
+import { lessonsIn, withLessons } from './learning'
 import { lookedAt } from './read'
 import { CannotSave, MadeAlready, type Desk, type Saved, keepFiles, saveCard } from './save'
 import { talkingIs } from './talking'
@@ -90,6 +91,8 @@ export type Entry =
   | { readonly kind: 'kept'; readonly id: string; readonly saved: Saved; /** It was there before, and was not added again. */ readonly before?: boolean }
   /** Saved by itself, and taken back by a tap. */
   | { readonly kind: 'contact'; readonly id: string; readonly state: 'saving' | 'saved' | 'undone' | 'failed'; readonly kept?: KeptContact; readonly problem?: string }
+  /** What they said it is to do from now on, kept (`learning.ts`). */
+  | { readonly kind: 'noted'; readonly id: string; readonly lessons: readonly string[]; readonly undone?: boolean }
   | { readonly kind: 'problem'; readonly id: string; readonly reason: string; readonly again: boolean }
 
 export interface Talk {
@@ -172,6 +175,8 @@ export class Chat {
   private seen: readonly string[] = []
   /** The ones on the screen in answer to it. */
   private readonly up = new Set<string>()
+  /** What they have just typed. */
+  private typed = ''
   /** They asked for a table of it. */
   private isTable = false
   /** What was in Requests when they last spoke. Null before they have. */
@@ -554,6 +559,7 @@ export class Chat {
     for (const price of this.priced.splice(0)) this.said.add(price)
     const words = from === null ? null : this.words(from)
     const left = from === null ? text.trim() : text.replace(from, '').trim()
+    this.typed = left
     // Asked by the app and at once, however long the answer takes.
     if (words !== null) this.askFor([words.id])
     const asks = this.talk.asks
@@ -585,6 +591,7 @@ export class Chat {
     const asked = request === null ? undefined : this.around.actions.now().requests.find(({ id }) => id === request.id)
     if (asked !== undefined) this.lookAhead(blocks, wantedOn(asked), asked.id)
     this.said.add(text)
+    this.learnFrom(left)
     // The owner said it, once and for every time.
     this.said.add(toldNow())
     this.say([...blocks, left === '' ? this.around.strings.assistant.sentOn : left].map((each) => ({ type: 'text', text: each })))
@@ -601,6 +608,28 @@ export class Chat {
     if (changing !== null) this.threads.touched({ on: [changing], now: changing, made: true })
     this.state = this.threads.state(this.describe())
     await this.answer(signal)
+  }
+
+  /** Kept behind the answer, which waits for nothing. Where it cannot be, it still holds in this chat. */
+  private learnFrom(left: string): void {
+    const lessons = lessonsIn(left)
+    if (lessons.length === 0) return
+    this.threads.toldAlways(lessons)
+    const { conversation } = this
+    learn((kept) => withLessons(kept, lessons)).then(
+      (isKept) => {
+        if (isKept && !this.isOver && this.conversation === conversation) this.add({ kind: 'noted', id: this.id('noted'), lessons })
+      },
+      (cause: unknown) => console.warn('What they put right was not kept:', cause),
+    )
+  }
+  /** Not meant for every time after all. */
+  async unlearn(id: string): Promise<void> {
+    const entry = this.talk.entries.find((each) => each.id === id)
+    if (entry?.kind !== 'noted' || entry.undone === true) return
+    await learn((kept) => kept.filter((each) => !entry.lessons.includes(each)))
+    this.threads.notAlways(entry.lessons)
+    this.entry(id, { undone: true })
   }
 
   /** Put in Requests while they were talking of something else, which the model has no other way to know. */
@@ -698,6 +727,7 @@ export class Chat {
       strings: this.around.strings,
       today: () => this.around.today(),
       said: this.said,
+      asked: () => this.typed,
       files: this.files,
       cards: { get: (id: string) => this.talk.cards.get(id) },
       saved: this.saved,

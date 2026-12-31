@@ -6,6 +6,7 @@
 import type { LineItem } from '../../domain/documents/types'
 import { addressOn } from '../../domain/requests/orderAddress'
 import { type OrderRead, firstOf } from '../../domain/requests/orderLayout'
+import { lineDescription } from '../../domain/requests/naming'
 import { type OrderTerms, type PricedLine, extraLines, pricedOn, termsOn } from '../../domain/requests/orderMoney'
 
 /** Down the columns first: across them, an address runs into whatever is beside it. */
@@ -46,7 +47,7 @@ export function orderBill(order: OrderRead, currency: string, orderId: string, k
       read.lines.map((line, at) => {
         const { quantityMilli, unitPriceMinor, unit } = line
         const held = named(line, kept, taken)
-        return { id: `${orderId}-line-${at}`, taxable: true, ...(unit === undefined ? {} : { unit }), ...held, description: held?.description ?? [line.itemNumber, line.description].filter(Boolean).join(' – '), quantityMilli, unitPriceMinor }
+        return { id: `${orderId}-line-${at}`, taxable: true, ...(unit === undefined ? {} : { unit }), ...held, description: held?.description ?? lineDescription(line), quantityMilli, unitPriceMinor }
       }),
       read.terms,
     )

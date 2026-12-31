@@ -77,7 +77,7 @@ const questionIn = (answer: string): string | undefined => /([^.?!\n]{3,}\?)[\s*
 /** "Back to that quotation", "the other one". */
 const BACK = /\b(back to|return(ing)? to|(go(ing)?|come|coming) back|where (were|was) (we|i)|(the |that )?(other|previous|earlier|first) (one|quotation|quote|invoice|receipt|way ?bill|request))\b/i
 /** Wanted from here on, and not only on this one. */
-const STANDING = /\b(always|every ?time|each time|from now on|from today|going forward|my usual|as usual|standing|(on|for) every (new )?(document|quotation|quote|invoice))\b/i
+export const STANDING = /\b(always|every ?time|each time|from now on|from today|going forward|my usual|as usual|standing|(on|for) every (new )?(document|quotation|quote|invoice))\b/i
 const wordsIn = (text: string): string[] => (text.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []).map((word) => word.replace(/^quotes?$/, 'quotation').replace(/(?<=\p{L}{3})s$/u, ''))
 /** Words that say to go back, and nothing about where. */
 const NOTHING_MUCH = new Set(wordsIn('back that this the one now let lets return returning going come coming where were was anyway okay with and for please other previous earlier first about what can you doing talking working before thing stuff said were just'))
@@ -141,12 +141,20 @@ export class Threads {
     this.either = []
     this.together = [...this.fresh]
     this.fresh = new Set()
-    if (STANDING.test(text)) this.standing = [...this.standing, cut(text, 200)].slice(-MOST_STANDING)
+    if (STANDING.test(text)) this.toldAlways([cut(text, 200)])
     if (BACK.test(text)) return this.goBack(text, describe)
     // Named outright, by its number or whose it is, when only one can be meant.
     const has = ` ${wordsIn(text).join(' ')} `
     const named = this.threads.filter((thread) => describe(thread.refs)?.names.some((name) => calledBy(name).length > 3 && has.includes(` ${calledBy(name)} `)))
     if (named.length === 1 && named[0] !== undefined) this.turnTo(named[0])
+  }
+
+  /** For every time. A message that says so and the sentence in it that does are one thing. */
+  toldAlways(said: readonly string[]): void {
+    this.standing = [...this.standing.filter((each) => !said.some((one) => each.includes(one) || one.includes(each))), ...said].slice(-MOST_STANDING)
+  }
+  notAlways(said: readonly string[]): void {
+    this.standing = this.standing.filter((each) => !said.includes(each))
   }
 
   private goBack(text: string, describe: Describe): void {

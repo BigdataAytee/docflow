@@ -19,6 +19,9 @@ export const MAX_ANSWER_TOKENS = 6_000
 export const MAX_THINKING_TOKENS = 6_000
 /** A page of standing instructions. */
 export const MAX_TOLD = 2_000
+/** What was put right in the chat: this many sentences, and each this long. */
+export const MOST_LEARNED = 20
+export const MAX_LESSON = 200
 /** A long conversation with files in it. */
 export const MAX_BYTES = 300_000
 
@@ -51,6 +54,8 @@ export interface Standing {
   readonly limit: number
   /** What the owner wants done every time. */
   readonly told?: string
+  /** What this person put right, or asked for every time. */
+  readonly learned?: readonly string[]
 }
 export type Reply =
   | Standing
@@ -83,9 +88,12 @@ export function isConversation(said: unknown): said is readonly Message[] {
 /** Something to be weighed or worked out, and not only looked up or done. */
 const WEIGHED = /\b(why|compare|explain|calculate|work (it |this |that )?out|average|profit|margin|difference|advi[cs]e|should (i|we)|better|best|recommend|plan|how come)\b/i
 
+/** They are putting it right, and it is to be got right this time (owner, 31 Dec 2026). */
+const PUT_RIGHT = /\b(wrong|incorrect|mistakes?|not what (i|we)|i (already )?(said|told|asked)|you (still|did ?n['’]?t|did not|keep|kept|forgot|missed|removed)|still (not|has|have|shows?|says?|there)|supposed to|instead of|(should|must) ?n['’]?t|(should|must) not)\b/i
+
 /**
  * Whether it thinks first, which is most of the wait: only for something to be
- * weighed (owner, 29 Dec 2026: "too slow"). What it looks up is worked out by the
+ * weighed (owner, 29 Dec 2026: "too slow"), or when it is being put right. What it looks up is worked out by the
  * app, which checks every figure too. Once something was refused it does, and
  * where it could not answer without (`once`).
  */
@@ -94,7 +102,8 @@ export function thinks(messages: readonly Message[]): boolean {
   if (blocks(messages.at(-1)).some((each) => each['type'] === 'tool_result' && each['is_error'] === true)) return true
   const turn = messages.filter((message) => message.role === 'user' && !blocks(message).some(({ type }) => type === 'tool_result')).at(-1)
   // What they typed comes last, after any files and notes.
-  return WEIGHED.test(String(blocks(turn).filter(({ type }) => type === 'text').at(-1)?.['text'] ?? ''))
+  const said = String(blocks(turn).filter(({ type }) => type === 'text').at(-1)?.['text'] ?? '')
+  return WEIGHED.test(said) || PUT_RIGHT.test(said)
 }
 
 /** Who is asking, and the switch they are asking behind. */
@@ -104,10 +113,15 @@ export async function admitted(request: Request, deps: Deps): Promise<Person | {
   return person === null ? no('signed_out') : person === 'no_account' ? no('no_account') : person
 }
 
-export const standing = async (deps: Deps, { company, owner }: Person, what: Switched): Promise<Standing> => ({
+export const standing = async (deps: Deps, { company, owner, user }: Person, what: Switched): Promise<Standing> => ({
   ok: true, on: await deps.count.isOn(company, what), owner, spent: await deps.count.used(), limit: A_DAY,
-  ...(what === 'assistant' ? { told: await deps.count.told(company) } : {}),
+  ...(what === 'assistant' ? { told: await deps.count.told(company), learned: lines(await deps.count.told(lessonsOf({ company, owner, user }))) } : {}),
 })
+
+/** The owner's are for the whole business; anybody else's are their own. Neither can be the name of a business. */
+const lessonsOf = ({ company, owner, user }: Pick<Person, 'company' | 'owner' | 'user'>): string => (owner ? `learned:${company}` : `learned:${company}:${user}`)
+const lines = (words: string): string[] => words.split('\n').filter((line) => line !== '')
+const isLessons = (said: unknown): said is readonly string[] => Array.isArray(said) && said.length <= MOST_LEARNED && said.every((each) => typeof each === 'string' && each.length <= MAX_LESSON)
 
 /** The body, when it is JSON and not too much of it. */
 export async function bodyOf(request: Request, most: number): Promise<Record<string, unknown> | { readonly ok: false; readonly reason: Why }> {
@@ -157,7 +171,7 @@ export async function assistant(request: Request, deps: Deps, tell?: Tell): Prom
   if (request.method === 'GET') return standing(deps, person, 'assistant')
   const said = await bodyOf(request, MAX_BYTES)
   if ('ok' in said && said['ok'] === false) return said as { ok: false; reason: Why }
-  const { on, messages, told } = said as Record<string, unknown>
+  const { on, messages, told, learned } = said as Record<string, unknown>
   if (typeof on === 'boolean') return turned(deps, person, 'assistant', on)
   if (typeof told === 'string') {
     if (!person.owner) return no('not_yours')
@@ -165,11 +179,22 @@ export async function assistant(request: Request, deps: Deps, tell?: Tell): Prom
     await deps.count.tell(person.company, told.trim())
     return standing(deps, person, 'assistant')
   }
+  if (learned !== undefined) {
+    if (!isLessons(learned)) return no('too_long')
+    // One to a line, so a line of them cannot be two.
+    await deps.count.tell(lessonsOf(person), learned.map((each) => each.replace(/\s+/g, ' ').trim()).filter((each) => each !== '').join('\n'))
+    return standing(deps, person, 'assistant')
+  }
   if (!isConversation(messages)) return no('failed')
-  const [isOn, mine] = await Promise.all([deps.count.isOn(person.company, 'assistant'), deps.count.told(person.company)])
+  const [isOn, mine, theirs, own] = await Promise.all([
+    deps.count.isOn(person.company, 'assistant'),
+    deps.count.told(person.company),
+    deps.count.told(`learned:${person.company}`),
+    person.owner ? '' : deps.count.told(lessonsOf(person)),
+  ])
   if (!isOn) return no('off')
 
-  const system = instructed(mine)
+  const system = instructed(mine, [...lines(theirs), ...lines(own)])
   /** Where there was no whole answer, once more the other way: thinking can run away with it, and so can haste. */
   const once = (thinking: boolean, hears?: Tell) =>
     counted(

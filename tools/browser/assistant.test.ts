@@ -71,6 +71,7 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     () => [{ type: 'text', text: 'Musa is on it.' }],
   ]
   let told = ''
+  let learned: readonly string[] = []
   const button = (name: string | RegExp) => page.getByRole('button', { name })
   const shot = async (name: string): Promise<void> => void (SHOTS === undefined || (await page.screenshot({ path: `${SHOTS}/${name}.png` })))
 
@@ -82,8 +83,13 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     await signedIn(context, tables, {
     })
     await workerAnswers(context, '/api/assistant', (body, method) => {
-      const standing = () => ({ ok: true, on: true, owner: true, spent: 1_200, limit: 10_000, told })
+      const standing = () => ({ ok: true, on: true, owner: true, spent: 1_200, limit: 10_000, told, learned })
       if (method === 'GET') return standing()
+      const kept = (body as { learned?: readonly string[] }).learned
+      if (kept !== undefined) {
+        learned = kept
+        return standing()
+      }
       const words = (body as { told?: string }).told
       if (words !== undefined) {
         told = words
@@ -154,7 +160,7 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     const card = page.locator('[data-card]')
     expect(await card.innerText()).toMatch(/₦120,000\.00[\s\S]*50% added to every price[\s\S]*2 with no price/)
     // On their own paper, each item numbered, and called by a short name though the model copied it all out.
-    expect(await card.locator('article').first().innerText()).toMatch(/SADIKU STREET[\s\S]*S\/N[\s\S]*1\.[\s\S]*STARTER ASSY[\s\S]*2\.[\s\S]*Marine alternator 24V/)
+    expect(await card.locator('article').first().innerText()).toMatch(/SADIKU STREET[\s\S]*S\/N[\s\S]*1\.[\s\S]*STARTER ASSY[\s\S]*2\.[\s\S]*Marine alternator, 32A68-00401/)
     expect(await card.innerText()).not.toContain('ENCLOSURE')
     await card.getByRole('textbox', { name: /What is the address of Flour Mills Plc/ }).fill('2 Wharf Road\nApapa, Lagos')
     await expect.poll(() => card.locator('article').first().innerText()).toContain('2 Wharf Road')
@@ -169,7 +175,7 @@ describe.skipIf(!ENABLED)('the assistant', () => {
 
     const made = tables['documents']?.[3]
     expect(made).toMatchObject({ status: 'draft', type: 'quotation', customer_id: 'c0000000-0000-4000-8000-00000000f001' })
-    expect(made?.['terms']).toBe('Your reference: PR 0099231\nDelivery to: Apapa, Lagos\nDelivery time: 3 weeks\nVAT: Not included')
+    expect(made?.['terms']).toBe('Availability: in stock\nDelivery timeline: 3 weeks\nValidity of quote: 30 days\nVAT: Not included\nYour reference: PR 0099231\nDelivery to: Apapa, Lagos')
     expect(tables['customers']?.[0]).toMatchObject({ address: '2 Wharf Road\nApapa, Lagos' })
     expect(tables['requests']?.[0]).toMatchObject({ quotation_id: made?.['id'] })
   }, 60_000)
@@ -230,6 +236,12 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     await shot('waybill')
     await button('Save the change').click()
     await expect.poll(() => tables['documents']?.[2]).toMatchObject({ status: 'draft', driver_name: 'Musa Bello', vehicle_number: 'LSR 482 XB', dispatch_date: null, delivery_address: null })
+
+    // Put right once, and kept for next time (owner, 31 Dec 2026).
+    await ask('No. Don’t put the colour in the description')
+    await page.getByText('Noted for next time').waitFor()
+    await expect.poll(() => learned).toEqual(['Don’t put the colour in the description'])
+    await shot('noted')
 
     // What a customer wrote, copied into the box: asked about at once, and kept on a tap.
     const wanted = 'RFQ No: 0007123\nGood afternoon, how much are these?\n2 pcs hex bolt M12\n5 pcs fan belt A42'

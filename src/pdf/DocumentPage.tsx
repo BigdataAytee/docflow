@@ -387,7 +387,7 @@ export function DocumentPage({
             </p>
             <p className="mt-[3px] font-semibold">{model.party.name}</p>
             {model.party.address !== undefined && (
-              <p className="opacity-80">{model.party.address}</p>
+              <p className="whitespace-pre-line opacity-80">{model.party.address}</p>
             )}
           </div>
           {!headerCarriesDates(template) && (

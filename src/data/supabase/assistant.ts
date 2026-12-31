@@ -14,6 +14,7 @@ export function createAssistant(client: SupabaseClient): Assistant {
     standing: () => call<AssistantStanding>(),
     turn: (on) => call<AssistantStanding>({ on }),
     tell: (told) => call<AssistantStanding>({ told }),
+    learn: (learned) => call<AssistantStanding>({ learned }),
     contact: async (words, signal) => (await askWorker<{ readonly contact: Contact }>(client, '/api/read', (reason) => new NoAnswer(reason), { words }, signal)).contact,
     async log({ did, subjectType, subjectId, label }) {
       const { error } = await client

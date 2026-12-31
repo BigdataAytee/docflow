@@ -197,19 +197,12 @@ const Title = ({
 )
 
 /**
- * The reference, and what this document replaces.
- *
- * Kept together because a customer reads them together — §G's Rev 2 and a
- * reissued receipt both answer "which of these two is the live one?", and
- * that question is asked at the reference.
+ * The reference, and nothing about any other document: what this one took the
+ * place of is the business's own affair, and is said in the app and not on the
+ * customer's copy (owner, 31 Dec 2026).
  */
 const Ref = ({ model, className = '' }: { model: PageModel; className?: string }) => (
-  <>
-    <p className={`text-[15px] tabular-nums opacity-70 ${className}`}>{model.reference}</p>
-    {model.replacesLine !== null && (
-      <p className={`text-[13.5px] font-semibold opacity-80 ${className}`}>{model.replacesLine}</p>
-    )}
-  </>
+  <p className={`text-[15px] tabular-nums opacity-70 ${className}`}>{model.reference}</p>
 )
 
 /** The dates, each beside its own word, in two columns so they line up. */
@@ -608,7 +601,7 @@ export function DocumentHeader({ model, template, ink, logo, formatAmount }: Doc
           <header className="flex items-center justify-between gap-[16px]">
             {logo}
             <Name model={model} className="min-w-0 flex-1 text-[16px]" />
-            {/* The number, and what this one replaces, where every design has them. */}
+            {/* The number, where every design has them. */}
             <div className="shrink-0 text-end">
               <Title model={model} ink={ink} className="text-[20px]" />
               <Ref model={model} />

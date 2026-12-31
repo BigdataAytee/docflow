@@ -8,15 +8,17 @@ import { onUsual } from '../../features/documents/onPaper'
 import { designsFor } from '../../pdf/templates'
 import { addDays } from '../../domain/dates/calendar'
 import { QUANTITY_SCALE, carriesMoney } from '../../domain/documents/types'
-import { particularsOf } from '../../domain/documents/particulars'
+import { quotationNote, saysTax } from '../../domain/documents/quotationNote'
+import { linesIn, mentions, named, SAYS, type Says, span, withLine } from '../../domain/documents/terms'
 import { money, percentToPpm } from '../../domain/money/money'
 import { typedMinor } from '../../domain/money/typed'
-import { lineDescription, unspecified } from '../../domain/requests/naming'
+import { lineDescription, nameOf, unspecified } from '../../domain/requests/naming'
 import { type CardLine, type DocumentCard, type NewCustomer, type PastPrice, addressOf, draftFrom } from '../../features/assistant/cards'
 import { formatMoney } from '../../features/customers/formatMoney'
 import { customerNamed } from '../../features/requests/ingest'
 import { regionProfile } from '../../features/settings/region'
 import { shownTotalOf } from '../derive'
+import { Said } from '../../features/assistant/said'
 import { type Bench, type Looking, NotLikeThat } from './bench'
 import { carriedFrom, isSettled, mustCancelFirst, replacementOf, whyNotCorrected } from './correct'
 import { type Part, pastPrices, priceAt } from './past'
@@ -53,6 +55,16 @@ export interface TaxInput {
 }
 export const SHOWN = 'The person can see it. It is NOT saved until they press the button on it.'
 
+/** `add the VAT to the total`, `calculate VAT on it`, and not `not on the calculation`. */
+export function wantsTaxInTotal(said: string): boolean {
+  return said.split(/[.!?\n]+/).some(
+    (each) =>
+      /\b(?:vat|gst|tva|tax)\b/i.test(each) &&
+      /\b(?:in|into|to|on|with)\s+(?:the\s+)?(?:grand\s+|sub\s*)?(?:total|sums?|amount|calculations?|figures?|prices?)\b|\b(?:calculate|work\s+out|compute)\b/i.test(each) &&
+      !/\b(?:not|never|(?:do|does|should|must|is)n['’]?t|without|no|stop|only|just|remove|take)\b/i.test(each),
+  )
+}
+
 export function draftingAt(bench: Bench, looking: Looking) {
   const { strings } = bench
   const { known, referenceOf, findDocument, currency, day } = looking
@@ -65,7 +77,8 @@ export function draftingAt(bench: Bench, looking: Looking) {
 
   const lineFrom = (input: LineInput, notes: string[], inFull = false, isEnquiry = false): CardLine => {
     const description = lineDescription({
-      description: inFull ? input.description : unspecified(input.description, isEnquiry),
+      // Off an enquiry it is cut to what the thing is. What they typed themselves is theirs.
+      description: inFull ? input.description : isEnquiry ? nameOf({ description: unspecified(input.description, true), quantityMilli: 0, ...(input.part_number === undefined ? {} : { itemNumber: input.part_number }) }) : unspecified(input.description),
       quantityMilli: 0,
       ...(input.part_number === undefined ? {} : { itemNumber: input.part_number }),
     })
@@ -126,6 +139,25 @@ export function draftingAt(bench: Bench, looking: Looking) {
     }
   }
 
+  /** What every quotation of theirs says already is nobody's invention. */
+  const ours = (): Said => {
+    const said = new Said()
+    said.add(quotationNote(bench.now().company))
+    return said
+  }
+  /**
+   * Where the note on their quotations says how VAT stands, VAT asked for goes
+   * there and never on the sums (owner, 31 Dec 2026: "just on customer note, not
+   * for calculation"), unless what they have just said is to put it in the total.
+   */
+  const taxInWords = <T extends TermsInput & TaxInput>(input: T, type: DocumentCard['type'], notes: string[]): T => {
+    const { vat_percent: vat } = input
+    if (type !== 'quotation' || vat === undefined || vat === 0 || !saysTax(bench.now().company) || wantsTaxInTotal(bench.asked())) return input
+    if (!ours().number(vat)) ratePpm(vat, 'tax')
+    notes.push('VAT is said in the note to the customer, as they always have it, and is not in the total. It goes in the total only when they say to.')
+    return { ...input, vat_percent: 0, vat_note: `Please add ${vat}% ${taxName()}` }
+  }
+
   /** On every price there is, one that was said for a single line included. */
   const markedUp = ({ lines }: DocumentCard, markupPpm: number): Pick<DocumentCard, 'lines' | 'markupPpm'> => ({ lines: lines.map(({ fixed: _alone, ...line }) => line), markupPpm })
 
@@ -150,33 +182,26 @@ export function draftingAt(bench: Bench, looking: Looking) {
     const figures = [input.delivery_time, input.availability, input.vat_note, ...(input.other_terms ?? [])]
     for (const [text, isSaid] of [[input.buyer_reference, isKnown], [input.delivery_place, isKnownPlace]] as const)
       if (text !== undefined && !isSaid(text)) throw new NotLikeThat(`"${text}" is not in anything the person sent. Write it as it is in the source, or leave it out.`)
-    const strange = figures.flatMap((text) => (text === undefined ? [] : bench.said.madeUp(text)))
+    const strange = figures.flatMap((text) => (text === undefined ? [] : bench.said.madeUp(text).filter((word) => ours().madeUp(word).length > 0)))
     if (strange.length > 0) throw new NotLikeThat(`Nobody said ${strange.join(', ')}. Leave those terms out.`)
-    const lines = (card.terms ?? '').split('\n').filter((line) => line.trim() !== '')
-    const put = (name: string, value: string | undefined): void => {
-      if (value === undefined || value.trim() === '') return
-      const line = `${name}: ${value.trim()}`
-      const isOrder = name === words.reference
-      const at = lines.findIndex((each) => each.startsWith(`${name}: `) || (isOrder && particularsOf(each).order !== undefined))
-      if (at === -1) lines.push(line)
-      else lines[at] = line
+    let lines = linesIn(card.terms)
+    const put = (name: string, given: string | undefined, says?: Says): void => {
+      const value = given?.trim() ?? ''
+      if (value === '') return
+      // "Please add 7.5% VAT" is a line of its own, and stays one.
+      const isWhole = says === 'tax' && SAYS.tax.test(value) && lines.some((each) => SAYS.tax.test(each) && !each.startsWith(`${name}: `))
+      lines = withLine(lines, isWhole ? value : says === undefined ? `${name}: ${value}` : named(lines, says, name, value))
     }
     put(words.reference, input.buyer_reference)
     if (card.type !== 'waybill') put(words.place, input.delivery_place)
-    put(words.time, input.delivery_time)
-    put(words.availability, input.availability)
-    put(taxName(), input.vat_note)
-    for (const other of (input.other_terms ?? []).map((each) => each.trim())) {
-      if (other === '' || lines.includes(other)) continue
-      // "TIN NO: 5" after "TIN NO: 4" is the same line said again.
-      const name = /^[^:]{2,30}:\s/.exec(other)?.[0].toLowerCase()
-      const isTin = particularsOf(other).tin !== undefined
-      const at = lines.findIndex((each) => (name !== undefined && each.toLowerCase().startsWith(name)) || (isTin && particularsOf(each).tin !== undefined))
-      if (at === -1) lines.push(other)
-      else lines[at] = other
-    }
+    put(words.time, input.delivery_time, 'time')
+    put(words.availability, input.availability, 'availability')
+    put(taxName(), input.vat_note, 'tax')
+    for (const other of (input.other_terms ?? []).map((each) => each.trim()).filter((each) => each !== '')) lines = withLine(lines, other)
     const { valid_days: days } = input
-    if (days !== undefined && (days < 1 || !bench.said.days(days))) throw new NotLikeThat(`Nobody said it stands for ${days} days. Leave it out.`)
+    if (days !== undefined && (days < 1 || !(bench.said.days(days) || ours().days(days)))) throw new NotLikeThat(`Nobody said it stands for ${days} days. Leave it out.`)
+    // The note says how long it stands for as well, and the two say the same.
+    if (days !== undefined && mentions(lines.join('\n'), 'validity')) put('Validity', span(days), 'validity')
     const due = day(input.due_date)
     return {
       ...(lines.length === 0 ? {} : { terms: lines.join('\n') }),
@@ -330,6 +355,6 @@ export function draftingAt(bench: Bench, looking: Looking) {
     }
   }
 
-  return { lineFrom, ratePpm, taxesFrom, designOnly, markedUp, termsFrom, customerFrom, contactSaid, addressFrom, draftAt, showDocument, isKnown, isKnownPlace, taxName }
+  return { lineFrom, ratePpm, taxesFrom, taxInWords, designOnly, markedUp, termsFrom, customerFrom, contactSaid, addressFrom, draftAt, showDocument, isKnown, isKnownPlace, taxName }
 }
 export type Drafting = ReturnType<typeof draftingAt>

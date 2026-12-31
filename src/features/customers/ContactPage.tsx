@@ -28,7 +28,7 @@ import { useCompany } from '../../app/context'
 import { firstNumber, internationalDigits } from '../../domain/locale/data/dial-codes'
 import { format } from '../../domain/locale/data/strings'
 import type { Customer } from '../../data/repositories'
-import { EmptyState, PageHeader, StatusBadge } from '../../ui'
+import { ConfirmSheet, EmptyState, PageHeader, StatusBadge } from '../../ui'
 import {
   type BilledInvoice,
   type CurrencyBalance,
@@ -71,6 +71,8 @@ export interface ContactPageProps {
   readonly onOpenDocument: (id: string) => void
   readonly onStatement: () => void
   readonly onEdit: () => void
+  /** Takes them out of the customers. */
+  readonly onRemove: () => Promise<void>
   readonly onBack: () => void
 }
 
@@ -88,11 +90,13 @@ export function ContactPage({
   onOpenDocument,
   onStatement,
   onEdit,
+  onRemove,
   onBack,
 }: ContactPageProps) {
   const { showDate, strings } = useCompany()
 
   const [newLabel, setNewLabel] = useState('')
+  const [removing, setRemoving] = useState<'no' | 'asking' | 'busy' | 'failed'>('no')
   const [note, setNote] = useState(customer.privateNote ?? '')
 
   const balances = payments === null ? null : customerBalances(customer.id, invoices, payments, creditNotes)
@@ -114,7 +118,7 @@ export function ContactPage({
     <div className="pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <PageHeader
         title={customer.name}
-        {...(customer.address === undefined ? {} : { subtitle: customer.address })}
+        {...(customer.address === undefined ? {} : { subtitle: customer.address.replace(/,?\n/g, ', ') })}
         leading={
           <button
             type="button"
@@ -324,6 +328,34 @@ export function ContactPage({
             }}
           />
         </section>
+
+        <button
+          type="button"
+          className="glass min-h-tap w-full rounded-2xl text-sm font-semibold text-status-bad"
+          onClick={() => setRemoving('asking')}
+        >
+          {strings.customers.remove}
+        </button>
+        {removing === 'failed' && (
+          <p role="alert" className="px-1 text-sm font-medium text-status-bad">
+            {strings.customers.removeFailed}
+          </p>
+        )}
+        {removing === 'asking' && (
+          <ConfirmSheet
+            title={format(strings.customers.removeAsk, { name: customer.name })}
+            why={history.length > 0 || historyUnknown ? strings.customers.removeWithPapers : strings.customers.removeWhy}
+            action={strings.customers.remove}
+            onConfirm={() => {
+              setRemoving('busy')
+              onRemove().catch((cause: unknown) => {
+                console.warn('Could not delete the customer:', cause)
+                setRemoving('failed')
+              })
+            }}
+            onCancel={() => setRemoving('no')}
+          />
+        )}
       </div>
     </div>
   )

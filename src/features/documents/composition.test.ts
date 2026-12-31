@@ -23,7 +23,6 @@ import {
   composeOptionsOf,
   designOf,
   draftOf,
-  replacesOf,
   templateIdOf,
 } from './composition'
 
@@ -72,7 +71,7 @@ const record = (over: Partial<DocumentRecord> = {}): DocumentRecord => ({
   ...over,
 })
 
-const compose = (row: DocumentRecord, documents: readonly DocumentRecord[] = [row]) => {
+const compose = (row: DocumentRecord) => {
   const design = designOf(row, company)
   return composeDocument(
     composableOf({
@@ -84,7 +83,6 @@ const compose = (row: DocumentRecord, documents: readonly DocumentRecord[] = [ro
       reference: row.issuedReference,
       status: row.status,
       frozenLabels: row.frozenLabels,
-      replaces: replacesOf(documents, row),
       today: '2026-09-15',
     }),
     { ...composeOptionsOf({ company, design, strings, assets: [] }), profile },
@@ -169,7 +167,6 @@ describe('The composed page', () => {
         reference: draft.issuedReference,
         status: draft.status,
         frozenLabels: draft.frozenLabels,
-        replaces: null,
         today: '2026-09-15',
       }).reference,
     ).toMatch(/-…$/)
@@ -212,7 +209,6 @@ describe('A delivery table is headed GOODS (§G, §I)', () => {
         reference: row.issuedReference,
         status: row.status,
         frozenLabels: row.frozenLabels,
-        replaces: null,
         today: '2026-09-15',
       }),
       { ...composeOptionsOf({ company, design, strings, assets: [] }), profile },
@@ -253,31 +249,11 @@ describe('A delivery table is headed GOODS (§G, §I)', () => {
         reference: 'INV-0042',
         status: 'issued',
         frozenLabels: freezeLabels(profile, 'invoice'),
-        replaces: null,
         today: '2026-09-15',
       }),
       { ...composeOptionsOf({ company, design, strings, assets: [] }), profile },
     )
     expect(model.columns[1]?.label).toBe(strings.items.description)
-  })
-})
-
-describe('What a document replaces', () => {
-  const replaced = record({ id: 'q0', type: 'quotation', issuedReference: 'QUO-0001' })
-  const revision = record({ id: 'q1', type: 'quotation', supersedesId: 'q0' })
-
-  it('names the offer it replaces', () => {
-    expect(replacesOf([replaced, revision], revision)).toEqual({ reference: 'QUO-0001' })
-  })
-
-  it('and the receipt', () => {
-    const cancelled = record({ id: 'r0', type: 'receipt', issuedReference: 'RCP-0001' })
-    const reissue = record({ id: 'r1', type: 'receipt', supersedesId: 'r0' })
-    expect(replacesOf([cancelled, reissue], reissue)).toEqual({ reference: 'RCP-0001' })
-  })
-
-  it('is nothing at all for a document that replaces nothing', () => {
-    expect(replacesOf([replaced], replaced)).toBeNull()
   })
 })
 
@@ -396,7 +372,6 @@ describe('A document keeps the rate it was computed at', () => {
       reference: row.issuedReference,
       status: row.status,
       frozenLabels: row.frozenLabels,
-      replaces: null,
       today: '2026-09-15',
     })
   }
@@ -454,7 +429,6 @@ describe('A receipt reaches the page with its payment on it', () => {
       reference: 'REC-0003',
       status: 'issued',
       frozenLabels: row.frozenLabels,
-      replaces: null,
       today: '2026-09-15',
       ...over,
     })
@@ -502,7 +476,6 @@ describe('A receipt reaches the page with its payment on it', () => {
       reference: 'INV-0001',
       status: 'issued',
       frozenLabels: row.frozenLabels,
-      replaces: null,
       today: '2026-09-15',
       payment: { amount: money('NGN', 50_000_00), at: '2026-09-11' },
     })
@@ -550,7 +523,6 @@ describe('The recipient’s signature reaches the page it is printed on', () => 
         reference: signedDelivery.issuedReference,
         status: signedDelivery.status,
         frozenLabels: signedDelivery.frozenLabels,
-        replaces: null,
         today: '2026-09-15',
       }),
       {

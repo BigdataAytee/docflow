@@ -14,6 +14,7 @@
  *    reference or a label on its own.
  */
 
+import { inTheBook } from '../../domain/customers/former'
 import { flushSync } from 'react-dom'
 
 import { asLettered, fromLetter, writtenFor } from '../../features/documents/onLetter'
@@ -71,7 +72,6 @@ import {
   composeOptionsOf,
   designOf,
   draftOf,
-  replacesOf,
 } from '../../features/documents/composition'
 import { type Money, money } from '../../domain/money/money'
 import { NewReceiptSheet } from '../../features/payments/NewReceiptSheet'
@@ -206,7 +206,7 @@ export function NewDocumentScreen() {
     const known =
       heard === undefined || heard === ''
         ? undefined
-        : customers.find((row) => sameName(row.name))
+        : inTheBook(customers).find((row) => sameName(row.name))
     const unmatched = known === undefined && heard !== undefined && heard !== '' ? heard : undefined
     void actions
       .createDraft(type, company.currency, company.defaultSignatureAssetId ?? undefined)
@@ -1040,7 +1040,7 @@ function NewReceiptFlow({ today = todayIso() }: { today?: string }) {
            * nobody matches. Never a toll before the money can be recorded —
            * which is what "never force creating a contact first" means (§G).
            */
-          const existing = customers.find(
+          const existing = inTheBook(customers).find(
             (row) => row.name.trim().toLowerCase() === input.name.toLowerCase(),
           )
           void (existing !== undefined
@@ -1155,7 +1155,6 @@ function PayInvoicePreview({
     ),
     status: 'draft',
     frozenLabels: null,
-    replaces: null,
     today,
     againstReference: invoice.reference,
     payment: {
@@ -1499,7 +1498,6 @@ function Builder({ now = () => new Date().toISOString() }: { now?: () => string 
   // All three derived through the shared composition (§H, Rule #5): the
   // saved-document screen draws the same page from the same functions, so the
   // preview and the print cannot disagree about a discount or a label.
-  const replaces = useMemo(() => replacesOf(documents, record), [documents, record])
 
   /** The payment a receipt is evidence of, for the method it was paid by. */
   const receiptPayment = useMemo(
@@ -1597,7 +1595,6 @@ function Builder({ now = () => new Date().toISOString() }: { now?: () => string 
             }),
         status: record?.status ?? 'draft',
         frozenLabels: record?.frozenLabels ?? null,
-        replaces,
         serials: state === null || record === undefined ? undefined : serialsOf(documents, record, state.draft.lineItems),
         stillToFollow:
           state?.draft.type !== 'waybill' || record === undefined ? undefined : asFollowing(leftAfter(documents, record, state.draft.lineItems)),
@@ -1632,7 +1629,6 @@ function Builder({ now = () => new Date().toISOString() }: { now?: () => string 
       design,
       profile,
       now,
-      replaces,
       receiptPayment,
       billPreview,
       documents,
@@ -2105,6 +2101,7 @@ function Builder({ now = () => new Date().toISOString() }: { now?: () => string 
         />
       )}
       <StepBody
+          onUsualNote={(note) => actions.updateCompany((stored) => ({ numberingPrefixes: { ...stored.numberingPrefixes, quotationNote: note } }))}
         step={state.step}
         draft={state.draft}
         company={company}

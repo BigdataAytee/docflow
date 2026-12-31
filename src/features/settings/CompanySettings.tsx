@@ -47,6 +47,9 @@ export interface CompanySettingsProps {
   readonly businessPhone: string
   readonly businessEmail: string
   readonly businessWebsite: string
+  /** What every new quotation says to the customer. */
+  readonly quotationNote?: string
+  readonly onQuotationNote?: (value: string) => Promise<unknown>
   readonly nameStyle: NameStyle
   readonly logoSize: LogoSize
   readonly prefixes: Partial<Record<DocumentType, string>>
@@ -86,6 +89,8 @@ export function CompanySettings({
   businessPhone,
   businessEmail,
   businessWebsite,
+  quotationNote = '',
+  onQuotationNote,
   nameStyle,
   logoSize,
   prefixes,
@@ -245,6 +250,9 @@ export function CompanySettings({
           inputMode="url"
           autoComplete="url"
         />
+        {onQuotationNote !== undefined && (
+          <SavedField label={s.quotationNote} value={quotationNote} onCommit={onQuotationNote} rows={4} placeholder={s.quotationNoteHint} />
+        )}
       </section>
 
       {/* ------------------------------------------------- name style */}

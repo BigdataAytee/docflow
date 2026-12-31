@@ -60,7 +60,6 @@ const model = composeDocument(
       unit: strings.items.unit,
     },
     assetUrls: {},
-    replacesLabel: () => '',
   },
 )
 
@@ -125,7 +124,6 @@ describe('A receipt carries its evidence, and nothing else does (§I, §K)', () 
           unit: strings.items.unit,
         },
         assetUrls: {},
-        replacesLabel: () => '',
       },
     )
 
@@ -202,7 +200,6 @@ describe('A receipt carries its evidence, and nothing else does (§I, §K)', () 
             unit: strings.items.unit,
           },
           assetUrls: {},
-          replacesLabel: () => '',
         },
       )
 
@@ -343,7 +340,6 @@ describe('Every design is a design (§H)', () => {
           unit: strings.items.unit,
         },
         assetUrls: {},
-        replacesLabel: () => '',
       },
     )
 
@@ -404,7 +400,6 @@ describe('Every design is a design (§H)', () => {
           unit: strings.items.unit,
         },
         assetUrls: {},
-        replacesLabel: () => '',
       },
     )
     const waybillPages = paginate(waybill, { rowsPerPage: 18, footerRowCost: 4 })

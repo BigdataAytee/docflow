@@ -11,6 +11,7 @@
  * nothing here touches them.
  */
 
+import { quotationNote } from '../../domain/documents/quotationNote'
 import { type ReactNode, useEffect, useState } from 'react'
 import { Navigate, NavLink, useLocation, useNavigate, useParams } from 'react-router-dom'
 
@@ -331,6 +332,9 @@ function SettingsPanelBody() {
           onBusinessPhone={(value) => actions.updateCompany({ phone: value })}
           onBusinessEmail={(value) => actions.updateCompany({ email: value })}
           onBusinessWebsite={(value) => actions.updateCompany({ website: value })}
+          quotationNote={quotationNote(company)}
+          // Emptied is said as empty: with nothing there it would start again as their paper does.
+          onQuotationNote={(value) => actions.updateCompany((stored) => ({ numberingPrefixes: { ...stored.numberingPrefixes, quotationNote: value } }))}
           onLogo={async (dataUrl) => {
             // Stored first, then referenced: the company may only name an
             // asset the repository accepted — the same order a delivery

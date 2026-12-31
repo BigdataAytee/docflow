@@ -1,3 +1,4 @@
+import { isPost, sameName } from '../../domain/documents/letterParty'
 import type { DocumentType } from '../../domain/documents/types'
 
 /**
@@ -10,10 +11,17 @@ const ATTENTION = 'The Procurement Manager'
 /** What asks for money, or says it came, goes to who pays. */
 const ACCOUNTS = 'The Chief Accountant'
 export const attentionOf = (type: DocumentType): string => (type === 'invoice' || type === 'receipt' ? ACCOUNTS : ATTENTION)
-/** Who a letter goes to until somebody writes otherwise: the name, then the address a line at a time. */
+/**
+ * Who a letter goes to until somebody writes otherwise: the name, then the
+ * address, on the lines it was written on, or a line at a time where it was all
+ * written on one. Somebody kept as "The Procurement Manager" is not greeted twice.
+ */
 export function lettered(type: DocumentType, name: string, address: string | undefined): string {
-  const lines = (address ?? '').split(/\n|(?<=\D,)\s+/).map((line) => line.trim())
-  return [attentionOf(type), name, ...lines].filter((line) => line !== '').join('\n')
+  const written = (address ?? '').trim()
+  const lines = written.split(written.includes('\n') ? /\n/ : /(?<=\D,)\s+/).map((line) => line.trim())
+  const all = [...(isPost(name) || isPost(lines[0] ?? '') ? [] : [attentionOf(type)]), name.trim(), ...lines]
+  // A name that is only a full stop is nobody's.
+  return all.filter((line, at) => /[\p{L}\p{N}]/u.test(line) && !all.slice(0, at).some((before) => sameName(before, line))).join('\n')
 }
 export const SALUTATION = 'Dear Sir,'
 /** After the word for the document, on a quotation alone. */

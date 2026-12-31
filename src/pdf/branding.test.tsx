@@ -73,7 +73,6 @@ const modelWith = (
         unit: strings.items.unit,
       },
       assetUrls,
-      replacesLabel: () => '',
     },
   )
 

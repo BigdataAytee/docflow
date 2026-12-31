@@ -5,6 +5,7 @@
  */
 import { addressedTo } from '../../domain/documents/addressed'
 import { particularsOf } from '../../domain/documents/particulars'
+import { SAYS, type Says, linesIn } from '../../domain/documents/terms'
 import { QUANTITY_SCALE, carriesMoney } from '../../domain/documents/types'
 import { PPM, money, mulDivRoundHalfUp } from '../../domain/money/money'
 import { typedMinor } from '../../domain/money/typed'
@@ -48,7 +49,7 @@ interface ChangeInput extends TermsInput, TaxInput {
 
 export function changingTools(bench: Bench, looking: Looking, drafting: Drafting): Tools {
   const { known, referenceOf, find, day } = looking
-  const { lineFrom, ratePpm, taxesFrom, designOnly, markedUp, termsFrom, customerFrom, addressFrom, draftAt, showDocument, isKnown, isKnownPlace, taxName } = drafting
+  const { lineFrom, ratePpm, taxesFrom, taxInWords, designOnly, markedUp, termsFrom, customerFrom, addressFrom, draftAt, showDocument, isKnown, isKnownPlace, taxName } = drafting
 
   const changedLine = (line: CardLine, change: LineChange, card: DocumentCard, notes: string[], inFull: boolean): CardLine => {
     let next = line
@@ -130,10 +131,12 @@ export function changingTools(bench: Bench, looking: Looking, drafting: Drafting
     const named: Partial<Record<TakenOff, string>> = {
       buyer_reference: words.reference, delivery_place: words.place, delivery_time: words.time, availability: words.availability, vat_note: taxName(),
     }
+    const says: Partial<Record<TakenOff, Says>> = { delivery_time: 'time', availability: 'availability', vat_note: 'tax', valid_until: 'validity' }
     const starts = off.flatMap((each) => (named[each] === undefined ? [] : [`${named[each]}: `]))
     const kept = (card.terms ?? '').split('\n').filter((line) => {
       const has = line.toLowerCase()
       if (off.includes('buyer_reference') && particularsOf(line).order !== undefined) return false
+      if (off.some((each) => says[each] !== undefined && SAYS[says[each]].test(line))) return false
       return !off.includes('all_terms') && !starts.some((start) => line.startsWith(start)) && !terms.some((term) => term.trim() !== '' && has.includes(term.trim().toLowerCase()))
     })
     const missed = terms.find((term) => !(card.terms ?? '').toLowerCase().includes(term.trim().toLowerCase()))
@@ -207,7 +210,8 @@ export function changingTools(bench: Bench, looking: Looking, drafting: Drafting
       let card = without(before, take_off, take_off_terms)
       card = { ...card, lines: linesAfter(card, input, notes) }
       card = toSomebody(card, input, notes)
-      card = { ...card, ...termsFrom(input, card), ...deliveryOf(card, input), ...taxesFrom(input, card) }
+      const given = taxInWords(input, card.type, notes)
+      card = { ...card, ...termsFrom(given, card), ...deliveryOf(card, input), ...taxesFrom(given, card) }
       card = { ...card, ...addressedOn(card, input) }
       const [on, until] = [day(input.issue_date), day(input.valid_until)]
       if (markup_percent !== undefined) card = { ...card, ...markedUp(card, ratePpm(markup_percent, 'markup')) }
@@ -220,6 +224,9 @@ export function changingTools(bench: Bench, looking: Looking, drafting: Drafting
           const price = line.unitPriceMinor === undefined ? 'no price' : formatMoney(money(after.currency, line.unitPriceMinor))
           return `${at + 1}. ${line.description}: ${line.quantityMilli / QUANTITY_SCALE}${line.unit === undefined ? '' : ` ${line.unit}`}${carriesMoney(after.type) ? `, ${price} each` : ''}`
         }),
+        // The rest of it as it is now, so that it can be seen whether what they asked for was done.
+        ...(linesIn(after.terms).length === 0 ? {} : { note_to_customer_now: linesIn(after.terms) }),
+        ...(carriesMoney(after.type) ? { vat_in_the_total: `${(after.taxRatePpm ?? 0) / 10_000}%` } : {}),
       }
     },
   }

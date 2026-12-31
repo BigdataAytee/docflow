@@ -76,8 +76,16 @@ export async function askStanding(now = false): Promise<void> {
   }
 }
 
-/** What the owner wants every time, as last heard. */
-export const toldNow = (): string => known.standing?.told ?? ''
+/** What is wanted every time, as last heard. */
+export const toldNow = (): string => [known.standing?.told ?? '', ...(known.standing?.learned ?? [])].join('\n').trim()
+
+/** Added to what it has learned already, or taken back out. False when there is nobody to keep it. */
+export async function learn(change: (kept: readonly string[]) => readonly string[]): Promise<boolean> {
+  const { assistant, standing } = known
+  if (assistant === null || standing?.learned === undefined) return false
+  stands(await inTime(assistant.learn(change(standing.learned)), 20_000))
+  return true
+}
 
 const watch = (tell: () => void): (() => void) => {
   watching.add(tell)

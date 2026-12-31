@@ -20,6 +20,7 @@
  * search, which is also the add (§L8 — never a blank screen).
  */
 
+import { inTheBook } from '../../domain/customers/former'
 import { useMemo, useState } from 'react'
 
 import { useCompany } from '../../app/context'
@@ -64,7 +65,7 @@ export interface CustomerPickerProps {
 }
 
 export function CustomerPicker({
-  customers,
+  customers: all,
   selectedId,
   invoices,
   payments,
@@ -76,6 +77,7 @@ export function CustomerPicker({
   region = '',
 }: CustomerPickerProps) {
   const { strings } = useCompany()
+  const customers = useMemo(() => inTheBook(all), [all])
 
   /*
    * ONLY WITH NOBODY CHOSEN, and only as the starting state.
@@ -89,7 +91,7 @@ export function CustomerPicker({
   const [query, setQuery] = useState(suggested)
   const [adding, setAdding] = useState(false)
 
-  const selected = customers.find((row) => row.id === selectedId)
+  const selected = all.find((row) => row.id === selectedId)
 
   const matches = useMemo(() => {
     const q = query.trim().toLocaleLowerCase()

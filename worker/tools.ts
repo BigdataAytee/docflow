@@ -48,7 +48,7 @@ const DAY = 'as YYYY-MM-DD'
 
 const line = shape(
   {
-    description: text('A short name for it in the source’s own words, such as "Sewage pump". The whole wording only when the person asks for it in full. Leave the part number out of this.'),
+    description: text('Only what it is, in the source’s own words, such as "Oil filter" or "Sewage pump": no dimensions, colour or material. The whole wording only when the person asks for it in full. Leave the part number out of this.'),
     part_number: text('Exactly as it is written in the source. Leave out when there is none.'),
     quantity: { type: 'number', description: 'Leave out when the source does not say.' },
     unit: text('Such as pcs, bags, m. Only when the source says. It is not printed, so when it is a measure (metres, kg, litres) end the description with it too: "Flexible cable 4x1.5mm, metres".'),

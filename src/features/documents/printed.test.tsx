@@ -74,7 +74,6 @@ function print(row: DocumentRecord, template: TemplateDefinition): HTMLElement {
       reference: row.issuedReference,
       status: row.status,
       frozenLabels: row.frozenLabels,
-      replaces: row.type === 'quotation' ? { reference: 'DOC-0000' } : null,
       today: '2026-09-15',
     }),
     { ...composeOptionsOf({ company, design, strings: stringsFor('en'), assets: [] }), profile },
@@ -127,11 +126,11 @@ describe.each(TEMPLATES.filter((t) => t.letterhead !== true).map((t) => [t.name,
     expect(count(page, 'Ogunlana Drive')).toBe(0)
   })
 
-  it('prints the customer and what a revision replaces, whole', () => {
-    const page = print(record('quotation'), template)
+  it('prints the customer whole, and nothing of the one it took the place of (owner, 31 Dec 2026)', () => {
+    const page = print({ ...record('quotation'), supersedesId: 'before' }, template)
     expect(count(page, customer.name)).toBe(1)
     expect(count(page, 'Ogunlana Drive')).toBe(1)
-    expect(count(page, 'Replaces DOC-0000')).toBe(1)
+    expect(page.textContent).not.toMatch(/replaces|supersedes/i)
     // jsdom has no layout: the class is the only sign of a name cut short.
     expect(page.querySelector('.truncate')).toBeNull()
   })

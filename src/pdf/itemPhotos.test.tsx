@@ -112,7 +112,6 @@ const compose = (row: DocumentRecord, assets: readonly AssetRecord[] = [PHOTO]) 
       reference: row.issuedReference,
       status: row.status,
       frozenLabels: row.frozenLabels,
-      replaces: null,
       today: '2026-09-15',
       ...(row.type === 'receipt'
         ? { payment: { amount: money('NGN', row.totalMinor), at: '2026-09-15' } }

@@ -19,7 +19,7 @@ import type { DocumentType, FrozenLabels } from '../../domain/documents/types'
 import type { Money } from '../../domain/money/money'
 import type { IsoDay } from '../../domain/dates/calendar'
 import { type LocaleProfile, numberingPrefix } from '../../domain/locale/profile'
-import { type UiStrings, format } from '../../domain/locale/data/strings'
+import type { UiStrings } from '../../domain/locale/data/strings'
 import { addressedTo } from '../../domain/documents/addressed'
 import { lettered } from '../../pdf/letterhead/sikky'
 import { money, percentToPpm, ppmToPercent } from '../../domain/money/money'
@@ -28,11 +28,6 @@ import { DEFAULT_TEMPLATE, type TemplateId, mayUse, templateById, usualDesign } 
 import type { DocumentDraft } from './builder'
 import { printedLine } from '../../domain/payments/links'
 import { methodName, paidBy } from '../payments/methods'
-
-/** What this document replaces: an earlier offer, or a cancelled receipt. */
-export interface Replaces {
-  readonly reference: string
-}
 
 /** The four choices the design step collects (§H). */
 export interface Design {
@@ -163,28 +158,6 @@ export function draftOf(record: DocumentRecord): DocumentDraft {
   }
 }
 
-/**
- * What this document replaces, derived from the documents.
- *
- * Nothing was ever written back onto the document it replaces (§G, Rule #5),
- * so "this one was replaced" is a READ over the list rather than a flag.
- *
- * Only a quotation carries a revision NUMBER — its chain is numbered, and §G
- * calls those Rev 2, Rev 3. A reissued receipt replaces exactly one cancelled
- * receipt and says only that.
- */
-export function replacesOf(
-  documents: readonly DocumentRecord[],
-  record: DocumentRecord | undefined,
-): Replaces | null {
-  if (record?.supersedesId === undefined) return null
-  const replaced = documents.find((row) => row.id === record.supersedesId)
-  if (replaced === undefined) return null
-  return {
-    reference: replaced.issuedReference ?? '',
-  }
-}
-
 export interface ComposableInput {
   readonly draft: DocumentDraft
   readonly design: Design
@@ -208,7 +181,6 @@ export interface ComposableInput {
   readonly suggestedReference?: string | undefined
   readonly status: string
   readonly frozenLabels: FrozenLabels | null
-  readonly replaces: Replaces | null
   /**
    * Today, as a CALENDAR DAY — never an instant sliced to ten characters.
    * Slicing dated a document in UTC, which west of Greenwich is tomorrow for
@@ -246,7 +218,7 @@ export interface ComposableInput {
 }
 
 export function composableOf(input: ComposableInput): ComposableDocument {
-  const { draft, design, company, customer, profile, reference, status, replaces, today } = input
+  const { draft, design, company, customer, profile, reference, status, today } = input
 
   // A delivery goes where it was told to, which need not be the customer's own
   // address (§E). What is written under the name on a letter is an address too.
@@ -373,7 +345,6 @@ export function composableOf(input: ComposableInput): ComposableDocument {
     ...(draft.signerName === undefined ? {} : { signerName: draft.signerName }),
     ...(draft.signerRole === undefined ? {} : { signerRole: draft.signerRole }),
     ...(draft.signedAt === undefined ? {} : { signedAt: draft.signedAt }),
-    ...(replaces === null ? {} : { replaces }),
   }
 }
 
@@ -501,6 +472,5 @@ export function composeOptionsOf(input: ComposeOptionsInput): Omit<ComposeOption
     paymentMethodLabel: (id: string) => paidBy(strings, id),
     // The words live in the catalogue (§S), so the page is handed the sentence
     // rather than the pieces.
-    replacesLabel: (replaces: { reference: string }) => format(strings.revision.supersedes, { reference: replaces.reference }),
   }
 }

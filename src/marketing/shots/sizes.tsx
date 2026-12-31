@@ -154,7 +154,6 @@ function Sheet({ type, templateId }: { type: DocumentType; templateId: TemplateI
     reference: record.issuedReference ?? null,
     status: record.status,
     frozenLabels: null,
-    replaces: null,
     today: '2026-09-21',
     /* Every figure a receipt prints, so the evidence block is not empty. */
     ...(type === 'receipt'

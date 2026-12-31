@@ -135,16 +135,6 @@ describe('An invoice prints its payment box (§I, §J)', () => {
     expect(screen.queryByText('Cash on delivery')).not.toBeInTheDocument()
   })
 
-  it('prints the revision beside the reference (§G)', () => {
-    draw(
-      { ...invoice, type: 'quotation', replaces: { reference: 'QUO-0009' } },
-      'classic',
-      20,
-      { replacesLabel: (r) => `Replaces ${r.reference}` },
-    ).render()
-    expect(screen.getByText('Replaces QUO-0009')).toBeInTheDocument()
-  })
-
   it('prints the captured signature above the rule (§I)', () => {
     const MARK = 'data:image/svg+xml,%3Csvg%2F%3E'
     draw({ ...invoice, signatureAssetId: 'ast_1' }, 'classic', 20, {

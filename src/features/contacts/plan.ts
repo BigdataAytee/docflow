@@ -3,6 +3,7 @@
  * then the email, then the very same name, and never by guessing. Somebody who
  * is there already is added to and never made twice (owner, 28 Dec 2026).
  */
+import { inTheBook } from '../../domain/customers/former'
 import type { Customer, CustomerPatch } from '../../data/repositories'
 import { foldName, normaliseEmail, normalisePhone, type MatchField } from '../customers/import/dedupe'
 import { matchCustomer } from '../requests/ingest'
@@ -28,7 +29,8 @@ export type Plan =
 
 const numbers = (phone: string | undefined): string[] => (phone ?? '').split(/[,;/]/).flatMap((each) => normalisePhone(each) ?? [])
 
-export function heldAs(contact: Contact, customers: readonly Customer[]): { readonly customer: Customer; readonly on: MatchField } | null {
+export function heldAs(contact: Contact, all: readonly Customer[]): { readonly customer: Customer; readonly on: MatchField } | null {
+  const customers = inTheBook(all)
   const mine = numbers(contact.phone)
   const email = normaliseEmail(contact.email)
   const names = [contact.company, contact.name].flatMap((each) => (each === undefined ? [] : [foldName(each)]))

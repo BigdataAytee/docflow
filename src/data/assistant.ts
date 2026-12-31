@@ -32,6 +32,8 @@ export interface AssistantStanding {
   readonly limit: number
   /** What the owner wants done every time, in their own words. */
   readonly told?: string
+  /** What this person has put right or asked for every time. The owner's are for the whole business. */
+  readonly learned?: readonly string[]
 }
 
 export type AssistantDid =
@@ -70,6 +72,8 @@ export interface Assistant {
   turn(on: boolean): Promise<AssistantStanding>
   /** What it is to do every time, for the whole business. The server refuses anybody but its owner. */
   tell(words: string): Promise<AssistantStanding>
+  /** All of what is to be remembered, in place of what was. */
+  learn(lessons: readonly string[]): Promise<AssistantStanding>
   /** Whose details these words are. Only what they say; the rest is absent. */
   contact(words: string, signal: AbortSignal): Promise<Contact>
   log(action: AssistantAction): Promise<void>

@@ -87,17 +87,6 @@ export interface ComposableDocument {
   readonly expectedDate?: string
   /** This document's own terms. They print above the business's note. */
   readonly terms?: string
-  /**
-   * What this document replaces, already worked out by the feature that made
-   * it: §G's Rev 2 on a quotation, or a reissued receipt.
-   *
-   * The page prints it because the reference alone cannot say so — every
-   * document earns its own (§M) — and because the person holding the older
-   * one has no other way to tell. On a receipt that is not cosmetic: two
-   * receipts for one payment, neither mentioning the other, is how a payment
-   * gets read as two (§V).
-   */
-  readonly replaces?: { readonly reference: string }
   readonly lineItems: readonly LineItem[]
   /**
    * BALANCE INVOICES: the original's frozen total, and what has been paid
@@ -329,8 +318,6 @@ export interface PageModel {
   readonly branding: CompanyBranding
   readonly title: string
   readonly reference: string
-  /** Already in words, in the document's own language. Null when it replaces nothing. */
-  readonly replacesLine: string | null
   readonly partyLabel: string
   readonly party: PartySnapshot
   /**
@@ -545,12 +532,6 @@ export interface ComposeOptions {
   readonly paymentLinks?: readonly PaymentBoxRow[]
   /** Asset id → data URL, so the page can print the signature it names. */
   readonly assetUrls?: Readonly<Record<string, string>>
-  /**
-   * Renders "Replaces QUO-0009". Passed
-   * in rather than built here, because the words live in the catalogue (§S)
-   * and this module holds none.
-   */
-  readonly replacesLabel?: (replaces: { reference: string }) => string
 }
 
 /**
@@ -780,10 +761,6 @@ export function composeDocument(
     // Frozen at issue, so a shared PDF never changes language later (§D.2).
     title: document.frozenLabels?.printedTitle ?? printedTitle(profile, document.type),
     reference: document.reference,
-    replacesLine:
-      document.replaces === undefined || options.replacesLabel === undefined
-        ? null
-        : options.replacesLabel(document.replaces),
     partyLabel: labels.partyLabel,
     party: document.party,
     /*

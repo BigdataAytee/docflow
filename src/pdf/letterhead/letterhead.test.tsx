@@ -96,6 +96,14 @@ describe('Sikky prints its own letterhead (owner, 28 Dec 2026)', () => {
     expect(lettered('invoice', '', undefined)).toBe('The Chief Accountant')
     expect(addressedTo('  ', 'Ade')).toEqual({})
   })
+
+  it('says who it is for once, and keeps the lines as they were written (owner, 31 Dec 2026)', () => {
+    expect(lettered('quotation', 'The Procurement Manager', 'Ade Mills Plc\nIjora, Lagos')).toBe('The Procurement Manager\nAde Mills Plc\nIjora, Lagos')
+    expect(lettered('quotation', 'Procurement Manager', 'Ade Mills Plc, Ijora, Lagos').match(/procurement manager/gi)).toHaveLength(1)
+    expect(lettered('quotation', 'Ade Mills Plc', 'The Procurement Manager\nAde Mills Plc\nIjora')).toBe('Ade Mills Plc\nThe Procurement Manager\nIjora')
+    expect(lettered('quotation', 'Ade Mills Plc', 'Ijora, Lagos\nNigeria')).toBe('The Procurement Manager\nAde Mills Plc\nIjora, Lagos\nNigeria')
+    expect(page('quotation').textContent?.match(/procurement manager/gi)).toHaveLength(1)
+  })
 })
 
 describe('Their invoice and their waybill (owner, 28 Dec 2026)', () => {

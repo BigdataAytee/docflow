@@ -2,8 +2,10 @@
  * The tools that make something. Each one puts a card in front of the person
  * and writes nothing: that takes their tap (`save.ts`).
  */
+import { inTheBook } from '../../domain/customers/former'
 import { isOrder, together } from '../../domain/requests/order'
 import type { Customer } from '../../data/repositories'
+import { startsWith } from '../../domain/documents/quotationNote'
 import { onUsual } from '../../features/documents/onPaper'
 import { type DocumentType, QUANTITY_SCALE, carriesMoney } from '../../domain/documents/types'
 import { label } from '../../domain/locale/profile'
@@ -36,14 +38,14 @@ const FEW = 4
 const nearly = (name: string, customers: readonly Customer[]): readonly Customer[] => {
   const words = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
   const said = words(name)
-  return said.length === 0 ? [] : customers.filter((each) => said.every((word) => words(each.name).includes(word))).slice(0, FEW)
+  return said.length === 0 ? [] : inTheBook(customers).filter((each) => said.every((word) => words(each.name).includes(word))).slice(0, FEW)
 }
 
 export function makingTools(bench: Bench, looking: Looking, drafting: Drafting): Tools {
   const { profile } = bench
   const { find, findDocument, documentRow, currency } = looking
   const { orderFor, asOrdered, addressed, buyerOf } = billingAt(bench, looking)
-  const { lineFrom, ratePpm, taxesFrom, designOnly, markedUp, termsFrom, customerFrom, contactSaid, addressFrom, draftAt, showDocument } = drafting
+  const { lineFrom, ratePpm, taxesFrom, taxInWords, designOnly, markedUp, termsFrom, customerFrom, contactSaid, addressFrom, draftAt, showDocument } = drafting
   return {
     create_document: (input: DocumentInput) => {
       const { type, customer_id, new_customer, lines, markup_percent, discount_percent, template, file_ids, request_id, replaces_card, full_wording } = input
@@ -83,6 +85,8 @@ export function makingTools(bench: Bench, looking: Looking, drafting: Drafting):
       const to = who === undefined ? {} : 'held' in who ? { customerId: who.held.id } : { newCustomer: who.made }
       const kept = before?.kind === 'document' ? before.customerAddress : undefined
       const [now, then] = [addressOf(to, customers), before?.kind === 'document' ? addressOf(before, customers) : null]
+      const given = taxInWords(input, type, notes)
+      const started = startsWith(bench.now().company, type)
       const card: DocumentCard = {
           kind: 'document',
           id: '',
@@ -96,8 +100,9 @@ export function makingTools(bench: Bench, looking: Looking, drafting: Drafting):
           // Typed on the card this one takes the place of, for the same customer.
           ...(kept !== undefined && now?.wanted === true && now.name === then?.name ? { customerAddress: kept } : {}),
           ...addressFrom(input.customer_address, to),
-          ...taxesFrom(input, { type }),
-          ...termsFrom(input.buyer_reference === undefined && billed !== undefined && billed.number !== '' ? { ...input, buyer_reference: billed.number } : input, { type }),
+          ...started,
+          ...taxesFrom(given, { type }),
+          ...termsFrom(input.buyer_reference === undefined && billed !== undefined && billed.number !== '' ? { ...given, buyer_reference: billed.number } : given, { type, ...(started.terms === undefined ? {} : { terms: started.terms }) }),
           ...(discount_percent === undefined || discount_percent === 0 ? {} : { discountRatePpm: ratePpm(discount_percent, 'discount') }),
           ...(template === undefined ? onUsual(bench.now().company) : { templateId: template }),
           ...(request === undefined ? {} : { requestId: request }),

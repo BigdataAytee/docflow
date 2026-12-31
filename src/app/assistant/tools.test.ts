@@ -12,6 +12,7 @@ import { Said } from '../../features/assistant/said'
 import { shownTotalOf } from '../derive'
 import type { AppData } from '../store'
 import type { GivenFile } from './bench'
+import { wantsTaxInTotal } from './drafting'
 import { type Ran, benchTools } from './tools'
 
 const RFQ = `FLOUR MILLS PLC  procurement@fmn.example
@@ -46,6 +47,8 @@ const give = (id: string, text: string): void => {
   said.add(text)
 }
 
+let asked = ''
+const NOTE = 'Availability: in stock\nDelivery timeline: immediate\nValidity of quote: 3 weeks\nPlease add 7.5% VAT'
 let contacts: [object, string | undefined][] = []
 beforeEach(() => {
   data = {
@@ -74,6 +77,7 @@ beforeEach(() => {
     ],
   } as unknown as AppData
   said = new Said()
+  asked = ''
   contacts = []
   cards = new Map()
   saved = new Map()
@@ -81,6 +85,7 @@ beforeEach(() => {
   let next = 0
   run = benchTools({
     askToKeep: () => true,
+    asked: () => asked,
     keepContact: async (contact, id) => { contacts.push([contact, id]); return 'Contact saved' },
     wordsOf: (text) => { files.set('w', { id: 'w', name: 'w', file: new File([text], 'w'), text, typed: true }); return 'w' }, now: () => data, profile: defaultProfile(), strings: stringsFor('en'), today: () => '2026-12-25', said, files, cards, saved,
     nextId: () => `card_${++next}`,
@@ -132,13 +137,13 @@ describe('the owner’s own flow', () => {
     // 2 × 60,000 and 6 × 10,500, by the app's own arithmetic.
     expect(made.total).toBe('₦183,000.00')
     expect(made.status).toContain('NOT saved')
-    expect(made.notes).toEqual(['32A68-00401 – ALTERNATOR: no price, and none quoted before.', expect.stringContaining('no address for Flour Mills Plc. Ask')])
+    expect(made.notes).toEqual(['ALTERNATOR, 32A68-00401: no price, and none quoted before.', expect.stringContaining('no address for Flour Mills Plc. Ask')])
     const draft = draftFrom(last(), 'c')
-    expect(draft).toMatchObject({ status: 'draft', issuedReference: null, customerId: 'fmn', templateId: 'sikky', terms: 'Your reference: PR 0099231\nDelivery to: Apapa, Lagos' })
+    expect(draft).toMatchObject({ status: 'draft', issuedReference: null, customerId: 'fmn', templateId: 'sikky', terms: `${NOTE}\nYour reference: PR 0099231\nDelivery to: Apapa, Lagos` })
     expect(draft.lineItems.map((each) => [each.description, each.quantityMilli, each.unitPriceMinor])).toEqual([
-      ['32A66-10101 – STARTER ASSY 24V', 2000, 6_000_000],
-      ['32A68-00401 – ALTERNATOR', 1000, undefined],
-      ['MD-332-1 – FUEL PIPE', 6000, 1_050_000],
+      ['STARTER ASSY, 32A66-10101', 2000, 6_000_000],
+      ['ALTERNATOR, 32A68-00401', 1000, undefined],
+      ['FUEL PIPE, MD-332-1', 6000, 1_050_000],
     ])
     expect(JSON.stringify(data)).toBe(before)
   })
@@ -291,7 +296,7 @@ describe('changing what was shown', () => {
   })
   it('puts a term said again in place of the one before', () => {
     ask('set_terms', { draft_id: 'card_1', delivery_time: '2 weeks', vat_note: 'Not included' })
-    expect(last().terms).toBe('Delivery time: 2 weeks\nVAT: Not included')
+    expect(last().terms).toBe('Availability: in stock\nDelivery timeline: 2 weeks\nValidity of quote: 3 weeks\nVAT: Not included')
     expect(last().fileIds).toEqual(['f1'])
   })
   it('changes a saved draft, keeping what else its lines hold', () => {
@@ -308,6 +313,57 @@ describe('changing what was shown', () => {
       expect(draftFrom(last(), 'c'), name).toMatchObject({ id: last().id, status: 'draft', issuedReference: null, frozenLabels: null, supersedesId: 'old', customerId: 'fmn' })
     }
     expect(JSON.stringify(data)).toBe(before)
+  })
+})
+
+describe('the note on every quotation, and VAT (owner, 31 Dec 2026)', () => {
+  const pump = { description: 'Pump', quantity: 2, unit_price: '9000' }
+  const quote = (more: object = {}) => ask('create_document', { type: 'quotation', customer_id: 'fmn', lines: [pump], ...more })
+  const says = (words: string): void => {
+    asked = words
+    hear(words)
+  }
+  beforeEach(() => says('quote Flour Mills 2 pumps at 9,000'))
+  it('is on each one, and on nothing else they make', () => {
+    quote()
+    expect(last().terms).toBe(NOTE)
+    ask('create_document', { type: 'invoice', customer_id: 'fmn', lines: [pump] })
+    expect(last().terms).toBeUndefined()
+  })
+  it('is nobody else’s', () => {
+    const { letterhead: _none, ...other } = data.company!
+    data = { ...data, company: other }
+    quote()
+    expect(last().terms).toBeUndefined()
+  })
+  it('keeps VAT asked for in the note and out of the sum', () => {
+    says('add 7.5% VAT')
+    const made = quote({ vat_percent: 7.5 })
+    expect(last().terms).toBe(NOTE)
+    expect(last().taxRatePpm).toBe(0)
+    expect(made.total).toBe('₦18,000.00')
+    says('make the VAT 10%')
+    const changed = ask('change_document', { document_id: last().id, vat_percent: 10 })
+    expect(changed).toMatchObject({ total: '₦18,000.00', vat_in_the_total: '0%' })
+    expect(changed.note_to_customer_now.at(-1)).toBe('Please add 10% VAT')
+  })
+  it('puts it in the sum when they plainly say so, and on a bill', () => {
+    says('add 7.5% VAT to the total')
+    expect(quote({ vat_percent: 7.5 }).total).toBe('₦19,350.00')
+    says('bill Flour Mills 2 pumps at 9,000 with 7.5% VAT')
+    expect(ask('create_document', { type: 'invoice', customer_id: 'fmn', lines: [pump], vat_percent: 7.5 }).total).toBe('₦19,350.00')
+  })
+  it.each([
+    ['I want 7.5% VAT to just be on customer note, not on the calculation', false], ['don’t add VAT to the total', false], ["don't put VAT in the total", false], ['add 7.5% VAT', false],
+    ['add VAT to the total', true], ['please calculate the VAT', true], ['include 7.5% VAT in the price', true],
+  ])('reads %j', (words, wanted) => expect(wantsTaxInTotal(words)).toBe(wanted))
+  it('says one thing once: a change takes the place of the line that said it', () => {
+    quote()
+    says('delivery 2 weeks, and it stands for 14 days')
+    ask('change_document', { document_id: last().id, delivery_time: '2 weeks', valid_days: 14 })
+    expect(last().terms).toBe('Availability: in stock\nDelivery timeline: 2 weeks\nValidity of quote: 2 weeks\nPlease add 7.5% VAT')
+    ask('change_document', { document_id: last().id, take_off: ['vat_note', 'delivery_time'] })
+    expect(last().terms).toBe('Availability: in stock\nValidity of quote: 2 weeks')
   })
 })
 

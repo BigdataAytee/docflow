@@ -10,6 +10,7 @@
  * the profile, so a region change rebuilds it and a keystroke does not.
  */
 
+import { inTheBook } from '../domain/customers/former'
 import { useMemo } from 'react'
 
 import { useCompany } from './context'
@@ -83,7 +84,7 @@ export const searchIndexOf = (
       lineDescriptions: document.lineItems.map((line) => line.description),
       ...(gone.has(document.id) ? { delivery: gone.get(document.id) as DeliveryState } : {}),
     })),
-    customers: customers.map((customer) => ({
+    customers: inTheBook(customers).map((customer) => ({
       id: customer.id,
       name: customer.name,
       ...(customer.phone === undefined ? {} : { phone: customer.phone }),

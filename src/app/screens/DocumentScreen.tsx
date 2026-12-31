@@ -162,6 +162,8 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
     creditNotes,
     assets,
     recurrences,
+    requests,
+    orders,
     loading,
     actions,
     missing: unread,
@@ -323,7 +325,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
    * is for, is worse than waiting for "Try again".
    */
   const without = lacking({ missing: unread }, record.type === 'invoice' || record.type === 'receipt' ? ['customers', 'assets', 'payments', 'creditNotes'] : ['customers', 'assets'])
-  const page = pageOf({ company, customers, documents, payments, assets }, record, context)
+  const page = pageOf({ company, customers, documents, payments, assets, requests, orders }, record, context)
   const makeFile = () => pdfOf(page, record, context)
   const { document: composable, design, composeOptions } = page
   const template = templateById(design.templateId)

@@ -6,6 +6,7 @@
  * `stepNames` does, through the locale layer.
  */
 
+import { quotationNote } from '../../domain/documents/quotationNote'
 import { designsFor } from '../../pdf/templates'
 import { addressedTo } from '../../domain/documents/addressed'
 import { particularsOf, withParticular } from '../../domain/documents/particulars'
@@ -47,6 +48,8 @@ export interface StepBodyProps {
   readonly discountPercent: number
   readonly taxLabel: string
   readonly problems: readonly IssueProblem[]
+  /** What every new quotation is to say. */
+  readonly onUsualNote?: (note: string) => Promise<unknown>
   /** §G step 2's per-line photo: stores the shrunk image, returns its id. */
   readonly onStoreItemPhoto?: (dataUrl: string) => Promise<string>
   /** The stored line photos, by asset id, so a row can draw the one it has. */
@@ -163,6 +166,8 @@ export function StepBody(props: StepBodyProps) {
           whtPercent={percentOf(props.draft.whtRatePpm ?? props.company?.whtRatePpm)}
           taxLabel={props.taxLabel}
           onChange={props.onChange}
+          usualNote={quotationNote(props.company)}
+          {...(props.onUsualNote === undefined ? {} : { onUsualNote: props.onUsualNote })}
           onRates={(rates) => {
             if (rates.discountPercent !== undefined) props.onDiscount(rates.discountPercent)
             /*

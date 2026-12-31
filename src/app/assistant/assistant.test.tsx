@@ -42,8 +42,10 @@ const log = vi.fn<Assistant['log']>()
 const standing = vi.fn<Assistant['standing']>()
 const turn = vi.fn<Assistant['turn']>()
 const tell = vi.fn<Assistant['tell']>()
+const learn = vi.fn<Assistant['learn']>()
 const contact = vi.fn<Assistant['contact']>()
-const READY = { on: true, owner: true, spent: 0, limit: 10_000 }
+const NOTE = 'Availability: in stock\nDelivery timeline: immediate\nValidity of quote: 3 weeks\nPlease add 7.5% VAT'
+const READY = { learned: [] as readonly string[], on: true, owner: true, spent: 0, limit: 10_000 }
 
 function open(path = '/assistant') {
   const state = devState()
@@ -86,10 +88,11 @@ beforeEach(() => {
   standing.mockReset().mockResolvedValue(READY)
   turn.mockReset()
   tell.mockReset()
+  learn.mockReset().mockImplementation(async (learned) => ({ ...READY, learned }))
   contact.mockReset().mockRejectedValue(new Error('not asked for'))
   makePdf.mockReset().mockResolvedValue(new Uint8Array([37, 80, 68, 70]))
   connectAssistant(null)
-  connectAssistant({ ask, log, standing, turn, tell, contact, latest: async () => [] })
+  connectAssistant({ ask, log, standing, turn, tell, learn, contact, latest: async () => [] })
 })
 afterEach(() => {
   forgetChat()
@@ -146,14 +149,14 @@ describe('an enquiry, quoted end to end', () => {
     expect(documents).toHaveLength(2)
     const made = documents.find(({ id }) => id !== 'old')
     expect((await saved.customers()).find(({ id }) => id === 'fmn')?.address).toBe('2 Wharf Road\nApapa')
-    expect(made).toMatchObject({ status: 'draft', issuedReference: null, customerId: 'fmn', templateId: 'sikky', terms: 'Your reference: PR 0099231\nDelivery to: Apapa' })
+    expect(made).toMatchObject({ status: 'draft', issuedReference: null, customerId: 'fmn', templateId: 'sikky', terms: `${NOTE}\nYour reference: PR 0099231\nDelivery to: Apapa` })
     expect(made?.lineItems.map((line) => line.unitPriceMinor)).toEqual([6_000_000, undefined])
     const [request] = await saved.requests()
     expect(request).toMatchObject({ quotationId: made?.id, customerId: 'fmn' })
     await waitFor(() => expect(makePdf).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(log.mock.calls.map(([action]) => action.did)).toEqual(['request_created', 'draft_created', 'linked', 'pdf_made']))
     // Which one, in words: every draft is offered the same number.
-    expect(log.mock.calls[1]?.[0].label).toBe('Flour Mills Plc · 32A66-10101 – STARTER ASSY 24V')
+    expect(log.mock.calls[1]?.[0].label).toBe('Flour Mills Plc · STARTER ASSY, 32A66-10101')
     expect(localStorage.getItem('docflow.assistantLog')).toBeNull()
 
     // And it is told, with the next thing said.
@@ -262,7 +265,7 @@ describe('every other button', () => {
     expect(screen.getAllByRole('button', { name: 'Create it' })).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Create it' }))
     await screen.findByText(/is saved as a draft/)
-    expect((await saved.documents()).filter(({ status }) => status === 'draft').map(({ terms }) => terms)).toEqual(['Delivery time: 3 weeks'])
+    expect((await saved.documents()).filter(({ status }) => status === 'draft').map(({ terms }) => terms)).toEqual([NOTE.replace('Delivery timeline: immediate', 'Delivery timeline: 3 weeks')])
   })
   it('puts an example in the box, takes a file off, and starts again', async () => {
     open()
@@ -1042,7 +1045,7 @@ describe('where it is shown', () => {
   const again = (now: Parameters<typeof standing.mockResolvedValue>[0]): void => {
     connectAssistant(null)
     standing.mockResolvedValue(now)
-    connectAssistant({ ask, log, standing, turn, tell, contact, latest: async () => [] })
+    connectAssistant({ ask, log, standing, turn, tell, learn, contact, latest: async () => [] })
   }
   it('is nowhere when the owner has switched it off, and stays so the next time', async () => {
     again({ ...READY, on: false })
@@ -1054,7 +1057,7 @@ describe('where it is shown', () => {
   it('says so when its half of the server is not there, and asks again when told to', async () => {
     connectAssistant(null)
     standing.mockRejectedValueOnce(new NoAnswer('unreachable')).mockResolvedValue(READY)
-    connectAssistant({ ask, log, standing, turn, tell, contact, latest: async () => [] })
+    connectAssistant({ ask, log, standing, turn, tell, learn, contact, latest: async () => [] })
     open('/assistant')
     expect(await screen.findByText(/It did not answer/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
@@ -1066,7 +1069,7 @@ describe('where it is shown', () => {
   ])('says why it could not start: %s', async (why, words) => {
     connectAssistant(null)
     standing.mockRejectedValueOnce(new NoAnswer(why)).mockResolvedValue(READY)
-    connectAssistant({ ask, log, standing, turn, tell, contact, latest: async () => [] })
+    connectAssistant({ ask, log, standing, turn, tell, learn, contact, latest: async () => [] })
     open('/assistant')
     expect(await screen.findByText(words)).toBeInTheDocument()
   })
@@ -1172,7 +1175,7 @@ describe('keeping the thread (owner, 28 Dec 2026)', () => {
     await does('always use the modern design and delivery 3 weeks. quote Okoro and Sons 2 pumps at 9,000', terms, 'Third.')
     await does('quote Okoro and Sons 2 pumps at 9,000', pump, 'Fourth.')
     expect(wire(ask.mock.calls.length - 1)).toMatch(/Put on as well, since they asked for it every time: template modern, delivery_time 3 weeks/)
-    expect(screen.getAllByText(/Delivery time: 3 weeks/).length).toBeGreaterThan(2)
+    expect(screen.getAllByText(/Delivery timeline: 3 weeks/).length).toBeGreaterThan(2)
   })
 
   it('is told who in the book a short name may be, so that it asks and does not guess', async () => {
@@ -1196,5 +1199,34 @@ describe('keeping the thread (owner, 28 Dec 2026)', () => {
     open()
     await does('hello again', null, 'Hello again.')
     expect(stateSent()).toBe('')
+  })
+})
+
+describe('what they put right is remembered (owner, 31 Dec 2026)', () => {
+  it('is kept in their own words, said so, and taken back by a tap', async () => {
+    let kept: readonly string[] = ['Always say the delivery time.']
+    standing.mockImplementation(async () => ({ ...READY, learned: kept }))
+    learn.mockImplementation(async (next) => ({ ...READY, learned: (kept = next) }))
+    open()
+    await box()
+    await waitFor(() => expect(standing).toHaveBeenCalled())
+    ask.mockResolvedValue(answer('Done.'))
+    await say('No. Don’t put the colour in the description. Quote Okoro 2 pumps at 9,000')
+    const noted = (await screen.findByText('Noted for next time')).closest('[role="status"]') as HTMLElement
+    expect(kept).toEqual(['Always say the delivery time.', 'Don’t put the colour in the description.'])
+    expect(within(noted).getByText('Don’t put the colour in the description.')).toBeInTheDocument()
+    fireEvent.click(within(noted).getByRole('button', { name: 'Undo' }))
+    await screen.findByText('Forgotten')
+    expect(kept).toEqual(['Always say the delivery time.'])
+  })
+  it('is listed under My settings, each with a way out', async () => {
+    let kept: readonly string[] = ['Never add VAT to the total.']
+    standing.mockImplementation(async () => ({ ...READY, learned: kept }))
+    learn.mockImplementation(async (next) => ({ ...READY, learned: (kept = next) }))
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: 'My settings' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Forget this: Never add VAT to the total.' }))
+    await waitFor(() => expect(screen.queryByText('Never add VAT to the total.')).toBeNull())
+    expect(kept).toEqual([])
   })
 })

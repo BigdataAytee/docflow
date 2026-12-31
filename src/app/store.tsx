@@ -16,6 +16,7 @@
  *    records, not conclusions.
  */
 
+import { FORMER } from '../domain/customers/former'
 import {
   createContext,
   useCallback,
@@ -47,6 +48,7 @@ import type {
   FollowingLine,
 } from '../data/repositories'
 import { DOCUMENT_TYPES, type DocumentType } from '../domain/documents/types'
+import { startsWith } from '../domain/documents/quotationNote'
 import { madeFrom, onSamePaper, onUsual } from '../features/documents/onPaper'
 import { type CaughtUp, runCatchUp } from '../features/recurring/run'
 import { todayIso } from '../domain/dates/calendar'
@@ -129,7 +131,10 @@ export interface AppActions {
   /** Many at once, read back once. What is in already stays in if one fails. */
   addCustomers(fresh: readonly Omit<Customer, 'id' | 'companyId'>[], added: (count: number) => void): Promise<void>
   updateCustomer(id: string, patch: CustomerPatch): Promise<void>
+  /** Only somebody nothing was ever made for: refused otherwise. */
   removeCustomer(id: string): Promise<void>
+  /** Anybody. With papers to their name, those stay as they are (`former.ts`). */
+  deleteCustomer(id: string): Promise<void>
   discardDraft(id: string): Promise<void>
   removeItem(id: string): Promise<void>
   replaceExpense(expense: Expense): Promise<void>
@@ -570,6 +575,14 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       async updateCustomer(id, patch) {
         await wrote('customers', id, await repositories.customers.update(id, patch, key('customer.update')))
       },
+      async deleteCustomer(id) {
+        const { customers, documents, payments, missing } = latest.current
+        // Not known to be free of papers is not free of them.
+        const isFree = !missing.includes('documents') && !missing.includes('payments') && ![...documents, ...payments].some(({ customerId }) => customerId === id)
+        if (isFree) return await this.removeCustomer(id)
+        const labels = customers.find((each) => each.id === id)?.labels ?? []
+        await this.updateCustomer(id, { labels: [...labels, FORMER] })
+      },
       async removeCustomer(id) {
         await repositories.customers.remove(companyId, id, key('customer.remove'))
         await wrote('customers', id, null, 'requests')
@@ -613,6 +626,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
                */
               issueDate: todayIso(),
               ...onUsual(latest.current.company),
+              ...startsWith(latest.current.company, type),
               ...(signatureAssetId === undefined ? {} : { signatureAssetId }),
             },
             newRow('document.create'),

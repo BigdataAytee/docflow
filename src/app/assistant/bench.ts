@@ -33,6 +33,8 @@ export interface Bench {
   readonly today: () => IsoDay
   /** The person's own words, their files, and the requests looked at. */
   readonly said: Said
+  /** What they have just asked, and nothing before it. */
+  readonly asked: () => string
   readonly files: ReadonlyMap<string, GivenFile>
   readonly cards: Pick<ReadonlyMap<string, Card>, 'get'>
   /** Cards somebody has said yes to, and what each one became. */

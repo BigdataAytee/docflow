@@ -41,7 +41,7 @@ beforeEach(() => {
   forgetChat()
   ask.mockReset()
   connectAssistant(null)
-  connectAssistant({ ask, standing: async () => READY, turn: async () => READY, tell: async () => READY, contact: () => Promise.reject(new Error('no')), log: async () => undefined, latest: async () => [] })
+  connectAssistant({ ask, standing: async () => READY, turn: async () => READY, tell: async () => READY, learn: async () => READY, contact: () => Promise.reject(new Error('no')), log: async () => undefined, latest: async () => [] })
   const state = devState()
   const [company] = state.companies
   if (company !== undefined) state.companies[0] = { ...company, name: 'Sola Ventures', phone: '0809 111 2222' }

@@ -15,8 +15,7 @@ import { useId, useState } from 'react'
 
 import { useCompany } from '../../app/context'
 import type { Customer } from '../../data/repositories'
-import { format } from '../../domain/locale/data/strings'
-import { ConfirmSheet, useFocusOnOpen } from '../../ui'
+import { useFocusOnOpen } from '../../ui'
 
 export type NewCustomer = Omit<Customer, 'id' | 'companyId'>
 
@@ -24,20 +23,18 @@ export interface CustomerSheetProps {
   readonly initialName?: string
   /** The customer being changed. Absent while adding one. */
   readonly current?: Customer
-  /** Absent when they cannot be deleted; `whyNotRemove` then says why. */
-  readonly onRemove?: () => void
-  readonly whyNotRemove?: string
   readonly onSave: (customer: NewCustomer) => void
   readonly onCancel: () => void
 }
+
+/** The lines as they were written, with nothing hanging off the end of any. */
+const tidy = (address: string): string => address.split('\n').map((line) => line.trim()).filter((line) => line !== '').join('\n')
 
 export function CustomerSheet({
   initialName = '',
   current,
   onSave,
   onCancel,
-  onRemove,
-  whyNotRemove,
 }: CustomerSheetProps) {
   // Opening this panel moves focus into it, and its name is announced.
   const panel = useFocusOnOpen<HTMLFormElement>()
@@ -49,7 +46,6 @@ export function CustomerSheet({
   const [phone, setPhone] = useState(current?.phone ?? '')
   const [email, setEmail] = useState(current?.email ?? '')
   const [address, setAddress] = useState(current?.address ?? '')
-  const [asking, setAsking] = useState(false)
 
   const trimmed = name.trim()
 
@@ -72,7 +68,7 @@ export function CustomerSheet({
           // blank line on a document (§I).
           ...(phone.trim() === '' ? {} : { phone: phone.trim() }),
           ...(email.trim() === '' ? {} : { email: email.trim() }),
-          ...(address.trim() === '' ? {} : { address: address.trim() }),
+          ...(tidy(address) === '' ? {} : { address: tidy(address) }),
         })
       }}
     >
@@ -104,11 +100,17 @@ export function CustomerSheet({
 
       <Field id={`${ids}-phone`} label={strings.customers.phone} value={phone} onChange={setPhone} />
       <Field id={`${ids}-email`} label={strings.customers.email} value={email} onChange={setEmail} />
-      <Field
+      <label className="mt-3 block text-xs font-medium opacity-70" htmlFor={`${ids}-address`}>
+        {strings.customers.address}
+      </label>
+      {/* Enter is a new line here, and prints as one (owner, 31 Dec 2026). The phone's own addresses are the owner's, and not this customer's. */}
+      <textarea
         id={`${ids}-address`}
-        label={strings.customers.address}
+        rows={3}
+        autoComplete="off"
+        className="mt-1 w-full resize-none rounded-xl border border-edge/10 bg-surface px-3 py-2.5 text-sm leading-relaxed"
         value={address}
-        onChange={setAddress}
+        onChange={(event) => setAddress(event.target.value)}
       />
 
       <div className="mt-4 flex gap-2">
@@ -127,26 +129,6 @@ export function CustomerSheet({
           {strings.customers.save}
         </button>
       </div>
-
-      {whyNotRemove !== undefined && <p className="mt-3 text-xs opacity-70">{whyNotRemove}</p>}
-      {onRemove !== undefined && (
-        <button
-          type="button"
-          className="mt-2 min-h-tap w-full rounded-xl text-sm font-semibold text-status-bad"
-          onClick={() => setAsking(true)}
-        >
-          {strings.customers.remove}
-        </button>
-      )}
-      {asking && onRemove !== undefined && (
-        <ConfirmSheet
-          title={format(strings.customers.removeAsk, { name: current?.name ?? '' })}
-          why={strings.customers.removeWhy}
-          action={strings.customers.remove}
-          onConfirm={onRemove}
-          onCancel={() => setAsking(false)}
-        />
-      )}
     </form>
   )
 }

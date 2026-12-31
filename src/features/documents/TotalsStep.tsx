@@ -15,6 +15,7 @@
  * already arrived, and only an invoice says "Payable".
  */
 
+import { withoutParticulars } from '../../domain/documents/particulars'
 import { useEffect, useState } from 'react'
 
 import { useCompany } from '../../app/context'
@@ -41,6 +42,9 @@ export interface TotalsStepProps {
   /** The locale's word for tax — VAT / GST / Sales tax / TVA (§J). */
   readonly taxLabel: string
   readonly onChange: (patch: Partial<DocumentDraft>) => void
+  /** What every new quotation says, and saying this instead from now on. */
+  readonly usualNote?: string
+  readonly onUsualNote?: (note: string) => Promise<unknown>
   readonly onRates: (rates: {
     discountPercent?: number
     /** A rate for THIS document. Settings stays the only default (§J). */
@@ -107,6 +111,8 @@ export function TotalsStep({
   whtPercent,
   taxLabel,
   onChange,
+  usualNote,
+  onUsualNote,
   onRates,
 }: TotalsStepProps) {
   const { profile, strings } = useCompany()
@@ -277,7 +283,7 @@ export function TotalsStep({
     return (
       <>
         {block}
-        <Terms draft={draft} onChange={onChange} />
+        <Terms draft={draft} onChange={onChange} {...(usualNote === undefined ? {} : { usualNote })} {...(onUsualNote === undefined ? {} : { onUsualNote })} />
       </>
     )
   }
@@ -292,18 +298,36 @@ export function TotalsStep({
 }
 
 /** What this one says under its totals, one thing to a line. */
-function Terms({ draft, onChange }: Pick<TotalsStepProps, 'draft' | 'onChange'>) {
+function Terms({ draft, onChange, usualNote, onUsualNote }: Pick<TotalsStepProps, 'draft' | 'onChange' | 'usualNote' | 'onUsualNote'>) {
   const { strings } = useCompany()
+  const [state, setState] = useState<'ready' | 'saving' | 'saved' | 'failed'>('ready')
+  // Whose order it answers and their tax number are this one's own.
+  const note = withoutParticulars(draft.terms ?? '')
+  const canKeep = draft.type === 'quotation' && onUsualNote !== undefined && note !== '' && note !== (usualNote ?? '')
+  const keep = (): void => {
+    setState('saving')
+    onUsualNote?.(note).then(() => setState('saved'), () => setState('failed'))
+  }
   return (
     <BuilderCard title={strings.totals.terms} icon="pencil" ink={TYPE_PALETTE[draft.type].ink}>
       <textarea
-        rows={3}
+        rows={draft.type === 'quotation' ? 5 : 3}
         aria-label={strings.totals.terms}
         placeholder={strings.totals.termsHint}
         value={draft.terms ?? ''}
         onChange={(event) => onChange({ terms: event.target.value === '' ? undefined : event.target.value })}
         className="sunken w-full rounded-[10px] px-2.5 py-2 text-[12.5px] leading-relaxed"
       />
+      {canKeep && (
+        <button type="button" disabled={state === 'saving'} onClick={keep} className="tap-scale min-h-tap w-full rounded-xl text-[13px] font-semibold text-brand-ink disabled:opacity-40">
+          {strings.totals.everyQuotation}
+        </button>
+      )}
+      {(state === 'failed' || (state === 'saved' && !canKeep)) && (
+        <p role="status" className="px-1 pt-1 text-[12px]">
+          {state === 'failed' ? strings.totals.everyQuotationFailed : strings.totals.everyQuotationDone}
+        </p>
+      )}
     </BuilderCard>
   )
 }

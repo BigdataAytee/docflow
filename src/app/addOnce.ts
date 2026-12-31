@@ -5,6 +5,7 @@
  * for them is filled in, and nothing of theirs is written over.
  */
 import type { Customer } from '../data/repositories'
+import { inTheBook } from '../domain/customers/former'
 import { foldName, normaliseEmail, normalisePhone } from '../features/customers/import/dedupe'
 import type { AppActions } from './store'
 
@@ -13,7 +14,7 @@ const numbers = (phone = ''): string[] => phone.split(/[,;/]/).flatMap((each) =>
 
 export function inBook(fresh: Fresh, customers: readonly Customer[]): Customer | undefined {
   const [name, phones, email] = [foldName(fresh.name), numbers(fresh.phone), normaliseEmail(fresh.email)]
-  return customers.find((each) => {
+  return inTheBook(customers).find((each) => {
     const [theirs, theirPhones, theirEmail] = [foldName(each.name), numbers(each.phone), normaliseEmail(each.email)]
     const shares = phones.some((one) => theirPhones.includes(one)) || (email !== null && email === theirEmail)
     if (theirs === name) return shares || !((phones.length > 0 && theirPhones.length > 0) || (email !== null && theirEmail !== null))

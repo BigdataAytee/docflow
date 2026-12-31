@@ -59,7 +59,7 @@ describe('A request becomes a quotation, prices left blank (Rule #3)', () => {
   })
 
   it('quotes the buyer’s own part number back at them', () => {
-    expect(made().lineItems[0]?.description).toBe('32A66-10101 – Hex bolt M12')
+    expect(made().lineItems[0]?.description).toBe('Hex bolt M12, 32A66-10101')
   })
 
   it('does not say the part number twice when the OCR already carried it', () => {

@@ -80,7 +80,8 @@ export interface Company {
    */
   readonly letterhead?: string
   readonly currency: string
-  readonly numberingPrefixes: Partial<Record<DocumentType, string>>
+  /** And, beside them, what every new quotation says (`quotationNote.ts`). */
+  readonly numberingPrefixes: Partial<Record<DocumentType | 'quotationNote', string>>
   readonly bankFields: Record<string, string>
   readonly enabledPaymentMethods: readonly string[]
   /**
