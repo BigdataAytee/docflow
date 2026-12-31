@@ -1801,7 +1801,7 @@ const EN: UiStrings = {
       {
         question: 'Can I change a document I already sent?',
         answer:
-          'No, and that is deliberate: the copy your customer is holding must keep saying what it said. Void it and issue a replacement, or add a credit note. The new one names the one it replaces.',
+          'No, and that is deliberate: the copy your customer is holding must keep saying what it said. Void it and issue a replacement, or add a credit note. Open the new one in DocFlow to see which one it replaces. That is not printed on what your customer gets.',
       },
       {
         question: 'Do I have to pay every month?',
