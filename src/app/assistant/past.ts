@@ -7,6 +7,8 @@ import type { AppData } from '../store'
 
 export interface Part {
   readonly part_number?: string
+  /** Their own store code, where the part number is another: what was quoted before may have either. */
+  readonly buyers_code?: string
   readonly description?: string
 }
 type Records = Pick<AppData, 'documents' | 'customers' | 'items'>
@@ -17,10 +19,11 @@ export const SAVED_ITEMS = 'saved_items'
 const wordsOf = (text: string): string[] => fold(text).tight === '' ? [] : text.toLocaleLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []
 
 /** By its number when it has one, whatever it is called beside it; by every word of its name when not. */
-function isPart(line: string, { part_number = '', description = '' }: Part): boolean {
+function isPart(line: string, { part_number = '', buyers_code = '', description = '' }: Part): boolean {
   const { tight } = fold(line)
   const number = fold(part_number).tight
-  if (number !== '') return tight.includes(number)
+  const code = fold(buyers_code).tight
+  if (number !== '') return tight.includes(number) || (code !== '' && tight.includes(code))
   const words = wordsOf(description)
   return words.length > 0 && words.every((word) => tight.includes(fold(word).tight))
 }

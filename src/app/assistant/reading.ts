@@ -1,4 +1,5 @@
 /** The tools that look. They answer from the records and change nothing. */
+import { partNumberOf } from '../../domain/requests/partNumber'
 import { addDays, localDay, monthStart } from '../../domain/dates/calendar'
 import { awaitingDelivery, isConfirmed, ordersOf } from '../../domain/deliveries/ledger'
 import { QUANTITY_SCALE, carriesMoney } from '../../domain/documents/types'
@@ -24,6 +25,13 @@ import { jobsOf } from '../useJobs'
 import { saidOf } from '../../features/jobs/words'
 
 const MOST_PRICES = 5
+
+/** The number to quote it by, and the buyer's own code beside it where that is another. */
+const numbersOf = (line: RequestLine): { readonly part_number?: string; readonly buyers_code?: string } => {
+  const part = partNumberOf(line)
+  const code = line.itemNumber?.trim() ?? ''
+  return { ...(part === undefined ? {} : { part_number: part.number }), ...(part === undefined || code === '' || code === part.number ? {} : { buyers_code: code }) }
+}
 
 export function readingTools(bench: Bench, looking: Looking): Tools {
   const { profile } = bench
@@ -204,7 +212,7 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
       const words = request.pages.filter((page) => page.details?.state !== 'offered').map(reliedOn).join('\n\n')
       const details = [request.buyerName, request.buyerReference, request.deliveryLocation, offered?.buyerName, offered?.buyerReference, offered?.deliveryLocation]
       const lineRow = (line: RequestLine) => ({
-        part_number: line.itemNumber,
+        ...numbersOf(line),
         description: line.description,
         quantity: line.quantityMilli === 0 ? 'not given' : line.quantityMilli / QUANTITY_SCALE,
         unit: line.unit,

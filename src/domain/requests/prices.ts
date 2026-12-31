@@ -10,6 +10,7 @@ import { mulDivRoundHalfUp, PPM } from '../money/money'
 import { parseAmount } from '../money/parse'
 import type { LineItem } from '../documents/types'
 import { nameOf, quotedLineId } from './naming'
+import { partNumberOf } from './partNumber'
 import type { RequestLine, RequestRecord } from './types'
 
 export interface FoundPrice {
@@ -62,7 +63,6 @@ export function webLink(text: string): string | undefined {
   }
 }
 
-const PART = /\b(?:p\/?n|part\s*(?:no|number))\b[\s.:#-]*([a-z\d][a-z\d./-]*\d[a-z\d./-]*)/i
 /** What makes one charger not another. */
 const RATING = /\b\d+(?:\.\d+)?\s?(?:v|a|ah|kva|kw|w|hp|bar|psi|mm|cm|kg|rpm|hz)\b/gi
 
@@ -70,7 +70,7 @@ const words = (...parts: readonly string[]): string => parts.map((part) => part.
 
 /** What to search for, the best first, and never the customer. */
 export function searchesFor(line: RequestLine): readonly string[] {
-  const number = line.itemNumber?.trim() || (PART.exec(line.description)?.[1] ?? '')
+  const number = partNumberOf(line)?.number ?? ''
   const name = words(nameOf(line).split(number === '' ? '\n' : number).join(' ').replace(/[,;–]/g, ' ').replace(/\s+/g, ' '))
   const ratings = [...new Set((line.description.match(RATING) ?? []).map((rating) => rating.trim()))].slice(0, 3).filter((rating) => !name.toLowerCase().includes(rating.toLowerCase()))
   return [...new Set([words(name, number), number, words(name, ...ratings)])].filter((search) => search !== '')

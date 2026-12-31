@@ -141,7 +141,7 @@ describe('the owner’s own flow', () => {
     const draft = draftFrom(last(), 'c')
     expect(draft).toMatchObject({ status: 'draft', issuedReference: null, customerId: 'fmn', templateId: 'sikky', terms: `${NOTE}\nYour reference: PR 0099231\nDelivery to: Apapa, Lagos` })
     expect(draft.lineItems.map((each) => [each.description, each.quantityMilli, each.unitPriceMinor])).toEqual([
-      ['STARTER ASSY, 32A66-10101', 2000, 6_000_000],
+      ['STARTER ASSY 24V, 32A66-10101', 2000, 6_000_000],
       ['ALTERNATOR, 32A68-00401', 1000, undefined],
       ['FUEL PIPE, MD-332-1', 6000, 1_050_000],
     ])
@@ -157,13 +157,35 @@ describe('an item is called by a short name, whatever the model hands over', () 
     return last().lines[0]?.description
   }
   it('cuts a specification, keeps every word when asked, and leaves what somebody typed alone', () => {
-    expect(called(SPEC)).toBe('Sewage pump unit centrifugal, X2200F')
+    expect(called(SPEC)).toBe('Sewage pump unit centrifugal 220VAC 16.5A, P/N X2200F')
     expect(called(SPEC, { full_wording: true })).toBe(SPEC)
     expect(called('Cable copper;TYPE FLEXIBLE,CORES 4,POTENTIAL 220VAC,COLOUR BLACK AND YELLOW STRIPES,metres')).toMatch(/, metres$/)
     const typed = 'Supply and installation of the new roof sheets on the back building, with labour'
     expect(called(typed)).toBe(typed)
     ask('add_line_items', { draft_id: last().id, lines: [{ description: SPEC, quantity: 1 }] })
-    expect(last().lines[1]?.description).toBe('Sewage pump unit centrifugal, X2200F')
+    expect(last().lines[1]?.description).toBe('Sewage pump unit centrifugal 220VAC 16.5A, P/N X2200F')
+  })
+})
+
+describe('the part number, and not the buyer’s store code (owner, 31 Dec 2026)', () => {
+  const SHOE = 'BRAKE SHOE; APPLICATION FORKLIFT, SPECIFICATION WITHOUT PIN; P/N: 55X10-0042 Acme Corporation, SHOE & LINING ASSY PART NO. 55X10-0042 - GROUP 01.'
+  const quote = (lines: object[], over: object = {}) => {
+    const made = ask('create_document', { type: 'quotation', lines, ...over })
+    return [last().lines.map(({ description }) => description), made] as const
+  }
+  it('is put right off the file, whichever of the two the model wrote, or neither', () => {
+    give('f1', `1. S099881 | ${SHOE} | 8 pcs\n2. S099882 | TIRE, SOLID; COMMERCIAL SIZE 150/60-8, MATERIAL RUBBER; P/N: QQ/7001 Acme | 4 pcs`)
+    const right = ['Brake shoe for forklift, P/N 55X10-0042', 'Solid tire 150/60-8, P/N QQ/7001']
+    const other = { description: 'tire solid', part_number: 'S099882', quantity: 4 }
+    for (const part_number of ['S099881', '55X10-0042']) expect(quote([{ description: 'brake shoe', part_number, quantity: 8 }, other], { file_ids: ['f1'] })[0]).toEqual(right)
+    expect(quote([{ description: 'brake shoe', quantity: 8 }, other], { file_ids: ['f1'] })[0]).toEqual(right)
+  })
+  it('is told so of a request, and finds what was quoted by either', () => {
+    data = { ...data, requests: [{ ...data.requests[0]!, lineItems: [{ description: SHOE, itemNumber: 'S099881', quantityMilli: 8000 }] }], documents: [...data.documents, document({ id: 'was', issuedReference: 'QUO-0009', issueDate: '2026-08-01', lineItems: [line('s', 'Brake shoe, S099881', 900_000)] })] }
+    expect(ask('read_request', { request_id: 'r1' }).lines[0]).toMatchObject({ part_number: '55X10-0042', buyers_code: 'S099881' })
+    const [names, made] = quote([{ description: 'Brake shoe', part_number: '55X10-0042', quantity: 8 }], { request_id: 'r1' })
+    expect(names).toEqual(['Brake shoe for forklift, P/N 55X10-0042'])
+    expect(JSON.stringify(made.notes)).toContain('QUO-0009')
   })
 })
 
@@ -547,7 +569,9 @@ describe('questions about the business', () => {
   })
   it('may use a price in a request once it has read it', () => {
     const quote = () => run('create_document', { type: 'quotation', request_id: 'r1', lines: [{ part_number: '37540-02100', description: 'OIL FILTER', quantity: 4, unit_price: '12500' }] })
-    expect(quote().failed).toBe(true)
+    // The part number is a real one, off the records. The price is nobody's until it has been read.
+    quote()
+    expect(last().lines[0]?.baseMinor).toBeUndefined()
     ask('read_request', { request_id: 'r1' })
     quote()
     expect(last().lines[0]?.baseMinor).toBe(1_250_000)

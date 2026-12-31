@@ -156,7 +156,7 @@ describe('an enquiry, quoted end to end', () => {
     await waitFor(() => expect(makePdf).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(log.mock.calls.map(([action]) => action.did)).toEqual(['request_created', 'draft_created', 'linked', 'pdf_made']))
     // Which one, in words: every draft is offered the same number.
-    expect(log.mock.calls[1]?.[0].label).toBe('Flour Mills Plc · STARTER ASSY, 32A66-10101')
+    expect(log.mock.calls[1]?.[0].label).toBe('Flour Mills Plc · STARTER ASSY 24V, 32A66-10101')
     expect(localStorage.getItem('docflow.assistantLog')).toBeNull()
 
     // And it is told, with the next thing said.

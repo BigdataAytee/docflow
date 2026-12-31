@@ -7,7 +7,7 @@ describe('only what the thing is (owner, 31 Dec 2026)', () => {
   it.each([
     ['Oil filter, dimension 90mm x 120mm, colour black', 'LX100', 'Oil filter'],
     ['Oil filter 90mm x 120 mm black', 'LX100', 'Oil filter'],
-    ['OIL FILTER 24V', 'AB-9', 'OIL FILTER'],
+    ['OIL FILTER 24V', 'AB-9', 'OIL FILTER 24V'],
     ['Hydraulic filter; material steel; weight 2kg', 'HF-22A', 'Hydraulic filter'],
     ['Air filter, outer', 'AF-1', 'Air filter, outer'],
   ])('%j with %s is %j', (words, number, name) => expect(plainly(words, number)).toBe(name))
@@ -28,6 +28,6 @@ describe('only what the thing is (owner, 31 Dec 2026)', () => {
     expect(nameOf(line)).toBe('Oil filter')
     expect(wordedAs(line, 'short')).toBe('Oil filter, LX100')
     expect(wordedAs(line, 'full')).toBe('Oil filter LX100 black 90mm')
-    expect(wordedAs({ ...line, description: 'Oil filter (P/N LX100)' }, 'short')).toBe('Oil filter, LX100')
+    expect(wordedAs({ ...line, description: 'Oil filter (P/N LX100)' }, 'short')).toBe('Oil filter, P/N LX100')
   })
 })

@@ -5,6 +5,7 @@
  * before is never missed, and a question or two less comes off the day.
  */
 import type { Customer } from '../../data/repositories'
+import { partNumberOf } from '../../domain/requests/partNumber'
 import type { RequestRecord } from '../../domain/requests/types'
 import { offeredOn } from '../../features/requests/details'
 import { matchCustomer } from '../../features/requests/ingest'
@@ -37,10 +38,14 @@ export function wantedOn(request: RequestRecord): Wanted {
     parts: [...request.lineItems, ...(offered?.lineItems ?? [])].map((line) => partOf(line.itemNumber, line.description)),
   }
 }
-const partOf = (number: string | undefined, description: string | undefined): Part => ({
-  ...((number ?? '') === '' ? {} : { part_number: number ?? '' }),
-  ...((description ?? '') === '' ? {} : { description: description ?? '' }),
-})
+function partOf(code: string | undefined, description = ''): Part {
+  const part = partNumberOf({ description, itemNumber: code ?? '' })
+  return {
+    ...(part === undefined ? {} : { part_number: part.number }),
+    ...(part === undefined || !code || code === part.number ? {} : { buyers_code: code }),
+    ...(description === '' ? {} : { description }),
+  }
+}
 
 /** What to send with them, or nothing when there is nothing to say. */
 export function foundAhead(

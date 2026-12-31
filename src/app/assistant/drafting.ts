@@ -3,6 +3,7 @@
  * and addresses checked against what was really said, and the card shown.
  */
 
+import { askedFor } from './askedFor'
 import type { DocumentRecord } from '../../data/repositories'
 import { onUsual } from '../../features/documents/onPaper'
 import { designsFor } from '../../pdf/templates'
@@ -12,7 +13,8 @@ import { quotationNote, saysTax } from '../../domain/documents/quotationNote'
 import { linesIn, mentions, named, SAYS, type Says, span, withLine } from '../../domain/documents/terms'
 import { money, percentToPpm } from '../../domain/money/money'
 import { typedMinor } from '../../domain/money/typed'
-import { lineDescription, nameOf, unspecified } from '../../domain/requests/naming'
+import { partNumberOf } from '../../domain/requests/partNumber'
+import { described, nameOf, unspecified } from '../../domain/requests/naming'
 import { type CardLine, type DocumentCard, type NewCustomer, type PastPrice, addressOf, draftFrom } from '../../features/assistant/cards'
 import { formatMoney } from '../../features/customers/formatMoney'
 import { customerNamed } from '../../features/requests/ingest'
@@ -76,13 +78,14 @@ export function draftingAt(bench: Bench, looking: Looking) {
   }
 
   const lineFrom = (input: LineInput, notes: string[], inFull = false, isEnquiry = false): CardLine => {
-    const description = lineDescription({
-      // Off an enquiry it is cut to what the thing is. What they typed themselves is theirs.
-      description: inFull ? input.description : isEnquiry ? nameOf({ description: unspecified(input.description, true), quantityMilli: 0, ...(input.part_number === undefined ? {} : { itemNumber: input.part_number }) }) : unspecified(input.description),
-      quantityMilli: 0,
-      ...(input.part_number === undefined ? {} : { itemNumber: input.part_number }),
-    })
-    const strange = bench.said.madeUp(description).filter((word) => !known.words(word))
+    // The enquiry's own line, where it is one of those: it says which of its numbers is the part number.
+    const asked = isEnquiry || input.part_number !== undefined ? askedFor(bench, input) : undefined
+    const itself = { description: input.description, itemNumber: input.part_number ?? '' }
+    // Off an enquiry it is cut to what the thing is. What they typed themselves is theirs.
+    const name = inFull ? input.description : isEnquiry ? nameOf(asked === undefined ? itself : { ...asked, name: asked.name ?? input.description }) : unspecified(input.description)
+    const description = described(name, asked ?? itself)
+    const own = `${asked?.itemNumber ?? ''} ${asked?.description ?? ''}`.replace(/\s+/g, '')
+    const strange = bench.said.madeUp(description).filter((word) => !known.words(word) && !own.includes(word))
     if (strange.length > 0)
       throw new NotLikeThat(`${strange.join(', ')} is not in anything the person sent or in the records. Write part numbers and figures exactly as they are in the source.`)
     const { quantity, unit } = input
@@ -104,7 +107,7 @@ export function draftingAt(bench: Bench, looking: Looking) {
         notes.push(`${description}: nobody gave the price ${input.unit_price}, so it is left blank.`)
       else baseMinor = minor
     }
-    const offer = baseMinor === undefined ? pastPrices(data, currency(), { ...input }, referenceOf)[0] : undefined
+    const offer = baseMinor === undefined ? pastPrices(data, currency(), asked === undefined ? { ...input } : { ...input, part_number: partNumberOf(asked)?.number ?? '', ...(asked.itemNumber ? { buyers_code: asked.itemNumber } : {}) }, referenceOf)[0] : undefined
     if (baseMinor === undefined) notes.push(offer === undefined ? `${description}: no price, and none quoted before.` : `${description}: no price. The card offers ${formatMoney(money(currency(), offer.unitPriceMinor))}, from ${offer.reference}.`)
     return {
       id: `line_${crypto.randomUUID()}`,

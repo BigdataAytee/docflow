@@ -1,8 +1,9 @@
 /** Find prices, over the records: what is found is kept on the request, and what is asked goes on its quotation. */
+import { partNumberOf } from '../domain/requests/partNumber'
 import { useMemo } from 'react'
 
 import { nameOf } from '../domain/requests/naming'
-import { type AskedPrice, onLine, pricedOn, searchesFor } from '../domain/requests/prices'
+import { type AskedPrice, onLine, pricedOn } from '../domain/requests/prices'
 import { liveQuotationFor } from '../domain/requests/status'
 import type { RequestLine, RequestRecord } from '../domain/requests/types'
 import type { DocumentRecord } from '../data/repositories'
@@ -25,8 +26,9 @@ export function PricesFor({ request, index, home, today, onGo, onClose }: { requ
   const line = request.lineItems[index]
   const before = useMemo(() => {
     if (line === undefined) return undefined
-    const number = line.itemNumber?.trim() || searchesFor(line).find((search) => /^\S*\d\S*$/.test(search))
-    const [last] = pastPrices({ documents, customers, items }, home, number === undefined ? { description: nameOf(line) } : { part_number: number }, (document) => document.issuedReference ?? '')
+    const number = partNumberOf(line)?.number
+    const code = line.itemNumber?.trim() ?? ''
+    const [last] = pastPrices({ documents, customers, items }, home, number === undefined ? { description: nameOf(line) } : { part_number: number, buyers_code: code }, (document) => document.issuedReference ?? '')
     return last === undefined ? undefined : { minor: last.unitPriceMinor, reference: last.reference, on: last.on }
   }, [line, documents, customers, items, home])
   if (line === undefined) return null

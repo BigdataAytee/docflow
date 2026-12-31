@@ -34,7 +34,7 @@ import { highlights, matchRequest } from './match'
 import { ReadingNote, understood } from './Reading'
 import { Offered } from './Offered'
 import { offeredOn } from './details'
-import { nameOf } from '../../domain/requests/naming'
+import { nameOf, wordedAs } from '../../domain/requests/naming'
 import { PageViewer } from './PageViewer'
 import { fullPage, smallPage, type ImageOf } from './preview'
 import { SheetPage, isSheet } from './SheetTable'
@@ -325,7 +325,7 @@ export function RequestDetail({
                 the label of every field under it. A reader hears those
                 labels one after another with no idea which row it is in.
               */}
-              {nameOf(line) !== line.description && <p className="mb-1 text-sm font-semibold [overflow-wrap:anywhere]">{nameOf(line)}</p>}
+              {nameOf(line) !== line.description && <p className="mb-1 text-sm font-semibold [overflow-wrap:anywhere]">{wordedAs(line, 'short')}</p>}
               <Field
                 label={strings.items.description}
                 value={line.description}

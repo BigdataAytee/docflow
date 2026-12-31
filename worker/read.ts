@@ -64,9 +64,9 @@ export const READ_PROMPT = `You copy details off a picture of a request for quot
 - deadline: the last day to answer, exactly as written on the page. Not the day it was sent.
 - delivery_location: where the goods are to go, as written.
 - lines: every item asked for, in order, none left out and none added. A row that wraps onto a second line is one item.
-- item_number: the part, model, material or item code, copied letter by letter with every dash, dot and slash. Never the row number.
-- description: what the item is, as written, without the item code and without the quantity.
-- name: what a trader would call the item, 2 to 6 words, made ONLY of words in its description: "Sewage pump", "Tyre 10.00-20", "Battery charger 48V". A size or rating goes in only when it would not be the same thing to buy without it.
+- item_number: the code in the item number, part number or material column, copied letter by letter with every dash, dot and slash. Never the row number.
+- description: every word of what the item is, as written, without the quantity. When it says "P/N" or "PART NO." anywhere, keep that and the number after it exactly: "BRAKE SHOE; P/N: 55X10-0042 Acme". It is the part number, and is not the item number column.
+- name: what a trader would call the item, 2 to 6 words, made ONLY of words in its description: "Sewage pump", "Tyre 10.00-20", "Battery charger 48V", "Stainless steel ball valve 1/2 inch". Keep the kind it is, and a size or rating it is bought by.
 - quantity: the number asked for. unit: PCS, NOS, SET, M and so on.
 - unit_price, amount: only on a purchase order, the price of one and of the row, as printed: "45,000.00".
 - address: the buyer's own postal address, or where the bill is to go. Never the address of the business it is sent to.

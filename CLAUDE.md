@@ -293,8 +293,11 @@ back to.**
   with "Use this on every quotation". Kept beside the numbering (`numberingPrefixes.quotationNote`), so no column was added.
   A thing said again takes the place of the line that said it (`terms.ts`). **Where the note speaks of VAT, VAT is said there
   and is not in the sum** on a quotation, asked for or not, unless they plainly say to put it in the total. Bills are as they were.
-* **An item is its name and then its part number** ("Oil filter, LF-100"): no sizes, colours or weights where the maker's number
-  is known (`plainly.ts`), except what is bought by its size. Every word is still on the request and one tap away.
+* **An item is what a trader would write, and then its part number**: "Li-ion battery charger 48V 350A, P/N 0419988" (`specification.ts`):
+  the kind, the thing, the size or rating it is bought by. Not one bare word, and not what it measures, its colour or its weight
+  where its number is known (`plainly.ts`). **The part number is the one after "P/N" or "PART NO."**, anywhere in the description
+  (`partNumber.ts`); the code under "Item number" is as often the buyer's own store code, and is used only where nothing is called a
+  part number. The assistant's lines are put right off the enquiry's own (`askedFor.ts`). Every word is on the request, one tap away.
 * **What is put right in the chat is remembered** (`src/app/assistant/learning.ts`): a sentence that says how things are to be
   every time, by rule and never from the model, in their words, never an amount. It is said ("Noted for next time", with
   Undo), listed under My settings, kept in the Worker, the owner's for the whole business and anybody else's for them alone.

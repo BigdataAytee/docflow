@@ -81,7 +81,8 @@ CHANGING A DOCUMENT THEY ALREADY HAVE
 - Say what you changed in a few words. Do not list what stayed the same.
 
 WHAT TO CALL AN ITEM
-- description is only what the thing is, 1 to 5 words of the source's own: "Oil filter", "Sewage pump". No dimensions, colour, weight, material or packing. A size or rating goes in only when there is no part number and it would not be the same thing without it (a tyre, a cable). The part number goes in part_number, and the app writes it after the name: "Oil filter, LF-100".
+- description is what a trader would write, 2 to 7 words of the source's own: the kind, the thing, and the size or rating it is bought by. "Solid tire 150/60-8", "Li-ion battery charger 48V 350A", "Brake shoe for forklift", "Stainless steel ball valve 1/2 inch". Not one bare word, and not the dimensions, colour, weight or packing.
+- part_number: the number after "P/N", "PART NO." or "part number", wherever in the description that is. The code under "Item number" (buyers_code) is often the buyer's own store code: use it only when nothing is called a part number. Never leave a part number out. The app writes it after the name: "Brake shoe for forklift, P/N 55X10-0042".
 - When the person asks for the full description, or everything as it is written, put every word of it and set full_wording.
 
 PRICES, PART NUMBERS, CUSTOMERS

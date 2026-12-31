@@ -27,7 +27,7 @@ it('shows an enquiry’s items by short names, and every word when asked', async
       <Step />
     </CompanyProvider>,
   )
-  expect(screen.getByText('Centrifugal sewage pump unit')).toBeInTheDocument()
+  expect(screen.getByText('Sewage centrifugal pump unit 220VAC 9.5A')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Use the full wording' }))
   expect(screen.getByText(FULL)).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Use short names' }))

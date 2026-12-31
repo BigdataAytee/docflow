@@ -19,7 +19,7 @@ const request: RequestRecord = {
 
 describe('An item is called by a short name (owner, 28 Dec 2026)', () => {
   it('says what it is and what tells it apart, and nothing else', () => {
-    expect(shortName(PUMP)).toBe('Centrifugal sewage pump unit, X1100F')
+    expect(shortName(PUMP)).toBe('Sewage centrifugal pump unit 220VAC 1.1kW')
   })
   it('leaves alone what is already a name', () => {
     for (const name of ['Washers', 'Flexible cable 4x1.5mm, 100 metres', 'Tyre, 10.00-20 16PR']) expect(shortName(name)).toBe(name)
@@ -31,14 +31,14 @@ describe('An item is called by a short name (owner, 28 Dec 2026)', () => {
     expect(shortName(long)).not.toMatch(/\s$/)
   })
   it('uses the name whoever read the page gave it', () => {
-    expect(nameOf(request.lineItems[1]!)).toBe('Sewage pump')
+    expect(nameOf({ description: 'Pump for the sewage pit behind the mill', name: 'Sewage pump' })).toBe('Sewage pump')
   })
 })
 
 describe('A quotation from a request uses them, and every word is one tap away', () => {
   const { lineItems } = quotationFromRequest(request, { currency: 'NGN' })
   it('by default', () => {
-    expect(lineItems.map((line) => line.description)).toEqual(['Centrifugal sewage pump unit, X1100F', 'Sewage pump, X1100F', 'Washers'])
+    expect(lineItems.map((line) => line.description)).toEqual(['Sewage centrifugal pump unit 220VAC 1.1kW, P/N X1100F', 'Sewage centrifugal pump unit 220VAC 1.1kW, P/N X1100F', 'Washers'])
   })
   it('puts every word back, and takes them off again', () => {
     const full = reworded(lineItems, request, 'full')!
@@ -60,7 +60,7 @@ describe('a long description, however it got there', () => {
   const RUN = 'PUMP UNIT CENTRIFUGAL TYPE SEWAGE CURRENT 16.5A PHASE QUANTITY SINGLE POTENTIAL 230V MOUNTING VERTICAL ENCLOSURE CAST IRON'
   it('is cut with its commas lost, and from an enquiry whatever its shape', () => {
     expect(unspecified(RUN).length).toBeLessThan(45)
-    expect(unspecified(RUN)).toBe('Sewage pump unit centrifugal')
+    expect(unspecified(RUN)).toBe('Sewage pump unit centrifugal 230V 16.5A')
     const plain = 'BEARING BALL DEEP GROOVE FOR THE MAIN CONVEYOR DRIVE MOTOR NUMBER FOUR IN THE PACKING HALL'
     expect(unspecified(plain)).toBe(plain)
     expect(unspecified(plain, true).length).toBeLessThanOrEqual(60)
@@ -72,8 +72,8 @@ describe('a long description, however it got there', () => {
   it('is cut on a document’s lines, keeping the part number, wherever it stood', () => {
     const line = (description: string) => ({ id: description, description, quantityMilli: 1000, unitPriceMinor: 0 }) as unknown as Parameters<typeof shortened>[0][number]
     const [first, second] = shortened([line(`10044 – ${RUN}`), line('Fan belt')]) ?? []
-    expect(first?.description).toBe('Sewage pump unit centrifugal, 10044')
-    expect(shortened([line(`${RUN}, X1100F`)])?.[0]?.description).toBe('Sewage pump unit centrifugal, X1100F')
+    expect(first?.description).toBe('Sewage pump unit centrifugal 230V 16.5A, 10044')
+    expect(shortened([line(`${RUN}, X1100F`)])?.[0]?.description).toBe('Sewage pump unit centrifugal 230V 16.5A, X1100F')
     expect(second?.description).toBe('Fan belt')
     expect(shortened([line('Fan belt')])).toBeNull()
   })

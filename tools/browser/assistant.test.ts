@@ -160,7 +160,7 @@ describe.skipIf(!ENABLED)('the assistant', () => {
     const card = page.locator('[data-card]')
     expect(await card.innerText()).toMatch(/₦120,000\.00[\s\S]*50% added to every price[\s\S]*2 with no price/)
     // On their own paper, each item numbered, and called by a short name though the model copied it all out.
-    expect(await card.locator('article').first().innerText()).toMatch(/SADIKU STREET[\s\S]*S\/N[\s\S]*1\.[\s\S]*STARTER ASSY[\s\S]*2\.[\s\S]*Marine alternator, 32A68-00401/)
+    expect(await card.locator('article').first().innerText()).toMatch(/SADIKU STREET[\s\S]*S\/N[\s\S]*1\.[\s\S]*STARTER ASSY[\s\S]*2\.[\s\S]*Marine alternator 24V 50A, 32A68-00401/)
     expect(await card.innerText()).not.toContain('ENCLOSURE')
     await card.getByRole('textbox', { name: /What is the address of Flour Mills Plc/ }).fill('2 Wharf Road\nApapa, Lagos')
     await expect.poll(() => card.locator('article').first().innerText()).toContain('2 Wharf Road')
