@@ -1,5 +1,5 @@
 /** Nobody waits for a receipt, and no payment is lost or taken twice (owner, 29 Dec 2026). */
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
@@ -42,8 +42,11 @@ describe('a payment on an invoice', () => {
     // Nor can the page be closed on it without being asked.
     expect(closing()).toBe(true)
     // Undone at once: its receipt is waited for, and goes with it.
-    await user.click(screen.getByRole('button', { name: /^Undo/ }))
-    await user.click(await screen.findByRole('button', { name: 'Undo the payment' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel payment' }))
+    const asked = within(await screen.findByRole('dialog'))
+    fireEvent.change(asked.getByRole('textbox', { name: /^Type/ }), { target: { value: 'INV-0009' } })
+    fireEvent.change(asked.getByRole('textbox', { name: /^Why/ }), { target: { value: 'Typed twice' } })
+    await user.click(asked.getByRole('button', { name: 'Cancel payment' }))
     answer()
     await waitFor(() => expect(state.payments).toHaveLength(2))
     await waitFor(() => expect(state.documents.find(({ type }) => type === 'receipt')?.status).toBe('void'))

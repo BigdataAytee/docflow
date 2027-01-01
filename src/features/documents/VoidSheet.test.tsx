@@ -38,6 +38,7 @@ function renderSheet(over: Partial<React.ComponentProps<typeof VoidSheet>> = {})
   const props: React.ComponentProps<typeof VoidSheet> = {
     document: doc({ type: 'invoice', status: 'issued' }),
     payments: [],
+    reference: 'INV-0042',
     onVoid: vi.fn(),
     onCreditInstead: vi.fn(),
     onClose: vi.fn(),
@@ -76,22 +77,23 @@ describe('It says what cancelling is, before the tap', () => {
     ).toBeInTheDocument()
   })
 
-  /**
-   * The warning IS the confirmation.
-   *
-   * This used to disable the button until a reason was typed, and the text
-   * went nowhere — no column, no write, nothing on the document. A required
-   * field that is discarded is Rule #1 broken for no gain, so the sheet now
-   * explains and asks once.
-   */
-  it('cancels on one tap, with nothing to type first', async () => {
+  /** Its own number and a reason, and the reason is what is handed on (owner, 1 Jan 2027). */
+  it('goes only with its number typed and a reason given, and keeps the reason', async () => {
     const user = userEvent.setup()
     const props = renderSheet()
-
-    const confirm = screen.getByRole('button', { name: 'Cancel it' })
-    expect(confirm).toBeEnabled()
+    const confirm = screen.getByRole('button', { name: 'Cancel invoice' })
+    const reason = screen.getByRole('textbox', { name: 'Why is it cancelled?' })
+    const typed = screen.getByRole('textbox', { name: 'Type INV-0042 to go on' })
+    expect(confirm).toBeDisabled()
+    await user.type(typed, 'inv-0042')
+    expect(confirm).toBeDisabled()
+    await user.type(reason, ' Sent twice ')
+    await user.clear(typed)
+    await user.type(typed, 'INV-004')
+    expect(confirm).toBeDisabled()
+    await user.type(typed, '2')
     await user.click(confirm)
-    expect(props.onVoid).toHaveBeenCalledOnce()
+    expect(props.onVoid).toHaveBeenCalledExactlyOnceWith('Sent twice')
   })
 
   /** And the explanation it exists to give is still given. */
@@ -105,7 +107,7 @@ describe('When money has come in (Rule #3)', () => {
   it('refuses, and explains what would break', () => {
     renderSheet({ payments: [allocated(50_000_00)] })
     expect(screen.getByText(/Money has already come in against this/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Cancel it' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancel invoice' })).not.toBeInTheDocument()
   })
 
   it('offers to credit the balance instead', async () => {

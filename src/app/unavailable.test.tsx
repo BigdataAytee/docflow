@@ -235,7 +235,7 @@ describe('After something is written', () => {
   function Probe() {
     const { loading, missing, payments, actions } = useAppData()
     return loading ? null : (
-      <button type="button" onClick={() => void actions.reversePayment('pay_1').catch(() => undefined)}>
+      <button type="button" onClick={() => void actions.reversePayment('pay_1', 'Typed twice').catch(() => undefined)}>
         {`${payments.length} payments, missing: ${missing.join()}`}
       </button>
     )

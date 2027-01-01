@@ -102,7 +102,8 @@ describe('What goes out', () => {
    * here with the reason it is not.
    */
   it('leaves out no kind of record without saying so', () => {
-    const NOT_RECORDS = ['account', 'publicLinks', 'documents', 'payments', 'credits']
+    // `bin`: what somebody deleted. A copy of everything is not a way round that.
+    const NOT_RECORDS = ['account', 'bin', 'publicLinks', 'documents', 'payments', 'credits']
     const listed = Object.entries(createMemoryRepositories(state()))
       .filter(([, repository]) => typeof repository === 'object' && 'list' in (repository as object))
       .map(([name]) => name)

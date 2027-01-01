@@ -39,7 +39,7 @@
  * it fails with "no such column". That is exactly what happened when the four
  * contact and reference columns were added and this still read 6.
  */
-export const SCHEMA_VERSION = 24
+export const SCHEMA_VERSION = 25
 
 /**
  * Applied in order, inside one transaction, by `migrate`.
@@ -540,6 +540,61 @@ export const MIGRATIONS: readonly string[] = [
   `
   -- What is printed on the goods, so scanning them again finds them.
   alter table items add column barcode text;
+  `,
+  `
+  -- Nothing vanishes silently. What is deleted waits here 30 days, column for
+  -- column, and every deletion, cancellation and restore is a line that
+  -- nothing may change or take away.
+  alter table documents add column cancel_reason text;
+  alter table documents add column cancelled_at text;
+
+  create table if not exists bin (
+    record_id text primary key,
+    company_id text not null,
+    kind text not null,
+    name text not null,
+    sort text,
+    held text not null,
+    links text not null,
+    deleted_at text not null
+  ) strict;
+
+  create table if not exists activity (
+    id text primary key,
+    company_id text not null,
+    at text not null,
+    action text not null,
+    kind text not null,
+    sort text,
+    record_id text,
+    name text not null,
+    reason text
+  ) strict;
+
+  create trigger if not exists activity_is_not_changed
+  before update on activity
+  begin
+    select raise(abort, 'The activity record cannot be changed.');
+  end;
+
+  create trigger if not exists activity_is_not_cleared
+  before delete on activity
+  begin
+    select raise(abort, 'The activity record cannot be changed.');
+  end;
+
+  create trigger if not exists issued_is_not_deleted
+  before delete on documents
+  when old.status is not 'draft'
+  begin
+    select raise(abort, 'What was issued is cancelled, never deleted.');
+  end;
+
+  create trigger if not exists payment_is_not_deleted
+  before delete on payments
+  begin
+    select raise(abort, 'A payment is cancelled, never deleted.');
+  end;
   `,
 ]
 

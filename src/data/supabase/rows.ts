@@ -303,6 +303,8 @@ export function toDocument(row: Row): DocumentRecord {
       paidBeforeMinor: maybeMinor(row['paid_before_minor']),
       signedAt: stamp(row['signed_at']),
       deliveryPhotoAssetId: text(row['delivery_photo_asset_id']),
+      cancelReason: row['cancel_reason'] == null ? undefined : String(row['cancel_reason']),
+      cancelledAt: row['cancelled_at'] == null ? undefined : String(row['cancelled_at']),
       stillToFollow: json<DocumentRecord['stillToFollow']>(row['still_to_follow'], undefined),
       nothingToDeliver: bool(row['nothing_to_deliver']),
       deliveryNotes: json<DocumentRecord['deliveryNotes']>(row['delivery_notes'], undefined),

@@ -23,7 +23,7 @@ import { type ReactNode, useState } from 'react'
 import { useCompany } from '../../app/context'
 import { labelInSentence } from '../../domain/locale/profile'
 import { format } from '../../domain/locale/data/strings'
-import { Icon, StatusBadge } from '../../ui'
+import { DeleteSheet, Icon, StatusBadge } from '../../ui'
 import { liveQuotationFor, quotedAt, statusOf, urgencyOf } from '../../domain/requests/status'
 import type { LinkedQuotation } from '../../domain/requests/status'
 import { readingOf, type PageFile, type RequestLine, type RequestPage, type RequestPatch, type RequestRecord } from '../../domain/requests/types'
@@ -122,6 +122,7 @@ export function RequestDetail({
   const order = isOrder(request)
   const [zoomed, setZoomed] = useState<number | null>(null)
   const [sheet, setSheet] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   /** The page whose words are being typed in. */
   const [typing, setTyping] = useState<string | null>(null)
   const typable = request.pages.find((page) => readingOf(page) !== 'waiting')
@@ -468,7 +469,7 @@ export function RequestDetail({
             type="button"
             onClick={() => {
               setSheet(false)
-              onDelete()
+              setDeleting(true)
             }}
             className="mt-3 min-h-tap w-full rounded-full px-4 text-sm font-semibold text-status-bad"
           >
@@ -482,6 +483,17 @@ export function RequestDetail({
             {strings.common.cancel}
           </button>
         </Sheet>
+      )}
+      {deleting && (
+        <DeleteSheet
+          name={titleOf(request)}
+          action={order ? strings.requests.orderDelete : strings.requests.delete}
+          onConfirm={() => {
+            setDeleting(false)
+            onDelete()
+          }}
+          onCancel={() => setDeleting(false)}
+        />
       )}
     </section>
   )

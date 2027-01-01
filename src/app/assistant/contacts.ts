@@ -50,7 +50,7 @@ export async function keepContact(actions: AppActions, contact: Contact, custome
 export async function undoContact(actions: AppActions, { customerId, on, changes }: KeptContact): Promise<void> {
   const customer = actions.now().customers.find(({ id }) => id === customerId)
   if (customer === undefined) return
-  if (on === undefined) return actions.removeCustomer(customerId)
+  if (on === undefined) return actions.removeCustomer(customerId, true)
   const back = stillAs(customer, changes)
   if (back.length > 0) await actions.updateCustomer(customerId, patchOf(back, true) as CustomerPatch)
 }

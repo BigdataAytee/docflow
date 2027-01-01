@@ -59,7 +59,7 @@ const RECORD_PATHS: Partial<Record<IndexEntry['kind'], (id: string) => string>> 
 }
 
 export function CommandPalette({ open, onClose, onGo, index }: CommandPaletteProps) {
-  const { profile, strings } = useCompany()
+  const { profile, repositories, strings } = useCompany()
   const p = strings.palette
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
@@ -72,11 +72,11 @@ export function CommandPalette({ open, onClose, onGo, index }: CommandPalettePro
     const go: Destination[] = [
       ...navDestinations(strings),
       ...listDestinationsAll(profile, strings),
-      ...settingsDestinations(strings),
+      ...settingsDestinations(strings).filter(({ id }) => id !== 'settings:people' || repositories.people !== undefined),
     ]
     const create = createDestinationsAll(profile, strings)
     return { go, create }
-  }, [profile, strings])
+  }, [profile, repositories, strings])
 
   const rows = useMemo((): Row[] => {
     const grouped = (items: readonly Destination[], group: string): Row[] =>

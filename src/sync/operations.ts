@@ -34,6 +34,8 @@ export type Entity =
    * document stream would find a row that makes no sense as one.
    */
   | 'request'
+  /** Something put back from the Bin, or the Bin emptied. */
+  | 'bin'
 
 export type OperationKind = 'create' | 'update' | 'delete'
 

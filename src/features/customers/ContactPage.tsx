@@ -71,8 +71,12 @@ export interface ContactPageProps {
   readonly onOpenDocument: (id: string) => void
   readonly onStatement: () => void
   readonly onEdit: () => void
-  /** Takes them out of the customers. */
+  /** To the Bin. Only for somebody nothing was made for. */
   readonly onRemove: () => Promise<void>
+  /** Out of the customers, with their papers as they are: for everybody else. */
+  readonly onArchive: () => Promise<void>
+  /** Staff may be refused, and are told it is that. */
+  readonly isOwner?: boolean
   readonly onBack: () => void
 }
 
@@ -91,6 +95,8 @@ export function ContactPage({
   onStatement,
   onEdit,
   onRemove,
+  onArchive,
+  isOwner = true,
   onBack,
 }: ContactPageProps) {
   const { showDate, strings } = useCompany()
@@ -101,6 +107,9 @@ export function ContactPage({
 
   const balances = payments === null ? null : customerBalances(customer.id, invoices, payments, creditNotes)
   const behaviour = payments === null ? null : paymentBehaviour(customer.id, invoices, payments)
+
+  // Not known to be free of papers is not free of them.
+  const hasPapers = history.length > 0 || historyUnknown || payments === null || payments.some(({ customerId }) => customerId === customer.id)
 
   const digits = internationalDigits(customer.phone, region)
   const canReach = digits !== ''
@@ -334,22 +343,22 @@ export function ContactPage({
           className="glass min-h-tap w-full rounded-2xl text-sm font-semibold text-status-bad"
           onClick={() => setRemoving('asking')}
         >
-          {strings.customers.remove}
+          {hasPapers ? strings.customers.archive : strings.customers.remove}
         </button>
         {removing === 'failed' && (
           <p role="alert" className="px-1 text-sm font-medium text-status-bad">
-            {strings.customers.removeFailed}
+            {hasPapers ? strings.customers.archiveFailed : isOwner ? strings.customers.removeFailed : strings.bin.ownersOnly}
           </p>
         )}
         {removing === 'asking' && (
           <ConfirmSheet
-            title={format(strings.customers.removeAsk, { name: customer.name })}
-            why={history.length > 0 || historyUnknown ? strings.customers.removeWithPapers : strings.customers.removeWhy}
-            action={strings.customers.remove}
+            title={format(hasPapers ? strings.customers.archiveAsk : strings.customers.removeAsk, { name: customer.name })}
+            why={hasPapers ? strings.customers.archiveWhy : strings.customers.removeWhy}
+            action={hasPapers ? strings.customers.archive : strings.customers.remove}
             onConfirm={() => {
               setRemoving('busy')
-              onRemove().catch((cause: unknown) => {
-                console.warn('Could not delete the customer:', cause)
+              ;(hasPapers ? onArchive : onRemove)().catch((cause: unknown) => {
+                console.warn('Could not take the customer out:', cause)
                 setRemoving('failed')
               })
             }}

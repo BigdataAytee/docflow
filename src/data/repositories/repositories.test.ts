@@ -752,6 +752,110 @@ describe('What can be changed or deleted, and what cannot', () => {
   })
 })
 
+describe('Nothing vanishes silently (owner, 1 Jan 2027)', () => {
+  const okoro = () => repos.customers.create({ companyId: ACME, kind: 'company', name: 'Okoro', phone: '0803', labels: ['Wholesale'] }, ctx('c'))
+  const issued = async (type: 'invoice' | 'waybill', customerId: string) => {
+    const made = await repos.documents.createDraft({ ...draft(), type, customerId }, ctx(type))
+    return repos.documents.issue(made.id, { reference: `${type}-1`, frozenLabels: freezeLabels({ locale: 'EN-NG' }, type), totalMinor: 500 }, ctx(`${type}-issue`))
+  }
+
+  it('puts back every kind of thing exactly as it was', async () => {
+    const customer = await okoro()
+    const made = await repos.documents.createDraft({ ...draft(), customerId: customer.id, referenceOverride: 'QUO-77', terms: 'Cash' }, ctx('d'))
+    const item = await repos.items.remember({ companyId: ACME, name: 'Cement', unit: 'bag', lastPrice: money('NGN', 500) }, ctx('i'))
+    const spent = await repos.expenses.create({ companyId: ACME, amount: money('NGN', 500), spentOn: '2026-12-01', description: 'Fuel' }, ctx('e'))
+    const asked = await repos.requests.create(
+      { companyId: ACME, receivedAt: '2026-12-20', changedAt: '2026-12-20T09:00:00Z', lineItems: [], pages: [{ id: 'p', text: 'RFQ 1', addedAt: '2026-12-20' }], customerId: customer.id, quotationId: made.id },
+      ctx('r'),
+    )
+    const all = async () => ({
+      customers: await repos.customers.list(ACME), documents: await repos.documents.listByType(ACME, 'invoice'), items: await repos.items.list(ACME),
+      expenses: await repos.expenses.list(ACME), requests: await repos.requests.list(ACME),
+    })
+    const before = await all()
+
+    await repos.documents.discardDraft(made.id, ctx('1'))
+    await repos.customers.remove(ACME, customer.id, ctx('2'))
+    await repos.items.remove(item.id, ctx('3'))
+    await repos.expenses.remove(spent.id, ctx('4'))
+    await repos.requests.remove(asked.id, ctx('5'))
+    expect(Object.values(await all()).flat()).toEqual([])
+    expect((await repos.bin.list(ACME)).map(({ kind, name, sort }) => [kind, name, sort])).toEqual([
+      ['requests', 'REQ-0001', 'request'], ['expenses', 'Fuel', undefined], ['items', 'Cement', undefined], ['customers', 'Okoro', undefined], ['documents', 'QUO-77', 'invoice'],
+    ])
+    expect(await repos.bin.list(RIVAL)).toEqual([])
+
+    for (const id of [asked.id, spent.id, item.id, customer.id, made.id]) await repos.bin.restore(ACME, id, ctx(`back ${id}`))
+    const { requests, ...rest } = await all()
+    const { requests: asThen, ...then } = before
+    expect(rest).toEqual(then)
+    // Put back before what answers it was: joined up again when that came.
+    expect(requests).toMatchObject(asThen.map(({ customerId: _c, changedAt: _a, ...row }) => row))
+    expect(await repos.bin.list(ACME)).toEqual([])
+    await repos.bin.restore(ACME, item.id, ctx('again'))
+    expect(await repos.items.list(ACME)).toHaveLength(1)
+  })
+
+  it('brings a draft back with the customer deleted after it', async () => {
+    const customer = await okoro()
+    const made = await repos.documents.createDraft({ ...draft(), customerId: customer.id }, ctx('d'))
+    await repos.documents.discardDraft(made.id, ctx('1'))
+    await repos.customers.remove(ACME, customer.id, ctx('2'))
+    await repos.bin.restore(ACME, made.id, ctx('3'))
+    expect((await repos.documents.get(ACME, made.id))?.customerId).toBe(customer.id)
+    expect((await repos.customers.list(ACME)).map(({ name, phone }) => [name, phone])).toEqual([['Okoro', '0803']])
+  })
+
+  it('keeps a payment link taken off, and not one written over', async () => {
+    const link = (value: string) => ({ provider: 'paypal', value })
+    await repos.companies.update(ACME, { paymentLinks: [link('a')] as never }, ctx('1'))
+    await repos.companies.update(ACME, { paymentLinks: [link('b')] as never }, ctx('2'))
+    expect(await repos.bin.list(ACME)).toEqual([])
+    await repos.companies.update(ACME, { paymentLinks: [] }, ctx('3'))
+    await repos.bin.restore(ACME, (await repos.bin.list(ACME))[0]?.id ?? '', ctx('4'))
+    expect((await repos.companies.get(ACME))?.paymentLinks).toEqual([link('b')])
+  })
+
+  it('keeps nothing of a draft nobody put anything on', async () => {
+    const { lineItems: _gone, ...bare } = draft()
+    const { id } = await repos.documents.createDraft({ ...bare, lineItems: [] }, ctx('d'))
+    await repos.documents.discardDraft(id, ctx('1'))
+    expect(await repos.bin.list(ACME)).toEqual([])
+    expect(await repos.bin.activity(ACME)).toEqual([])
+  })
+
+  it('cancels what was issued with its reason, and never takes it away', async () => {
+    const customer = await okoro()
+    const waybill = await issued('waybill', customer.id)
+    await expect(repos.documents.discardDraft(waybill.id, ctx('gone'))).rejects.toThrow()
+    const after = await repos.documents.transition(waybill.id, 'void', { ...ctx('v'), reason: 'Goods came back' })
+    expect(after).toMatchObject({ ...waybill, status: 'void', cancelReason: 'Goods came back' })
+    expect(after.cancelledAt).toBeDefined()
+    expect((await repos.documents.get(ACME, waybill.id))?.cancelReason).toBe('Goods came back')
+    expect(await repos.bin.list(ACME)).toEqual([])
+    expect((await repos.bin.activity(ACME))[0]).toMatchObject({ action: 'cancelled', kind: 'documents', sort: 'waybill', name: 'waybill-1', reason: 'Goods came back' })
+  })
+
+  it('writes every one down, and has nothing that could change a line', async () => {
+    const customer = await okoro()
+    const bill = await issued('invoice', customer.id)
+    const paid = await repos.payments.record(
+      { customerId: customer.id, amount: money('NGN', 500), paidAt: '2026-12-02T10:00:00Z', method: 'cash', source: 'manual', allocations: [{ id: 'a', paymentId: '', invoiceId: bill.id, amount: money('NGN', 500) }] },
+      ctx('p'),
+    )
+    await repos.payments.reverse(paid.id, { ...ctx('pr'), reason: 'Typed twice' })
+    const item = await repos.items.remember({ companyId: ACME, name: 'Cement' }, ctx('i'))
+    await repos.items.remove(item.id, ctx('1'))
+    await repos.bin.restore(ACME, item.id, ctx('2'))
+    await repos.items.remove(item.id, ctx('3'))
+    await repos.bin.empty(ACME, ctx('4'))
+    expect((await repos.bin.activity(ACME)).map(({ action, kind, name, reason }) => [action, kind, name, reason])).toEqual([
+      ['emptied', 'bin', '1', undefined], ['deleted', 'items', 'Cement', undefined], ['restored', 'items', 'Cement', undefined], ['deleted', 'items', 'Cement', undefined], ['cancelled', 'payments', 'invoice-1', 'Typed twice'],
+    ])
+    expect(Object.keys(repos.bin).sort()).toEqual(['activity', 'empty', 'list', 'restore'])
+  })
+})
+
 describe('Search matches the frozen label as well as the type (§D.3)', () => {
   it('finds an issued document by its frozen printed title', async () => {
     const created = await repos.documents.createDraft({ ...draft(), type: 'waybill' }, ctx('s1'))
@@ -874,7 +978,7 @@ describe('Requests are numbered, scoped and deleted whole', () => {
     expect(await repos.requests.get(ACME, created.id)).toBeNull()
   })
 
-  it('takes the page images with the request, and leaves nothing behind', async () => {
+  it('keeps the page images while it can come back, and leaves nothing behind after', async () => {
     const image = await repos.assets.store(
       {
         companyId: ACME,
@@ -903,6 +1007,8 @@ describe('Requests are numbered, scoped and deleted whole', () => {
     await repos.requests.remove(created.id, ctx('req-1-gone'))
 
     expect(await repos.requests.get(ACME, created.id)).toBeNull()
+    expect(await repos.assets.get(image.id)).not.toBeNull()
+    await repos.bin.empty(ACME, ctx('emptied'))
     // The picture is what the phone fills up with when this is forgotten.
     expect(await repos.assets.get(image.id)).toBeNull()
   })
@@ -921,6 +1027,7 @@ describe('Requests are numbered, scoped and deleted whole', () => {
     const made = await repos.requests.create({ ...enquiry(), pages: [page('a'), page('b')] }, ctx('req-1'))
     expect((await repos.requests.get(ACME, made.id))?.pages[1]?.file?.name).toBe('rfq.pdf')
     await repos.requests.remove(made.id, ctx('gone'))
+    await repos.bin.empty(ACME, ctx('emptied'))
     expect((await repos.assets.list(ACME)).map((asset) => asset.id)).toEqual([mine.id])
   })
 

@@ -490,7 +490,7 @@ gate:hosted" silently did nothing. One script now, with
 `--env-file-if-exists=.env`: exported shell variables and a gitignored `.env`
 both work, and `gate:hosted:local` is gone.
 
-**Forty-four migrations** are written. `0044_letterhead` says whose the Sikky letterhead is
+**Forty-five migrations** are written. `0045_nothing_vanishes` keeps what is deleted in a Bin for 30 days, a record of every deletion and cancellation that nobody can change, and who may do which. `0044_letterhead` says whose the Sikky letterhead is
 (`docs/deploy/sikky-letterhead.sql` is run before the app that reads it goes live).
 `0043_item_barcode` came before it: what is
 printed on the goods, kept with the saved item. Before it `0042_request_pages`: the

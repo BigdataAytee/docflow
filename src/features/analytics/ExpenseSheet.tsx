@@ -15,7 +15,7 @@ import { useCompany } from '../../app/context'
 import { PhotoButton } from '../photos/PhotoButton'
 import { money, type Money } from '../../domain/money/money'
 import { minorAsTyped, typedMinor } from '../../domain/money/typed'
-import { useFocusOnOpen } from '../../ui'
+import { DeleteSheet, useFocusOnOpen } from '../../ui'
 
 export interface ExpenseInput {
   amount: Money
@@ -60,6 +60,7 @@ export function ExpenseSheet({
   // Opening this panel moves focus into it, and its name is announced.
   const panel = useFocusOnOpen<HTMLElement>()
   const { strings } = useCompany()
+  const [deleting, setDeleting] = useState(false)
   const ids = useId()
 
   const [major, setMajor] = useState(
@@ -183,11 +184,12 @@ export function ExpenseSheet({
         <button
           type="button"
           className="mt-2 min-h-tap w-full rounded-xl text-sm font-semibold text-status-bad"
-          onClick={onRemove}
+          onClick={() => setDeleting(true)}
         >
           {strings.expenses.remove}
         </button>
       )}
+      {deleting && onRemove !== undefined && <DeleteSheet name={current?.description ?? ''} action={strings.expenses.remove} onConfirm={onRemove} onCancel={() => setDeleting(false)} />}
     </section>
   )
 }

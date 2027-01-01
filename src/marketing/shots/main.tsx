@@ -16,6 +16,7 @@ import { createRoot } from 'react-dom/client'
 
 import { App } from '../../app/App'
 import { createMemoryRepositories } from '../../data/repositories'
+import { money } from '../../domain/money/money'
 import '../../index.css'
 import { SHOT_COMPANY_ID, shotState } from './fixtures'
 
@@ -25,15 +26,20 @@ if (root === null) throw new Error('Missing #root')
 /** `?region=GB`. The capture sets it; there is no default worth guessing. */
 const region = new URLSearchParams(window.location.search).get('region') ?? 'NG'
 
-const loadBackend = async () =>
-  ({
+const loadBackend = async () => {
+  const repositories = createMemoryRepositories(shotState(region, SHOT_COMPANY_ID))
+  // One thing in the Bin, so that its buttons are there to be pressed.
+  const spare = await repositories.expenses.create({ companyId: SHOT_COMPANY_ID, amount: money('NGN', 100), spentOn: '2026-01-01', description: 'Typed twice' }, { idempotencyKey: 'spare' })
+  await repositories.expenses.remove(spare.id, { idempotencyKey: 'spare.gone' })
+  return {
     kind: 'demo' as const,
     companyId: SHOT_COMPANY_ID,
-    repositories: createMemoryRepositories(shotState(region, SHOT_COMPANY_ID)),
+    repositories,
     // A browser tab, and the frames carry the banner that says so — §T notes
     // them as drafts until the app can be shot signed in to a real project.
     durable: false,
-  })
+  }
+}
 
 createRoot(root).render(
   <StrictMode>

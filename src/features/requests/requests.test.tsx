@@ -766,16 +766,20 @@ describe('Guard — quoting, and what it carries', () => {
   })
 })
 
-describe('Guard — deleting a request takes its images with it', () => {
-  it('removes the page assets, not only the row', async () => {
+describe('Guard — deleting a request puts it in the Bin with its images, and they go with it for good', () => {
+  it('asks first, and the Bin emptied removes the page assets, not only the row', async () => {
     const user = userEvent.setup()
     const { repositories } = renderAt('/requests/req_seed', withRequest(stored()))
     await user.click(await screen.findByRole('button', { name: 'Actions' }))
     await user.click(screen.getByRole('button', { name: /Delete this request/ }))
+    expect(await repositories.requests.list(DEV_COMPANY_ID)).toHaveLength(1)
+    await user.click(within(await screen.findByRole('dialog', { name: /^Delete/ })).getByRole('button', { name: /^Delete/ }))
 
     await waitFor(async () => {
       expect(await repositories.requests.list(DEV_COMPANY_ID)).toHaveLength(0)
     })
+    expect(await repositories.bin.list(DEV_COMPANY_ID)).toHaveLength(1)
+    await repositories.bin.empty(DEV_COMPANY_ID, { idempotencyKey: 'emptied' })
     const pages = (await repositories.assets.list(DEV_COMPANY_ID)).filter(
       (asset) => asset.kind === 'request_page',
     )
@@ -1080,8 +1084,11 @@ describe('Guard — the quotation and the request name each other', () => {
     // Cancelled the way a person cancels one, on the quotation's own screen.
     open(`/doc/${first}`)
     await user.click(await screen.findByRole('button', { name: 'More' }))
-    await user.click(await screen.findByRole('button', { name: 'Cancel this document' }))
-    await user.click(screen.getByRole('button', { name: 'Cancel it' }))
+    await user.click(await screen.findByRole('button', { name: 'Cancel quotation' }))
+    const asked = within(await screen.findByRole('dialog', { name: 'Cancel quotation' }))
+    await user.type(asked.getByRole('textbox', { name: /^Why/ }), 'Priced wrongly')
+    await user.type(asked.getByRole('textbox', { name: /^Type/ }), (await repositories.documents.get(DEV_COMPANY_ID, first))?.issuedReference ?? '')
+    await user.click(asked.getByRole('button', { name: 'Cancel quotation' }))
     await waitFor(async () =>
       expect((await repositories.documents.get(DEV_COMPANY_ID, first))?.status).toBe('void'),
     )

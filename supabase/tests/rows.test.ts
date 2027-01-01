@@ -231,7 +231,8 @@ describe('Every mapped field has a column that exists (§E)', () => {
     const payment = String(
       (await roundTrip('payments', fromPayment({ companyId: COMPANY, customerId: customer, amount: money('NGN', 1), paidAt: '2026-09-11T10:00:00.000Z', method: 'cash', source: 'manual' })))['id'],
     )
-    const whole: Omit<Required<DocumentRecord>, 'id'> = {
+    // Why and when it was cancelled are the database's to write (`vanishes.test.ts`).
+    const whole: Omit<Required<DocumentRecord>, 'id' | 'cancelReason' | 'cancelledAt'> = {
       companyId: COMPANY, type: 'invoice', status: 'issued', currency: 'NGN', customerId: customer,
       lineItems: [{ id: 'li_1', description: 'Starter', quantityMilli: quantity(2), unitPriceMinor: 5_000_000_000, taxable: true }],
       paymentLinks: [{ label: 'Pay here', url: 'https://example.com/pay' }] as unknown as Required<DocumentRecord>['paymentLinks'],

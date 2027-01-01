@@ -9,7 +9,7 @@
 import { useState } from 'react'
 
 import { useCompany } from '../../app/context'
-import { ConfirmSheet, Sheet, SheetHead } from '../../ui'
+import { SayWhy, Sheet, SheetHead } from '../../ui'
 import { format } from '../../domain/locale/data/strings'
 import { minorAsTyped, typedMinor } from '../../domain/money/typed'
 import { label as typeLabel } from '../../domain/locale/profile'
@@ -23,11 +23,13 @@ import { localDay } from '../../domain/dates/calendar'
 export interface PaymentListProps {
   readonly payments: readonly Payment[]
   readonly onReceipt: (payment: Payment) => void
-  /** Reverses it and cancels the papers it made (§E, Rule #3). */
-  readonly onUndo: (payment: Payment) => void
+  /** The number of the paper it is listed on, typed to cancel it. */
+  readonly reference: string
+  /** Reverses it and cancels the papers it made (§E, Rule #3). Absent: not theirs to. */
+  readonly onUndo?: (payment: Payment, reason: string) => void
 }
 
-export function PaymentList({ payments, onReceipt, onUndo }: PaymentListProps) {
+export function PaymentList({ payments, reference, onReceipt, onUndo }: PaymentListProps) {
   const { profile, showDate, strings } = useCompany()
   // Rule #4: the word on this button is the type's own label, resolved through
   // the terminology table — not a UI string. A Nigerian owner reading English
@@ -61,28 +63,32 @@ export function PaymentList({ payments, onReceipt, onUndo }: PaymentListProps) {
               >
                 {receiptLabel}
               </button>
-              <button
-                type="button"
-                onClick={() => setUndoing(payment)}
-                className="min-h-tap shrink-0 rounded-full px-2 text-xs font-semibold text-status-bad"
-              >
-                {strings.payments.undo}
-              </button>
+              {onUndo !== undefined && (
+                <button
+                  type="button"
+                  onClick={() => setUndoing(payment)}
+                  className="min-h-tap max-w-[5.5rem] shrink-0 rounded-full px-2 text-xs font-semibold text-status-bad"
+                >
+                  {strings.payments.undo}
+                </button>
+              )}
             </li>
           ))}
         </ul>
 
       {undoing !== null && (
-        <ConfirmSheet
-          title={format(strings.payments.undoAsk, { amount: formatMoney(undoing.amount) })}
-          why={strings.payments.undoWhy}
-          action={strings.payments.undoDo}
-          onConfirm={() => {
-            onUndo(undoing)
-            setUndoing(null)
-          }}
-          onCancel={() => setUndoing(null)}
-        />
+        <Sheet label={format(strings.payments.undoAsk, { amount: formatMoney(undoing.amount) })} onDismiss={() => setUndoing(null)}>
+          <SheetHead title={format(strings.payments.undoAsk, { amount: formatMoney(undoing.amount) })} close={strings.common.close} onClose={() => setUndoing(null)} />
+          <p className="mt-1 text-xs leading-relaxed opacity-70">{strings.payments.undoWhy}</p>
+          <SayWhy
+            reference={reference}
+            action={strings.payments.undoDo}
+            onConfirm={(reason) => {
+              onUndo?.(undoing, reason)
+              setUndoing(null)
+            }}
+          />
+        </Sheet>
       )}
     </section>
   )

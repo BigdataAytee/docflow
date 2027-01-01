@@ -13,19 +13,17 @@
  * catches what the read cannot see — a row arriving from sync with a number
  * this phone has already used.
  *
- * DELETING TAKES THE IMAGES WITH IT, in that same transaction. A request's
- * pages are screenshots of somebody's email: working material, not evidence
- * under an issued document, and the only rows in `assets` that may be removed
- * (§P). Half a delete leaves either a record pointing at pictures that are
- * gone, or pictures nothing points at — and the second kind is invisible until
- * the phone runs out of space.
+ * DELETED, IT WAITS IN THE BIN WITH ITS IMAGES, and they go with it for good
+ * when that is emptied (`bin.ts`). A request's pages are screenshots of
+ * somebody's email: working material, not evidence under an issued document,
+ * and the only rows in `assets` that may be removed (§P).
  */
 
 import { RepositoryError } from '../repositories/types'
 import type { MutationContext, RequestRecord, RequestRepository } from '../repositories/types'
-import { assetsOf } from '../../domain/requests/types'
 import { mintRequestNumber } from '../../domain/requests/numbering'
 import type { SqlDriver, SqlTransaction } from './driver'
+import { intoBin } from './bin'
 import { type MutationDeps, mutate, readBackBy } from './mutation'
 import { requestColumns, toRequest, upsert } from './rows'
 
@@ -150,9 +148,7 @@ export function createRequestRepository(
             // Already gone is already done. A delete is the one operation
             // whose goal can be satisfied before it runs.
             if (row === null) return { id }
-            for (const asset of new Set(toRequest(row).pages.flatMap(assetsOf))) {
-              await tx.run('delete from assets where id = ? and kind = ?', [asset, 'request_page'])
-            }
+            await intoBin(tx, deps, 'requests', id)
             await tx.run('delete from requests where id = ?', [id])
             return { id }
           },

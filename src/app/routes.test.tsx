@@ -106,6 +106,13 @@ const withIncome = (minor: number) => (state: MemoryState) => {
  * Corrections sit behind "More" now — cancelling used to compete visually
  * with §G's four actions, in the same shape and the same row as Share PDF.
  */
+/** What is asked before anything issued is cancelled: its own number, and why. */
+const sayWhy = async (reference: string): Promise<void> => {
+  const asked = within(await screen.findByRole('dialog'))
+  fireEvent.change(asked.getByRole('textbox', { name: `Type ${reference} to go on` }), { target: { value: reference } })
+  fireEvent.change(asked.getByRole('textbox', { name: 'Why is it cancelled?' }), { target: { value: 'Typed twice' } })
+}
+
 const revealMore = async (): Promise<void> => {
   /*
    * `findByRole`, not `queryByRole`. The query form reads the DOM at the
@@ -1624,7 +1631,7 @@ describe('Sharing a document (§B, §G, §M)', () => {
     expect(await screen.findByRole('button', { name: 'Carry on editing' })).toBeInTheDocument()
 
     // It has no frozen reference and no issued page: nothing to send, and only the PDF to look at.
-    expect(await allActions()).toEqual(['Carry on editing', 'Download PDF', 'Delete this draft'])
+    expect(await allActions()).toEqual(['Carry on editing', 'Download PDF', 'Delete draft'])
   })
 
   it('composes the message from the document, the customer and the ledger', async () => {
@@ -2474,16 +2481,17 @@ describe('Cancelling and crediting (Rule #5, §G)', () => {
     const state = renderAt('/doc/doc_inv', (seed) => invoiced(seed))
 
     await revealMore()
-    await user.click(await screen.findByRole('button', { name: 'Cancel this document' }))
-    // Nothing to type: the required reason was a new required field that got
-    // discarded, so the warning is the confirmation now (Rule #1).
-    await user.click(screen.getByRole('button', { name: 'Cancel it' }))
+    await user.click(await screen.findByRole('button', { name: 'Cancel invoice' }))
+    await sayWhy('INV-0042')
+    await user.click(screen.getAllByRole('button', { name: 'Cancel invoice' }).at(-1)!)
 
     await waitFor(() => expect(state.documents[0]?.status).toBe('void'))
     // A void is not an edit (§M): everything frozen at issue is still there.
     expect(state.documents[0]?.issuedReference).toBe('INV-0042')
     expect(state.documents[0]?.frozenLabels?.printedTitle).toBe('INVOICE')
     expect(state.documents[0]?.totalMinor).toBe(145_000_00)
+    // And why, which is on the page for whoever looks later.
+    expect(await screen.findByText('Cancelled: Typed twice')).toBeInTheDocument()
   })
 
   it('refuses to cancel once money has come in, and offers to credit instead', async () => {
@@ -2493,9 +2501,9 @@ describe('Cancelling and crediting (Rule #5, §G)', () => {
       paid(seed, 50_000_00)
     })
     await revealMore()
-    await user.click(await screen.findByRole('button', { name: 'Cancel this document' }))
+    await user.click(await screen.findByRole('button', { name: 'Cancel invoice' }))
     expect(screen.getByText(/Money has already come in against this/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Cancel it' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: /^Type INV/ })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Credit the balance back instead' }))
     expect(await screen.findByLabelText('Credit some of this back')).toBeInTheDocument()
@@ -2557,7 +2565,7 @@ describe('Cancelling and crediting (Rule #5, §G)', () => {
     // And the cancel route no longer offers to credit, because there is
     // nothing left to credit.
     await revealMore()
-    await user.click(screen.getByRole('button', { name: 'Cancel this document' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel invoice' }))
     expect(
       screen.queryByRole('button', { name: 'Credit the balance back instead' }),
     ).not.toBeInTheDocument()
@@ -3744,6 +3752,8 @@ describe('Void and reissue a receipt (§G, Rule #5, §V)', () => {
      * one control and it does both.
      */
     await pressAction('Void and reissue')
+    await sayWhy('REC-0003')
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Void and reissue' }))
     await waitFor(() => expect(state.documents).toHaveLength(3))
 
     const cancelled = state.documents.find((d) => d.id === 'doc_rct')
@@ -3771,6 +3781,8 @@ describe('Void and reissue a receipt (§G, Rule #5, §V)', () => {
      * one control and it does both.
      */
     await pressAction('Void and reissue')
+    await sayWhy('REC-0003')
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Void and reissue' }))
     await waitFor(() => expect(state.documents).toHaveLength(3))
 
     // One payment, unchanged, still allocated to the same invoice. Cancelling
@@ -3802,7 +3814,7 @@ describe('Void and reissue a receipt (§G, Rule #5, §V)', () => {
     ).not.toBeInTheDocument()
     // The plain cancel is still there, which is the honest action.
     await revealMore()
-    expect(screen.getByRole('button', { name: 'Cancel this document' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cancel receipt' })).toBeInTheDocument()
   })
 
   it('cannot cancel one already cancelled', async () => {
@@ -3810,7 +3822,7 @@ describe('Void and reissue a receipt (§G, Rule #5, §V)', () => {
     expect(within(await pageHeader()).getByText('REC-0003')).toBeInTheDocument()
     const offered = await allActions()
     expect(offered).not.toContain('Void and reissue')
-    expect(offered).not.toContain('Cancel this document')
+    expect(offered).not.toContain('Cancel receipt')
   })
 
   it('says at both ends which receipt replaced which, without numbering them', async () => {

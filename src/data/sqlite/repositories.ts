@@ -39,6 +39,8 @@ import {
 } from '../../domain/account/deletion'
 import { reversalOf } from '../../domain/payments/ledger'
 import type { SqlDriver, SqlTransaction } from './driver'
+import { createBinRepository, intoBin, linkIntoBin, noted } from './bin'
+import { linksGone } from '../repositories/bin'
 import { createDocumentRepository } from './documents'
 import { type MutationDeps, mutate, readBackBy, removedBack } from './mutation'
 import { putBack } from './putBack'
@@ -125,6 +127,7 @@ export function createSqliteRepositories(
             const current = await companyBack(tx, companyId)
             if (current === null) throw new RepositoryError(`No company ${companyId}.`)
             const updated: Company = { ...current, ...patch, id: current.id }
+            for (const link of linksGone(current.paymentLinks, updated.paymentLinks)) await linkIntoBin(tx, deps, companyId, link)
             const { sql, params } = upsert('companies', companyColumns(updated))
             await tx.run(sql, params)
             return updated
@@ -215,6 +218,7 @@ export function createSqliteRepositories(
               (await tx.get('select id from documents where company_id = ? and customer_id = ? limit 1', [companyId, id])) ??
               (await tx.get('select id from payments where customer_id = ? limit 1', [id]))
             if (used !== null) throw new RepositoryError(CUSTOMER_IN_USE)
+            await intoBin(tx, deps, 'customers', id)
             await tx.run('update requests set customer_id = null where customer_id = ?', [id])
             await tx.run('delete from customers where id = ? and company_id = ?', [id, companyId])
             return { id }
@@ -339,6 +343,9 @@ export function createSqliteRepositories(
               const child = upsert('payment_allocations', allocationColumns(allocation, position))
               await tx.run(child.sql, child.params)
             }
+            const bill = await tx.get('select d.issued_reference, d.company_id from payment_allocations a join documents d on d.id = a.invoice_id where a.payment_id = ? order by a.position limit 1', [paymentId])
+            const whose = bill ?? (await tx.get('select c.company_id from payments p join customers c on c.id = p.customer_id where p.id = ?', [paymentId]))
+            await noted(tx, deps, String(whose?.['company_id'] ?? ''), { action: 'cancelled', kind: 'payments', recordId: paymentId, name: String(bill?.['issued_reference'] ?? ''), ...(ctx.reason === undefined ? {} : { reason: ctx.reason }) })
             return reversal
           },
           recordId: (record) => record.id,
@@ -402,6 +409,7 @@ export function createSqliteRepositories(
           entity: 'item',
           kind: 'delete',
           write: async (tx) => {
+            await intoBin(tx, deps, 'items', id)
             await tx.run('delete from items where id = ?', [id])
             return { id }
           },
@@ -467,6 +475,7 @@ export function createSqliteRepositories(
           entity: 'expense',
           kind: 'delete',
           write: async (tx) => {
+            await intoBin(tx, deps, 'expenses', id)
             await tx.run('delete from expenses where id = ?', [id])
             return { id }
           },
@@ -789,5 +798,6 @@ export function createSqliteRepositories(
     credits,
     assets,
     linkTokens,
+    bin: createBinRepository(driver, deps),
   }
 }

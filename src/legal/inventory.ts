@@ -107,6 +107,15 @@ export const DATA_CATEGORIES: readonly DataCategory[] = [
     optional: true,
   },
   {
+    id: 'deleted',
+    what: 'What you delete, kept in the Bin for 30 days, and a record of what was deleted, cancelled or put back: who did it, when, and the reason given',
+    why: 'So a mistake can be put right, and nothing goes missing without anybody knowing. The Bin can be emptied sooner; the record cannot be changed',
+    subject: 'owner',
+    basis: 'legitimate_interest',
+    storedIn: ['device', 'account'],
+    optional: false,
+  },
+  {
     id: 'device',
     what: 'A random identifier for this installation, and the app settings you choose',
     why: 'To tell your devices apart when they sync, and to remember your choices',

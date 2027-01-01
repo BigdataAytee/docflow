@@ -340,8 +340,13 @@ export interface UiStrings {
     readonly remove: string
     readonly removeAsk: string
     readonly removeWhy: string
-    readonly removeWithPapers: string
     readonly removeFailed: string
+    readonly archive: string
+    readonly archiveAsk: string
+    readonly archiveWhy: string
+    readonly archiveFailed: string
+    readonly archived: string
+    readonly bringBack: string
   }
   readonly contact: {
     readonly chat: string
@@ -1126,6 +1131,7 @@ export interface UiStrings {
     readonly undoAsk: string
     readonly undoWhy: string
     readonly undoDo: string
+    readonly movedToBill: string
     readonly undoLater: string
     readonly undoFailed: string
     readonly undoInstead: string
@@ -1497,10 +1503,79 @@ export interface UiStrings {
     readonly paymentReversed: string
     readonly failed: string
   }
-  readonly voidIt: {
+  /** The Bin, the record of what was done, and who may (owner, 1 Jan 2027). */
+  readonly bin: {
     readonly title: string
     readonly explain: string
-    readonly confirm: string
+    readonly staffNote: string
+    readonly empty: string
+    readonly emptyBody: string
+    readonly putBack: string
+    readonly putBackFailed: string
+    readonly left: string
+    readonly lastDay: string
+    readonly by: string
+    readonly when: string
+    readonly emptyIt: string
+    readonly emptyAsk: string
+    readonly emptyWhy: string
+    readonly emptyFailed: string
+    readonly ownersOnly: string
+    readonly ask: string
+    readonly askWhy: string
+    readonly notDeleted: string
+    readonly notYet: string
+    readonly deleted: string
+    readonly undo: string
+    readonly draft: string
+    readonly kinds: Readonly<Record<'customers' | 'items' | 'expenses' | 'request' | 'order' | 'payment_link' | 'payments', string>>
+  }
+  readonly activity: {
+    readonly title: string
+    readonly explain: string
+    readonly empty: string
+    readonly emptyBody: string
+    readonly noMatch: string
+    readonly search: string
+    readonly everyone: string
+    readonly person: string
+    readonly from: string
+    readonly to: string
+    readonly did: Readonly<Record<'deleted' | 'cancelled' | 'restored', string>>
+    readonly emptied: string
+    readonly madeOwner: string
+    readonly madeStaff: string
+    readonly reason: string
+  }
+  readonly people: {
+    readonly title: string
+    readonly explain: string
+    readonly staffNote: string
+    readonly owner: string
+    readonly staff: string
+    readonly you: string
+    readonly makeOwner: string
+    readonly makeStaff: string
+    readonly changeAsk: string
+    readonly ownerWhy: string
+    readonly staffWhy: string
+    readonly add: string
+    readonly email: string
+    readonly addHow: string
+    readonly waiting: string
+    readonly takeOff: string
+    readonly failed: string
+    readonly joinTitle: string
+    readonly joinBody: string
+    readonly join: string
+  }
+  readonly voidIt: {
+    readonly typeIt: string
+    readonly reason: string
+    readonly reasonHint: string
+    readonly because: string
+    readonly title: string
+    readonly explain: string
     readonly done: string
     readonly alreadyVoid: string
     readonly notAllowed: string
@@ -2078,9 +2153,14 @@ const EN: UiStrings = {
     edit: 'Edit customer',
     remove: 'Delete this customer',
     removeAsk: 'Delete {name}?',
-    removeWhy: 'This cannot be undone.',
-    removeWithPapers: 'They go from your customers. The documents already made for them stay as they are.',
+    removeWhy: 'They go to the Bin for 30 days, and can be put back from there.',
     removeFailed: 'They could not be deleted. Check your connection and try again.',
+    archive: 'Archive this customer',
+    archiveAsk: 'Archive {name}?',
+    archiveWhy: 'They have documents, so they cannot be deleted. Archived, they go from your customers and every list, and their documents stay as they are. You can bring them back at any time.',
+    archiveFailed: 'They could not be archived. Check your connection and try again.',
+    archived: 'Archived ({count})',
+    bringBack: 'Bring back',
   },
   contact: {
     chat: 'Chat',
@@ -2941,10 +3021,11 @@ const EN: UiStrings = {
     notSaved: 'The payment was not saved: {reason}',
     settledReceipt: 'Receipt {reference}',
     settledBalance: 'For the balance: {reference}',
-    undo: 'Undo',
-    undoAsk: 'Undo this payment of {amount}?',
-    undoWhy: 'For a payment recorded by mistake. The amount is owed again, and the papers made for it are cancelled.',
-    undoDo: 'Undo the payment',
+    undo: 'Cancel payment',
+    undoAsk: 'Cancel this payment of {amount}?',
+    undoWhy: 'For a payment recorded by mistake. The amount is owed again, and the papers made for it are cancelled. The payment stays on your records, marked cancelled.',
+    undoDo: 'Cancel payment',
+    movedToBill: 'Put on {reference}',
     undoLater: 'A later payment was taken on {reference}. Undo that one first.',
     undoFailed: 'That could not be undone: {reason}',
     undoInstead: 'This bills what was left after a payment. Undo that payment instead, and this is cancelled with it.',
@@ -3398,10 +3479,86 @@ const EN: UiStrings = {
     paymentReversed: 'That payment was reversed, so there is nothing left to acknowledge. Cancel this one on its own.',
     failed: 'That could not be done: {reason}',
   },
+  bin: {
+    title: 'Bin',
+    explain: 'What was deleted waits here for 30 days, then goes for good. Put back, it is exactly as it was.',
+    staffNote: 'The owner can put these back.',
+    empty: 'Nothing in the Bin',
+    emptyBody: 'Anything deleted in the last 30 days shows here.',
+    putBack: 'Put back',
+    putBackFailed: 'It could not be put back. Check your connection and try again.',
+    left: '{count} days left',
+    lastDay: 'Goes today',
+    by: 'Deleted by {name}, {date}',
+    when: 'Deleted {date}',
+    emptyIt: 'Empty the Bin',
+    emptyAsk: 'Empty the Bin?',
+    emptyWhy: 'Everything in it goes for good, and cannot be put back.',
+    emptyFailed: 'The Bin could not be emptied. Check your connection and try again.',
+    ask: 'Delete {name}?',
+    askWhy: 'It goes to the Bin in Settings for 30 days, and can be put back from there.',
+    ownersOnly: 'Only the owner can delete this one.',
+    notDeleted: 'It could not be deleted. Check your connection and try again.',
+    notYet: 'This is not set up on your account yet.',
+    deleted: '{what} deleted',
+    undo: 'Undo',
+    draft: 'Draft {label}',
+    kinds: {
+      customers: 'Customer',
+      items: 'Saved item',
+      expenses: 'Expense',
+      request: 'Request',
+      order: 'Purchase order',
+      payment_link: 'Payment link',
+      payments: 'Payment',
+    },
+  },
+  activity: {
+    title: 'Activity',
+    explain: 'Everything deleted, cancelled or put back. Nobody can change or clear this.',
+    empty: 'Nothing yet',
+    emptyBody: 'Anything deleted, cancelled or put back is written down here.',
+    noMatch: 'Nothing matches that.',
+    search: 'Search the activity',
+    everyone: 'Everyone',
+    person: 'Person',
+    from: 'From',
+    to: 'To',
+    did: { deleted: '{what} deleted', cancelled: '{what} cancelled', restored: '{what} put back' },
+    emptied: 'Bin emptied ({count})',
+    madeOwner: '{name} made an owner',
+    madeStaff: '{name} made staff',
+    reason: 'Reason: {reason}',
+  },
+  people: {
+    title: 'People',
+    explain: 'An owner can do everything. Staff make and send documents and delete drafts, but cannot cancel anything issued or empty the Bin.',
+    staffNote: 'Only the owner can change this.',
+    owner: 'Owner',
+    staff: 'Staff',
+    you: 'you',
+    makeOwner: 'Make owner',
+    makeStaff: 'Make staff',
+    changeAsk: '{action}: {name}?',
+    ownerWhy: 'They will be able to do everything you can, this page included.',
+    staffWhy: 'They will not be able to cancel anything issued, put things back or empty the Bin.',
+    add: 'Add staff',
+    email: 'Their email address',
+    addHow: 'Then ask them to open this app and make an account with that email. They will be asked to join you.',
+    waiting: 'Has not joined yet',
+    takeOff: 'Take off',
+    failed: 'That could not be saved. Check your connection and try again.',
+    joinTitle: '{name} has added you',
+    joinBody: 'Join them to work on the same customers and documents.',
+    join: 'Join {name}',
+  },
   voidIt: {
-    title: 'Cancel this document',
+    title: 'Cancel {label}',
+    typeIt: 'Type {reference} to go on',
+    reason: 'Why is it cancelled?',
+    reasonHint: 'It is kept with the record, for anybody who looks later.',
+    because: 'Cancelled: {reason}',
     explain: 'It stays on your records, marked cancelled. Nothing is deleted.',
-    confirm: 'Cancel it',
     done: 'Cancelled.',
     alreadyVoid: 'Already cancelled.',
     notAllowed: 'This one cannot be cancelled from where it is.',
@@ -3449,10 +3606,10 @@ const EN: UiStrings = {
       addPhoto: 'Add photo',
     },
     continueEditing: 'Carry on editing',
-    deleteDraft: 'Delete this draft',
+    deleteDraft: 'Delete draft',
     more: 'More',
     deleteDraftAsk: 'Delete this draft?',
-    deleteDraftWhy: 'It was never sent, so nothing else changes. This cannot be undone.',
+    deleteDraftWhy: 'It was never sent, so nothing else changes. It goes to the Bin in Settings for 30 days.',
   },
   design: {
     addressedTo: 'Who it is addressed to',

@@ -33,6 +33,8 @@ const SCREENS = [
   ['/requests', 'REQ-0001', 'requests'],
   ['/jobs', 'REQ-0001', 'requests documents'],
   ['/settings', 'Your account', null],
+  ['/settings/bin', 'Nothing in the Bin', 'bin'],
+  ['/settings/activity', 'Nothing yet', 'activity'],
 ] as const
 
 describe.skipIf(!ENABLED)('a database without one of its tables', () => {

@@ -14,7 +14,7 @@ import { useEffect, useState } from 'react'
 
 import { useCompany } from '../../app/context'
 import { Unavailable } from '../../app/Unavailable'
-import { EmptyState, Icon, SkeletonList } from '../../ui'
+import { DeleteSheet, EmptyState, Icon, SkeletonList } from '../../ui'
 import { format } from '../../domain/locale/data/strings'
 import type { SavedItem } from '../../data/repositories'
 import { formatMoney } from '../customers/formatMoney'
@@ -26,6 +26,7 @@ export function SavedItems({ onRemove, held }: { onRemove?: (id: string) => Prom
   const items = held ?? read
   const asks = held === undefined
   const [lost, setLost] = useState(false)
+  const [deleting, setDeleting] = useState<SavedItem | null>(null)
 
   useEffect(() => {
     if (!asks) return
@@ -97,11 +98,7 @@ export function SavedItems({ onRemove, held }: { onRemove?: (id: string) => Prom
               {onRemove !== undefined && (
                 <button
                   type="button"
-                  onClick={() =>
-                    void onRemove(item.id).then(() =>
-                      setItems((rows) => rows?.filter((row) => row.id !== item.id) ?? null),
-                    )
-                  }
+                  onClick={() => setDeleting(item)}
                   aria-label={`${strings.common.remove} ${item.name}`}
                   className="min-h-tap min-w-tap shrink-0 rounded-full text-ink/50"
                 >
@@ -111,6 +108,18 @@ export function SavedItems({ onRemove, held }: { onRemove?: (id: string) => Prom
             </li>
           ))}
         </ul>
+      )}
+      {deleting !== null && (
+        <DeleteSheet
+          name={deleting.name}
+          action={strings.common.remove}
+          onConfirm={() => {
+            const { id } = deleting
+            setDeleting(null)
+            void onRemove?.(id).then(() => setItems((rows) => rows?.filter((row) => row.id !== id) ?? null))
+          }}
+          onCancel={() => setDeleting(null)}
+        />
       )}
     </section>
   )

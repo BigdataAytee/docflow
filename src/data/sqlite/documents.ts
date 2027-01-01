@@ -27,6 +27,7 @@ import {
 } from '../repositories/types'
 import { assertTransition, isDraft, isEvidenceSealed } from '../../domain/documents/lifecycle'
 import type { SqlDriver, SqlTransaction } from './driver'
+import { intoBin, noted } from './bin'
 import { type MutationDeps, mutate, readBackBy, removedBack } from './mutation'
 import { documentColumns, toDocument, upsert } from './rows'
 
@@ -69,7 +70,14 @@ export function createDocumentRepository(
       {
         entity: 'document',
         kind,
-        write: async (tx) => write(tx, apply(await require_(tx, id))),
+        write: async (tx) => {
+          const before = await require_(tx, id)
+          const after = await write(tx, apply(before))
+          if (after.status === 'void' && !isDraft(before.status)) {
+            await noted(tx, deps, after.companyId, { action: 'cancelled', kind: 'documents', sort: after.type, recordId: id, name: after.issuedReference ?? '', ...(after.cancelReason === undefined ? {} : { reason: after.cancelReason }) })
+          }
+          return after
+        },
         recordId: (record) => record.id,
       },
       readBack,
@@ -190,7 +198,7 @@ export function createDocumentRepository(
     async transition(id, to, ctx) {
       return change(id, ctx, 'update', (current) => {
         assertTransition(current.type, current.status, to)
-        return { ...current, status: to }
+        return { ...current, status: to, ...(to !== 'void' ? {} : { cancelledAt: deps.now(), ...(ctx.reason === undefined ? {} : { cancelReason: ctx.reason }) }) }
       })
     },
 
@@ -206,6 +214,7 @@ export function createDocumentRepository(
             // Already gone is already done.
             if (row === null) return { id }
             if (row['status'] !== 'draft') throw new RepositoryError(ISSUED_STAYS)
+            await intoBin(tx, deps, 'documents', id)
             // The enquiry it was answering is unanswered again, in this commit.
             await tx.run('update requests set quotation_id = null where quotation_id = ?', [id])
             await tx.run('delete from documents where id = ?', [id])

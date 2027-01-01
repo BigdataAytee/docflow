@@ -46,7 +46,10 @@ import type {
   RequestPatch,
   RequestRecord,
   FollowingLine,
+  BinEntry,
+  BinKind,
 } from '../data/repositories'
+import { calledInBin, linkId, linksGone } from '../data/repositories/bin'
 import { DOCUMENT_TYPES, type DocumentType } from '../domain/documents/types'
 import { startsWith } from '../domain/documents/quotationNote'
 import { madeFrom, onSamePaper, onUsual } from '../features/documents/onPaper'
@@ -132,10 +135,11 @@ export interface AppActions {
   addCustomers(fresh: readonly Omit<Customer, 'id' | 'companyId'>[], added: (count: number) => void): Promise<void>
   updateCustomer(id: string, patch: CustomerPatch): Promise<void>
   /** Only somebody nothing was ever made for: refused otherwise. */
-  removeCustomer(id: string): Promise<void>
-  /** Anybody. With papers to their name, those stay as they are (`former.ts`). */
-  deleteCustomer(id: string): Promise<void>
-  discardDraft(id: string): Promise<void>
+  removeCustomer(id: string, quiet?: boolean): Promise<void>
+  /** Out of the customers and every list, or back in them. Their papers stay theirs (`former.ts`). */
+  archiveCustomer(id: string, isArchived: boolean): Promise<void>
+  /** `quiet`: the app tidying up after something else, so nobody is offered it back. */
+  discardDraft(id: string, quiet?: boolean): Promise<void>
   removeItem(id: string): Promise<void>
   replaceExpense(expense: Expense): Promise<void>
   removeExpense(id: string): Promise<void>
@@ -169,7 +173,8 @@ export interface AppActions {
   noteDelivery(id: string, lineId: string, note: string): Promise<void>
   /** An invoice no waybill will ever come of, or one that has goods after all. */
   setNothingToDeliver(id: string, nothing: boolean): Promise<void>
-  transition(id: string, to: string): Promise<void>
+  /** Cancelled is for good, and asks why. Everything else about it stays as it was issued. */
+  transition(id: string, to: string, reason?: string): Promise<void>
   /**
    * §P: "atomic delivered + timestamp". One repository write, so a delivery
    * can never be marked delivered with nobody's signature on it.
@@ -189,7 +194,13 @@ export interface AppActions {
    * (§M). Money is the one place where a retry must never add (Rule #3).
    */
   recordPayment(payment: Omit<Payment, 'id'>, idempotencyKey?: string): Promise<Payment>
-  reversePayment(paymentId: string): Promise<void>
+  reversePayment(paymentId: string, reason: string): Promise<void>
+  /** Taken before its bill was made, and put on it now: the same sum. */
+  movePayment(was: Payment, payment: Omit<Payment, 'id'>, idempotencyKey: string, reason: string): Promise<Payment>
+  /** Out of the Bin, as it was. */
+  restore(entry: Pick<BinEntry, 'id' | 'kind'>): Promise<void>
+  /** Nobody took the offer. */
+  letGo(): void
   rememberItem(item: Omit<SavedItem, 'id' | 'companyId' | 'timesUsed'>): Promise<void>
   addExpense(expense: Omit<Expense, 'id' | 'companyId'>): Promise<void>
   /**
@@ -238,7 +249,7 @@ export interface AppActions {
     patch: RequestPatch | ((stored: RequestRecord) => RequestPatch | null),
   ): Promise<RequestRecord | null>
   /** Takes the page images with it; nothing is left pointing at nothing. */
-  removeRequest(id: string): Promise<void>
+  removeRequest(id: string, quiet?: boolean): Promise<void>
   /** Rule #5's middle correction. Append-only; the invoice is untouched. */
   issueCreditNote(
     note: Omit<CreditNoteRecord, 'id' | 'companyId'>,
@@ -246,7 +257,20 @@ export interface AppActions {
   ): Promise<CreditNoteRecord>
 }
 
-export type AppStore = AppData & { readonly actions: AppActions }
+/** What was deleted a moment ago, while it can be had back with one tap. */
+export type Deleted = Pick<BinEntry, 'id' | 'kind' | 'name' | 'sort'>
+
+export type AppStore = AppData & {
+  readonly actions: AppActions
+  /**
+   * False only for somebody the account says is staff. It decides what is
+   * shown; what is ALLOWED the database decides again (0045).
+   */
+  readonly isOwner: boolean
+  readonly deleted: Deleted | null
+  /** Something was not deleted after all. */
+  readonly refused: boolean
+}
 
 const AppDataContext = createContext<AppStore | null>(null)
 
@@ -321,6 +345,16 @@ const partsOf = (repositories: Repositories, companyId: string): { [P in Part]: 
 
 const shownOf = (data: AppData): AppData => ({ ...data, ...apart(data.requests) })
 
+/** What is read again when one comes back: itself, and what it was for. */
+const BACK: Readonly<Record<BinKind, readonly Part[]>> = {
+  documents: ['documents', 'customers', 'requests'],
+  requests: ['requests', 'customers', 'documents'],
+  customers: ['customers', 'requests'],
+  items: ['items'],
+  expenses: ['expenses'],
+  payment_link: ['company'],
+}
+
 /** A table that never answers must not hold up the ones that did. */
 const PATIENCE_MS = 20_000
 
@@ -340,6 +374,12 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const shown = useRef<Partial<Record<Part, number>>>({})
   /** The last single row put in place, which a list read before it lacks. */
   const placed = useRef<Partial<Record<Part, number>>>({})
+
+  const [isStaff, setStaff] = useState(false)
+  const [deleted, setDeleted] = useState<Deleted | null>(null)
+  const [refused, setRefused] = useState(false)
+  /** Whether this account has a Bin yet: where it has none, nothing is offered back. */
+  const hasBin = useRef(repositories.people === undefined)
 
   /** The day the repeats were last caught up. */
   const caughtUpOn = useRef('')
@@ -484,7 +524,23 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     }
   }, [load, repositories])
 
+  // Once the account has answered, and behind everything that is looked at.
+  const isCurrent = !data.loading && data.asOf === null && data.error === null
+  useEffect(() => {
+    if (!isCurrent) return
+    const quietly = (cause: unknown): void => console.warn('Not known yet:', cause)
+    // Looking is also what clears out what has been there 30 days.
+    void repositories.bin.list(companyId).then(() => void (hasBin.current = true), quietly)
+    void repositories.people?.list(companyId).then((people) => setStaff(people.some(({ isMe, role }) => isMe && role === 'staff')), quietly)
+  }, [isCurrent, repositories, companyId])
+
   const actions = useMemo<AppActions>(() => {
+    const offerBack = (kind: BinKind, id: string, row: object | undefined, quiet = false): void => {
+      if (quiet || !hasBin.current || row === undefined) return
+      const called = calledInBin(kind, row as Readonly<Record<string, unknown>>, (customer) => latest.current.customers.find((each) => each.id === customer)?.name)
+      if (called !== null) setDeleted({ id, kind, ...called })
+    }
+    const held = (part: 'customers' | 'documents' | 'items' | 'expenses' | 'requests', id: string): object | undefined => (latest.current[part] as readonly { readonly id: string }[]).find((each) => each.id === id)
     /**
      * One key per logical operation. Callers that need a retry to collapse
      * onto the same write pass their own key through the patch's own identity
@@ -536,7 +592,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
             if (stored === null) throw new Error(`No company ${companyId}.`)
             return patch(stored)
           }
+          const before = latest.current.company?.paymentLinks
           const company = await repositories.companies.update(companyId, await change(), key('company'))
+          const [gone] = linksGone(before, company.paymentLinks)
+          if (gone !== undefined) offerBack('payment_link', linkId(gone.provider), gone)
           if (!isNear) return
           placed.current.company = asked.current += 1
           setData((current) => ({ ...current, company }))
@@ -575,32 +634,45 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       async updateCustomer(id, patch) {
         await wrote('customers', id, await repositories.customers.update(id, patch, key('customer.update')))
       },
-      async deleteCustomer(id) {
-        const { customers, documents, payments, missing } = latest.current
-        // Not known to be free of papers is not free of them.
-        const isFree = !missing.includes('documents') && !missing.includes('payments') && ![...documents, ...payments].some(({ customerId }) => customerId === id)
-        if (isFree) return await this.removeCustomer(id)
-        const labels = customers.find((each) => each.id === id)?.labels ?? []
-        await this.updateCustomer(id, { labels: [...labels, FORMER] })
+      async archiveCustomer(id, isArchived) {
+        const labels = (latest.current.customers.find((each) => each.id === id)?.labels ?? []).filter((label) => label !== FORMER)
+        await this.updateCustomer(id, { labels: isArchived ? [...labels, FORMER] : labels })
       },
-      async removeCustomer(id) {
+      async removeCustomer(id, quiet) {
+        const row = held('customers', id)
         await repositories.customers.remove(companyId, id, key('customer.remove'))
         await wrote('customers', id, null, 'requests')
+        offerBack('customers', id, row, quiet)
       },
-      async discardDraft(id) {
+      async discardDraft(id, quiet) {
+        const row = held('documents', id)
         await repositories.documents.discardDraft(id, key('document.discard'))
         await wrote('documents', id, null, 'requests')
+        offerBack('documents', id, row, quiet)
+      },
+      async restore({ id, kind }) {
+        await repositories.bin.restore(companyId, id, key('bin.restore'))
+        setDeleted((offered) => (offered?.id === id ? null : offered))
+        await read(BACK[kind])
+      },
+      letGo: () => {
+        setDeleted(null)
+        setRefused(false)
       },
       async removeItem(id) {
+        const row = held('items', id)
         await repositories.items.remove(id, key('item.remove'))
         await wrote('items', id, null)
+        offerBack('items', id, row)
       },
       async replaceExpense(expense) {
         await wrote('expenses', expense.id, await repositories.expenses.replace(expense, key('expense.replace')))
       },
       async removeExpense(id) {
+        const row = held('expenses', id)
         await repositories.expenses.remove(id, key('expense.remove'))
         await wrote('expenses', id, null)
+        offerBack('expenses', id, row)
       },
       async createDraft(type, currency, signatureAssetId) {
         const created = await repositories.documents.createDraft(
@@ -657,8 +729,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       async setNothingToDeliver(id, nothing) {
         await wroteDocument(await repositories.documents.setNothingToDeliver(id, nothing, key('document.nothing')))
       },
-      async transition(id, to) {
-        await wroteDocument(await repositories.documents.transition(id, to, key('document.transition')))
+      async transition(id, to, reason) {
+        await wroteDocument(await repositories.documents.transition(id, to, { ...key('document.transition'), ...(reason === undefined ? {} : { reason }) }))
       },
       async signDelivery(id, evidence) {
         await wroteDocument(await repositories.documents.signDelivery(id, evidence, key('document.sign')))
@@ -673,9 +745,24 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         await wrote('payments', paid.id, paid)
         return paid
       },
-      async reversePayment(paymentId) {
-        await repositories.payments.reverse(paymentId, key('payment.reverse'))
+      async reversePayment(paymentId, reason) {
+        await repositories.payments.reverse(paymentId, { ...key('payment.reverse'), reason })
         await read(['payments'])
+      },
+      async movePayment(was, payment, idempotencyKey, reason) {
+        const { payments } = repositories
+        if (payments.move !== undefined) {
+          try {
+            const moved = await payments.move(was.id, payment.allocations, { idempotencyKey, reason })
+            await read(['payments'])
+            return moved
+          } catch (cause) {
+            // An account that has not got it yet does it in the two steps it is.
+            if (!(cause instanceof Error) || !/could not find the function/i.test(cause.message)) throw cause
+          }
+        }
+        await this.reversePayment(was.id, reason)
+        return this.recordPayment(payment, idempotencyKey)
       },
       async rememberItem(item) {
         // Only a help for next time: the line it came from is on the document.
@@ -785,7 +872,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         requestSaves.current = mine
         return mine
       },
-      async removeRequest(id) {
+      async removeRequest(id, quiet) {
+        const row = held('requests', id)
         // In the same line, or a page read meanwhile could be written to it after.
         const write = async (): Promise<void> => {
           await repositories.requests.remove(id, key('request.remove'))
@@ -793,12 +881,19 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         }
         const mine = requestSaves.current.then(write, write)
         requestSaves.current = mine
-        await mine
+        setRefused(false)
+        try {
+          await mine
+        } catch (cause) {
+          setRefused(quiet !== true)
+          throw cause
+        }
+        offerBack('requests', id, row, quiet)
       },
     }
   }, [companyId, repositories, load, read, setData])
 
-  const value = useMemo<AppStore>(() => ({ ...shownOf(data), actions }), [data, actions])
+  const value = useMemo<AppStore>(() => ({ ...shownOf(data), actions, isOwner: !isStaff, deleted, refused }), [data, actions, isStaff, deleted, refused])
 
   return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>
 }

@@ -182,6 +182,15 @@ export function AccountGate({ session, children }: AccountGateProps) {
           })
           setStage({ kind: 'ready', companyId })
         }}
+        {...(session.asking === undefined || session.join === undefined
+          ? {}
+          : {
+              asking: () => session.asking?.() ?? Promise.resolve(null),
+              onJoin: async (companyId: string) => {
+                await session.join?.(companyId)
+                setStage({ kind: 'ready', companyId })
+              },
+            })}
         onSignOut={() => session.signOut()}
       />
     )

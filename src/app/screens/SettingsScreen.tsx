@@ -36,6 +36,9 @@ import { RegionSettings } from '../../features/settings/RegionSettings'
 import { SavedItems } from '../../features/settings/SavedItems'
 import { SignatureSettings } from '../../features/settings/SignatureSettings'
 import { TaxSettings } from '../../features/settings/TaxSettings'
+import { ActivityPanel } from '../../features/bin/ActivityPanel'
+import { BinPanel } from '../../features/bin/BinPanel'
+import { PeoplePanel } from '../../features/bin/PeoplePanel'
 import { AccountSettings } from '../../features/settings/AccountSettings'
 import { DataAndSync } from '../../features/settings/DataAndSync'
 import { ReturnBand } from '../../features/settings/ReturnBand'
@@ -69,6 +72,9 @@ const PANEL_ICONS: Readonly<Record<SettingsPanel, IconName>> = {
   region: 'language',
   appearance: 'moon',
   data: 'refresh',
+  bin: 'trash',
+  activity: 'search',
+  people: 'users',
   account: 'user',
   help: 'help',
   legal: 'file-check',
@@ -76,7 +82,7 @@ const PANEL_ICONS: Readonly<Record<SettingsPanel, IconName>> = {
 }
 
 export function SettingsIndexScreen() {
-  const { strings } = useCompany()
+  const { strings, repositories } = useCompany()
   const { company, items, documents, missing } = useAppData()
   // Null where this build has no account behind it, which is the row's
   // sublabel rather than a reason to hide it: Your account still says so.
@@ -141,6 +147,7 @@ export function SettingsIndexScreen() {
           {/* One card per group, its rows divided — not a row per card (§F). */}
           <ul className="glass overflow-hidden rounded-[18px]">
             {group.panels.map((panel) => {
+              if (panel === 'people' && repositories.people === undefined) return null
               const row = byPanel.get(panel)
               if (row === undefined) return null
               const sublabel = sublabelFor(panel)
@@ -200,10 +207,19 @@ function ItemsPanel({ onRemove }: { readonly onRemove: (id: string) => Promise<v
  * the clock. Cleared here for the same reason: once, where a panel cannot
  * forget it.
  */
+/** With no account there is nobody else to be in it. */
+function Everybody() {
+  const { repositories } = useCompany()
+  return repositories.people === undefined ? <Navigate to={settingsPath('account')} replace /> : <PeoplePanel people={repositories.people} />
+}
+
 const ALONE: Readonly<Record<string, (remove: (id: string) => Promise<void>) => ReactNode>> = {
   items: (remove) => <ItemsPanel onRemove={remove} />,
   appearance: () => <AppearancePanel />,
   data: () => <DataAndSyncPanel />,
+  bin: () => <BinPanel />,
+  activity: () => <ActivityPanel />,
+  people: () => <Everybody />,
   account: () => <AccountPanel />,
   help: () => <HelpPanel />,
   legal: () => <LegalSettings />,
@@ -465,7 +481,8 @@ function AccountPanel() {
  */
 function DeleteAccountPanel() {
   const { companyId, repositories } = useCompany()
-  const { company } = useAppData()
+  const { company, isOwner } = useAppData()
+  const role = isOwner ? 'owner' : 'staff'
 
   const [lifecycle, setLifecycle] = useState<Lifecycle>({ state: 'active' })
   const [exported, setExported] = useState(false)
@@ -481,7 +498,7 @@ function DeleteAccountPanel() {
     <DeleteAccount
       lifecycle={lifecycle}
       companyName={company.name}
-      role="owner"
+      role={role}
       now={new Date()}
       exported={exported}
       onExport={() => {
@@ -498,7 +515,7 @@ function DeleteAccountPanel() {
             companyId,
             companyName: company.name,
             requestedBy: companyId,
-            role: 'owner',
+            role,
             typedName,
             exported,
           })
@@ -508,7 +525,7 @@ function DeleteAccountPanel() {
           })
       }}
       onCancel={() => {
-        void repositories.account.cancel(companyId, 'owner').then((outcome) => {
+        void repositories.account.cancel(companyId, role).then((outcome) => {
           if (outcome.ok) setLifecycle({ state: 'active' })
         })
       }}

@@ -191,6 +191,8 @@ export async function recordsServer(
       items.push({ id: `c0000000-0000-4000-8000-${String((made += 1)).padStart(12, '0')}`, version: 1, times_used: 1, ...item, company_id: COMPANY })
       return answer(items.at(-1))
     }
+    // As it says of one from a migration nobody has run: 0045 is the owner's to run.
+    if (name === 'rpc' && url.pathname.endsWith('/move_payment')) return answer({ code: 'PGRST202', details: null, hint: null, message: 'Could not find the function public.move_payment in the schema cache' }, 404)
     if (name === 'rpc') return answer(null)
     absent?.asked.add(name)
     // Word for word what PostgREST says of a migration nobody has applied.

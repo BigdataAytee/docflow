@@ -30,6 +30,7 @@ import { AccountNotice } from './AccountNotice'
 import { NearNotice } from './NearNotice'
 import { Relies, ScreenGuard, TryAgain } from './Unavailable'
 import { ReviewProvider } from './ReviewHost'
+import { UndoBar } from './UndoBar'
 import { LeavingChat } from './LeavingChat'
 import { MoveOn } from './MoveOn'
 import { Shell } from './Shell'
@@ -376,6 +377,7 @@ export function AppRoutes() {
       */}
       <SharedWatcher />
       <LeavingChat />
+      <UndoBar />
       <Routes>
       {/* The builder and the welcome page are full-screen: no tab bar under a
           five-step flow, which §G gives its own ✕ and footer. */}

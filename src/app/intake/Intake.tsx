@@ -208,7 +208,7 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
     const isCopy = paper.words !== '' && paper.words === paperOf(first).words
     if (isCopy) {
       moved.current.set(request.id, first.id)
-      await actions.removeRequest(request.id)
+      await actions.removeRequest(request.id, true)
     } else await join(request.id, first.id, true)
     setNote({ text: format(isCopy ? strings.requests.heldAlready : strings.requests.putTogether, { number: titleOf(first) }), requestId: first.id })
   }
@@ -232,7 +232,7 @@ export function IntakeProvider({ children }: { readonly children: ReactNode }) {
     })
     if (joined === null) return
     await actions.updateRequest(requestId, () => ({ pages: [] }))
-    await actions.removeRequest(requestId)
+    await actions.removeRequest(requestId, true)
   }
 
   /** Puts one page where it belongs, or says why not. Everything goes through here, in turn. */

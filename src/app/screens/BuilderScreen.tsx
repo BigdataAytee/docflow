@@ -1820,7 +1820,6 @@ function Builder({ now = () => new Date().toISOString() }: { now?: () => string 
      */
     const existing = payments.find((payment) => payment.id === state.draft.paymentId)
     if (existing !== undefined) {
-      await actions.reversePayment(existing.id)
       /*
        * Built through `recordPayment`, not by hand.
        *
@@ -1844,7 +1843,7 @@ function Builder({ now = () => new Date().toISOString() }: { now?: () => string 
         existingPayments: [],
       })
       const { id: _handle, ...withoutId } = replacement
-      const recorded = await actions.recordPayment(withoutId, cashSalePaymentKeyFor(id))
+      const recorded = await actions.movePayment(existing, withoutId, cashSalePaymentKeyFor(id), format(strings.payments.movedToBill, { reference: invoiceIssued.reference }))
       /*
        * THE RECEIPT NOW SETTLES A BILL, so it prints the same picture Path A
        * does: the goods, the invoice total, what was paid, what is left.

@@ -118,6 +118,20 @@ export async function currentRow(
 }
 
 /**
+ * A reason is kept from 0045 on. On a database that has not had it run yet the
+ * thing is cancelled all the same, as it always was there.
+ */
+export async function withReason<T>(ctx: MutationContext, write: (reason: Row) => Promise<T>): Promise<T> {
+  if (ctx.reason === undefined) return write({})
+  try {
+    return await write({ cancel_reason: ctx.reason })
+  } catch (cause) {
+    if (!(cause instanceof Error) || !/'cancel_reason' column/.test(cause.message)) throw cause
+    return write({})
+  }
+}
+
+/**
  * The same, to something still a draft, without looking first: over a slow line
  * that is one wait and not two. The status is in the statement, so whatever is
  * issued is not touched. Null says that it was not a draft: then it is looked at.

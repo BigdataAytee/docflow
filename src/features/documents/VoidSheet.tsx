@@ -8,12 +8,16 @@
  *    and an owner who expects a delete should find out here, not later.
  *  · It never touches money already recorded. Payments are the ledger (Rule
  *    #3); cancelling a piece of paper cannot un-receive cash.
+ *  · It asks for its number and a reason, and keeps the reason (owner, 1 Jan
+ *    2027). There was no such field while nothing stored one.
  *  · When money HAS come in against an invoice, cancelling is refused — and
  *    the refusal names the two real routes out rather than dead-ending.
  */
 
 import { useCompany } from '../../app/context'
-import { EmptyState, Sheet, SheetHead } from '../../ui'
+import { EmptyState, SayWhy, Sheet, SheetHead } from '../../ui'
+import { format } from '../../domain/locale/data/strings'
+import { labelInSentence } from '../../domain/locale/profile'
 import type { VoidableDocument } from './void'
 import { alternativesFor, reasonsVoidIsBlocked } from './void'
 import type { CreditNote, Payment } from '../../domain/payments/ledger'
@@ -22,7 +26,9 @@ export interface VoidSheetProps {
   readonly document: VoidableDocument
   readonly payments: readonly Payment[]
   readonly creditNotes?: readonly CreditNote[]
-  readonly onVoid: () => void
+  /** Its number, which is typed to cancel it. */
+  readonly reference: string
+  readonly onVoid: (reason: string) => void | Promise<unknown>
   readonly onCreditInstead: () => void
   readonly onClose: () => void
   readonly error?: string
@@ -30,6 +36,7 @@ export interface VoidSheetProps {
 
 export function VoidSheet({
   document,
+  reference,
   payments,
   creditNotes = [],
   onVoid,
@@ -37,15 +44,16 @@ export function VoidSheet({
   onClose,
   error,
 }: VoidSheetProps) {
-  const { strings } = useCompany()
+  const { profile, strings } = useCompany()
   const v = strings.voidIt
+  const title = format(v.title, { label: labelInSentence(profile, document.type) })
 
   const blockers = reasonsVoidIsBlocked(document, payments)
   const alternatives = alternativesFor(document, payments, creditNotes)
 
   return (
-    <Sheet label={v.title} onDismiss={onClose}>
-      <SheetHead title={v.title} close={strings.common.cancel} onClose={onClose} />
+    <Sheet label={title} onDismiss={onClose}>
+      <SheetHead title={title} close={strings.common.cancel} onClose={onClose} />
 
       {blockers.includes('already_void') && (
         <p className="mt-2 text-sm opacity-70">{v.alreadyVoid}</p>
@@ -90,19 +98,7 @@ export function VoidSheet({
             {document.type === 'receipt' ? v.receiptPaymentStays : v.paymentsStay}
           </p>
 
-          {/*
-            No "why?" field. It used to sit here, required, and the text was
-            discarded the moment it was typed — nothing stores a void reason,
-            v6 never asks for one, and Rule #1 says no new required fields.
-            The warning above is what this sheet is for.
-          */}
-          <button
-            type="button"
-            className="mt-4 min-h-tap w-full rounded-xl bg-status-bad px-4 text-sm font-semibold text-white"
-            onClick={onVoid}
-          >
-            {v.confirm}
-          </button>
+          <SayWhy reference={reference} action={title} onConfirm={onVoid} />
         </>
       )}
 

@@ -210,6 +210,8 @@ describe('A payment is reversed once, and never edited (§E)', () => {
     await asCompany(db, ACME, async () => {
       const { rows } = await record('pay:original', payment())
       const originalId = rows[0]!.result.payment.id
+      // Who may, and why, is asked in `vanishes.test.ts`: this is the index under it.
+      await db.query('reset role')
 
       await record('rev:1', payment({ reversal_of_id: originalId }))
       await expect(record('rev:2', payment({ reversal_of_id: originalId }))).rejects.toThrow(

@@ -27,7 +27,7 @@ import type { LinkProblem } from '../../domain/payments/links'
 import { PROVIDERS, receivesIn } from '../../domain/payments/providers'
 import type { ProviderId } from '../../domain/payments/providers'
 import { countryName } from '../../domain/locale/data/countries'
-import { Icon } from '../../ui'
+import { DeleteSheet, Icon } from '../../ui'
 
 export interface PaymentLinkFormProps {
   readonly provider: ProviderId
@@ -68,6 +68,7 @@ export function PaymentLinkForm({
 }: PaymentLinkFormProps) {
   const { strings } = useCompany()
   const provider = PROVIDERS[providerId]
+  const [deleting, setDeleting] = useState(false)
   const [typed, setTyped] = useState(current ?? '')
   /*
    * THE NAME ON THE WALLET, for the providers that have one.
@@ -309,10 +310,7 @@ export function PaymentLinkForm({
         {current !== undefined && (
           <button
             type="button"
-            onClick={() => {
-              onRemove()
-              onClose()
-            }}
+            onClick={() => setDeleting(true)}
             aria-label={format(strings.settings.removeLink, { provider: provider.name })}
             className="glass-pill min-h-tap min-w-tap shrink-0 rounded-xl px-3 text-status-warn"
           >
@@ -320,6 +318,17 @@ export function PaymentLinkForm({
           </button>
         )}
       </div>
+      {deleting && (
+        <DeleteSheet
+          name={provider.name}
+          action={format(strings.settings.removeLink, { provider: provider.name })}
+          onConfirm={() => {
+            onRemove()
+            onClose()
+          }}
+          onCancel={() => setDeleting(false)}
+        />
+      )}
     </div>
   )
 }

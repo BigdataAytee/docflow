@@ -17,7 +17,7 @@ import { readEnabledProviders } from '../../features/auth/providers'
 import { authRedirectTo } from '../../features/auth/redirect'
 import { readConfig } from './client'
 import { createAuthService } from './auth'
-import { accountState, companyFromToken, createCompany } from './account'
+import { accountState, businessAsking, companyFromToken, createCompany, joinBusiness } from './account'
 import { browserStorage, storedAccessToken, storedEmail } from './persisted'
 
 /** That a reset link was followed and no password chosen yet: a reload must not lose it. */
@@ -208,6 +208,9 @@ export function createSupabaseSession(
       await auth.signOut()
       changed()
     },
+
+    asking: () => businessAsking(client),
+    join: (companyId) => joinBusiness(client, companyId),
 
     async createCompany(input: NewBusiness) {
       try {

@@ -104,7 +104,9 @@ what goes in, and you are the person your customer would ask about it. We act
 on your instructions, and on nobody else's.
 
 If one of your customers asks you to delete what you hold about them, you can
-do it in the app, and it is removed from your account when it next syncs.
+do it in the app. It goes to the Bin, and is removed for good after 30 days, or
+as soon as you empty the Bin. What is already on a document you issued stays on
+that document.
 
 ## Device permissions
 
@@ -115,8 +117,12 @@ and refusing one leaves the rest of the app working.
 
 ## How long we keep it
 
-Your records stay until you delete them. Deleting a document removes it;
-deleting your business removes everything belonging to it.
+Your records stay until you delete them. What you delete waits in the Bin for
+30 days, so a mistake can be put right, and then goes for good; you can empty the
+Bin sooner. A document you have issued and a payment are cancelled rather than
+deleted, and stay on your records. A line saying what was deleted, cancelled or
+put back, by whom, when and why, is kept and cannot be changed. Deleting your
+business removes everything belonging to it.
 
 When you ask us to delete your business we schedule it, show you the date,
 and let you cancel until then — because an account ended by a slipped thumb

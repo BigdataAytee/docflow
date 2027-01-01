@@ -55,12 +55,11 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await db.query('set role service_role')
-  await db.query('delete from public.payment_allocations')
-  await db.query('delete from public.payments')
+  // Money and what was issued go only with the business itself (0045).
+  await db.query('delete from public.companies')
   await db.query('delete from public.payment_provider_credentials')
   await db.query('delete from public.documents')
   await db.query('delete from public.customers')
-  await db.query('delete from public.companies')
   await db.query(
     `insert into public.companies (id, name, currency, locale_region)
      values ($1, 'Sola Ventures', 'NGN', 'NG'), ($2, 'Rival Traders', 'NGN', 'NG')`,

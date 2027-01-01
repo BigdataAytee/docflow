@@ -25,7 +25,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { type DocumentRepository, type DocumentType, RepositoryError, withDeliveryNote, withNothingToDeliver } from '../repositories'
 import { assertTransition, isDraft, isEvidenceSealed } from '../../domain/documents/lifecycle'
 import { type Row, fromDocument, toDocument } from './rows'
-import { currentRow, insertOnce, updateDraftRow, updateUnchanged } from './mutate'
+import { currentRow, insertOnce, updateDraftRow, updateUnchanged, withReason } from './mutate'
 import { anyColumnLike, searchable } from './search'
 
 export function createDocumentRepository(db: SupabaseClient): DocumentRepository {
@@ -211,7 +211,7 @@ export function createDocumentRepository(db: SupabaseClient): DocumentRepository
 
       const doc = shapeOf(row)
       assertTransition(doc.type, doc.status, to)
-      return toDocument(await updateUnchanged(db, 'documents', row, { status: to }, ctx))
+      return toDocument(await withReason(ctx, (reason) => updateUnchanged(db, 'documents', row, { status: to, ...reason }, ctx)))
     },
   }
 }

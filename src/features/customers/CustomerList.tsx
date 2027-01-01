@@ -8,7 +8,7 @@
  * names on every control, and no spinner or blank frame at any point.
  */
 
-import { inTheBook } from '../../domain/customers/former'
+import { inTheBook, isFormer } from '../../domain/customers/former'
 import { type ReactNode, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useCompany } from '../../app/context'
@@ -29,6 +29,8 @@ export interface CustomerListProps {
   readonly creditNotes?: readonly CreditNote[]
   readonly onOpen?: (customer: Customer) => void
   readonly onAdd?: () => void
+  /** For the ones who were archived. */
+  readonly onBringBack?: (customer: Customer) => void
   /** The other way in: a list they already have. */
   readonly importer?: ReactNode
   /** The ones the app holds already. Without them it asks for its own. */
@@ -43,6 +45,7 @@ export function CustomerList({
   creditNotes = NONE,
   onOpen,
   onAdd,
+  onBringBack,
   importer,
   held,
 }: CustomerListProps) {
@@ -52,6 +55,7 @@ export function CustomerList({
     const rows = held ?? read
     return rows === null ? null : [...inTheBook(rows)].sort((a, b) => a.name.localeCompare(b.name))
   }, [held, read])
+  const archived = useMemo(() => (held ?? read ?? []).filter(isFormer).sort((a, b) => a.name.localeCompare(b.name)), [held, read])
   const [lost, setLost] = useState(false)
   const [query, setQuery] = useState('')
   const [selectedLabels, setSelectedLabels] = useState<readonly string[]>([])
@@ -221,6 +225,21 @@ export function CustomerList({
           </ul>
         )}
         <div ref={drawn.end} />
+        {onBringBack !== undefined && archived.length > 0 && query.trim() === '' && (
+          <details className="mt-6">
+            <summary className="min-h-tap cursor-pointer py-3 text-sm font-semibold opacity-70">{format(strings.customers.archived, { count: archived.length })}</summary>
+            <ul className="glass-solid divide-y divide-ink/10 overflow-hidden rounded-2xl">
+              {archived.map((customer) => (
+                <li key={customer.id} className="flex items-center gap-3 p-3">
+                  <span className="min-w-0 flex-1 break-words text-sm font-medium">{customer.name}</span>
+                  <button type="button" onClick={() => onBringBack(customer)} aria-label={`${strings.customers.bringBack}: ${customer.name}`} className="tap-scale min-h-tap shrink-0 rounded-full bg-brand-tint px-3 text-xs font-semibold text-brand-ink">
+                    {strings.customers.bringBack}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </div>
     </section>
   )

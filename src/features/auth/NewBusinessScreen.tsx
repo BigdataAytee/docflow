@@ -12,9 +12,9 @@
  * logo, address, payment details and signature all belong to "Do this later".
  */
 
-import { useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 
-import type { UiStrings } from '../../domain/locale/data/strings'
+import { type UiStrings, format } from '../../domain/locale/data/strings'
 import { SUPPORTED_REGIONS, regionProfile } from '../settings/region'
 import { detectRegion, readSignals } from '../../domain/locale/detect'
 import { countriesByName } from '../../domain/locale/data/countries'
@@ -27,6 +27,9 @@ export interface NewBusinessScreenProps {
   readonly suggestedRegion?: string
   readonly onCreate: (input: { name: string; region: string; currency: string }) => Promise<void>
   readonly onSignOut?: () => Promise<void>
+  /** A business that has added them as staff: joining it comes before making one. */
+  readonly asking?: () => Promise<{ readonly id: string; readonly name: string } | null>
+  readonly onJoin?: (companyId: string) => Promise<void>
 }
 
 /**
@@ -49,6 +52,8 @@ export function NewBusinessScreen({
   suggestedRegion,
   onCreate,
   onSignOut,
+  asking,
+  onJoin,
 }: NewBusinessScreenProps) {
   const a = strings.account
   const ids = useId()
@@ -61,11 +66,32 @@ export function NewBusinessScreen({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const [asked, setAsked] = useState<{ readonly id: string; readonly name: string } | null>(null)
+  const ask = useRef(asking)
+  useEffect(() => void ask.current?.().then(setAsked, (cause: unknown) => console.warn('Not known if anybody asked them in:', cause)), [])
+  /** One thing at a time, and what went wrong said. */
+  const go = (work: Promise<void>): void => {
+    setBusy(true)
+    setError(null)
+    void inTime(work, 30_000)
+      .catch((cause: unknown) => setError(classifyAuthFailure(cause).kind === 'offline' ? a.noAnswer : cause instanceof Error ? cause.message : String(cause)))
+      .finally(() => setBusy(false))
+  }
+
   const profile = regionProfile(region)
   const canCreate = name.trim() !== '' && !busy
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center px-5 py-10">
+      {asked !== null && onJoin !== undefined && (
+        <section className="glass-solid mb-8 rounded-2xl p-4">
+          <h2 className="text-base font-bold">{format(strings.people.joinTitle, { name: asked.name })}</h2>
+          <p className="mt-1 text-sm opacity-70">{strings.people.joinBody}</p>
+          <button type="button" disabled={busy} onClick={() => go(onJoin(asked.id))} className="raised tap-scale mt-3 min-h-tap w-full rounded-xl bg-gradient-to-b from-brand-light to-brand px-4 text-sm font-semibold text-white disabled:opacity-70">
+            {format(strings.people.join, { name: asked.name })}
+          </button>
+        </section>
+      )}
       <h1 className="text-xl font-bold">{a.businessTitle}</h1>
       <p className="mt-2 text-sm opacity-70">{a.businessBody}</p>
 
@@ -74,19 +100,7 @@ export function NewBusinessScreen({
         onSubmit={(event) => {
           event.preventDefault()
           if (!canCreate) return
-          setBusy(true)
-          setError(null)
-          void inTime(onCreate({ name: name.trim(), region, currency: profile.currency }), 30_000)
-            .catch((cause: unknown) =>
-              setError(
-                classifyAuthFailure(cause).kind === 'offline'
-                  ? a.noAnswer
-                  : cause instanceof Error
-                    ? cause.message
-                    : String(cause),
-              ),
-            )
-            .finally(() => setBusy(false))
+          go(onCreate({ name: name.trim(), region, currency: profile.currency }))
         }}
       >
         <label className="block text-xs font-medium opacity-70" htmlFor={`${ids}-name`}>

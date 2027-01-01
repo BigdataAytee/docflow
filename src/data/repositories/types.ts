@@ -20,10 +20,11 @@ import type {
   Result,
   Role,
 } from '../../domain/account/deletion'
+import type { BinRepository, PeopleRepository } from './bin'
 import type { DocumentType, FrozenLabels, LineItem } from '../../domain/documents/types'
 import type { SavedPaymentLink } from '../../domain/payments/links'
 import type { Money } from '../../domain/money/money'
-import type { Payment } from '../../domain/payments/ledger'
+import type { Payment, PaymentAllocation } from '../../domain/payments/ledger'
 import type { ShareEvent } from '../../share/events'
 import type { CreditNoteRecord } from '../../features/credits/issue'
 
@@ -132,6 +133,9 @@ export interface Customer {
 }
 
 export interface DocumentRecord {
+  /** Cancelled: why, in the owner's words, and when. */
+  readonly cancelReason?: string
+  readonly cancelledAt?: string
   readonly id: string
   readonly companyId: string
   readonly type: DocumentType
@@ -464,6 +468,8 @@ export interface MutationContext {
   readonly idempotencyKey: string
   readonly actorId?: string
   readonly deviceId?: string
+  /** Why what was issued, or money, is cancelled: kept, and never changed after. */
+  readonly reason?: string
   /** The id a new row is to have, when it is shown before the server has seen it. */
   readonly id?: string
 }
@@ -594,6 +600,11 @@ export interface PaymentRepository {
   record(payment: Omit<Payment, 'id'>, ctx: MutationContext): Promise<Payment>
   /** Amendments are reversal + replacement, never an edit (§E). */
   reverse(paymentId: string, ctx: MutationContext): Promise<Payment>
+  /**
+   * Money taken before its bill was made, put on that bill in one step: the
+   * same sum, so anybody may. Absent where there is only one person.
+   */
+  move?(paymentId: string, allocations: readonly Omit<PaymentAllocation, 'id' | 'paymentId'>[], ctx: MutationContext): Promise<Payment>
 }
 
 export interface ItemRepository {
@@ -836,6 +847,10 @@ export interface Repositories {
   readonly assets: AssetRepository
   readonly linkTokens: LinkTokenRepository
   readonly requests: RequestRepository
+  /** What was deleted and can come back, and the record of it all (0045). */
+  readonly bin: BinRepository
+  /** Who is in the business, and as what: only with an account. */
+  readonly people?: PeopleRepository
   /** With an account: the records as they were last read, kept on this device. */
   readonly kept?: Kept
   /** With an account: what is shown already and has not reached it yet. */

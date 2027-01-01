@@ -59,6 +59,7 @@ export function CustomersScreen() {
         creditNotes={creditNotes}
         onOpen={(customer) => navigate(customerPath(customer.id))}
         onAdd={() => setAdding(true)}
+        onBringBack={(customer) => void actions.archiveCustomer(customer.id, false)}
         importer={
           <ImportCustomers
             customers={inTheBook(customers)}
@@ -164,7 +165,9 @@ export function ContactScreen({ today = todayIso() }: { today?: string }) {
   return (
     <ContactPage
       onEdit={() => setEditing(true)}
-      onRemove={() => actions.deleteCustomer(customer.id).then(() => navigate(CUSTOMERS))}
+      onRemove={() => actions.removeCustomer(customer.id).then(() => navigate(CUSTOMERS))}
+      isOwner={data.isOwner}
+      onArchive={() => actions.archiveCustomer(customer.id, true).then(() => navigate(CUSTOMERS))}
       region={company?.localeRegion ?? ''}
       customer={customer}
       invoices={invoices}

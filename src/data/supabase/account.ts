@@ -70,6 +70,21 @@ export function companyFromToken(accessToken: string): string | null {
   }
 }
 
+/** The business that has asked for whoever this is, if one has (0045). */
+export async function businessAsking(db: SupabaseClient): Promise<{ readonly id: string; readonly name: string } | null> {
+  const { data, error } = await db.rpc('business_asking')
+  // Not there yet on this database, or nobody answered: they make their own, as ever.
+  return error === null && typeof (data as { id?: unknown } | null)?.id === 'string' ? (data as { id: string; name: string }) : null
+}
+
+/** Into it, and then a session that knows it. */
+export async function joinBusiness(db: SupabaseClient, companyId: string): Promise<void> {
+  const { error } = await db.rpc('join_business', { p_company: companyId })
+  if (error !== null) throw new AccountError(error.message)
+  const refreshed = await db.auth.refreshSession()
+  if (refreshed.error !== null) throw new AccountError(refreshed.error.message)
+}
+
 export interface NewCompany {
   readonly name: string
   readonly localeRegion: string

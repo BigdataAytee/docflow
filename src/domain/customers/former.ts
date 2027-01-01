@@ -1,6 +1,7 @@
 /**
- * A CUSTOMER WHO WAS DELETED (owner, 31 Dec 2026). One with nothing to their
- * name is really gone. One with documents is out of the customers, out of every
+ * A CUSTOMER WHO WAS ARCHIVED (owner, 31 Dec 2026 and 1 Jan 2027). One with
+ * nothing to their name can be deleted. One with documents never can: they are
+ * archived, which is out of the customers, out of every
  * list to choose from and never matched again, and the papers they are named on
  * go on saying who they were for. Kept as a mark among their labels, so nothing
  * new has to be stored.

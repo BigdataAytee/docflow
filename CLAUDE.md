@@ -319,6 +319,22 @@ back to.**
   they were billed, a late bill from the day it was due.
 * The page is drawn before anything is read, and the figures come as they are known.
 
+**The twenty-second (owner, 1 Jan 2027): nothing ever vanishes silently.**
+
+* **A draft, customer, saved item, request, expense or payment link that is deleted goes to the Bin** (Settings, 30 days; `repositories/bin.ts`),
+  after one question, with Undo for a few seconds. Put back, it is exactly as it was, its number and what it was joined to included. A
+  draft nobody put anything on is simply gone.
+* **What was issued, and a payment, is never deleted, only cancelled**: its number is typed and a reason is given (`SayWhy`), which stays on
+  it. Goods are to deliver and money is owed again because both are worked out, never by a total being changed. The button names it
+  ("Cancel waybill", "Delete draft"), in More.
+* **A customer with documents is never deleted**: they are archived, and brought back from the foot of Customers (eighth and twentieth amendments).
+* **Owner and staff** (Settings → People; the first account is the owner). Staff make, send and delete drafts and their own unsent work;
+  only an owner cancels, puts back, empties the Bin or says who is what. Staff are added by email and join with their own account.
+* **Activity** (Settings) is every deletion, cancellation and restore, and no account can change or clear a line.
+* **All of it is held to by the database** (`0045_nothing_vanishes.sql`, `supabase/tests/vanishes.test.ts`; triggers in `sqlite/schema.ts`),
+  whatever a screen shows, and the assistant has no way to do any of it (`src/sweeps/assistantCannotDelete.test.ts`). Until the owner has
+  run that file the app works as it did, and the Bin says it is not set up yet.
+
 **Enter never sends** (owner, 29 Dec 2026): in the chat it is a new line, on every
 keyboard, and only the send button sends.
 

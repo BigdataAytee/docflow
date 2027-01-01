@@ -26,7 +26,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { type Payment, type PaymentRepository, RepositoryError } from '../repositories'
 import { reversalOf } from '../../domain/payments/ledger'
 import { type Row, fromPayment, toPayment } from './rows'
-import { insertOnce } from './mutate'
+import { insertOnce, withReason } from './mutate'
 
 /** The shape `record_payment` returns: the row, and the rows it wrote beside it. */
 interface Recorded {
@@ -107,6 +107,18 @@ export function createPaymentRepository(db: SupabaseClient): PaymentRepository {
       return toPayment(recorded.payment, recorded.allocations)
     },
 
+    async move(paymentId, allocations, ctx) {
+      const { data, error } = await db.rpc('move_payment', {
+        p_payment: paymentId,
+        p_idempotency_key: ctx.idempotencyKey,
+        p_allocations: allocations.map(({ invoiceId, amount }) => ({ invoice_id: invoiceId, amount_minor: amount.minor })),
+        p_reason: ctx.reason ?? null,
+      })
+      if (error !== null) throw new RepositoryError(`Could not put the payment on the bill: ${error.message}`)
+      const moved = data as Recorded
+      return toPayment(moved.payment, moved.allocations)
+    },
+
     async reverse(paymentId, ctx) {
       const found = await db
         .from('payments')
@@ -131,13 +143,14 @@ export function createPaymentRepository(db: SupabaseClient): PaymentRepository {
       // reversal under a DIFFERENT key is refused by the database rather than
       // by this code remembering.
       try {
-        const written = await insertOnce(db, 'payments', String(row['company_id']), ctx, {
+        const written = await withReason(ctx, (reason) => insertOnce(db, 'payments', String(row['company_id']), ctx, {
+          ...reason,
           ...fromPayment(reversal),
           // `reversalOf` returns the domain shape; the column is what the
           // unique index is built on, so it is set explicitly rather than
           // left to the spread.
           reversal_of_id: paymentId,
-        })
+        }))
         return toPayment(written, [])
       } catch (cause) {
         const message = cause instanceof Error ? cause.message : String(cause)

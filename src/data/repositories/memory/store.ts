@@ -51,6 +51,8 @@ import {
   cancelDeletion,
   requestDeletion,
 } from '../../../domain/account/deletion'
+import { linkId, linksGone } from '../bin'
+import { memoryBin } from './bin'
 import { assertTransition, isDraft, isEvidenceSealed } from '../../../domain/documents/lifecycle'
 import { reversalOf } from '../../../domain/payments/ledger'
 import { mintRequestNumber } from '../../../domain/requests/numbering'
@@ -164,6 +166,7 @@ const patched = (current: Customer, patch: CustomerPatch): Customer => {
 export function createMemoryRepositories(state: MemoryState = emptyState()): Repositories {
   reserveSeededIds(state)
   const log = new IdempotencyLog()
+  const bin = memoryBin((id) => state.customers.find((row) => row.id === id)?.name, (ctx, work) => log.once(ctx, work))
   const scoped = <T extends { companyId: string }>(rows: T[], companyId: string): T[] =>
     rows.filter((r) => r.companyId === companyId)
 
@@ -176,7 +179,16 @@ export function createMemoryRepositories(state: MemoryState = emptyState()): Rep
         const index = state.companies.findIndex((c) => c.id === companyId)
         const current = state.companies[index]
         if (current === undefined) throw new RepositoryError(`No company ${companyId}.`)
-        const updated = { ...current, ...patch, id: current.id }
+        const updated: Company = { ...current, ...patch, id: current.id }
+        for (const link of linksGone(current.paymentLinks, updated.paymentLinks)) {
+          bin.keep(companyId, 'payment_link', linkId(link.provider), link, () => {
+            state.companies = state.companies.map((each) => {
+              if (each.id !== companyId) return each
+              if (each.paymentLinks?.some(({ provider }) => provider === link.provider) === true) throw new RepositoryError('There is one there already.')
+              return { ...each, paymentLinks: [...(each.paymentLinks ?? []), link] }
+            })
+          })
+        }
         state.companies[index] = updated
         return updated
       })
@@ -222,6 +234,14 @@ export function createMemoryRepositories(state: MemoryState = emptyState()): Rep
           state.documents.some((row) => row.companyId === companyId && row.customerId === id) ||
           state.payments.some((row) => row.customerId === id)
         if (used) throw new RepositoryError(CUSTOMER_IN_USE)
+        const going = state.customers.find((row) => row.id === id && row.companyId === companyId)
+        const theirs = new Set(state.requests.filter((row) => row.customerId === id).map((row) => row.id))
+        if (going !== undefined) {
+          bin.keep(companyId, 'customers', id, going, () => {
+            state.customers = [...state.customers, going]
+            state.requests = state.requests.map((row) => (theirs.has(row.id) && row.customerId === undefined ? { ...row, customerId: id } : row))
+          })
+        }
         state.customers = state.customers.filter((row) => row.id !== id || row.companyId !== companyId)
         state.requests = state.requests.map((row) => {
           if (row.customerId !== id) return row
@@ -294,6 +314,11 @@ export function createMemoryRepositories(state: MemoryState = emptyState()): Rep
         if (row === undefined) return { id }
         if (!isDraft(row.status)) throw new RepositoryError(ISSUED_STAYS)
         log.forget(id)
+        const answers = new Set(state.requests.filter((request) => request.quotationId === id).map((request) => request.id))
+        bin.keep(row.companyId, 'documents', id, row, () => {
+          state.documents = [...state.documents, row]
+          state.requests = state.requests.map((request) => (answers.has(request.id) && request.quotationId === undefined ? { ...request, quotationId: id } : request))
+        })
         state.documents = state.documents.filter((document) => document.id !== id)
         state.requests = state.requests.map((request) => {
           if (request.quotationId !== id) return request
@@ -379,7 +404,11 @@ export function createMemoryRepositories(state: MemoryState = emptyState()): Rep
       return log.once(ctx, () => {
         const { index, row } = findDocument(id)
         assertTransition(row.type, row.status, to)
-        const updated = { ...row, status: to }
+        const isCancelled = to === 'void'
+        const updated: DocumentRecord = { ...row, status: to, ...(isCancelled ? { cancelledAt: new Date().toISOString(), ...(ctx.reason === undefined ? {} : { cancelReason: ctx.reason }) } : {}) }
+        if (isCancelled && !isDraft(row.status)) {
+          bin.note(row.companyId, { action: 'cancelled', kind: 'documents', sort: row.type, recordId: id, name: row.issuedReference ?? '', ...(ctx.reason === undefined ? {} : { reason: ctx.reason }) })
+        }
         state.documents[index] = updated
         return updated
       })
@@ -427,6 +456,9 @@ export function createMemoryRepositories(state: MemoryState = emptyState()): Rep
         if (original === undefined) throw new RepositoryError(`No payment ${paymentId}.`)
         const reversal = reversalOf(original, nextId('pay'), new Date().toISOString())
         state.payments.push(reversal)
+        const bill = state.documents.find((row) => row.id === original.allocations[0]?.invoiceId)
+        const whose = bill?.companyId ?? state.customers.find((row) => row.id === original.customerId)?.companyId ?? state.companies[0]?.id ?? ''
+        bin.note(whose, { action: 'cancelled', kind: 'payments', recordId: paymentId, name: bill?.issuedReference ?? '', ...(ctx.reason === undefined ? {} : { reason: ctx.reason }) })
         return reversal
       })
     },
@@ -465,6 +497,8 @@ export function createMemoryRepositories(state: MemoryState = emptyState()): Rep
     },
     async remove(id, ctx) {
       log.once(ctx, () => {
+        const going = state.items.find((row) => row.id === id)
+        if (going !== undefined) bin.keep(going.companyId, 'items', id, going, () => void state.items.push(going))
         state.items = state.items.filter((row) => row.id !== id)
         return { id }
       })
@@ -492,6 +526,8 @@ export function createMemoryRepositories(state: MemoryState = emptyState()): Rep
     },
     async remove(id, ctx) {
       log.once(ctx, () => {
+        const going = state.expenses.find((row) => row.id === id)
+        if (going !== undefined) bin.keep(going.companyId, 'expenses', id, going, () => void state.expenses.push(going))
         state.expenses = state.expenses.filter((row) => row.id !== id)
         return { id }
       })
@@ -676,9 +712,12 @@ export function createMemoryRepositories(state: MemoryState = emptyState()): Rep
         const index = state.requests.findIndex((request) => request.id === id)
         const existing = index === -1 ? undefined : state.requests[index]
         if (existing === undefined) return null
-        // The images go with it. Both or neither — see `RequestRepository`.
-        const ids = new Set<string | undefined>(existing.pages.flatMap(assetsOf))
-        state.assets = state.assets.filter((asset) => !ids.has(asset.id))
+        // Its images wait with it, and go with it for good.
+        bin.keep(existing.companyId, 'requests', id, existing, () => void state.requests.push(existing), () => {
+          const used = new Set<string | undefined>(state.requests.flatMap((request) => request.pages.flatMap(assetsOf)))
+          const ids = new Set<string | undefined>(existing.pages.flatMap(assetsOf))
+          state.assets = state.assets.filter((asset) => !ids.has(asset.id) || used.has(asset.id))
+        })
         state.requests.splice(index, 1)
         return null
       })
@@ -758,5 +797,6 @@ export function createMemoryRepositories(state: MemoryState = emptyState()): Rep
     assets,
     linkTokens,
     requests,
+    bin: bin.repository,
   }
 }

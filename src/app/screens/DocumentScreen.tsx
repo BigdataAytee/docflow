@@ -29,11 +29,11 @@ import {
   balanceInvoiceDraft,
   billBalanceKeyFor,
 } from '../../features/payments/billBalance'
-import { effectivePayments } from '../../domain/payments/ledger'
+import { type Payment, effectivePayments } from '../../domain/payments/ledger'
 import { deductionsFrom } from '../../domain/payments/balanceStatement'
 import { canBillBalance, liveFollowUpFor } from '../../domain/payments/supersession'
 import { nextSequence } from '../../features/documents/reference'
-import { PageHeader, Sheet, SheetHead, SkeletonList, StatusBadge } from '../../ui'
+import { PageHeader, SayWhy, Sheet, SheetHead, SkeletonList, StatusBadge } from '../../ui'
 import { BuilderCard } from '../../features/documents/BuilderCard'
 import { LivePreview } from '../../features/documents/LivePreview'
 import { DownloadNote, useDownload } from '../../share/Download'
@@ -166,6 +166,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
     orders,
     loading,
     actions,
+    isOwner,
     missing: unread,
   } = useAppData()
   const navigate = useNavigate()
@@ -177,6 +178,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
   const [converting, setConverting] = useState(false)
   const [convertProblem, setConvertProblem] = useState<string | null>(null)
   const [voiding, setVoiding] = useState(false)
+  const [reissuing, setReissuing] = useState(false)
   /*
    * WHAT A RECORDED PAYMENT JUST PRODUCED, so the confirmation can name both
    * documents and let the owner open either (§K).
@@ -258,7 +260,8 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
    * so the payment's own Receipt button offers to draw one. The recovery path
    * is the ordinary path.
    */
-  const reissueReceipt = (): void => {
+  const reissueReceipt = (reason: string): void => {
+    setReissuing(false)
     if (record === undefined) return
     setReissueProblem(null)
     let plan
@@ -279,7 +282,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
       return
     }
     void actions
-      .transition(plan.voidId, 'void')
+      .transition(plan.voidId, 'void', reason)
       .then(() => actions.createDraftWithKey(plan.replacement, plan.idempotencyKey))
       .then((created) => navigate(editDocumentPath(created.id)))
       .catch((cause: unknown) => {
@@ -780,10 +783,10 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
     ...(linkedInvoice === null || cameFromQuotation !== undefined || billedAlso !== undefined
       ? {}
       : { linkedInvoiceId: linkedInvoice.id }),
-    reissuable: canReissue(record, payments),
+    reissuable: isOwner && canReissue(record, payments),
     dispatched: nextDeliveryStep(record) === null,
     hasPhoto: deliveryPhotoUrl !== undefined,
-    cancellable: canVoid(voidable, payments) || isInvoice,
+    cancellable: isOwner && (canVoid(voidable, payments) || isInvoice),
   })
 
   const a = strings.savedDocument.action
@@ -808,7 +811,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
     send_out: strings.signature.sendOnItsWay,
     sign: a.copySigningLink,
     add_photo: a.addPhoto,
-    cancel: strings.voidIt.title,
+    cancel: format(strings.voidIt.title, { label: typeInSentence(profile, record.type) }),
   }
 
   const attachPhoto = async (dataUrl: string): Promise<void> => {
@@ -883,7 +886,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
         if (record.linkedInvoiceId !== undefined) navigate(documentPath(record.linkedInvoiceId))
         return
       case 'void_and_reissue':
-        return reissueReceipt()
+        return setReissuing(true)
       case 'send_out':
         void actions.transition(record.id, 'dispatched')
         return
@@ -1015,6 +1018,12 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
               {strings.savedDocument.action.openInvoice}
             </button>
           </section>
+        </div>
+      )}
+
+      {record.status === 'void' && record.cancelReason !== undefined && (
+        <div className="px-4 pt-4">
+          <p className="glass break-words rounded-2xl p-4 text-sm font-medium">{format(strings.voidIt.because, { reason: record.cancelReason })}</p>
         </div>
       )}
 
@@ -1556,9 +1565,17 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
         )}
 
 
+        {reissuing && (
+          <Sheet label={a.voidAndReissue} onDismiss={() => setReissuing(false)}>
+            <SheetHead title={a.voidAndReissue} close={strings.common.close} onClose={() => setReissuing(false)} />
+            <SayWhy reference={record.issuedReference ?? ''} action={a.voidAndReissue} onConfirm={reissueReceipt} />
+          </Sheet>
+        )}
+
         {voiding && (
           <VoidSheet
             document={voidable}
+            reference={record.issuedReference ?? ''}
             payments={payments}
             creditNotes={mineCredits}
             {...(voidProblem === null ? {} : { error: voidProblem })}
@@ -1568,7 +1585,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
               setCreditProblem(null)
               setCrediting(true)
             }}
-            onVoid={() => {
+            onVoid={(reason) => {
               /*
                * A bill for the balance after a SECOND payment replaced the one
                * that payment was made on. Cancelling it by hand would send the
@@ -1607,8 +1624,8 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
 
               // Only the status moves. The reference, the frozen labels and the
               // totals stay exactly as they were issued (§M).
-              void actions
-                .transition(decision.documentId, decision.to)
+              return actions
+                .transition(decision.documentId, decision.to, reason)
                 .then(() => setVoiding(false))
                 .catch((cause: unknown) =>
                   setVoidProblem(format(strings.voidIt.failed, { reason: String(cause) })),
@@ -1832,7 +1849,8 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
               >
                 <PaymentList
                 payments={mine}
-                onUndo={(payment) => {
+                reference={record.issuedReference ?? ''}
+                {...(!isOwner ? {} : { onUndo: (payment: Payment, reason: string) => {
                   setSettlementProblem(null)
                   setSettled(null)
                   // The money first, as when it was taken: the papers describe it.
@@ -1847,9 +1865,9 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
                       return
                     }
                     setSettled(null)
-                    await actions.reversePayment(payment.id)
-                    for (const id of plan.discard) await actions.discardDraft(id)
-                    for (const id of plan.cancel) await actions.transition(id, 'void')
+                    await actions.reversePayment(payment.id, reason)
+                    for (const id of plan.discard) await actions.discardDraft(id, true)
+                    for (const id of plan.cancel) await actions.transition(id, 'void', reason)
                   })().catch((cause: unknown) =>
                     setSettlementProblem(
                       format(strings.payments.undoFailed, {
@@ -1857,7 +1875,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
                       }),
                     ),
                   )
-                }}
+                } })}
                 onReceipt={(payment) => {
                   // §G: "originals are never altered; links persist". The link
                   // lives on the receipt (`paymentId`), so a second tap finds

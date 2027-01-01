@@ -288,7 +288,7 @@ export function RequestScreen({ today = todayIso() }: { today?: string }) {
         onTypeIn={(page, text) => void intake.typeIn(request.id, page.id, text)}
         onOpenFile={(file) => void saveOriginal(repositories, file, titleOf(request))}
         onDelete={() => {
-          void actions.removeRequest(request.id).then(() => navigate(list))
+          void actions.removeRequest(request.id).then(() => navigate(list), (cause: unknown) => console.warn('The request was not deleted:', cause))
         }}
         {...(request.pages.length === 0 || request.quotationId !== undefined || ordersOf.has(request.id)
           ? {}

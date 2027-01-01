@@ -45,6 +45,31 @@ const insertDocument = async (
   )
 }
 
+describe('Nothing vanishes, whoever is writing (owner, 1 Jan 2027)', () => {
+  it('deletes a draft, and never what was issued or was cancelled', async () => {
+    const driver = await fresh()
+    await driver.transaction((tx) => insertDocument(tx))
+    await driver.transaction((tx) => tx.run("delete from documents where id = 'doc_1'"))
+    for (const status of ['issued', 'void']) await driver.transaction((tx) => insertDocument(tx, { id: status, status }))
+    await expect(driver.transaction((tx) => tx.run('delete from documents'))).rejects.toThrow(/cancelled, never deleted/)
+    expect(await driver.all('select id from documents')).toHaveLength(2)
+    await driver.close()
+  })
+
+  it('keeps a payment, and every line of the activity as it was written', async () => {
+    const driver = await fresh()
+    await driver.transaction(async (tx) => {
+      await tx.run("insert into payments (id, customer_id, currency, amount_minor, paid_at, method, source) values ('p', 'c', 'NGN', 1, 'now', 'cash', 'manual')")
+      await tx.run("insert into activity (id, company_id, at, action, kind, name) values ('a', 'co', 'now', 'deleted', 'items', 'Cement')")
+    })
+    for (const wrong of ['delete from payments', 'delete from activity', "update activity set name = 'Sand'", "update activity set at = 'never'"]) {
+      await expect(driver.transaction((tx) => tx.run(wrong)), wrong).rejects.toThrow(/never deleted|cannot be changed/)
+    }
+    expect(await driver.all('select name, at from activity')).toEqual([{ name: 'Cement', at: 'now' }])
+    await driver.close()
+  })
+})
+
 describe('migrate', () => {
   it('creates the schema and records the version in the file header', async () => {
     const driver = await fresh()
@@ -63,9 +88,13 @@ describe('migrate', () => {
     const driver = await fresh()
     const triggers = await driver.all("select name from sqlite_master where type = 'trigger'")
     expect(triggers.map((row) => row['name']).sort()).toEqual([
+      'activity_is_not_changed',
+      'activity_is_not_cleared',
       'documents_evidence_is_sealed',
       'documents_labels_are_frozen',
       'documents_reference_is_frozen',
+      'issued_is_not_deleted',
+      'payment_is_not_deleted',
     ])
     await driver.close()
   })

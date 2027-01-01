@@ -78,7 +78,7 @@ describe('The paid-so-far bar reads as §G writes it', () => {
 describe('Each payment carries its own Receipt button (§G)', () => {
   it('lists date, method and reference', () => {
     wrap(
-      <PaymentList onUndo={() => undefined} payments={[part]} onReceipt={() => {}} />,
+      <PaymentList reference="INV-0042" onUndo={() => undefined} payments={[part]} onReceipt={() => {}} />,
     )
     expect(screen.getByText('₦50,000.00')).toBeInTheDocument()
     expect(screen.getByText(/11 Sep 2026 · Bank transfer · GTB\/8842/)).toBeInTheDocument()
@@ -88,7 +88,7 @@ describe('Each payment carries its own Receipt button (§G)', () => {
     const user = userEvent.setup()
     const onReceipt = vi.fn()
     wrap(
-      <PaymentList onUndo={() => undefined} payments={[part]} onReceipt={onReceipt} />,
+      <PaymentList reference="INV-0042" onUndo={() => undefined} payments={[part]} onReceipt={onReceipt} />,
     )
     await user.click(screen.getByRole('button', { name: 'Receipt' }))
     expect(onReceipt).toHaveBeenCalledWith(part)
@@ -106,7 +106,7 @@ describe('Each payment carries its own Receipt button (§G)', () => {
         profile={{ locale: 'ES' }}
         language="en"
       >
-        <PaymentList onUndo={() => undefined}
+        <PaymentList reference="INV-0042" onUndo={() => undefined}
           payments={[part]}
           onReceipt={() => {}}
         />
@@ -118,7 +118,7 @@ describe('Each payment carries its own Receipt button (§G)', () => {
   it('hides a reversed payment from the list (§E)', () => {
     const reversal: Payment = reversalOf(part, 'p1r', '2026-09-12T00:00:00Z')
     wrap(
-      <PaymentList onUndo={() => undefined}
+      <PaymentList reference="INV-0042" onUndo={() => undefined}
         payments={[part, reversal]}
         onReceipt={() => {}}
       />,

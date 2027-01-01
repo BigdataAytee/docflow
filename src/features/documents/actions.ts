@@ -56,7 +56,7 @@ export interface ActionInput {
   /** Deliveries: whether the goods have actually gone out (§M). */
   readonly dispatched?: boolean
   readonly hasPhoto?: boolean
-  /** Whether the lifecycle allows cancelling it (Rule #5). */
+  /** Whether the lifecycle allows cancelling it (Rule #5), and it is theirs to: an owner's. */
   readonly cancellable?: boolean
 }
 
@@ -79,7 +79,7 @@ const CONVERTS: Readonly<Record<DocumentType, boolean>> = {
 const MOST = 3
 
 export function documentActions(input: ActionInput): DocumentActions {
-  if (input.status === 'draft') return { main: ['continue_editing', 'download_pdf', 'delete_draft'], more: [] }
+  if (input.status === 'draft') return { main: ['continue_editing', 'download_pdf'], more: ['delete_draft'] }
 
   const live = input.status !== 'void'
   const convert = live && CONVERTS[input.type]

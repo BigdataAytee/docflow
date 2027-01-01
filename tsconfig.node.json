@@ -41,6 +41,7 @@
     "src/data/sqlite/rows.ts",
     "src/data/sqlite/queue.ts",
     "src/data/sqlite/mutation.ts",
+    "src/data/sqlite/bin.ts",
     "src/data/sqlite/documents.ts",
     "src/data/sqlite/requests.ts",
     "src/data/sqlite/putBack.ts",

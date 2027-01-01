@@ -373,7 +373,7 @@ export function createLinkTokenRepository(db: SupabaseClient): LinkTokenReposito
  * (company_id, number) decides, and the loser's insert fails rather than
  * quietly becoming a second REQ-0013.
  *
- * `remove` deletes the request and discards its page images. The images are
+ * `remove` deletes the request; its page images wait in the Bin with it. They are
  * `assets` rows of kind `request_page`, the one kind this build ever deletes:
  * a screenshot of somebody's email is working material, not evidence under an
  * issued document (§P).
@@ -494,7 +494,13 @@ export function createRequestRepository(db: SupabaseClient): RequestRepository {
       const assetIds = Array.isArray(pages)
         ? [...new Set((pages as RequestPage[]).flatMap(assetsOf))]
         : []
-      if (assetIds.length > 0) {
+      const removed = await db.from('requests').delete().eq('id', id)
+      if (removed.error !== null) {
+        throw new RepositoryError(`Could not delete request ${id}: ${removed.error.message}`)
+      }
+      // In the Bin its pictures wait with it (0045). Without one, they go too.
+      const held = await db.from('bin').select('record_id').eq('record_id', id).limit(1)
+      if (held.error !== null && assetIds.length > 0) {
         // Only this kind, spelled out in the statement rather than trusted to
         // the ids: a page id that somehow named a signature deletes nothing.
         const images = await db
@@ -505,10 +511,6 @@ export function createRequestRepository(db: SupabaseClient): RequestRepository {
         if (images.error !== null) {
           throw new RepositoryError(`Could not discard the pages: ${images.error.message}`)
         }
-      }
-      const removed = await db.from('requests').delete().eq('id', id)
-      if (removed.error !== null) {
-        throw new RepositoryError(`Could not delete request ${id}: ${removed.error.message}`)
       }
     },
   }

@@ -100,12 +100,12 @@ export function settingsGroups(strings: UiStrings): readonly SettingsGroup[] {
     {
       id: 'business',
       title: strings.settings.groupBusiness,
-      panels: ['company', 'tax', 'payment', 'items', 'signature'],
+      panels: ['company', 'people', 'tax', 'payment', 'items', 'signature'],
     },
     {
       id: 'you',
       title: strings.settings.groupYou,
-      panels: ['account', 'region', 'appearance', 'data', 'help', 'legal', 'delete'],
+      panels: ['account', 'region', 'appearance', 'data', 'bin', 'activity', 'help', 'legal', 'delete'],
     },
   ]
 }
@@ -120,6 +120,9 @@ export function settingsDestinations(strings: UiStrings): Destination[] {
     signature: strings.settings.defaultSignature,
     appearance: strings.settings.theme,
     data: strings.dataSync.title,
+    bin: strings.bin.title,
+    activity: strings.activity.title,
+    people: strings.people.title,
     account: strings.account.title,
     help: strings.help.title,
     legal: strings.settings.legal,

@@ -39,6 +39,7 @@ import {
 import { type Row, fromCompany, fromCustomer, fromCustomerPatch, toCompany, toCustomer } from './rows'
 import { currentRow, insertOnce, orThrow } from './mutate'
 import { anyColumnLike, searchable } from './search'
+import { createBinRepository, createPeopleRepository } from './bin'
 import { createDocumentRepository } from './documents'
 import { createRecurrenceRepository } from './recurrences'
 import { createPaymentRepository } from './payments'
@@ -167,6 +168,7 @@ export function createCustomerRepository(db: SupabaseClient): CustomerRepository
  */
 
 export function createSupabaseRepositories(db: SupabaseClient): Repositories {
+  const assets = createAssetRepository(db)
   return {
     publicPages: true,
     account: accountRepository(db),
@@ -180,7 +182,9 @@ export function createSupabaseRepositories(db: SupabaseClient): Repositories {
     expenses: createExpenseRepository(db),
     shares: createShareEventRepository(db),
     credits: createCreditNoteRepository(db),
-    assets: createAssetRepository(db),
+    assets,
+    bin: createBinRepository(db, (id) => assets.discard(id, { idempotencyKey: `asset.discard:${id}` })),
+    people: createPeopleRepository(db),
     linkTokens: createLinkTokenRepository(db),
   }
 }

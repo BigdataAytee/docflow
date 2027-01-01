@@ -110,19 +110,20 @@ describe('What each backend hands over', () => {
     expect('companyId' in backend).toBe(false)
   })
 
-  it('hands over all thirteen repositories either way', async () => {
-    for (const backend of [
-      await createBackend({}, demo),
-      await createBackend(
+  it('hands over the same repositories either way, and who is in the business with an account', async () => {
+    for (const [backend, people] of [
+      [await createBackend({}, demo), []] as const,
+      [await createBackend(
         { VITE_SUPABASE_URL: 'https://project.supabase.co', VITE_SUPABASE_ANON_KEY: ANON },
         demo,
-      ),
+      ), ['people']] as const,
     ]) {
       expect(Object.keys(backend.repositories)
           .filter((key) => key !== 'publicPages' && key !== 'putBack' && key !== 'kept' && key !== 'waiting')
           .sort()).toEqual([
         'account',
         'assets',
+        'bin',
         'companies',
         'credits',
         'customers',
@@ -131,6 +132,7 @@ describe('What each backend hands over', () => {
         'items',
         'linkTokens',
         'payments',
+        ...people,
         'recurrences',
         'requests',
         'shares',

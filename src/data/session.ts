@@ -93,4 +93,8 @@ export interface SessionService {
    * trap this flow exists to avoid.
    */
   createCompany(input: NewBusiness): Promise<{ companyId: string }>
+  /** The business whose owner has asked this person in, if one has. */
+  asking?(): Promise<{ readonly id: string; readonly name: string } | null>
+  /** Into it, with a session that knows it. */
+  join?(companyId: string): Promise<void>
 }

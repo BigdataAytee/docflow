@@ -1,4 +1,4 @@
-/** "Are you sure?", once, for everything that cannot be brought back. */
+/** "Are you sure?", once. What is issued asks for more: `SayWhy`. */
 import { useCompany } from '../app/context'
 import { Sheet } from './Sheet'
 

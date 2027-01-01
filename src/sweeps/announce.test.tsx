@@ -125,7 +125,7 @@ describe('An opened panel takes focus (§V)', () => {
         language="en"
       >
         <button type="button">before</button>
-        <VoidSheet
+        <VoidSheet reference="INV-0042"
           document={{ id: 'doc_1', type: 'invoice', status: 'issued', currency: 'NGN', total: money('NGN', 100_00) }}
           payments={[]}
           onVoid={() => undefined}
@@ -138,7 +138,7 @@ describe('An opened panel takes focus (§V)', () => {
 
   it('lands focus on the panel, so its name is the next thing announced', async () => {
     renderVoidSheet()
-    const panel = await screen.findByRole('dialog', { name: strings.voidIt.title })
+    const panel = await screen.findByRole('dialog', { name: 'Cancel invoice' })
     await waitFor(() => expect(document.activeElement).toBe(panel.firstElementChild))
   })
 
@@ -158,7 +158,7 @@ describe('An opened panel takes focus (§V)', () => {
     const trigger = screen.getByRole('button', { name: 'Open' })
     await user.click(trigger)
 
-    const panel = await screen.findByRole('dialog', { name: strings.voidIt.title })
+    const panel = await screen.findByRole('dialog', { name: 'Cancel invoice' })
     await waitFor(() => expect(document.activeElement).toBe(panel.firstElementChild))
 
     // Closed from a DIFFERENT control, so "focus went back to the opener" and
@@ -207,7 +207,7 @@ function Opener() {
         Close
       </button>
       {open && (
-        <VoidSheet
+        <VoidSheet reference="INV-0042"
           document={{ id: 'doc_1', type: 'invoice', status: 'issued', currency: 'NGN', total: money('NGN', 100_00) }}
           payments={[]}
           onVoid={() => undefined}

@@ -3,4 +3,5 @@
  */
 
 export * from './types'
+export * from './bin'
 export { createMemoryRepositories, emptyState, type MemoryState } from './memory/store'

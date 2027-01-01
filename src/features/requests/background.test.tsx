@@ -10,7 +10,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { App } from '../../app/App'
@@ -421,10 +421,12 @@ describe('Guard — a request that goes while it is read, and an app that closes
     await waitFor(() => expect(asked).toHaveLength(1))
     fireEvent.click(screen.getByRole('button', { name: 'Actions' }))
     fireEvent.click(await screen.findByRole('button', { name: /^Delete/ }))
+    fireEvent.click(within(await screen.findByRole('dialog', { name: /^Delete/ })).getByRole('button', { name: /^Delete/ }))
     await waitFor(async () => expect(await saved()).toHaveLength(0))
     asked[0]?.answer({ text: 'too late' })
     await settle()
     expect(await saved()).toHaveLength(0)
+    await repositories.bin.empty(DEV_COMPANY_ID, { idempotencyKey: 'emptied' })
     expect((await repositories.assets.list(DEV_COMPANY_ID)).filter((one) => one.kind === 'request_page')).toHaveLength(0)
   })
 
@@ -437,6 +439,7 @@ describe('Guard — a request that goes while it is read, and an app that closes
     await heading('REQ-0001')
     fireEvent.click(screen.getByRole('button', { name: 'Actions' }))
     fireEvent.click(await screen.findByRole('button', { name: /^Delete/ }))
+    fireEvent.click(within(await screen.findByRole('dialog', { name: /^Delete/ })).getByRole('button', { name: /^Delete/ }))
     await waitFor(async () => expect(await saved()).toHaveLength(0))
     const store = vi.spyOn(repositories.assets, 'store')
     keep(PIXEL)
