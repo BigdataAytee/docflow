@@ -1057,6 +1057,12 @@ export interface UiStrings {
       readonly lateBy: readonly [string, string, string]
     }
     /** The line at the top: for one of a thing, and for more. */
+    readonly hideMoney: string
+    readonly showMoney: string
+    /** Read aloud in place of a sum that is covered. */
+    readonly moneyHidden: string
+    /** Says a sum is there, and not what it is. */
+    readonly someMoney: string
     readonly summary: {
       /** By the number. Past these, figures. */
       readonly numbers: readonly string[]
@@ -2961,6 +2967,10 @@ const EN: UiStrings = {
       oldest: ['since today', 'oldest 1 day', 'oldest {n} days'],
       lateBy: ['since today', 'oldest 1 day late', 'oldest {n} days late'],
     },
+    hideMoney: 'Hide the amounts',
+    showMoney: 'Show the amounts',
+    moneyHidden: 'Amount hidden',
+    someMoney: 'Money',
     summary: {
       numbers: ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'],
       dueToday: ['One quote due today.', '{n} quotes due today.'],

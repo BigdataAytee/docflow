@@ -356,6 +356,12 @@ export const STORAGE_KEYS: readonly StorageKey[] = [
     lifetime: 'Until you save it or say you do not want it',
   },
   {
+    key: 'docflow.hideMoney',
+    purpose: 'Remembers that you covered the amounts on the home screen',
+    essential: true,
+    lifetime: 'Until you show them again',
+  },
+  {
     key: 'docflow.requestsView',
     purpose: 'Remembers whether you chose the large or the small view of requests',
     essential: true,

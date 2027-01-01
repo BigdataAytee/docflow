@@ -21,14 +21,14 @@ export const countOf = (waiting: Waiting | null): number => waiting?.ids.size ??
 export const amountsIn = (amounts: Amounts | null, strings: UiStrings): string =>
   [...(amounts?.values() ?? [])].filter(({ minor }) => minor !== 0).map((amount) => formatMoneyCompact(amount)).join(strings.home.and)
 
-export function summaryOf(standing: Standing, strings: UiStrings, profile: LocaleProfile): readonly Sentence[] {
+export function summaryOf(standing: Standing, strings: UiStrings, profile: LocaleProfile, isHidden = false): readonly Sentence[] {
   const words = strings.home.summary
   if (standing.isNew) return [{ text: format(words.first, { bill: labelInSentence(profile, 'invoice') }), to: 'first' }]
   const some = (count: number, [one, many]: readonly [string, string], to: Place): readonly Sentence[] =>
     count === 0 ? [] : [{ text: format(count === 1 ? one : many, { n: words.numbers[count] ?? String(count) }), to }]
   const sum = (amounts: Amounts | null, sentence: string, to: Place): readonly Sentence[] => {
     const amount = amountsIn(amounts, strings)
-    return amount === '' ? [] : [{ text: format(sentence, { amount }), to }]
+    return amount === '' ? [] : [{ text: format(sentence, { amount: isHidden ? strings.home.someMoney : amount }), to }]
   }
   const owed = sum(standing.owed, words.owed, 'owing')
   const urgent = [

@@ -97,6 +97,36 @@ describe('What needs attention: a line for each, and how long the oldest has wai
   })
 })
 
+describe('The eye: amounts covered from whoever is looking (owner, 1 Jan 2027)', () => {
+  const standing = { ...QUIET, owed: naira(95_000), owedLate: naira(40_000), received: naira(50_000), receivedToday: naira(20_000) }
+  it('covers every one of them, for the eye and the ear, and each still opens its list', async () => {
+    const { onGo } = home({ standing })
+    await userEvent.click(screen.getByRole('button', { name: 'Hide the amounts' }))
+    expect(document.body.textContent).not.toMatch(/₦|\d[\d,.]*K/)
+    expect(summary()[0]).toBe('Money is overdue.')
+    expect(screen.getByLabelText('Owed to you')).toHaveTextContent('Amount hidden')
+    await userEvent.click(screen.getByLabelText('Owed to you').querySelector('button') as HTMLElement)
+    expect(onGo).toHaveBeenLastCalledWith('owing')
+
+    // Still covered when the app is opened again, until it is asked for.
+    document.body.innerHTML = ''
+    home({ standing })
+    expect(document.body.textContent).not.toContain('₦')
+    await userEvent.click(screen.getByRole('button', { name: 'Show the amounts' }))
+    expect(screen.getByLabelText('Owed to you')).toHaveTextContent('₦95,000.00')
+    expect(screen.getByRole('button', { name: 'Hide the amounts' })).toBeInTheDocument()
+  })
+  it('is not there with no amounts to cover, and covering says nothing of a sum that is nothing', async () => {
+    home({ standing: QUIET })
+    expect(screen.queryByRole('button', { name: 'Hide the amounts' })).toBeNull()
+    document.body.innerHTML = ''
+    home({ standing: { ...QUIET, owed: naira(5_000) } })
+    await userEvent.click(screen.getByRole('button', { name: 'Hide the amounts' }))
+    expect(screen.getByLabelText('Received this month')).toHaveTextContent('Amount hidden')
+    await userEvent.click(screen.getByRole('button', { name: 'Show the amounts' }))
+  })
+})
+
 describe('The two sums (§G, §V)', () => {
   it('are each the way to what they add up, and so is the part that is late or is today’s', async () => {
     const { onGo } = home({ standing: { ...QUIET, owed: naira(95_000), owedLate: naira(40_000), received: naira(50_000), receivedToday: naira(20_000) } })

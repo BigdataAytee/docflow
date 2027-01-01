@@ -30,7 +30,7 @@
  * place and shape the prototype draws; Phase 6 supplies the handlers.
  */
 
-import type { CSSProperties, ReactNode } from 'react'
+import { type CSSProperties, type ReactNode, useState } from 'react'
 
 import { useCompany } from '../../app/context'
 import { pluralLabel } from '../../domain/locale/profile'
@@ -41,6 +41,7 @@ import type { Amounts, Standing } from '../../app/standing'
 import { todayIso } from '../../domain/dates/calendar'
 import { formatMoney, formatMoneyCompact } from '../customers/formatMoney'
 import { Attention } from './Attention'
+import { keepHidden, readHidden } from './hidden'
 import { type Place, amountsIn, summaryOf } from './summary'
 import { SetupChecklist } from './SetupChecklist'
 import type { ChecklistItem, ChecklistItemId } from '../onboarding/checklist'
@@ -138,16 +139,20 @@ function greeting(now: Date, strings: ReturnType<typeof useCompany>['strings']):
   return strings.home.greetingEvening
 }
 
+const COVERED = '••••'
+
 /**
  * One of the two sums, and the part of it worth knowing. Each is the way to the
  * list it adds up. Translucent rather than glass, because it is INSIDE the header.
  */
-function StatCard({ title, amounts, emptyLabel, tone, onOpen, part }: {
+function StatCard({ title, amounts, emptyLabel, tone, isHidden, onOpen, part }: {
   title: string
   amounts: Amounts | null
   emptyLabel: string
   /** `in` is money that arrived, and reads green; `owed` keeps brand blue. */
   tone: 'in' | 'owed'
+  /** Covered: nor whether there is nothing, which is a figure too. */
+  isHidden: boolean
   onOpen: () => void
   part?: { readonly text: string; readonly exact: string; readonly onOpen: () => void; readonly isBad: boolean } | undefined
 }) {
@@ -157,7 +162,12 @@ function StatCard({ title, amounts, emptyLabel, tone, onOpen, part }: {
     // `min-w-0`: a flex item will not shrink below its content otherwise, and at 200% text the page went wider than the phone.
     <section className="stat-card min-w-0 flex-1 rounded-[15px] px-2.5 py-1 text-start" aria-label={title}>
       <button type="button" onClick={onOpen} className="tap-scale block min-h-tap w-full py-1.5 text-start">
-        {entries.length === 0 ? (
+        {isHidden && amounts !== null ? (
+          <span className="block text-[23px] font-semibold leading-tight opacity-85">
+            <span aria-hidden="true">{COVERED}</span>
+            <span className="sr-only">{strings.home.moneyHidden}</span>
+          </span>
+        ) : entries.length === 0 ? (
           <span className="block text-[17px] font-semibold leading-tight opacity-85">{amounts === null ? strings.unavailable.figure : emptyLabel}</span>
         ) : (
           // One line per currency, never a combined figure (§G, §V).
@@ -263,6 +273,11 @@ export function Home({
   const { profile, strings, isDemo } = useCompany()
   const has = (amounts: Amounts | null): boolean => amounts !== null && amountsIn(amounts, strings) !== ''
   const exactly = (amounts: Amounts | null): string => [...(amounts?.values() ?? [])].map((amount) => formatMoney(amount)).join(strings.home.and)
+  const [isHidden, setHidden] = useState(readHidden)
+  const part = (sentence: string, amounts: Amounts | null) => ({
+    text: format(sentence, { amount: isHidden ? COVERED : amountsIn(amounts, strings) }),
+    exact: format(sentence, { amount: isHidden ? strings.home.moneyHidden : exactly(amounts) }),
+  })
   const { owed, owedLate, received, receivedToday } = standing
   // With nothing owed and nothing in, two empty cards say less than the sentence above them.
   const showsMoney = owed === null || received === null || has(owed) || has(received)
@@ -335,10 +350,25 @@ export function Home({
           jumping by heading could not tell where the page began. The biggest
           line on the screen is now also the biggest line in the outline.
         */}
-        <h1 className="relative mt-3 text-[13px] font-medium text-header-muted">
-          {greeting(now, strings)}
-          {userName === '' ? '' : `, ${userName}`}
-        </h1>
+        <div className="relative mt-3 flex items-center justify-between gap-2">
+          <h1 className="min-w-0 text-[13px] font-medium text-header-muted">
+            {greeting(now, strings)}
+            {userName === '' ? '' : `, ${userName}`}
+          </h1>
+          {!loading && showsMoney && !standing.isNew && (
+            <button
+              type="button"
+              onClick={() => {
+                keepHidden(!isHidden)
+                setHidden(!isHidden)
+              }}
+              aria-label={isHidden ? strings.home.showMoney : strings.home.hideMoney}
+              className="tap-scale -my-3 grid min-h-tap min-w-tap shrink-0 place-items-center rounded-full text-header-muted"
+            >
+              <Icon name={isHidden ? 'eye-off' : 'eye'} size={1.15} />
+            </button>
+          )}
+        </div>
         {loading ? (
           <div role="status" aria-label={strings.common.loading} className="relative space-y-3 pb-1 pt-1.5">
             <Coming className="h-5 w-4/5" />
@@ -351,7 +381,7 @@ export function Home({
           <>
             {/* Most days the only thing that is read, so it is the biggest thing said. */}
             <div data-summary className="relative mb-2 text-[17px] font-semibold leading-snug">
-              {summaryOf(standing, strings, profile).map(({ text, to }) =>
+              {summaryOf(standing, strings, profile, isHidden).map(({ text, to }) =>
                 to === undefined ? (
                   <p key={text} className="py-1">{text}</p>
                 ) : (
@@ -368,16 +398,18 @@ export function Home({
                   amounts={owed}
                   emptyLabel={strings.home.nothingOutstanding}
                   tone="owed"
+                  isHidden={isHidden}
                   onOpen={() => onGo('owing')}
-                  part={has(owedLate) ? { text: format(strings.home.ofWhichLate, { amount: amountsIn(owedLate, strings) }), exact: format(strings.home.ofWhichLate, { amount: exactly(owedLate) }), onOpen: () => onGo('overdue'), isBad: true } : undefined}
+                  part={has(owedLate) ? { ...part(strings.home.ofWhichLate, owedLate), onOpen: () => onGo('overdue'), isBad: true } : undefined}
                 />
                 <StatCard
                   title={strings.home.receivedThisMonth}
                   amounts={received}
                   emptyLabel={strings.home.nothingReceived}
                   tone="in"
+                  isHidden={isHidden}
                   onOpen={() => onGo('received')}
-                  part={has(receivedToday) ? { text: format(strings.home.ofWhichToday, { amount: amountsIn(receivedToday, strings) }), exact: format(strings.home.ofWhichToday, { amount: exactly(receivedToday) }), onOpen: () => onGo('receivedToday'), isBad: false } : undefined}
+                  part={has(receivedToday) ? { ...part(strings.home.ofWhichToday, receivedToday), onOpen: () => onGo('receivedToday'), isBad: false } : undefined}
                 />
               </div>
             )}

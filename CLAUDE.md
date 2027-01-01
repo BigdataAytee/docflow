@@ -317,6 +317,8 @@ back to.**
 * **Everything is worked out in one place** (`src/app/standing.ts`) and every figure goes to a list filtered by that same answer
   (`?show=`), so the two cannot disagree. Ages: a request from the day it came, an offer from the day it went out, goods from the day
   they were billed, a late bill from the day it was due.
+* **An eye beside the greeting covers every amount on Home** (`hidden.ts`; owner, 1 Jan 2027), in the sentence too, and is remembered on that device.
+  Only Home: each card still opens its list.
 * The page is drawn before anything is read, and the figures come as they are known.
 
 **The twenty-second (owner, 1 Jan 2027): nothing ever vanishes silently.**
