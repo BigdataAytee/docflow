@@ -111,10 +111,10 @@ describe.skipIf(!ENABLED)('a purchase order', () => {
 
   it('is waited for until it is billed: on Home, on the menu, and one tap from its invoice', async () => {
     await page.goto(`${site.origin}/`)
-    await page.getByRole('region', { name: 'Jobs to do' }).getByRole('button', { name: 'PO 4500012345: No invoice or waybill yet' }).waitFor()
+    await page.getByRole('region', { name: 'Needs attention' }).getByRole('button', { name: /^Invoices to make 1/ }).waitFor()
     expect(Number(await page.locator('[data-jobs-count]').first().textContent()), 'one order is one job').toBe(1)
     await shot('jobs-home')
-    await page.goto(`${site.origin}/jobs`)
+    await page.getByRole('button', { name: /^Invoices to make 1/ }).click()
     await page.getByRole('region', { name: 'Invoices to make' }).waitFor()
     await shot('jobs-all')
     await page.getByRole('button', { name: 'Make invoice: PO 4500012345' }).click()
