@@ -28,24 +28,25 @@ import { AssistantButton } from '../../features/assistant/AssistantButton'
 import {
   ASSISTANT,
   DELIVERIES,
+  JOBS,
+  RECEIVED,
   REQUESTS,
   customerPath,
   documentPath,
   listPath,
   newDocumentPath,
+  only,
   requestPath,
   settingsPath,
 } from '../paths'
-import { untreatedCount } from '../../domain/requests/status'
 import { Home } from '../../features/home/Home'
-import { needsAttention, outstandingByCurrency, receivedThisMonth } from '../../features/home/stats'
+import type { Place } from '../../features/home/summary'
 import { SearchResults } from '../../features/search/SearchResults'
 import { search, type IndexEntry } from '../../features/search'
 import { together } from '../../domain/requests/order'
 import { matchRequest } from '../../features/requests/match'
 import { format } from '../../domain/locale/data/strings'
-import { useJobs } from '../useJobs'
-import { JobsCard } from '../JobsCard'
+import { useStanding } from '../useStanding'
 import { useSearchIndex } from '../useSearchIndex'
 import { formatMoney } from '../../features/customers/formatMoney'
 import {
@@ -54,16 +55,13 @@ import {
   type ChecklistItemId,
 } from '../../features/onboarding/checklist'
 import { realOnly } from '../../features/onboarding/sample'
-import { SkeletonList } from '../../ui'
 import type { DocumentType } from '../../domain/documents/types'
 import {
   customerNames,
   displayStatus,
-  dueDates,
-  statDocuments,
   shownTotalOf,
 } from '../derive'
-import { awaitingDelivery, goodsOf } from '../../domain/deliveries/ledger'
+import { goodsOf } from '../../domain/deliveries/ledger'
 import { todayIso } from '../../domain/dates/calendar'
 import { CaptureSheet, type CaptureKind } from '../../features/capture/CaptureSheet'
 import { capturePorts } from '../../features/capture/ports'
@@ -122,13 +120,12 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
   // results catch up (§L10 — performance is invisible).
   const deferredQuery = useDeferredValue(query)
 
-  // The local day, not the UTC one. This feeds `needsAttention`, and an
+  // The local day, not the UTC one. This feeds `standing`, and an
   // invoice reading as overdue five hours early every evening is the bug
   // that idiom was quietly causing west of Greenwich.
   const today = todayIso(now)
 
-  const stats = useMemo(() => statDocuments(documents), [documents])
-  const due = useMemo(() => dueDates(documents), [documents])
+  const standing = useStanding(today)
 
   const counts = useMemo(() => {
     const tally: Record<DocumentType, number> = { invoice: 0, quotation: 0, receipt: 0, waybill: 0 }
@@ -137,11 +134,8 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
   }, [documents])
 
   const names = useMemo(() => customerNames(customers), [customers])
-  // The same answer the list behind it is drawn from.
-  const awaiting = useMemo(() => awaitingDelivery(documents).length, [documents])
 
   const index = useSearchIndex(names)
-  const { jobs } = useJobs()
 
   const results = useMemo(() => search(index, deferredQuery), [index, deferredQuery])
 
@@ -175,51 +169,6 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
     const gone = goods?.order.id === document.id && goods.outstandingMilli > 0 ? strings.deliveries.states[goods.state] : undefined
 
     return [name, strings.statuses[status] ?? status, gone, amount].filter((part) => part !== undefined).join(' · ')
-  }
-
-  /*
-   * The two or three rows that want doing, named.
-   *
-   * `needsAttention` decides WHICH records qualify — dates against a ledger,
-   * and nothing else. Saying what each one is called takes the document list,
-   * the customer names and the active language, which is why it happens here
-   * and not in the pure function (§G).
-   */
-  const attention = useMemo(
-    () =>
-      // Everything looks unpaid when nobody knows what was paid.
-      needsAttention(payments === null ? stats.filter(({ type }) => type !== 'invoice') : stats, payments ?? [], due, today).map((item) => {
-        const document = documents.find((row) => row.id === item.documentId)
-        if (document === undefined) return item
-
-        const customer =
-          document.customerId === undefined ? undefined : names.get(document.customerId)
-        const amount =
-          item.amount === undefined
-            ? undefined
-            : format(strings.payments.amountLeft, { amount: formatMoney(item.amount) })
-
-        const detail = [customer, amount].filter((part) => part !== undefined).join(' · ')
-
-        return {
-          ...item,
-          // A draft has no issued reference yet, and inventing one here would
-          // put a number on screen that no PDF will ever carry (§M).
-          ...(document.issuedReference === undefined || document.issuedReference === null
-            ? {}
-            : { reference: document.issuedReference }),
-          ...(detail === '' ? {} : { detail }),
-        }
-      }),
-    [stats, payments, due, today, documents, names, strings],
-  )
-
-  if (loading) {
-    return (
-      <div className="px-4 py-6">
-        <SkeletonList rows={4} label={strings.common.loading} />
-      </div>
-    )
   }
 
   const searching = query.trim() !== ''
@@ -258,9 +207,32 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
     else navigate(newDocumentPath('invoice'))
   }
 
+  /** To the very list each figure was counted from. */
+  const go = (to: Place): void => {
+    const places: Record<Place, string> = {
+      today: only(JOBS, to),
+      tomorrow: only(JOBS, to),
+      due: only(JOBS, to),
+      late: only(JOBS, to),
+      unquoted: only(JOBS, to),
+      toBill: only(JOBS, to),
+      unanswered: only(listPath('quotation'), to),
+      overdue: only(listPath('invoice'), to),
+      owing: only(listPath('invoice'), to),
+      toDeliver: DELIVERIES,
+      received: RECEIVED,
+      receivedToday: only(RECEIVED, 'today'),
+      first: newDocumentPath('invoice'),
+    }
+    navigate(places[to])
+  }
+
   return (
     <>
       <Home
+      loading={loading}
+      standing={standing}
+      onGo={go}
       businessName={company?.name ?? ''}
       userName=""
       /*
@@ -293,7 +265,7 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
       {...(canHear ? { onVoice: () => setCapturing('speak') } : {})}
       onScan={() => setCapturing('scan')}
       {...(caughtUpSkipped.length === 0 ? {} : { repeatsSkipped: caughtUpSkipped })}
-      {...(!lost('company', 'documents') && shouldShowChecklist(setupState)
+      {...(!loading && !lost('company', 'documents') && shouldShowChecklist(setupState)
         ? {
             setup: {
               items: checklist(setupState),
@@ -308,31 +280,12 @@ export function HomeScreen({ now = new Date() }: { now?: Date }) {
       pendingCount={waiting.pending}
       failedCount={waiting.failed.length}
       updating={data.asOf !== null}
-      outstanding={payments === null || noDocuments ? null : outstandingByCurrency(stats, payments, creditNotes)}
-      // The calendar DAY, so the month boundary is the company's own (§V).
-      received={lost('payments') ? null : receivedThisMonth(data.payments, today)}
-      counts={noDocuments ? null : counts}
+      counts={loading || noDocuments ? null : counts}
       notice={<PartlyUnavailable parts={missing.filter((part) => part !== 'recurrences')} />}
-      jobs={jobs === null || jobs.length === 0 ? null : <JobsCard jobs={jobs} />}
-      attention={attention}
       onOpenType={(type) => navigate(listPath(type))}
-      /*
-       * THE BADGE COUNTS WHAT IS WAITING, derived from the same function the
-       * list's filter uses — so the number on Home and the rows behind it are
-       * one answer, not two that drift (the status is never stored).
-       */
-      untreatedRequests={
-        lost('requests', 'documents')
-          ? null
-          : untreatedCount(
-              requests,
-              documents.filter((document) => document.type === 'quotation'),
-            )
-      }
+      // The same ones as "Not yet quoted" above it: one answer, and not two that drift.
+      untreatedRequests={standing.unquoted?.ids.size ?? null}
       onOpenRequests={() => navigate(REQUESTS)}
-      awaiting={noDocuments ? null : awaiting}
-      onOpenAwaiting={() => navigate(DELIVERIES)}
-      onOpenDocument={(id) => navigate(documentPath(id))}
       onSearch={setQuery}
       searchQuery={query}
       {...(searching

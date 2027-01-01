@@ -11,6 +11,7 @@ import userEvent from '@testing-library/user-event'
 
 import { CompanyProvider } from '../../app/context'
 import { createMemoryRepositories, emptyState } from '../../data/repositories'
+import { standingOf } from '../../app/standing'
 import { Home } from '../home/Home'
 import { DocumentList } from '../documents/DocumentList'
 import { BuilderShell } from '../documents/BuilderShell'
@@ -78,14 +79,10 @@ describe('Switching region changes every surface at once (§V)', () => {
     online: true,
     pendingCount: 0,
     failedCount: 0,
-    awaiting: 0,
-    onOpenAwaiting: vi.fn(),
-    outstanding: new Map(),
-    received: new Map(),
+    standing: standingOf({ requests: [], orders: [], documents: [], payments: [], taken: [], creditNotes: [], jobs: { jobs: [], work: new Map() }, today: '2026-09-11' }),
+    onGo: vi.fn(),
     counts: { invoice: 1, quotation: 1, receipt: 1, waybill: 3 },
-    attention: [],
     onOpenType: vi.fn(),
-    onOpenDocument: vi.fn(),
     onSearch: vi.fn(),
   }
 

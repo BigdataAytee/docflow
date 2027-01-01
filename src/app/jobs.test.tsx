@@ -34,31 +34,27 @@ function open(path: string, requests: RequestRecord[], documents: DocumentRecord
 }
 const badge = () => document.querySelector('[data-jobs-count]')?.textContent
 
+const line = (to: string) => document.querySelector(`[data-attention="${to}"]`)
+
 describe('Home', () => {
-  it('says how many jobs there are, on the menu too, and goes to each', async () => {
+  it('has a line for the orders to bill and one for the requests to quote, and the menu counts them all', async () => {
     const user = userEvent.setup()
     open('/', [ASKED, ORDER, request('3'), request('4')], [QUOTE])
-    const card = await screen.findByRole('region', { name: 'Jobs to do' })
-    expect(within(card).getByRole('heading', { name: '3 jobs to do' })).toBeInTheDocument()
+    await screen.findByRole('region', { name: 'Needs attention' })
+    expect(line('toBill')).toHaveTextContent('Invoices to make 1')
+    expect(line('unquoted')).toHaveTextContent('Not yet quoted 2')
+    expect(line('unanswered'), 'an order came in for it').toBeNull()
     expect(badge()).toBe('3')
-    expect(within(card).getAllByRole('listitem').map((row) => row.textContent)).toEqual([
-      expect.stringContaining('No invoice or waybill yet'), expect.stringContaining('Not quoted yet'), expect.stringContaining('Not quoted yet'),
-    ])
-    await user.click(within(card).getByRole('button', { name: 'PO 4500012345: No invoice or waybill yet' }))
-    expect(await screen.findByRole('heading', { name: 'PO 4500012345' })).toBeInTheDocument()
-  })
-  it('does not let a week of orders hide the first request', async () => {
-    const more = ['5', '6', '7'].map((id) => request(id, { pages: [{ id: `pg_${id}`, text: `PO No: 450009999${id}`, order: {}, addedAt: '' }] }))
-    open('/', [...more, request('3')])
-    const card = await screen.findByRole('region', { name: 'Jobs to do' })
-    expect(within(card).getAllByRole('listitem').map((row) => /No invoice|No waybill|Not quoted/.exec(row.textContent ?? '')?.[0])).toEqual(['No invoice', 'No invoice', 'Not quoted'])
-    await userEvent.setup().click(within(card).getByRole('button', { name: 'See all 4' }))
+    await user.click(line('toBill') as HTMLElement)
+    expect(await screen.findByRole('heading', { name: 'Purchase orders to bill' })).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem').filter((row) => row.closest('section'))).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'Show all' }))
     expect(await screen.findByRole('region', { name: 'Requests to quote' })).toBeInTheDocument()
   })
   it('says nothing where nothing is waiting', async () => {
     open('/', [])
     await screen.findByRole('searchbox')
-    expect(screen.queryByRole('region', { name: 'Jobs to do' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Needs attention' })).toBeNull()
     expect(badge()).toBeUndefined()
   })
 })

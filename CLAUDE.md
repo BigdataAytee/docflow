@@ -306,6 +306,19 @@ back to.**
 * **"Replaces QUO-…" is said in the app and never on the page.** An address prints on the lines it was written on, and who it
   is for is said once. **A PDF is called by the buyer's number** (`fileNameOf`: `RFQ-0042-Quotation.pdf`), and by ours where there is none.
 
+**The twenty-first (owner, 1 Jan 2027): Home says how things stand, and is quiet when all is well.**
+
+* **One plain sentence, or two, at the top** (`src/features/home/summary.ts`), most urgent first, out of the records and never a
+  template over nothing. It never says "all clear" or "nothing urgent" while a list it goes by could not be read.
+* **Two sums** (owed, with what is overdue; received this month, with today's), and under the search **a line for each thing that
+  needs somebody, with how long the oldest has waited** (`Attention.tsx`). A count of nothing is no line; no lines is no strip; with
+  nothing owed and nothing in there are no cards. A new account is asked for its first document. The purchase orders to bill
+  (thirteenth amendment) are one of the lines, in place of the card of jobs there was.
+* **Everything is worked out in one place** (`src/app/standing.ts`) and every figure goes to a list filtered by that same answer
+  (`?show=`), so the two cannot disagree. Ages: a request from the day it came, an offer from the day it went out, goods from the day
+  they were billed, a late bill from the day it was due.
+* The page is drawn before anything is read, and the figures come as they are known.
+
 **Enter never sends** (owner, 29 Dec 2026): in the chat it is a new line, on every
 keyboard, and only the send button sends.
 

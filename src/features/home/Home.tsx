@@ -1,8 +1,8 @@
 /**
  * Home (§G) — "the only place all four types appear together".
  *
- * Exactly two stat cards, four type tiles, a search field, and the two or
- * three things that want doing. The connectivity pill is truthful: it is
+ * One plain sentence, two sums of money, a line for each thing that needs
+ * somebody (owner, 1 Jan 2027), a search field and the type tiles. The connectivity pill is truthful: it is
  * driven by real connection plus pending work, never by a simulated toggle.
  *
  * Laid out from `docs/design-reference/prototype.html`, which is the
@@ -37,9 +37,11 @@ import { pluralLabel } from '../../domain/locale/profile'
 import { format } from '../../domain/locale/data/strings'
 import { ConnectivityPill, Icon, TYPE_PALETTE } from '../../ui'
 import { DOCUMENT_TYPES, type DocumentType } from '../../domain/documents/types'
-import type { CurrencyCode, Money } from '../../domain/money/money'
+import type { Amounts, Standing } from '../../app/standing'
+import { todayIso } from '../../domain/dates/calendar'
 import { formatMoney, formatMoneyCompact } from '../customers/formatMoney'
-import type { AttentionItem } from './stats'
+import { Attention } from './Attention'
+import { type Place, amountsIn, summaryOf } from './summary'
 import { SetupChecklist } from './SetupChecklist'
 import type { ChecklistItem, ChecklistItemId } from '../onboarding/checklist'
 
@@ -52,15 +54,14 @@ export interface HomeProps {
   readonly failedCount: number
   /** What is shown is the copy kept here, and newer is on its way. */
   readonly updating?: boolean
-  /** Null is not known, here and below, and is said so. It is never nothing. */
-  readonly outstanding: ReadonlyMap<CurrencyCode, Money> | null
-  readonly received: ReadonlyMap<CurrencyCode, Money> | null
+  /** Nothing has been read yet: the page is drawn, and the figures come as they are known. */
+  readonly loading?: boolean
+  /** What is owed, and what is waiting. Null in it is not known, and is said so: it is never nothing. */
+  readonly standing: Standing
+  readonly onGo: (to: Place) => void
   readonly counts: Readonly<Record<DocumentType, number>> | null
   /** What could not be loaded, above the tiles. */
   readonly notice?: ReactNode
-  /** What is waiting to be done, first thing under the search. */
-  readonly jobs?: ReactNode
-  readonly attention: readonly AttentionItem[]
   readonly onOpenType: (type: DocumentType) => void
   /**
    * THE FIFTH TILE (the owner's decision of 22 Dec 2026).
@@ -76,11 +77,7 @@ export interface HomeProps {
    * whose whole job is what to do next.
    */
   readonly untreatedRequests?: number | null
-  /** How many orders have goods still owed, worked out from the waybills. */
-  readonly awaiting: number | null
-  readonly onOpenAwaiting: () => void
   readonly onOpenRequests?: () => void
-  readonly onOpenDocument: (id: string) => void
   readonly onSearch: (query: string) => void
   /** The company's logo, once there is one. §G's holder is empty until then. */
   readonly logoUrl?: string
@@ -142,79 +139,50 @@ function greeting(now: Date, strings: ReturnType<typeof useCompany>['strings']):
 }
 
 /**
- * One of §G's two figures, on the header's blue.
- *
- * Translucent white over the accent rather than a glass pane, because it is
- * INSIDE the header: a frosted card here would be a pane floating on a pane.
+ * One of the two sums, and the part of it worth knowing. Each is the way to the
+ * list it adds up. Translucent rather than glass, because it is INSIDE the header.
  */
-function StatCard({
-  title,
-  amounts,
-  emptyLabel,
-  tone,
-}: {
+function StatCard({ title, amounts, emptyLabel, tone, onOpen, part }: {
   title: string
-  amounts: ReadonlyMap<CurrencyCode, Money> | null
+  amounts: Amounts | null
   emptyLabel: string
   /** `in` is money that arrived, and reads green; `owed` keeps brand blue. */
   tone: 'in' | 'owed'
+  onOpen: () => void
+  part?: { readonly text: string; readonly exact: string; readonly onOpen: () => void; readonly isBad: boolean } | undefined
 }) {
   const { strings } = useCompany()
-  const entries = [...(amounts ?? new Map<CurrencyCode, Money>()).entries()].filter(([, amount]) => amount.minor !== 0)
-
+  const entries = [...(amounts?.values() ?? [])].filter(({ minor }) => minor !== 0)
   return (
-    <section
-      // `min-w-0` because a flex item defaults to `min-width: auto` and will
-      // not shrink below its content — so at 200% text these two cards pushed
-      // the page 208px wider than the phone. Found by the large-text sweep.
-      className="stat-card min-w-0 flex-1 rounded-[15px] px-2.5 py-3 text-start"
-      aria-label={title}
-    >
-      {entries.length === 0 ? (
-        <p className="text-[23px] font-semibold leading-tight opacity-85">{amounts === null ? strings.unavailable.figure : emptyLabel}</p>
-      ) : (
-        // One line per currency — never a combined figure (§G, §V).
-        entries.map(([currency, amount]) => (
-          <p
-            key={currency}
-            className="text-[23px] font-semibold leading-tight tabular-nums"
-            // Money that ARRIVED is green; money still owed keeps the brand
-            // blue. Tokens rather than literals: the green is a 23px NUMBER
-            // and has to stay legible on a dark card, which the light value
-            // does not.
-            style={{ color: tone === 'in' ? 'var(--money-in)' : 'var(--money-owed)' }}
-          >
-            {/*
-              Shortened on screen, EXACT to a reader. "₦324K" fits the card
-              and tells you the shape of the number; it does not tell you
-              whether you are owed ₦323,500 or ₦324,499, and somebody using
-              a screen reader should not be the only one who cannot find out.
-              The full figure is one tap away on the list either way.
-            */}
-            <span aria-hidden="true">{formatMoneyCompact(amount)}</span>
-            <span className="sr-only">{formatMoney(amount)}</span>
-          </p>
-        ))
+    // `min-w-0`: a flex item will not shrink below its content otherwise, and at 200% text the page went wider than the phone.
+    <section className="stat-card min-w-0 flex-1 rounded-[15px] px-2.5 py-1 text-start" aria-label={title}>
+      <button type="button" onClick={onOpen} className="tap-scale block min-h-tap w-full py-1.5 text-start">
+        {entries.length === 0 ? (
+          <span className="block text-[17px] font-semibold leading-tight opacity-85">{amounts === null ? strings.unavailable.figure : emptyLabel}</span>
+        ) : (
+          // One line per currency, never a combined figure (§G, §V).
+          entries.map((amount) => (
+            <span key={amount.currency} className="block text-[23px] font-semibold leading-tight tabular-nums" style={{ color: tone === 'in' ? 'var(--money-in)' : 'var(--money-owed)' }}>
+              {/* Shortened on screen, EXACT to a reader, and exact on the list behind it. */}
+              <span aria-hidden="true">{formatMoneyCompact(amount)}</span>
+              <span className="sr-only">{formatMoney(amount)}</span>
+            </span>
+          ))
+        )}
+        <span className="mt-0.5 block text-[11px] font-medium text-stat-label">{title}</span>
+      </button>
+      {part !== undefined && (
+        <button type="button" onClick={part.onOpen} className={`tap-scale block min-h-tap w-full border-t border-edge/10 text-start text-[12px] font-semibold tabular-nums ${part.isBad ? 'text-status-warn' : 'text-stat-label'}`}>
+          <span aria-hidden="true">{part.text}</span>
+          <span className="sr-only">{part.exact}</span>
+        </button>
       )}
-      <p className="mt-0.5 text-[10.5px] font-medium text-stat-label">{title}</p>
     </section>
   )
 }
 
-/** Orders with goods still owed: a count, and the way to them. */
-function AwaitingCard({ count, onOpen }: { count: number | null; onOpen: () => void }) {
-  const { strings } = useCompany()
-  const words = strings.deliveries
-  const said = count === null ? strings.unavailable.figure : count === 0 ? words.nothing : count === 1 ? words.oneWaiting : format(words.ordersWaiting, { count })
-  return (
-    <button type="button" onClick={onOpen} aria-label={`${words.title}: ${said}`} className="stat-card tap-scale min-w-0 flex-1 rounded-[15px] px-2.5 py-3 text-start">
-      <span className={`block text-[23px] font-semibold leading-tight tabular-nums ${!count ? 'opacity-85' : ''}`} {...(!count ? {} : { style: { color: 'var(--money-owed)' } })}>
-        {count === null || count === 0 ? said : count}
-      </span>
-      <span className="mt-0.5 block text-[10.5px] font-medium text-stat-label">{words.title}</span>
-    </button>
-  )
-}
+/** Where a figure will be, before it is known. */
+const Coming = ({ className }: { className: string }) => <span aria-hidden="true" className={`block rounded-lg motion-safe:animate-pulse bg-on-accent/30 ${className}`} />
 
 /**
  * §G's logo holder: "white rounded square with a thin inner margin; the logo
@@ -272,16 +240,13 @@ export function Home({
   pendingCount,
   failedCount,
   updating = false,
-  outstanding,
-  received,
+  loading = false,
+  standing,
+  onGo,
   counts,
-  attention,
   onOpenType,
   untreatedRequests,
   onOpenRequests,
-  awaiting,
-  onOpenAwaiting,
-  onOpenDocument,
   onSearch,
   logoUrl,
   onAddLogo,
@@ -294,9 +259,14 @@ export function Home({
   searchQuery,
   results,
   notice,
-  jobs,
 }: HomeProps) {
   const { profile, strings, isDemo } = useCompany()
+  const has = (amounts: Amounts | null): boolean => amounts !== null && amountsIn(amounts, strings) !== ''
+  const exactly = (amounts: Amounts | null): string => [...(amounts?.values() ?? [])].map((amount) => formatMoney(amount)).join(strings.home.and)
+  const { owed, owedLate, received, receivedToday } = standing
+  // With nothing owed and nothing in, two empty cards say less than the sentence above them.
+  const showsMoney = owed === null || received === null || has(owed) || has(received)
+  const unknown = loading ? strings.common.loading : strings.unavailable.figure
 
   return (
     <div className="pb-[118px]">
@@ -365,30 +335,54 @@ export function Home({
           jumping by heading could not tell where the page began. The biggest
           line on the screen is now also the biggest line in the outline.
         */}
-        <h1 className="relative mb-0.5 mt-3 text-[17px] font-semibold">
+        <h1 className="relative mt-3 text-[13px] font-medium text-header-muted">
           {greeting(now, strings)}
           {userName === '' ? '' : `, ${userName}`}
         </h1>
-        <p className="relative mb-3 text-[11px] text-header-muted">{strings.home.greetingLine}</p>
-
-        {/* Money owed and goods owed, side by side. What came in is under both. */}
-        <div className="relative flex gap-2.5">
-          <StatCard
-            title={strings.home.outstanding}
-            amounts={outstanding}
-            emptyLabel={strings.home.nothingOutstanding}
-            tone="owed"
-          />
-          <AwaitingCard count={awaiting} onOpen={onOpenAwaiting} />
-        </div>
-        <div className="relative mt-2.5 flex">
-          <StatCard
-            title={strings.home.receivedThisMonth}
-            amounts={received}
-            emptyLabel={strings.home.nothingReceived}
-            tone="in"
-          />
-        </div>
+        {loading ? (
+          <div role="status" aria-label={strings.common.loading} className="relative space-y-3 pb-1 pt-1.5">
+            <Coming className="h-5 w-4/5" />
+            <div className="flex gap-2.5">
+              <Coming className="h-[62px] flex-1" />
+              <Coming className="h-[62px] flex-1" />
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* Most days the only thing that is read, so it is the biggest thing said. */}
+            <div data-summary className="relative mb-2 text-[17px] font-semibold leading-snug">
+              {summaryOf(standing, strings, profile).map(({ text, to }) =>
+                to === undefined ? (
+                  <p key={text} className="py-1">{text}</p>
+                ) : (
+                  <button key={text} type="button" onClick={() => onGo(to)} className="tap-scale block min-h-tap w-full py-1 text-start">
+                    {text}
+                  </button>
+                ),
+              )}
+            </div>
+            {showsMoney && !standing.isNew && (
+              <div className="relative flex items-start gap-2.5">
+                <StatCard
+                  title={strings.home.outstanding}
+                  amounts={owed}
+                  emptyLabel={strings.home.nothingOutstanding}
+                  tone="owed"
+                  onOpen={() => onGo('owing')}
+                  part={has(owedLate) ? { text: format(strings.home.ofWhichLate, { amount: amountsIn(owedLate, strings) }), exact: format(strings.home.ofWhichLate, { amount: exactly(owedLate) }), onOpen: () => onGo('overdue'), isBad: true } : undefined}
+                />
+                <StatCard
+                  title={strings.home.receivedThisMonth}
+                  amounts={received}
+                  emptyLabel={strings.home.nothingReceived}
+                  tone="in"
+                  onOpen={() => onGo('received')}
+                  part={has(receivedToday) ? { text: format(strings.home.ofWhichToday, { amount: amountsIn(receivedToday, strings) }), exact: format(strings.home.ofWhichToday, { amount: exactly(receivedToday) }), onOpen: () => onGo('receivedToday'), isBad: false } : undefined}
+                />
+              </div>
+            )}
+          </>
+        )}
       </header>
 
       <div className="px-3.5 pt-[13px]">
@@ -419,7 +413,7 @@ export function Home({
       {notice}
       {results ?? (
         <div className="px-3.5">
-          {jobs}
+          {!loading && <Attention standing={standing} today={todayIso(now)} onOpen={onGo} />}
           {/* §18's checklist, above the capture controls as the reference has it. */}
           {setup !== undefined && (
             <SetupChecklist
@@ -523,7 +517,7 @@ export function Home({
                   className="glass tap-scale relative flex min-h-tap w-full min-w-0 items-center gap-3 rounded-[18px] p-3 text-start"
                   aria-label={
                     untreatedRequests === null
-                      ? `${strings.requests.title}: ${strings.unavailable.figure}`
+                      ? `${strings.requests.title}: ${unknown}`
                       : (untreatedRequests ?? 0) === 0
                       ? strings.requests.title
                       : untreatedRequests === 1
@@ -546,7 +540,7 @@ export function Home({
                     The badge appears only when something is waiting. A zero
                     in a circle is a notification that nothing happened.
                   */}
-                  {untreatedRequests === null && <span className="text-xs opacity-70">{strings.unavailable.figure}</span>}
+                  {untreatedRequests === null && <span className="text-xs opacity-70">{loading ? '–' : unknown}</span>}
                   {(untreatedRequests ?? 0) > 0 && (
                     <span
                       aria-hidden="true"
@@ -582,7 +576,7 @@ export function Home({
                     // belongs where the count line is prose — the list hero.
                     aria-label={
                       counts === null
-                        ? `${pluralLabel(profile, type)}: ${strings.unavailable.figure}`
+                        ? `${pluralLabel(profile, type)}: ${unknown}`
                         : format(strings.lists.countLine, { count: counts[type], label: pluralLabel(profile, type) })
                     }
                     // The five colours a tile carries are keyed by the
@@ -650,86 +644,6 @@ export function Home({
               )
             })}
           </ul>
-
-          {attention.length > 0 && (
-            <section className="pt-4" aria-label={strings.home.needsAttention}>
-              <div className="mb-2 flex items-center gap-2 px-0.5">
-                <h2 className="flex-1 text-[12.5px] font-semibold">{strings.home.needsAttention}</h2>
-                <span
-                  aria-hidden="true"
-                  className="rounded-full bg-status-warn-tint px-2 py-0.5 text-[9.5px] font-semibold tabular-nums text-status-warn"
-                >
-                  {attention.length}
-                </span>
-              </div>
-
-              <ul className="glass overflow-hidden rounded-[18px]">
-                {attention.map((item) => {
-                  const overdue = item.kind === 'overdue'
-                  return (
-                    <li key={item.documentId} className="border-b border-edge/5 last:border-0">
-                      <button
-                        type="button"
-                        onClick={() => onOpenDocument(item.documentId)}
-                        className="flex min-h-tap w-full items-center gap-2.5 p-3 text-start"
-                      >
-                        <span
-                          aria-hidden="true"
-                          // Tokens, not the prototype's two literal gradients.
-                          // A hex reached through an inline style is invisible
-                          // to a theme AND to a class scan — which is exactly
-                          // the pair of failures the dark-mode sweep exists
-                          // to catch, and it caught these.
-                          className={`raised-soft grid h-[30px] w-[30px] shrink-0 place-items-center rounded-[10px] ${
-                            overdue
-                              ? 'bg-status-warn-tint text-status-warn'
-                              : 'bg-status-info-tint text-status-info'
-                          }`}
-                        >
-                          <Icon name={overdue ? 'alert-triangle' : 'truck-delivery'} size={0.95} />
-                        </span>
-
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-xs font-semibold">
-                            {item.reference ??
-                              (overdue
-                                ? format(strings.home.overdueBy, {
-                                    amount:
-                                      item.amount === undefined
-                                        ? ''
-                                        : formatMoney(item.amount),
-                                  })
-                                : strings.home.inTransit)}
-                          </span>
-                          {/*
-                            The second line, when the screen has one to give.
-                            A row with only a reference on it says which
-                            record wants attention but not why — and "why" is
-                            the whole point of the list (§G).
-                          */}
-                          {item.detail !== undefined && (
-                            <span className="mt-0.5 block truncate text-[10px] opacity-70">
-                              {item.detail}
-                            </span>
-                          )}
-                        </span>
-
-                        <span
-                          className={`shrink-0 rounded-full px-2.5 py-1 text-[9.5px] font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.6)] ${
-                            overdue
-                              ? 'bg-status-warn-tint text-status-warn'
-                              : 'bg-status-info-tint text-status-info'
-                          }`}
-                        >
-                          {overdue ? strings.home.chase : strings.home.sign}
-                        </span>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-            </section>
-          )}
         </div>
       )}
     </div>

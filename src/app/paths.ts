@@ -43,6 +43,10 @@ export const onOrders = ({ pathname, search }: { readonly pathname: string; read
 export const DELIVERIES = '/deliveries'
 /** What is waiting to be done, all of it. */
 export const JOBS = '/jobs'
+/** Every payment that came in this month, behind Home's figure. */
+export const RECEIVED = '/received'
+/** The part of a list that one of Home's figures counted. */
+export const only = (path: string, show: string): string => `${path}?show=${segment(show)}`
 export const ASSISTANT = '/assistant'
 export const WELCOME = '/welcome'
 /** §R's four-page welcome, which a first run is sent to. */

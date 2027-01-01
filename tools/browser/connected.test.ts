@@ -149,7 +149,7 @@ describe.skipIf(!ENABLED)('records and everywhere they show', () => {
     await button('Undo').click()
     await button('Undo the payment').click()
     await page.waitForTimeout(1500)
-    expect(await text('/')).toMatch(/₦50,000\.00\s+Outstanding/)
+    expect(await text('/')).toMatch(/₦50,000\.00\s+Owed to you/)
     expect(await text('/customers')).toContain('Owes ₦50,000.00')
     expect(await text('/analytics')).not.toContain('₦20,000.00')
     expect(await text('/list/receipt')).toContain('Cancelled')

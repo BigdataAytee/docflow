@@ -64,7 +64,7 @@ describe.skipIf(!ENABLED)('a database without one of its tables', () => {
     }
     const page = await context.newPage()
     page.on('pageerror', (error) => wrong.push(`without ${table}: ${error.message}`))
-    await look(page, '/', 'Outstanding')
+    await look(page, '/', 'Requests')
     if (table === 'requests' && SHOTS !== undefined) await page.screenshot({ path: `${SHOTS}/missing-home.png`, fullPage: true })
     for (const [at, shows, list] of SCREENS) await look(page, at, table !== null && (list?.split(' ') ?? []).includes(table) ? 'Not available right now' : shows)
     await page.close()

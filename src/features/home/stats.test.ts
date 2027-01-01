@@ -12,7 +12,6 @@ import { type Payment, reversalOf } from '../../domain/payments/ledger'
 import {
   type StatDocument,
   monthStart,
-  needsAttention,
   nextMonthStart,
   outstandingByCurrency,
   receivedThisMonth,
@@ -204,46 +203,5 @@ describe('Received this month is payments, never receipts (§G, §V)', () => {
     )
     expect(received.get('NGN')).toEqual(NGN(50_000_00))
     expect(received.get('USD')).toEqual(USD(100_00))
-  })
-})
-
-describe('Needs attention is short by design (§G)', () => {
-  const dueDates = new Map([['i1', '2026-09-01'], ['i2', '2026-09-02'], ['i3', '2026-09-03'], ['i4', '2026-09-04']])
-
-  it('surfaces an overdue invoice with what is still owed', () => {
-    const items = needsAttention(
-      [doc({ id: 'i1', type: 'invoice', total: NGN(145_000_00) })],
-      [allocated('p1', 'i1', 50_000_00)],
-      dueDates,
-      '2026-09-11',
-    )
-    expect(items).toEqual([{ documentId: 'i1', kind: 'overdue', amount: NGN(95_000_00) }])
-  })
-
-  it('surfaces a delivery in transit', () => {
-    const items = needsAttention(
-      [doc({ id: 'w1', type: 'waybill', total: NGN(0), status: 'in_transit' })],
-      [],
-      new Map(),
-      '2026-09-11',
-    )
-    expect(items[0]?.kind).toBe('in_transit')
-  })
-
-  it('never lists more than three — a backlog is not attention', () => {
-    const many = ['i1', 'i2', 'i3', 'i4'].map((id) =>
-      doc({ id, type: 'invoice' as const, total: NGN(1000) }),
-    )
-    expect(needsAttention(many, [], dueDates, '2026-09-11')).toHaveLength(3)
-  })
-
-  it('leaves a settled invoice alone even when its due date passed', () => {
-    const items = needsAttention(
-      [doc({ id: 'i1', type: 'invoice', total: NGN(1000) })],
-      [allocated('p1', 'i1', 1000)],
-      dueDates,
-      '2026-09-11',
-    )
-    expect(items).toEqual([])
   })
 })

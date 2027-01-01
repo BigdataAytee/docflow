@@ -178,7 +178,7 @@ describe('goods owed, beside money owed', () => {
   it('Home counts them, and the tap lists the same ones, oldest first, with what is left', async () => {
     const { open } = book()
     open('/')
-    await press('Awaiting delivery: 2 orders with goods still to go')
+    await press(/^To deliver 2 ?oldest/)
     expect(await screen.findByRole('heading', { name: 'Awaiting delivery' })).toBeInTheDocument()
     const orders = screen.getAllByRole('button', { name: /^Invoice / })
     expect(orders.map((row) => row.getAttribute('aria-label'))).toEqual(['Invoice INV-OLD', 'Invoice INV-NEW'])
@@ -213,7 +213,7 @@ describe('goods owed, beside money owed', () => {
     // Part of this one has gone, so it is not that kind.
     expect(screen.queryByRole('button', { name: 'Nothing to deliver: Invoice INV-OLD' })).toBeNull()
     open('/')
-    await screen.findByRole('button', { name: 'Awaiting delivery: 1 order with goods still to go' })
+    await screen.findByRole('button', { name: /^To deliver 1/ })
     open('/doc/inv-new')
     await press('There is something')
     expect(await screen.findByText('0 of 2 items delivered · 2 still to go')).toBeInTheDocument()

@@ -35,7 +35,7 @@ import { MoveOn } from './MoveOn'
 import { Shell } from './Shell'
 import { useJobs } from './useJobs'
 import {
-  ANALYTICS, ASSISTANT, DELIVERIES, JOBS,
+  ANALYTICS, ASSISTANT, DELIVERIES, JOBS, RECEIVED,
   CUSTOMERS,
   HOME,
   ONBOARDING,
@@ -85,6 +85,7 @@ const settings = later(() => import('./screens/SettingsScreen'))
 const SettingsIndexScreen = settings('SettingsIndexScreen')
 const SettingsPanelScreen = settings('SettingsPanelScreen')
 const DeliveriesScreen = later(() => import('./screens/DeliveriesScreen'))('DeliveriesScreen')
+const ReceivedScreen = later(() => import('./screens/ReceivedScreen'))('ReceivedScreen')
 const JobsScreen = later(() => import('./screens/JobsScreen'))('JobsScreen')
 const AssistantScreen = later(() => import('./screens/AssistantScreen'), true)('AssistantScreen')
 const WelcomeScreen = later(() => import('./screens/WelcomeScreen'))('WelcomeScreen')
@@ -423,6 +424,7 @@ export function AppRoutes() {
         <Route path="/doc/:id" element={<Relies on={['documents', 'company']}><DocumentScreen /></Relies>} />
         <Route path={ASSISTANT} element={<><MoveOn /><AssistantScreen /></>} />
         <Route path={DELIVERIES} element={<Relies on={['documents']} also={['customers']}><DeliveriesScreen /></Relies>} />
+        <Route path={RECEIVED} element={<Relies on={['payments']} also={['customers', 'documents']}><ReceivedScreen /></Relies>} />
         <Route path={JOBS} element={<Relies on={['requests', 'documents']} also={['customers', 'company']}><JobsScreen /></Relies>} />
         <Route path="/requests/:id" element={<Relies on={['requests']} also={['documents', 'customers', 'company']}><RequestScreen /></Relies>} />
         <Route path="/customers/:customerId" element={<Relies on={['customers']} also={MONEY}><ContactScreen /></Relies>} />

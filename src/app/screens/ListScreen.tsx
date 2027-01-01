@@ -8,17 +8,18 @@
  */
 
 import { useMemo } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { useCompany } from '../context'
 import { type Part, useAppData } from '../store'
 import { Relies, paymentsKnown } from '../Unavailable'
-import { HOME, documentPath, newDocumentPath } from '../paths'
+import { HOME, documentPath, listPath, newDocumentPath } from '../paths'
 import { DocumentList } from '../../features/documents/DocumentList'
 import { DOCUMENT_TYPES, type DocumentType } from '../../domain/documents/types'
 import { shownReference } from '../../features/documents/draftReference'
 import { deviceId } from '../device'
 import { format } from '../../domain/locale/data/strings'
+import { useStanding } from '../useStanding'
 import { documentsOf, listRows, newestFirst } from '../derive'
 import { todayIso } from '../../domain/dates/calendar'
 
@@ -34,10 +35,16 @@ export function ListScreen({ today = todayIso() }: { today?: string }) {
   const { company, customers, documents, creditNotes, loading } = data
   const payments = paymentsKnown(data)
   const navigate = useNavigate()
+  const show = useSearchParams()[0].get('show')
+  const standing = useStanding(today)
+  // The ones Home counted, and no working out of them again here.
+  const some = type === 'invoice' && (show === 'overdue' || show === 'owing') ? show : type === 'quotation' && show === 'unanswered' ? show : undefined
+  const these = some === undefined ? undefined : standing[some]?.ids
 
   const rows = useMemo(() => {
     if (!isDocumentType(type)) return []
-    return listRows(documentsOf(documents, type).sort(newestFirst), {
+    const rows = documentsOf(documents, type).sort(newestFirst)
+    return listRows(these === undefined ? rows : rows.filter(({ id }) => these.has(id)), {
       payments,
       customers,
       today,
@@ -86,7 +93,7 @@ export function ListScreen({ today = todayIso() }: { today?: string }) {
       supersededLabel: ({ reference }) =>
         format(strings.reissue.replacedBy, { reference }),
     })
-  }, [type, documents, payments, customers, today, strings, company, profile, creditNotes])
+  }, [type, these, documents, payments, customers, today, strings, company, profile, creditNotes])
 
   if (!isDocumentType(type)) return <Navigate to={HOME} replace />
 
@@ -95,6 +102,7 @@ export function ListScreen({ today = todayIso() }: { today?: string }) {
     <DocumentList
       type={type}
       rows={loading ? null : rows}
+      {...(these === undefined || some === undefined ? {} : { only: { label: strings.lists.only[some], onAll: () => navigate(listPath(type), { replace: true }) } })}
       onOpen={(id) => navigate(documentPath(id))}
       /*
        * WHERE THE ACTION HAPPENS, not the action itself.

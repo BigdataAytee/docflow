@@ -97,6 +97,13 @@ export function addDays(day: IsoDay, days: number): IsoDay {
   return toIsoDay(date.getFullYear(), date.getMonth() + 1, date.getDate())
 }
 
+/** Whole days from one to the other; none where either is not a day. */
+export function daysBetween(from: IsoDay, to: IsoDay): number {
+  const [a, b] = [parseIsoDay(from), parseIsoDay(to)]
+  // Counted in one zone: a day the clocks changed on is still a day.
+  return a === null || b === null ? 0 : Math.round((Date.UTC(b.y, b.m - 1, b.d) - Date.UTC(a.y, a.m - 1, a.d)) / 86_400_000)
+}
+
 /** The first day of the calendar month containing `day`. */
 export function monthStart(day: IsoDay): IsoDay {
   const parts = parseIsoDay(localDay(day))

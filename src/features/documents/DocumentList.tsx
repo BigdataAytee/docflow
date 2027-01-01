@@ -78,6 +78,8 @@ export interface DocumentListProps {
    */
   readonly onAction?: (id: string, kind: RowActionKind) => void
   readonly onNew: () => void
+  /** Only some are shown, what they are, and the way to the rest. */
+  readonly only?: { readonly label: string; readonly onAll: () => void }
   /**
    * Back to Home, as the prototype draws it.
    *
@@ -95,6 +97,7 @@ export function DocumentList({
   onOpen,
   onAction,
   onNew,
+  only,
   onBack,
 }: DocumentListProps) {
   /*
@@ -213,6 +216,14 @@ export function DocumentList({
         </button>
       </div>
 
+      {only !== undefined && (
+        <p className="mt-3 flex items-center gap-2 px-1 text-[13px] font-semibold">
+          <span className="min-w-0 flex-1">{only.label}</span>
+          <button type="button" onClick={only.onAll} className="glass-pill min-h-tap rounded-full px-4 text-xs font-semibold text-brand-ink">
+            {strings.lists.showAll}
+          </button>
+        </p>
+      )}
       <label className="glass-pill my-3 flex min-h-tap items-center gap-2 rounded-full px-3.5">
         {/*
           No `sr-only` label here: the input carries `aria-label` with the

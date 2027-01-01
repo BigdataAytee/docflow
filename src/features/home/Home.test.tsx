@@ -11,9 +11,14 @@ import { createMemoryRepositories, emptyState } from '../../data/repositories'
 import { money } from '../../domain/money/money'
 import type { LocaleProfile } from '../../domain/locale/profile'
 import { DocumentList, type ListRow } from '../documents/DocumentList'
+import type { Standing } from '../../app/standing'
 import { Home } from './Home'
 
 const NGN = (m: number) => money('NGN', m)
+const some = (count: number, since?: string) => ({ ids: new Set(Array.from({ length: count }, (_, at) => `id${at}`)), ...(since === undefined ? {} : { since }) })
+const none = some(0)
+const naira = (major: number) => new Map(major === 0 ? [] : [['NGN', NGN(major * 100)]])
+const QUIET: Standing = { dueToday: none, dueTomorrow: none, late: none, unquoted: none, toBill: none, unanswered: none, toDeliver: none, overdue: none, owing: none, owed: new Map(), owedLate: new Map(), received: new Map(), receivedToday: new Map(), isNew: false }
 
 const wrap = (node: React.ReactNode, profile: LocaleProfile = { locale: 'EN-NG' }, isDemo = false) => {
   const repositories = createMemoryRepositories(emptyState())
@@ -32,14 +37,10 @@ const home = (over: Partial<React.ComponentProps<typeof Home>> = {}, profile?: L
     online: true,
     pendingCount: 0,
     failedCount: 0,
-    awaiting: 0,
-    onOpenAwaiting: () => {},
-    outstanding: new Map([['NGN', NGN(95_000_00)]]),
-    received: new Map([['NGN', NGN(50_000_00)]]),
+    standing: { ...QUIET, owed: naira(95_000), received: naira(50_000) },
+    onGo: vi.fn(),
     counts: { invoice: 4, quotation: 2, receipt: 1, waybill: 3 },
-    attention: [],
     onOpenType: vi.fn(),
-    onOpenDocument: vi.fn(),
     onSearch: vi.fn(),
     ...over,
   }
@@ -47,45 +48,92 @@ const home = (over: Partial<React.ComponentProps<typeof Home>> = {}, profile?: L
   return props
 }
 
-describe('Money owed and goods owed side by side, currencies apart (§G, §V, the owner)', () => {
-  it('shows outstanding and received this month', () => {
-    home()
-    expect(screen.getByLabelText('Outstanding')).toHaveTextContent('₦95,000.00')
-    expect(screen.getByLabelText('Received this month')).toHaveTextContent('₦50,000.00')
-  })
+const summary = () => [...(document.querySelector('[data-summary]')?.children ?? [])].map((each) => each.textContent)
+const lines = () => [...document.querySelectorAll('[data-attention]')].map((each) => each.textContent)
 
-  it('lists each currency on its own line rather than summing (§G)', () => {
-    home({
-      outstanding: new Map([
-        ['NGN', NGN(95_000_00)],
-        ['USD', money('USD', 500_00)],
-      ]),
+describe('The line at the top says what is so, the most urgent first, in two sentences at most', () => {
+  it.each<[string, Partial<Standing>, string[]]>([
+    ['quotes due, and money owed', { dueToday: some(2), unquoted: some(5), owed: naira(1_200_000), toDeliver: some(3) }, ['Two quotes due today.', '₦1.2M waiting to be collected.']],
+    ['two kinds that are urgent', { dueToday: some(1), late: some(1), unquoted: some(2), owedLate: naira(5_000), owed: naira(5_000) }, ['One quote due today.', 'One quote is past its deadline.']],
+    ['money late is not said again as money owed', { overdue: some(1), owedLate: naira(400_000), owed: naira(900_000), toDeliver: some(1) }, ['₦400K is overdue.', 'One delivery still to go out.']],
+    ['a quote that is due is not also one to quote', { dueTomorrow: some(1), unquoted: some(1) }, ['One quote due tomorrow.']],
+    ['nothing urgent', { toDeliver: some(3), unanswered: some(2) }, ['Nothing urgent.', 'Three deliveries still to go out.']],
+    ['more than ten is in figures', { unquoted: some(14) }, ['Nothing urgent.', '14 requests to quote.']],
+    ['two currencies, apart', { owed: new Map([['NGN', NGN(95_000_00)], ['USD', money('USD', 500_00)]]) }, ['Nothing urgent.', '₦95K and $500.00 waiting to be collected.']],
+    ['nothing at all', {}, ['All clear — nothing waiting on you.']],
+    ['a new account', { isNew: true }, ['Ready when you are. Make your first invoice.']],
+    ['what nobody could read: not all clear', { owed: null, owing: null, overdue: null, owedLate: null }, []],
+    ['nor nothing urgent', { unquoted: null, dueToday: null, dueTomorrow: null, late: null, toBill: null, toDeliver: some(1) }, ['One delivery still to go out.']],
+  ])('%s', (_what, standing, said) => {
+    home({ standing: { ...QUIET, ...standing } })
+    expect(summary()).toEqual(said)
+  })
+  it('goes to what it says', async () => {
+    const { onGo } = home({ standing: { ...QUIET, dueToday: some(2), owed: naira(5_000) } })
+    await userEvent.click(screen.getByRole('button', { name: 'Two quotes due today.' }))
+    expect(onGo).toHaveBeenLastCalledWith('today')
+    await userEvent.click(screen.getByRole('button', { name: /waiting to be collected/ }))
+    expect(onGo).toHaveBeenLastCalledWith('owing')
+  })
+})
+
+describe('What needs attention: a line for each, and how long the oldest has waited', () => {
+  it('in order, what is due first, each to its own list', async () => {
+    const { onGo } = home({
+      standing: { ...QUIET, dueToday: some(1), dueTomorrow: some(1), unquoted: some(3, '2026-09-07'), unanswered: some(2, '2026-09-10'), toDeliver: some(1, '2026-09-11'), overdue: some(1, '2026-08-30'), toBill: some(1, '2026-09-08') },
     })
-    const card = screen.getByLabelText('Outstanding')
-    expect(card).toHaveTextContent('₦95,000.00')
-    expect(card).toHaveTextContent('$500.00')
+    expect(lines()).toEqual(['Quotes due 21 today', 'Not yet quoted 3oldest 4 days', 'Invoices to make 1oldest 3 days', 'Waiting on a reply 2oldest 1 day', 'To deliver 1since today', 'Overdue 1oldest 12 days late'])
+    for (const row of document.querySelectorAll<HTMLElement>('[data-attention]')) {
+      await userEvent.click(row)
+      expect(onGo).toHaveBeenLastCalledWith(row.dataset['attention'])
+    }
   })
+  it('a count of nothing is never a line, and no lines is no strip', () => {
+    home({ standing: { ...QUIET, toDeliver: some(1, '2026-09-11') } })
+    expect(lines()).toHaveLength(1)
+    document.body.innerHTML = ''
+    home({ standing: QUIET })
+    expect(screen.queryByLabelText('Needs attention')).toBeNull()
+  })
+})
 
-  it('counts the orders with goods still to go, and is the way to them', async () => {
-    const onOpenAwaiting = vi.fn()
-    home({ awaiting: 3, onOpenAwaiting })
-    const card = screen.getByRole('button', { name: 'Awaiting delivery: 3 orders with goods still to go' })
-    expect(card).toHaveTextContent('3')
-    // Beside the money owed: the same row.
-    expect(card.parentElement).toBe(screen.getByLabelText('Outstanding').parentElement)
-    await userEvent.click(card)
-    expect(onOpenAwaiting).toHaveBeenCalled()
+describe('The two sums (§G, §V)', () => {
+  it('are each the way to what they add up, and so is the part that is late or is today’s', async () => {
+    const { onGo } = home({ standing: { ...QUIET, owed: naira(95_000), owedLate: naira(40_000), received: naira(50_000), receivedToday: naira(20_000) } })
+    const [owed, received] = [screen.getByLabelText('Owed to you'), screen.getByLabelText('Received this month')]
+    expect(owed).toHaveTextContent('₦95,000.00')
+    expect(owed).toHaveTextContent('₦40,000.00 overdue')
+    expect(received).toHaveTextContent('₦20,000.00 today')
+    const pressed = []
+    for (const button of [...owed.querySelectorAll('button'), ...received.querySelectorAll('button')]) {
+      await userEvent.click(button)
+      pressed.push(vi.mocked(onGo).mock.lastCall?.[0])
+    }
+    expect(pressed).toEqual(['owing', 'overdue', 'received', 'receivedToday'])
   })
+  it('never adds two currencies together', () => {
+    home({ standing: { ...QUIET, owed: new Map([['NGN', NGN(95_000_00)], ['USD', money('USD', 500_00)]]) } })
+    expect(screen.getByLabelText('Owed to you')).toHaveTextContent('₦95,000.00')
+    expect(screen.getByLabelText('Owed to you')).toHaveTextContent('$500.00')
+  })
+  it('are not two empty cards when there is nothing owed and nothing in, nor on a new account', () => {
+    home({ standing: QUIET })
+    expect(screen.queryByLabelText('Owed to you')).toBeNull()
+    expect(screen.queryByText(/Nothing/)).toBeNull()
+    home({ standing: { ...QUIET, isNew: true } })
+    expect(screen.queryByLabelText('Received this month')).toBeNull()
+  })
+  it('say so when they are not known, and never that it is nothing', () => {
+    home({ standing: { ...QUIET, owed: null } })
+    expect(screen.getByLabelText('Owed to you')).toHaveTextContent('Not available')
+  })
+})
 
-  it('says nothing waiting rather than a bare zero', () => {
-    home({ awaiting: 0 })
-    expect(screen.getByRole('button', { name: 'Awaiting delivery: Nothing waiting' })).toBeInTheDocument()
-  })
-
-  it('says nothing owed rather than showing a bare zero', () => {
-    home({ outstanding: new Map(), received: new Map() })
-    expect(screen.getByLabelText('Outstanding')).toHaveTextContent('Nothing owed')
-  })
+it('draws the page before anything is known, and says nothing is clear', () => {
+  home({ loading: true, standing: { ...QUIET, unquoted: null, owed: null }, counts: null })
+  expect(screen.getByRole('status', { name: /Loading/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^Invoice/ })).toBeInTheDocument()
+  expect(screen.queryByText(/All clear|Not available/)).toBeNull()
 })
 
 describe('The connectivity pill is truthful (§G, §M)', () => {
@@ -126,25 +174,6 @@ describe('Four type tiles, in the active terminology (Rule #5)', () => {
     const props = home()
     await user.click(screen.getByRole('button', { name: /Quotation/ }))
     expect(props.onOpenType).toHaveBeenCalledWith('quotation')
-  })
-})
-
-describe('Needs attention (§G)', () => {
-  it('offers Chase on an overdue invoice and Sign on a delivery', () => {
-    home({
-      attention: [
-        { documentId: 'i1', kind: 'overdue', amount: NGN(95_000_00) },
-        { documentId: 'w1', kind: 'in_transit' },
-      ],
-    })
-    expect(screen.getByText('Chase')).toBeInTheDocument()
-    expect(screen.getByText('Sign')).toBeInTheDocument()
-    expect(screen.getByText('Overdue · ₦95,000.00')).toBeInTheDocument()
-  })
-
-  it('is absent entirely when nothing wants doing', () => {
-    home({ attention: [] })
-    expect(screen.queryByLabelText('Needs attention')).not.toBeInTheDocument()
   })
 })
 

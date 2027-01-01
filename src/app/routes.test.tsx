@@ -120,7 +120,7 @@ describe('Every page is reachable (§G)', () => {
   it('opens Home', async () => {
     renderAt('/', withCompanyName('Sola Ventures'))
     expect(await screen.findByText('Sola Ventures')).toBeInTheDocument()
-    expect(screen.getByLabelText('Outstanding')).toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: 'Search everything' })).toBeInTheDocument()
   })
 
   it('opens a list page per type, under that type local name', async () => {
@@ -131,7 +131,7 @@ describe('Every page is reachable (§G)', () => {
 
   it('sends an unknown type home rather than inventing a heading', async () => {
     renderAt('/list/not-a-type')
-    expect(await screen.findByLabelText('Outstanding')).toBeInTheDocument()
+    expect(await screen.findByRole('searchbox', { name: 'Search everything' })).toBeInTheDocument()
   })
 
   it('opens customers', async () => {
@@ -476,7 +476,7 @@ describe('Invoice the balance (§G, §K)', () => {
 
   /** Home's Outstanding is the figure a trader looks at first. */
   const outstandingOnHome = async () => {
-    const card = await screen.findByLabelText(/outstanding/i)
+    const card = await screen.findByLabelText('Owed to you')
     return (card.textContent ?? '').replace(/\s+/g, ' ')
   }
 
@@ -496,7 +496,10 @@ describe('Invoice the balance (§G, §K)', () => {
   /** THE SECOND HALF: this used to leave ₦95,000 owed after it was settled. */
   it('shows nothing owed once the follow-up is paid', async () => {
     renderAt('/', withFollowUpAt('issued', true))
-    expect(await outstandingOnHome()).not.toContain('95,000')
+    await screen.findByRole('searchbox', { name: 'Search everything' })
+    const owed = screen.queryByLabelText('Owed to you')
+    expect(owed?.textContent ?? '').not.toContain('95,000')
+    expect(document.querySelector('[data-summary]')?.textContent).not.toContain('collected')
   })
 
   /** REVERSIBILITY: cancelling the follow-up must not erase a real debt. */
@@ -1145,7 +1148,7 @@ describe('Home search replaces the body with results (§G, §D.3)', () => {
     await type('cement')
     expect(await screen.findByLabelText('Documents')).toBeInTheDocument()
     expect(screen.getByText('Sola Ventures')).toBeInTheDocument()
-    expect(screen.getByLabelText('Outstanding')).toBeInTheDocument()
+    expect(screen.getByLabelText('Owed to you')).toBeInTheDocument()
     expect(screen.getByRole('searchbox', { name: /Search/i })).toHaveValue('cement')
   })
 
@@ -2058,7 +2061,7 @@ describe('A first run is sent to the welcome (§R)', () => {
     renderAt('/', freshInstall)
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Look around first' }))
-    expect(await screen.findByLabelText('Outstanding')).toBeInTheDocument()
+    expect(await screen.findByRole('searchbox', { name: 'Search everything' })).toBeInTheDocument()
   })
 
   /**
@@ -2085,7 +2088,7 @@ describe('A first run is sent to the welcome (§R)', () => {
     expect(sheet).toHaveTextContent('Sola Ventures')
     expect(sheet).toHaveTextContent('Customers: 1. Documents: 0.')
     await user.click(within(sheet).getByRole('button', { name: 'Put it back' }))
-    expect(await screen.findByLabelText('Outstanding')).toBeInTheDocument()
+    expect(await screen.findByRole('searchbox', { name: 'Search everything' })).toBeInTheDocument()
     expect(screen.getAllByText(/Sola Ventures/).length).toBeGreaterThan(0)
   })
 
@@ -2123,7 +2126,7 @@ describe('A first run is sent to the welcome (§R)', () => {
         totalMinor: 100_000_00,
       })
     })
-    expect(await screen.findByLabelText('Outstanding')).toBeInTheDocument()
+    expect(await screen.findByRole('searchbox', { name: 'Search everything' })).toBeInTheDocument()
   })
 
   /**
@@ -2134,7 +2137,7 @@ describe('A first run is sent to the welcome (§R)', () => {
   it('does not ask again once the welcome has been left', async () => {
     globalThis.localStorage?.setItem('docflow.onboarded', '1')
     renderAt('/', freshInstall)
-    expect(await screen.findByLabelText('Outstanding')).toBeInTheDocument()
+    expect(await screen.findByRole('searchbox', { name: 'Search everything' })).toBeInTheDocument()
   })
 })
 
@@ -2575,7 +2578,7 @@ describe('Cancelling and crediting (Rule #5, §G)', () => {
         invoiceTotal: NGN(145_000_00),
       })
     })
-    expect(await screen.findByLabelText('Outstanding')).toHaveTextContent('₦100,000.00')
+    expect(await screen.findByLabelText('Owed to you')).toHaveTextContent('₦100,000.00')
   })
 
   it('offers no cancel on a delivered delivery — the evidence is sealed', async () => {

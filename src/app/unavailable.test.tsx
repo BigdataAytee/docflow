@@ -49,6 +49,7 @@ const SCREENS: readonly Screen[] = [
   { at: '/requests?tab=po', shows: 'PO 4411', on: ['requests'], also: ['documents', 'customers'] },
   { at: '/requests/req_po', shows: 'PO 4411', on: ['requests'], also: ['documents', 'customers', 'company'] },
   { at: '/jobs', shows: /PO 4411/, on: ['requests', 'documents'], also: ['customers', 'company'] },
+  { at: '/received', shows: words.home.receivedThisMonth, on: ['payments'], also: ['customers', 'documents'] },
   { at: '/deliveries', shows: /INV-0042/, on: ['documents'], also: ['customers'] },
   { at: '/doc/doc_inv', shows: 'INV-0042', on: ['documents', 'company'], also: ['customers', 'assets', 'payments', 'creditNotes'] },
   { at: '/doc/doc_quo', shows: 'QUO-0007', on: ['documents', 'company'], also: ['customers', 'assets'] },

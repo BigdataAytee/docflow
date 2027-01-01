@@ -655,6 +655,9 @@ export interface UiStrings {
     readonly sampleNotice: string
   }
   readonly lists: {
+    /** Over a list that shows only some, and the way to the rest. */
+    readonly only: Readonly<Record<'unanswered' | 'overdue' | 'owing', string>>
+    readonly showAll: string
     readonly eyebrow: string
     readonly countLine: string
     readonly newDocument: string
@@ -1020,6 +1023,10 @@ export interface UiStrings {
     readonly receivedThisMonth: string
     readonly nothingOutstanding: string
     readonly nothingReceived: string
+    readonly ofWhichLate: string
+    readonly ofWhichToday: string
+    /** Between two sums in two currencies, which are never added. */
+    readonly and: string
     /**
      * §L4: a long gap's missed months, said out loud.
      *
@@ -1029,9 +1036,38 @@ export interface UiStrings {
      */
     readonly repeatsSkipped: string
     readonly needsAttention: string
-    readonly overdueBy: string
-    readonly inTransit: string
-    readonly chase: string
+    /** One each, and never for a count of nothing. */
+    readonly attention: {
+      readonly due: string
+      readonly today: string
+      readonly tomorrow: string
+      readonly todayOf: string
+      readonly unquoted: string
+      readonly toBill: string
+      readonly unanswered: string
+      readonly toDeliver: string
+      readonly overdue: string
+      /** Since today, since yesterday, and longer. */
+      readonly oldest: readonly [string, string, string]
+      readonly lateBy: readonly [string, string, string]
+    }
+    /** The line at the top: for one of a thing, and for more. */
+    readonly summary: {
+      /** By the number. Past these, figures. */
+      readonly numbers: readonly string[]
+      readonly dueToday: readonly [string, string]
+      readonly dueTomorrow: readonly [string, string]
+      readonly late: readonly [string, string]
+      readonly overdue: string
+      readonly toDeliver: readonly [string, string]
+      readonly toBill: readonly [string, string]
+      readonly unquoted: readonly [string, string]
+      readonly owed: string
+      readonly unanswered: readonly [string, string]
+      readonly calm: string
+      readonly clear: string
+      readonly first: string
+    }
     readonly sign: string
     readonly greetingMorning: string
     readonly greetingAfternoon: string
@@ -1039,12 +1075,8 @@ export interface UiStrings {
     readonly searchEverything: string
     readonly addLogo: string
     readonly logOut: string
-    /**
-     * §G's "one line of copy" under the greeting. It says what the two stat
-     * cards below it are, so the figures are introduced rather than simply
-     * appearing — and it is the same sentence whether they are full or empty.
-     */
-    readonly greetingLine: string
+    /** Every payment that came in, behind the figure that adds them up. */
+    readonly received: { readonly today: string; readonly none: string; readonly noneBody: string; readonly nobody: string; readonly all: string }
   }
   /**
    * Home's "Your next steps" card (§18, §R).
@@ -1175,6 +1207,7 @@ export interface UiStrings {
   }
   /** What is waiting to be done: bills and waybills for orders, and requests to quote. */
   readonly jobs: {
+    readonly only: Readonly<Record<'today' | 'tomorrow' | 'due' | 'late' | 'unquoted' | 'toBill', string>>
     readonly title: string
     readonly one: string
     readonly count: string
@@ -2333,6 +2366,8 @@ const EN: UiStrings = {
     sampleNotice: 'This is a sample. Its figures are not counted anywhere, and you can delete it whenever you like.',
   },
   lists: {
+    only: { unanswered: 'Waiting on a reply', overdue: 'Overdue', owing: 'Still to be paid' },
+    showAll: 'Show all',
     eyebrow: 'DOCUMENTS',
     countLine: '{count} {label}',
     newDocument: '+ New {label}',
@@ -2823,16 +2858,44 @@ const EN: UiStrings = {
     fileFailed: 'That could not be added. {reason}',
   },
   home: {
-    outstanding: 'Outstanding',
+    outstanding: 'Owed to you',
     receivedThisMonth: 'Received this month',
-    nothingOutstanding: 'Nothing owed',
-    nothingReceived: 'Nothing yet',
+    nothingOutstanding: 'All paid up',
+    nothingReceived: 'None so far',
+    ofWhichLate: '{amount} overdue',
+    ofWhichToday: '{amount} today',
+    and: ' and ',
     repeatsSkipped:
       'Repeats: {count} older months were not created because the gap was too long ({months}). Everything since is here.',
     needsAttention: 'Needs attention',
-    overdueBy: 'Overdue · {amount}',
-    inTransit: 'On its way',
-    chase: 'Chase',
+    attention: {
+      due: 'Quotes due',
+      today: 'today',
+      tomorrow: 'tomorrow',
+      todayOf: '{n} today',
+      unquoted: 'Not yet quoted',
+      toBill: '{bills} to make',
+      unanswered: 'Waiting on a reply',
+      toDeliver: 'To deliver',
+      overdue: 'Overdue',
+      oldest: ['since today', 'oldest 1 day', 'oldest {n} days'],
+      lateBy: ['since today', 'oldest 1 day late', 'oldest {n} days late'],
+    },
+    summary: {
+      numbers: ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'],
+      dueToday: ['One quote due today.', '{n} quotes due today.'],
+      dueTomorrow: ['One quote due tomorrow.', '{n} quotes due tomorrow.'],
+      late: ['One quote is past its deadline.', '{n} quotes are past their deadline.'],
+      overdue: '{amount} is overdue.',
+      toDeliver: ['One delivery still to go out.', '{n} deliveries still to go out.'],
+      toBill: ['One purchase order to bill.', '{n} purchase orders to bill.'],
+      unquoted: ['One request to quote.', '{n} requests to quote.'],
+      owed: '{amount} waiting to be collected.',
+      unanswered: ['One quote waiting on a reply.', '{n} quotes waiting on a reply.'],
+      calm: 'Nothing urgent.',
+      clear: 'All clear — nothing waiting on you.',
+      first: 'Ready when you are. Make your first {bill}.',
+    },
     sign: 'Sign',
     greetingMorning: 'Good morning',
     greetingAfternoon: 'Good afternoon',
@@ -2840,7 +2903,13 @@ const EN: UiStrings = {
     searchEverything: 'Search everything',
     addLogo: 'Tap to add your logo',
     logOut: 'Log out',
-    greetingLine: 'Here is where your money stands today.',
+    received: {
+      today: 'Received today',
+      none: 'No payments here yet',
+      noneBody: 'Each payment you record shows here with who it came from.',
+      nobody: 'No name',
+      all: 'Show the whole month',
+    },
   },
   setup: {
     title: 'Your next steps',
@@ -2980,6 +3049,7 @@ const EN: UiStrings = {
     otherDeliveries: 'Other deliveries to {name}',
   },
   jobs: {
+    only: { today: 'Due today', tomorrow: 'Due tomorrow', due: 'Due today or tomorrow', late: 'Past the deadline', unquoted: 'Not yet quoted', toBill: 'Purchase orders to bill' },
     title: 'Jobs to do',
     one: '1 job to do',
     count: '{count} jobs to do',
