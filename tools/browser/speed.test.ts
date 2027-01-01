@@ -30,7 +30,8 @@ const SCREENS: readonly [path: string, shows: string][] = [
   ['/customers', 'main li, main h1, main h2'],
   ['/deliveries', 'main li'],
   ['/jobs', 'main li'],
-  ['/received', 'main li'],
+  // On the first of a month nothing has come in yet, and it says so.
+  ['/received', 'main li, main p'],
   ['/customers/cus_1', 'main h1, main h2, main dl, main button'],
   ['/doc/doc_596', '[data-action-bar]'],
   ['/analytics', 'main h1, main h2, main svg'],
