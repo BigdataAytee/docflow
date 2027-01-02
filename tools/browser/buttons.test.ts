@@ -131,7 +131,8 @@ const controlsOn = (page: Page): Promise<Control[]> =>
   page.$$eval(CONTROLS, (found) =>
     found.flatMap((element, index) => {
       const box = element as HTMLButtonElement
-      if (box.disabled || box.offsetWidth === 0 || box.offsetHeight === 0) return []
+      // What is folded away in a closed list has a size, and nobody can press it until that is opened.
+      if (box.disabled || box.offsetWidth === 0 || box.offsetHeight === 0 || !box.checkVisibility()) return []
       const name = (element.getAttribute('aria-label') ?? element.textContent ?? '')
         .trim()
         .replace(/\s+/g, ' ')
