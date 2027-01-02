@@ -73,6 +73,26 @@ describe('asking', () => {
     expect(asked.max_completion_tokens).toBe(MAX_ANSWER_TOKENS)
   })
 
+  it('answers with what it has on the last turn, whatever it would rather look up', async () => {
+    const turns = (many: number) => [
+      { role: 'user', content: 'What is asked for most?' },
+      ...Array.from({ length: many }, (_each, at) => [
+        { role: 'assistant', content: [{ type: 'tool_use', id: `t${at}`, name: 'read_request', input: { request_id: `r${at}` } }] },
+        { role: 'user', content: [{ type: 'tool_result', tool_use_id: `t${at}`, content: '{}' }] },
+      ]).flat(),
+    ]
+    const last = () => ask.mock.calls.at(-1)?.[1] as { messages: { role: string; content: string }[]; tool_choice: string }
+    await assistant(post({ messages: turns(10) }), deps())
+    expect(last().tool_choice).toBe('auto')
+    ask = vi.fn(async () => said({ message: { content: 'Tires, as far as I got.', tool_calls: [{ id: 't', function: { name: 'read_request', arguments: '{"request_id":"r"}' } }] } }))
+    expect(await assistant(post({ messages: turns(11) }), deps())).toMatchObject({ ok: true, more: false, content: [{ type: 'text', text: 'Tires, as far as I got.' }] })
+    expect(last().tool_choice).toBe('none')
+    expect(last().messages.at(-1)).toMatchObject({ role: 'user', content: expect.stringContaining('Answer now') })
+    // The next question starts afresh.
+    await assistant(post({ messages: [...turns(11), { role: 'assistant', content: 'Tires.' }, { role: 'user', content: 'And now?' }] }), deps())
+    expect(last().tool_choice).toBe('auto')
+  })
+
   it('takes the most it could cost before asking, and stops at the day’s end without asking', async () => {
     let during = 0
     ask = vi.fn(async () => ((during = counter.used()), said()))
@@ -323,7 +343,7 @@ describe('who is asking', () => {
 describe('what it can do', () => {
   it('has nothing that deletes, voids, issues or takes a payment', () => {
     expect(TOOLS.map((tool) => tool.name)).toEqual([
-      'search_records', 'read_document', 'read_request', 'get_customer', 'get_money', 'get_deliveries', 'get_jobs', 'list_saved_items', 'find_past_prices', 'search_prices',
+      'search_records', 'read_document', 'read_request', 'get_customer', 'get_money', 'get_report', 'get_deliveries', 'get_jobs', 'list_saved_items', 'find_past_prices', 'search_prices',
       'create_document', 'create_request', 'add_customer', 'change_document', 'add_line_items', 'apply_markup_or_discount', 'set_terms',
       'make_pdf', 'link_to_request', 'draft_reply_email', 'show_screen',
     ])

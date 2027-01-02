@@ -137,8 +137,26 @@ export const TOOLS: readonly Tool[] = [
   },
   {
     name: 'get_money',
-    description: 'What is outstanding in total and by customer, and what was received between two days (this month when no days are given). Use it for "who owes me money?".',
+    description: 'What is outstanding and overdue, in total and by customer, and what was received, spent and kept between two days (this month when no days are given). Use it for "who owes me money?" and "how much did I make?".',
     input_schema: shape({ from: text(`${DAY}.`), to: text(`${DAY}.`) }),
+  },
+  {
+    name: 'get_report',
+    description:
+      'Counts, adds up and ranks the records, all of them in one call. Use it for every question of most, least, best, top, how many, how much, how often, average, biggest, which customers, which goods, which month, and who has stopped. "Most requested goods" is of requests by item; "best sellers" is of invoices by item; "my best customers" is of invoices by customer; "who has not bought lately" is the same with order oldest; "sales each month" is of invoices by month; "what do I spend most on" is of expenses by kind; "the biggest invoice" is of invoices by each.',
+    input_schema: shape(
+      {
+        of: one(['requests', 'purchase_orders', 'quotations', 'invoices', 'receipts', 'waybills', 'payments', 'expenses'], 'requests is what customers asked a price for, purchase_orders what they ordered, invoices what was sold. Drafts and cancelled ones are not counted.'),
+        by: one(['item', 'customer', 'month', 'kind', 'each'], 'kind is the status, how it was paid, or the category of an expense. each is one row for every record.'),
+        rank: one(['times', 'quantity', 'value'], 'Leave out for the usual: times for what was asked, value for what was sold.'),
+        order: one(['most', 'least', 'newest', 'oldest'], 'most when left out.'),
+        customer: text('Only this customer, by name or id.'),
+        item: text('Only goods with these words or this part number, such as "forklift tire".'),
+        from: text(`${DAY}.`),
+        to: text(`${DAY}.`),
+      },
+      ['of', 'by'],
+    ),
   },
   {
     name: 'get_deliveries',

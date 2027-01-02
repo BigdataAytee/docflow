@@ -106,6 +106,15 @@ export function thinks(messages: readonly Message[]): boolean {
   return WEIGHED.test(said) || PUT_RIGHT.test(said)
 }
 
+/** As many times as it may look something up for one question. The browser stops after one more (`ROUNDS`). */
+export const MOST_LOOKS = 11
+const ENOUGH = '<note>That is all the looking up there is time for. Answer now, in words, from what you have found already. Say plainly what you could not find out. Ask for no more tools.</note>'
+/** How often it has looked since a person last said something. */
+export function looked(messages: readonly Message[]): number {
+  const from = messages.map(({ role, content }) => role === 'user' && (typeof content === 'string' || !content.some(({ type }) => type === 'tool_result'))).lastIndexOf(true)
+  return messages.slice(from + 1).filter(({ role }) => role === 'assistant').length
+}
+
 /** Who is asking, and the switch they are asking behind. */
 export async function admitted(request: Request, deps: Deps): Promise<Person | { readonly ok: false; readonly reason: Why }> {
   const token = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '')
@@ -194,6 +203,13 @@ export async function assistant(request: Request, deps: Deps, tell?: Tell): Prom
   ])
   if (!isOn) return no('off')
 
+  // The last turn there is: it answers with what it has, and nobody is told "too many steps" (owner, 2 Jan 2027).
+  const isLast = looked(messages) >= MOST_LOOKS
+  const wordsOnly = (answer: ReturnType<typeof heard>): ReturnType<typeof heard> => {
+    if (!isLast || answer === null) return answer
+    const content = answer.content.filter(({ type }) => type === 'text')
+    return content.length === 0 ? null : { content, more: false }
+  }
   const system = instructed(mine, [...lines(theirs), ...lines(own)])
   /** Where there was no whole answer, once more the other way: thinking can run away with it, and so can haste. */
   const once = (thinking: boolean, hears?: Tell) =>
@@ -201,9 +217,9 @@ export async function assistant(request: Request, deps: Deps, tell?: Tell): Prom
       deps,
       person,
       {
-        messages: [{ role: 'system', content: system }, ...spoken(messages)],
+        messages: [{ role: 'system', content: system }, ...spoken(messages), ...(isLast ? [{ role: 'user', content: ENOUGH }] : [])],
         tools: offered(OFFERED),
-        tool_choice: 'auto',
+        tool_choice: isLast ? 'none' : 'auto',
         max_completion_tokens: MAX_ANSWER_TOKENS + (thinking ? MAX_THINKING_TOKENS : 0),
         temperature: 0,
         chat_template_kwargs: { enable_thinking: thinking },
@@ -216,12 +232,12 @@ export async function assistant(request: Request, deps: Deps, tell?: Tell): Prom
   const first = thinks(messages)
   let asked = await once(first, tell)
   if ('ok' in asked) return asked
-  let answer = heard(asked.answered, deps.id)
+  let answer = wordsOnly(heard(asked.answered, deps.id))
   if (answer === null) {
     // And not as it is written, in case that is what went wrong.
     asked = await once(!first)
     if ('ok' in asked) return asked
-    answer = heard(asked.answered, deps.id)
+    answer = wordsOnly(heard(asked.answered, deps.id))
   }
   if (answer === null) return no(asked.answered.choices?.[0]?.finish_reason === 'length' ? 'cut_short' : 'failed')
   return { ok: true, ...answer, spent: asked.spent, limit: A_DAY }

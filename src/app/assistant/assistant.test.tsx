@@ -932,8 +932,21 @@ describe('when it cannot answer', () => {
     await screen.findByRole('button', { name: 'Send' })
     ask.mockReset().mockResolvedValue(answer('', ['get_money', {}]))
     await say('again')
-    await screen.findByText(/too many steps/)
+    await screen.findByText(/could not finish that one/)
     expect(ask.mock.calls.length).toBeLessThanOrEqual(12)
+    // Looked up once, and told after that that it has the answer.
+    expect(JSON.stringify(sent(11)).match(/"?outstanding\\?"/g)).toHaveLength(1)
+    expect(wire(11)).toContain('You looked this up for this question already')
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+  })
+  it('has counted it before anybody is asked, when that is what the question is', async () => {
+    open()
+    ask.mockResolvedValue(answer('Nothing yet.'))
+    await say('What the most requested goods')
+    await screen.findByText('Nothing yet.')
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(wire(0)).toContain('get_report')
+    expect(wire(0)).toContain('most times')
   })
   it('keeps what it did on this device until it can be written down', async () => {
     log.mockRejectedValue(new Error('no connection'))

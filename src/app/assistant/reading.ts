@@ -3,11 +3,12 @@ import { partNumberOf } from '../../domain/requests/partNumber'
 import { addDays, localDay, monthStart } from '../../domain/dates/calendar'
 import { awaitingDelivery, isConfirmed, ordersOf } from '../../domain/deliveries/ledger'
 import { QUANTITY_SCALE, carriesMoney } from '../../domain/documents/types'
-import { isPositive, money } from '../../domain/money/money'
+import { type Money, add, isPositive, money } from '../../domain/money/money'
 import { receivedByCurrency } from '../../domain/payments/ledger'
 import { type RequestLine, type RequestRecord, reliedOn } from '../../domain/requests/types'
 import { type DocumentCard, type PastPrice, draftFrom } from '../../features/assistant/cards'
 import { formatMoney } from '../../features/customers/formatMoney'
+import { inOutKept } from '../../features/analytics/inOutKept'
 import { outstandingByCurrency } from '../../features/home/stats'
 import { fold, matchRequest } from '../../features/requests/match'
 import { offeredOn } from '../../features/requests/details'
@@ -321,7 +322,7 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
     },
 
     get_money: ({ from, to }: { from?: string; to?: string }) => {
-      const { documents, payments, creditNotes, customers } = bench.now()
+      const { documents, payments, creditNotes, customers, expenses, missing } = bench.now()
       const first = day(from) ?? monthStart(bench.today())
       const last = day(to) ?? bench.today()
       const superseded = new Set(billedInvoices(documents).flatMap((invoice) => (invoice.balanceSuperseded === true ? [invoice.id] : [])))
@@ -332,6 +333,9 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
           return left === null || !isPositive(left) ? [] : [{ document, left }]
         })
         .sort((a, b) => b.left.minor - a.left.minor)
+      const late = owed.filter(({ document }) => document.dueDate !== undefined && document.dueDate < bench.today())
+      const overdue = new Map<string, Money>()
+      for (const { left } of late) overdue.set(left.currency, overdue.has(left.currency) ? add(overdue.get(left.currency) as Money, left) : left)
       const received = receivedByCurrency(
         payments.map((payment) => ({ ...payment, paidAt: localDay(payment.paidAt) })),
         first,
@@ -339,6 +343,7 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
       )
       return {
         outstanding: [...outstandingByCurrency(statDocuments(documents), payments, creditNotes).values()].map((each) => formatMoney(each)),
+        overdue: { documents: late.length, amounts: [...overdue.values()].map((each) => formatMoney(each)) },
         by_customer: customers
           .map((customer) => ({ customer, owing: balancesOf(customer.id).filter((row) => isPositive(row.owing)) }))
           .filter(({ owing }) => owing.length > 0)
@@ -348,6 +353,10 @@ export function readingTools(bench: Bench, looking: Looking): Tools {
         by_document: owed.slice(0, MOST).map(({ document, left }) => ({ ...documentRow(document), due: document.dueDate, still_owed: formatMoney(left) })),
         ...(owed.length > MOST ? { documents_in_all: owed.length } : {}),
         received: { from: first, to: last, amounts: [...received.values()].map((each) => formatMoney(each)) },
+        // Nothing is said of what was spent where the list of it could not be read.
+        ...(missing.includes('expenses')
+          ? {}
+          : { spent_and_kept: [...inOutKept(payments, expenses, { from: first, to: addDays(last, 1) }).values()].map(({ moneyOut, kept }) => ({ spent: formatMoney(moneyOut), kept: formatMoney(kept) })) }),
       }
     },
 

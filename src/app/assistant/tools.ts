@@ -10,6 +10,7 @@ import type { Part } from '../store'
 import { lacking } from '../Unavailable'
 import { type Bench, lookingAt } from './bench'
 import { changingTools } from './changing'
+import { countingTools } from './counting'
 import { draftingAt } from './drafting'
 import { makingTools } from './making'
 import { readingTools } from './reading'
@@ -28,6 +29,8 @@ const NEEDS: Readonly<Record<string, readonly Part[]>> = {
   get_money: ['documents', 'payments', 'creditNotes', 'customers'],
   get_customer: ['documents', 'payments', 'creditNotes', 'customers'],
   get_deliveries: ['documents', 'customers'],
+  // What it is a report of is asked for below: one list missing costs the reports that stand on it.
+  get_report: ['company', 'customers'],
   get_jobs: ['requests', 'documents', 'customers'],
   read_document: ['documents'],
   read_request: ['requests'],
@@ -38,11 +41,18 @@ const NEEDS: Readonly<Record<string, readonly Part[]>> = {
   search_prices: ['company'],
   make_pdf: [...WRITING, 'assets', 'payments', 'creditNotes'],
 }
+const REPORTS: Readonly<Record<string, readonly Part[]>> = {
+  requests: ['requests', 'documents'],
+  purchase_orders: ['requests', 'documents'],
+  invoices: ['documents', 'payments', 'creditNotes'],
+  payments: ['payments'],
+  expenses: ['expenses'],
+}
 
 export function benchTools(bench: Bench): (name: string, input: unknown) => Ran {
   const looking = lookingAt(bench)
   const drafting = draftingAt(bench, looking)
-  const all = { ...readingTools(bench, looking), ...makingTools(bench, looking, drafting), ...changingTools(bench, looking, drafting), ...searchingTools(bench, looking) }
+  const all = { ...readingTools(bench, looking), ...countingTools(bench, looking), ...makingTools(bench, looking, drafting), ...changingTools(bench, looking, drafting), ...searchingTools(bench, looking) }
   return (name, sent) => {
     const tool = TOOLS.find((each) => each.name === name)
     const run = Object.hasOwn(all, name) ? all[name] : undefined
@@ -51,7 +61,7 @@ export function benchTools(bench: Bench): (name: string, input: unknown) => Ran 
     const wrong = wrongWith(input, tool.input_schema)
     if (wrong !== null) return { text: wrong, failed: true }
     const { missing } = bench.now()
-    const needed = lacking({ missing }, NEEDS[name] ?? (name === 'search_records' || name === 'show_screen' ? [] : WRITING))
+    const needed = lacking({ missing }, [...(NEEDS[name] ?? (name === 'search_records' || name === 'show_screen' ? [] : WRITING)), ...(name === 'get_report' ? (REPORTS[String((input as { of?: unknown }).of)] ?? ['documents' as const]) : [])])
     if (needed.length > 0) return { text: `Could not be loaded just now: ${needed.join(', ')}. This cannot be done or answered until they are. Say so, and do not guess.`, failed: true }
     try {
       const done = run(input as never)

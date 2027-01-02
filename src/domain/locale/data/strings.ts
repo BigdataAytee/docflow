@@ -2696,7 +2696,7 @@ const EN: UiStrings = {
       unreachable: 'The assistant cannot be reached. Check your connection. Everything else works as always.',
       slow: 'The assistant is taking too long. Try again.',
       failed: 'It could not answer just now. It is not your connection. Try again in a moment.',
-      rounds: 'This took too many steps, so I stopped. Try asking for part of it.',
+      rounds: 'I could not finish that one. Press Try again, or ask it another way.',
     },
     did: {
       draft_created: 'Saved {label} as a draft',

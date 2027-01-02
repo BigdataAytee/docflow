@@ -10,6 +10,8 @@ import type { RequestRecord } from '../../domain/requests/types'
 import { offeredOn } from '../../features/requests/details'
 import { matchCustomer } from '../../features/requests/ingest'
 import { readRfq } from '../../features/requests/rfq'
+import { wantsOne } from './claims'
+import type { ReportAsked } from './counting'
 import type { Part } from './past'
 
 /** Past these it is a catalogue, and the assistant looks up what it needs. */
@@ -65,4 +67,30 @@ export function foundAhead(
           parts_looked_up: Math.min(parts.length, MOST_PARTS),
         }),
   })
+}
+
+const RANKS = /\b(most|top|best|highest|biggest|largest|popular|frequent(?:ly)?|common|often|least|fewest|how many|how much|total)\b/i
+/** A day, a number or a name of somebody is for the assistant to put into it. */
+const NARROWED = /\d|\b(today|yesterday|tomorrow|days?|weeks?|months?|years?|since|between|before|after|last|latest|recent(?:ly)?|online|price[sd]?|cost)\b/i
+const OF: readonly (readonly [ReportAsked['of'], RegExp])[] = [
+  ['purchase_orders', /\b(purchase orders?|l?pos?|ordered|orders?)\b/i],
+  ['requests', /\b(request(?:s|ed|ing)?|enquir(?:y|ies)|inquir(?:y|ies)|rfqs?|asks?|asked|asking|demand(?:ed)?)\b/i],
+  ['invoices', /\b(sell(?:s|ing|ers?)?|sold|sales?|buys?|bought|buyers?|invoices?d?|bills?|billed)\b/i],
+  ['quotations', /\b(quot(?:e|es|ed|ations?))\b/i],
+  ['expenses', /\b(spend(?:ing)?|spent|expenses?)\b/i],
+]
+const BY: readonly (readonly [ReportAsked['by'], RegExp])[] = [
+  ['customer', /\b(customers?|clients?|who|buyers?|compan(?:y|ies))\b/i],
+  ['item', /\b(goods?|items?|products?|parts?|materials?|things?|stock|sellers?)\b/i],
+  ['kind', /\b(how many|how much|total|what|on)\b/i],
+]
+/** What is being counted, where the question plainly says so. Anything else the assistant asks for itself. */
+export function reportFor(asked: string): ReportAsked | null {
+  if (!RANKS.test(asked) || NARROWED.test(asked) || wantsOne(asked)) return null
+  const of = OF.find(([, words]) => words.test(asked))?.[0]
+  // The one said first is what they want a list of: "goods customers ask for" is of goods.
+  const said = BY.map(([each, words]) => [each, asked.search(words)] as const).filter(([, at]) => at !== -1)
+  const by = said.filter(([each]) => each !== 'kind').sort(([, a], [, b]) => a - b)[0]?.[0] ?? said[0]?.[0]
+  if (of === undefined || by === undefined || (of === 'expenses' && by !== 'kind')) return null
+  return { of, by, ...(/\b(least|fewest)\b/i.test(asked) ? { order: 'least' } : {}) }
 }

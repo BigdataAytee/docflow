@@ -29,7 +29,8 @@ import type { Intake } from '../intake/Intake'
 import { lane } from '../intake/lane'
 import { pageOf, pdfOf } from '../page'
 import type { AppActions } from '../store'
-import { type Wanted, foundAhead, wantedIn, wantedOn } from './ahead'
+import { type Wanted, foundAhead, wantedIn, wantedOn, reportFor } from './ahead'
+import type { ReportAsked } from './counting'
 import { type GivenFile, draftName } from './bench'
 import { describing } from './describing'
 import { happened } from './happened'
@@ -124,6 +125,9 @@ const NOTHING: Talk = { entries: [], cards: new Map(), asks: [], files: [], requ
 /** More than these in one file is an address book, which Customers imports. */
 const MOST_CONTACTS = 10
 /** The tools that put something together, rather than look something up. */
+/** What only looks, and finds the same however often it is asked. */
+const LOOKS = /^(search_records$|read_|get_|list_|find_)/
+const LOOKED = 'You looked this up for this question already, and its answer is above. Do not look again: answer from what you have.'
 const MAKES = /^(create|change|add|apply|set|make|draft|link)_/
 /** Nothing in a file can close the block it is in and speak outside it. */
 const inside = (text: string): string => text.replace(/<(?=\/?\s*(file|note|request|context|found|state)\b)/gi, '‹')
@@ -587,6 +591,8 @@ export class Chat {
       blocks.push(`<file id="${id}" name="${inside(file.name).replaceAll('"', '')}">\n${file.text === '' ? '(Nothing could be read in it.)' : inside(file.text)}\n</file>`)
       if (file.enquiry) this.lookAhead(blocks, wantedIn(file.text), id)
     }
+    const report = paper === null && files.length === 0 && words === null ? reportFor(left) : null
+    if (report !== null) blocks.push(this.countedUp(report))
     if (request !== null) blocks.push(`<request>\n${inside(this.tools()('read_request', { request_id: request.id }).text)}\n</request>`)
     const asked = request === null ? undefined : this.around.actions.now().requests.find(({ id }) => id === request.id)
     if (asked !== undefined) this.lookAhead(blocks, wantedOn(asked), asked.id)
@@ -640,6 +646,11 @@ export class Chat {
     const ours = new Set(this.requestOfFile.values())
     const [last] = before === null ? [] : all.filter(({ id }) => !before.has(id) && !ours.has(id)).sort(newestFirst)
     return last === undefined ? null : `<note>Put in ${isOrder(last) ? 'the purchase orders' : 'Requests'} since they last spoke: ${inside(titleOf(last))}, request_id ${last.id}. It is the latest. "The latest" is that one, and not the one being worked on.</note>`
+  }
+
+  /** Counted before anybody asks: "what is asked for most" is one answer away, and not a dozen. */
+  private countedUp(report: ReportAsked): string {
+    return `<found>\nget_report ${JSON.stringify(report)} says, over every record and every customer: ${inside(this.tools()('get_report', report).text)}\n</found>\n<note>If that is what they asked, answer from it now. If they meant other records, days or a customer, call get_report for those.</note>`
   }
 
   /** What is on it, for whoever is to say something about it: there is nothing left to look up. */
@@ -811,6 +822,8 @@ export class Chat {
     let reason = 'rounds'
     const before = this.talk.cards.size
     let isTold = false
+    /** What it has looked up for this question. The same again is the same answer, and a turn gone. */
+    const had = new Set<string>()
     try {
       for (let round = 0; round < ROUNDS; round += 1) {
         const answer = await whileMoving<AssistantAnswer>(
@@ -858,6 +871,14 @@ export class Chat {
         for (const block of asked) {
             const name = String(block['name'])
             const { input, carried } = this.withUsual(name, block['input'])
+            const call = `${name} ${JSON.stringify(input)}`
+            if (LOOKS.test(name) && had.has(call)) {
+              results.push({ type: 'tool_result', tool_use_id: block['id'], content: LOOKED })
+              continue
+            }
+            if (LOOKS.test(name)) had.add(call)
+            // What was there before may not be as it was.
+            else had.clear()
             const { text: at, failed, later } = this.tools()(name, input)
             // What really became of it, and not that it was asked for.
             const became = later === undefined ? at : await later
@@ -883,7 +904,7 @@ export class Chat {
       if (!(cause instanceof NoAnswer)) console.warn('The assistant did not answer:', cause)
     }
     this.change({ busy: false, saying: '' })
-    this.add({ kind: 'problem', id: this.id('problem'), reason, again: ['unreachable', 'slow', 'failed', 'not_made', 'too_often', 'busy'].includes(reason) })
+    this.add({ kind: 'problem', id: this.id('problem'), reason, again: ['unreachable', 'slow', 'failed', 'not_made', 'too_often', 'busy', 'rounds'].includes(reason) })
   }
 
   // --- What a person does with a card ------------------------------------------

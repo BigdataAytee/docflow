@@ -337,6 +337,16 @@ back to.**
   whatever a screen shows, and the assistant has no way to do any of it (`src/sweeps/assistantCannotDelete.test.ts`). Until the owner has
   run that file the app works as it did, the Bin says it is not set up yet, and "Delete this?" never promises one (`hasBin.ts`).
 
+**The twenty-third (owner, 2 Jan 2027): the assistant answers any question about what is in the app.**
+
+* **The app counts, adds up and ranks; the model never does** (`get_report`, `src/app/assistant/counting.ts`): most, least, how many,
+  best customer, each month, what is spent on what, over requests, orders, every kind of document, payments and expenses, in one call.
+  The same goods are one by their part number, and by kind too ("tires") for when nothing was asked for twice. Drafts and cancelled
+  papers are left out, one put in twice is one, and two kinds of money are never one sum. Where the question plainly says what, it is
+  counted before the model is asked (`reportFor`, `ahead.ts`).
+* **It never ends with "too many steps".** The same thing is not looked up twice for one question, and on the last turn the Worker
+  takes the tools away and it answers with what it has (`MOST_LOOKS`, `worker/rules.ts`), saying what it could not find out.
+
 **Enter never sends** (owner, 29 Dec 2026): in the chat it is a new line, on every
 keyboard, and only the send button sends.
 
