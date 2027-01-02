@@ -355,19 +355,18 @@ export function Home({
             {greeting(now, strings)}
             {userName === '' ? '' : `, ${userName}`}
           </h1>
-          {!loading && showsMoney && !standing.isNew && (
-            <button
-              type="button"
-              onClick={() => {
-                keepHidden(!isHidden)
-                setHidden(!isHidden)
-              }}
-              aria-label={isHidden ? strings.home.showMoney : strings.home.hideMoney}
-              className="tap-scale -my-3 grid min-h-tap min-w-tap shrink-0 place-items-center rounded-full text-header-muted"
-            >
-              <Icon name={isHidden ? 'eye-off' : 'eye'} size={1.15} />
-            </button>
-          )}
+          {/* Always here, sums or none: one that came and went could not be found (owner, 2 Jan 2027). */}
+          <button
+            type="button"
+            onClick={() => {
+              keepHidden(!isHidden)
+              setHidden(!isHidden)
+            }}
+            className="tap-scale flex min-h-tap shrink-0 items-center gap-1.5 rounded-full stat-card px-3.5 text-[13px] font-semibold"
+          >
+            <Icon name={isHidden ? 'eye-off' : 'eye'} size={1.1} />
+            {isHidden ? strings.home.showMoney : strings.home.hideMoney}
+          </button>
         </div>
         {loading ? (
           <div role="status" aria-label={strings.common.loading} className="relative space-y-3 pb-1 pt-1.5">
@@ -391,6 +390,7 @@ export function Home({
                 ),
               )}
             </div>
+            {isHidden && !(showsMoney && !standing.isNew) && <p role="status" className="relative text-[13px]">{strings.home.nothingToHide}</p>}
             {showsMoney && !standing.isNew && (
               <div className="relative flex items-start gap-2.5">
                 <StatCard

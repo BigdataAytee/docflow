@@ -1059,6 +1059,8 @@ export interface UiStrings {
     /** The line at the top: for one of a thing, and for more. */
     readonly hideMoney: string
     readonly showMoney: string
+    /** Covered with none on the page: said, so that the tap did something. */
+    readonly nothingToHide: string
     /** Read aloud in place of a sum that is covered. */
     readonly moneyHidden: string
     /** Says a sum is there, and not what it is. */
@@ -2967,8 +2969,9 @@ const EN: UiStrings = {
       oldest: ['since today', 'oldest 1 day', 'oldest {n} days'],
       lateBy: ['since today', 'oldest 1 day late', 'oldest {n} days late'],
     },
-    hideMoney: 'Hide the amounts',
-    showMoney: 'Show the amounts',
+    hideMoney: 'Hide amounts',
+    showMoney: 'Show amounts',
+    nothingToHide: 'Amounts will stay hidden here.',
     moneyHidden: 'Amount hidden',
     someMoney: 'Money',
     summary: {

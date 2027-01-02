@@ -101,7 +101,7 @@ describe('The eye: amounts covered from whoever is looking (owner, 1 Jan 2027)',
   const standing = { ...QUIET, owed: naira(95_000), owedLate: naira(40_000), received: naira(50_000), receivedToday: naira(20_000) }
   it('covers every one of them, for the eye and the ear, and each still opens its list', async () => {
     const { onGo } = home({ standing })
-    await userEvent.click(screen.getByRole('button', { name: 'Hide the amounts' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Hide amounts' }))
     expect(document.body.textContent).not.toMatch(/₦|\d[\d,.]*K/)
     expect(summary()[0]).toBe('Money is overdue.')
     expect(screen.getByLabelText('Owed to you')).toHaveTextContent('Amount hidden')
@@ -112,18 +112,26 @@ describe('The eye: amounts covered from whoever is looking (owner, 1 Jan 2027)',
     document.body.innerHTML = ''
     home({ standing })
     expect(document.body.textContent).not.toContain('₦')
-    await userEvent.click(screen.getByRole('button', { name: 'Show the amounts' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Show amounts' }))
     expect(screen.getByLabelText('Owed to you')).toHaveTextContent('₦95,000.00')
-    expect(screen.getByRole('button', { name: 'Hide the amounts' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Hide amounts' })).toBeInTheDocument()
   })
-  it('is not there with no amounts to cover, and covering says nothing of a sum that is nothing', async () => {
-    home({ standing: QUIET })
-    expect(screen.queryByRole('button', { name: 'Hide the amounts' })).toBeNull()
-    document.body.innerHTML = ''
+  it.each<[string, Partial<React.ComponentProps<typeof Home>>]>([
+    ['nothing owed and nothing in', { standing: QUIET }],
+    ['a new account', { standing: { ...QUIET, isNew: true } }],
+    ['nothing read yet', { standing, loading: true }],
+  ])('is there all the same with %s', async (_what, over) => {
+    home(over)
+    await userEvent.click(screen.getByRole('button', { name: 'Hide amounts' }))
+    if (over.loading !== true) expect(screen.getByText('Amounts will stay hidden here.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Show amounts' }))
+    expect(screen.queryByText('Amounts will stay hidden here.')).toBeNull()
+  })
+  it('covering says nothing of a sum that is nothing', async () => {
     home({ standing: { ...QUIET, owed: naira(5_000) } })
-    await userEvent.click(screen.getByRole('button', { name: 'Hide the amounts' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Hide amounts' }))
     expect(screen.getByLabelText('Received this month')).toHaveTextContent('Amount hidden')
-    await userEvent.click(screen.getByRole('button', { name: 'Show the amounts' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Show amounts' }))
   })
 })
 
