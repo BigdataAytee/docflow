@@ -7,16 +7,19 @@ export interface ConfirmSheetProps {
   readonly why: string
   /** What the red button does, in words: never "OK". */
   readonly action: string
+  /** It was tried and did not happen. */
+  readonly problem?: string
   readonly onConfirm: () => void
   readonly onCancel: () => void
 }
 
-export function ConfirmSheet({ title, why, action, onConfirm, onCancel }: ConfirmSheetProps) {
+export function ConfirmSheet({ title, why, action, problem, onConfirm, onCancel }: ConfirmSheetProps) {
   const { strings } = useCompany()
   return (
     <Sheet label={title} onDismiss={onCancel}>
       <h2 className="text-sm font-semibold">{title}</h2>
       <p className="mt-1 text-xs leading-relaxed opacity-70">{why}</p>
+      {problem !== undefined && <p role="alert" className="mt-2 text-sm font-medium text-status-bad">{problem}</p>}
       <button
         type="button"
         onClick={onConfirm}

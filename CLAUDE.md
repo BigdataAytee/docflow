@@ -301,7 +301,7 @@ back to.**
 * **What is put right in the chat is remembered** (`src/app/assistant/learning.ts`): a sentence that says how things are to be
   every time, by rule and never from the model, in their words, never an amount. It is said ("Noted for next time", with
   Undo), listed under My settings, kept in the Worker, the owner's for the whole business and anybody else's for them alone.
-* **A contact is deleted from its own page** (`former.ts`): really gone where nothing was made for them, and otherwise out of
+* **A contact is deleted from its own page, and from the bin beside it in the list** (owner, 2 Jan 2027; `RemoveCustomer.tsx`, `former.ts`): really gone where nothing was made for them, and otherwise out of
   every list while their documents stay as they are. No tool of the assistant's does it.
 * **"Replaces QUO-…" is said in the app and never on the page.** An address prints on the lines it was written on, and who it
   is for is said once. **A PDF is called by the buyer's number** (`fileNameOf`: `RFQ-0042-Quotation.pdf`), and by ours where there is none.
@@ -335,7 +335,7 @@ back to.**
 * **Activity** (Settings) is every deletion, cancellation and restore, and no account can change or clear a line.
 * **All of it is held to by the database** (`0045_nothing_vanishes.sql`, `supabase/tests/vanishes.test.ts`; triggers in `sqlite/schema.ts`),
   whatever a screen shows, and the assistant has no way to do any of it (`src/sweeps/assistantCannotDelete.test.ts`). Until the owner has
-  run that file the app works as it did, and the Bin says it is not set up yet.
+  run that file the app works as it did, the Bin says it is not set up yet, and "Delete this?" never promises one (`hasBin.ts`).
 
 **Enter never sends** (owner, 29 Dec 2026): in the chat it is a new line, on every
 keyboard, and only the send button sends.

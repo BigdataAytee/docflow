@@ -28,7 +28,7 @@ import { useCompany } from '../../app/context'
 import { firstNumber, internationalDigits } from '../../domain/locale/data/dial-codes'
 import { format } from '../../domain/locale/data/strings'
 import type { Customer } from '../../data/repositories'
-import { ConfirmSheet, EmptyState, PageHeader, StatusBadge } from '../../ui'
+import { EmptyState, PageHeader, StatusBadge } from '../../ui'
 import {
   type BilledInvoice,
   type CurrencyBalance,
@@ -36,6 +36,7 @@ import {
   paymentBehaviour,
 } from './balance'
 import { formatMoney } from './formatMoney'
+import { RemoveCustomer } from './RemoveCustomer'
 import { MAX_LABEL_LENGTH, addLabel, removeLabel } from './labels'
 import type { CreditNote, Payment } from '../../domain/payments/ledger'
 
@@ -102,7 +103,7 @@ export function ContactPage({
   const { showDate, strings } = useCompany()
 
   const [newLabel, setNewLabel] = useState('')
-  const [removing, setRemoving] = useState<'no' | 'asking' | 'busy' | 'failed'>('no')
+  const [removing, setRemoving] = useState(false)
   const [note, setNote] = useState(customer.privateNote ?? '')
 
   const balances = payments === null ? null : customerBalances(customer.id, invoices, payments, creditNotes)
@@ -341,30 +342,11 @@ export function ContactPage({
         <button
           type="button"
           className="glass min-h-tap w-full rounded-2xl text-sm font-semibold text-status-bad"
-          onClick={() => setRemoving('asking')}
+          onClick={() => setRemoving(true)}
         >
           {hasPapers ? strings.customers.archive : strings.customers.remove}
         </button>
-        {removing === 'failed' && (
-          <p role="alert" className="px-1 text-sm font-medium text-status-bad">
-            {hasPapers ? strings.customers.archiveFailed : isOwner ? strings.customers.removeFailed : strings.bin.ownersOnly}
-          </p>
-        )}
-        {removing === 'asking' && (
-          <ConfirmSheet
-            title={format(hasPapers ? strings.customers.archiveAsk : strings.customers.removeAsk, { name: customer.name })}
-            why={hasPapers ? strings.customers.archiveWhy : strings.customers.removeWhy}
-            action={hasPapers ? strings.customers.archive : strings.customers.remove}
-            onConfirm={() => {
-              setRemoving('busy')
-              ;(hasPapers ? onArchive : onRemove)().catch((cause: unknown) => {
-                console.warn('Could not take the customer out:', cause)
-                setRemoving('failed')
-              })
-            }}
-            onCancel={() => setRemoving('no')}
-          />
-        )}
+        {removing && <RemoveCustomer customer={customer} hasPapers={hasPapers} isOwner={isOwner} onRemove={onRemove} onArchive={onArchive} onClose={() => setRemoving(false)} />}
       </div>
     </div>
   )

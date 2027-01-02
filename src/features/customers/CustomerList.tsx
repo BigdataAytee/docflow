@@ -14,7 +14,7 @@ import { type ReactNode, memo, useCallback, useEffect, useMemo, useRef, useState
 import { useCompany } from '../../app/context'
 import { Unavailable } from '../../app/Unavailable'
 import type { Customer } from '../../data/repositories'
-import { EmptyState, SkeletonList, StatusBadge, useDrawn } from '../../ui'
+import { EmptyState, Icon, SkeletonList, StatusBadge, useDrawn } from '../../ui'
 import { format } from '../../domain/locale/data/strings'
 import { type BilledInvoice, type CurrencyBalance, balanceBook, hasOutstanding } from './balance'
 import { filterByLabels, labelsInUse } from './labels'
@@ -29,6 +29,10 @@ export interface CustomerListProps {
   readonly creditNotes?: readonly CreditNote[]
   readonly onOpen?: (customer: Customer) => void
   readonly onAdd?: () => void
+  /** Asks first, and deletes or archives: on every card, because nobody found it on the page (owner, 2 Jan 2027). */
+  readonly onRemove?: (customer: Customer) => void
+  /** Something was made for them, so they are archived and never deleted. */
+  readonly hasPapers?: (id: string) => boolean
   /** For the ones who were archived. */
   readonly onBringBack?: (customer: Customer) => void
   /** The other way in: a list they already have. */
@@ -45,6 +49,8 @@ export function CustomerList({
   creditNotes = NONE,
   onOpen,
   onAdd,
+  onRemove,
+  hasPapers,
   onBringBack,
   importer,
   held,
@@ -100,6 +106,9 @@ export function CustomerList({
   const opened = useRef(onOpen)
   opened.current = onOpen
   const open = useCallback((customer: Customer) => opened.current?.(customer), [])
+  const removed = useRef(onRemove)
+  removed.current = onRemove
+  const remove = useCallback((customer: Customer) => removed.current?.(customer), [])
   const drawn = useDrawn(visible?.length ?? 0, 'customers', `${query.trim()}${selectedLabels.join()}`)
 
   return (
@@ -219,7 +228,7 @@ export function CustomerList({
           <ul className="space-y-2">
             {visible.slice(0, drawn.count).map((customer) => (
               <li key={customer.id} className="row-lazy">
-                <CustomerCard customer={customer} balances={balanceOf(customer.id)} onOpen={open} />
+                <CustomerCard customer={customer} balances={balanceOf(customer.id)} onOpen={open} {...(onRemove === undefined ? {} : { onRemove: remove, isKept: hasPapers?.(customer.id) ?? true })} />
               </li>
             ))}
           </ul>
@@ -249,19 +258,25 @@ const CustomerCard = memo(function CustomerCard({
   customer,
   balances,
   onOpen,
+  onRemove,
+  isKept = true,
 }: {
   customer: Customer
   balances: readonly CurrencyBalance[] | null
   onOpen: (customer: Customer) => void
+  onRemove?: (customer: Customer) => void
+  /** They can only be archived. */
+  isKept?: boolean
 }) {
   const { strings } = useCompany()
   const owing = balances !== null && hasOutstanding(balances)
 
   return (
+    <div className="glass flex items-center rounded-2xl">
     <button
       type="button"
       onClick={() => onOpen(customer)}
-      className="glass flex min-h-tap w-full items-center gap-3 rounded-2xl p-3 text-start"
+      className="flex min-h-tap min-w-0 flex-1 items-center gap-3 p-3 text-start"
     >
       <span
         className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-tint text-sm font-bold text-brand-ink"
@@ -270,7 +285,7 @@ const CustomerCard = memo(function CustomerCard({
         {customer.name.trim().charAt(0).toLocaleUpperCase()}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold">{customer.name}</span>
+        <span className="line-clamp-2 break-words text-sm font-semibold">{customer.name}</span>
         {customer.address !== undefined && (
           <span className="block truncate text-xs opacity-70">{customer.address}</span>
         )}
@@ -308,5 +323,16 @@ const CustomerCard = memo(function CustomerCard({
         )}
       </span>
     </button>
+      {onRemove !== undefined && (
+        <button
+          type="button"
+          onClick={() => onRemove(customer)}
+          aria-label={format(isKept ? strings.customers.archiveOne : strings.customers.removeOne, { name: customer.name })}
+          className="tap-scale me-1 grid min-h-tap min-w-tap shrink-0 place-items-center rounded-full text-status-bad"
+        >
+          <Icon name="trash" size={1.05} />
+        </button>
+      )}
+    </div>
   )
 })

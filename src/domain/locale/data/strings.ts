@@ -342,6 +342,9 @@ export interface UiStrings {
     readonly removeWhy: string
     readonly removeFailed: string
     readonly archive: string
+    /** Beside each one in the list, read with whose it is. */
+    readonly removeOne: string
+    readonly archiveOne: string
     readonly archiveAsk: string
     readonly archiveWhy: string
     readonly archiveFailed: string
@@ -1530,6 +1533,8 @@ export interface UiStrings {
     readonly emptyFailed: string
     readonly ownersOnly: string
     readonly ask: string
+    /** In place of any of them, where there is no Bin to go to. */
+    readonly noBinWhy: string
     readonly askWhy: string
     readonly notDeleted: string
     readonly notYet: string
@@ -2164,6 +2169,8 @@ const EN: UiStrings = {
     removeWhy: 'They go to the Bin for 30 days, and can be put back from there.',
     removeFailed: 'They could not be deleted. Check your connection and try again.',
     archive: 'Archive this customer',
+    removeOne: 'Delete: {name}',
+    archiveOne: 'Archive: {name}',
     archiveAsk: 'Archive {name}?',
     archiveWhy: 'They have documents, so they cannot be deleted. Archived, they go from your customers and every list, and their documents stay as they are. You can bring them back at any time.',
     archiveFailed: 'They could not be archived. Check your connection and try again.',
@@ -3509,6 +3516,7 @@ const EN: UiStrings = {
     emptyWhy: 'Everything in it goes for good, and cannot be put back.',
     emptyFailed: 'The Bin could not be emptied. Check your connection and try again.',
     ask: 'Delete {name}?',
+    noBinWhy: 'The Bin is not set up on your account yet, so this may be gone for good.',
     askWhy: 'It goes to the Bin in Settings for 30 days, and can be put back from there.',
     ownersOnly: 'Only the owner can delete this one.',
     notDeleted: 'It could not be deleted. Check your connection and try again.',

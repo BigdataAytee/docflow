@@ -20,6 +20,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { useCompany } from '../context'
+import { useWhy } from '../hasBin'
 import { useAppData } from '../store'
 import { NotHere, PartlyUnavailable, lacking } from '../Unavailable'
 import { HOME, documentPath, editDocumentPath, listPath, newDocumentPath } from '../paths'
@@ -306,6 +307,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
   const customer = customers.find((row) => row.id === record?.customerId)
 
   const [discarding, setDiscarding] = useState(false)
+  const deleteDraftWhy = useWhy(strings.savedDocument.deleteDraftWhy)
 
   const mine = useMemo(
     () =>
@@ -1119,7 +1121,7 @@ export function DocumentScreen({ today = todayIso() }: { today?: string }) {
         {discarding && (
           <ConfirmSheet
             title={strings.savedDocument.deleteDraftAsk}
-            why={strings.savedDocument.deleteDraftWhy}
+            why={deleteDraftWhy}
             action={strings.savedDocument.deleteDraft}
             onConfirm={() =>
               void actions

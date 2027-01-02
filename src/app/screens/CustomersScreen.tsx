@@ -10,12 +10,14 @@ import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 
 import { SameCompany, useCompany } from '../context'
+import type { Customer } from '../../data/repositories'
 import { type AppData, useAppData } from '../store'
 import { NotHere, lacking, paymentsKnown } from '../Unavailable'
 import { CUSTOMERS, customerPath, documentPath, statementPath } from '../paths'
 import { CustomerList } from '../../features/customers/CustomerList'
 import { ImportCustomers } from '../../features/customers/import/ImportCustomers'
 import { CustomerSheet } from '../../features/customers/CustomerSheet'
+import { RemoveCustomer } from '../../features/customers/RemoveCustomer'
 import { ContactPage, type HistoryRow } from '../../features/customers/ContactPage'
 import { formatMoney } from '../../features/customers/formatMoney'
 import { ShareSheet } from '../../share/ShareSheet'
@@ -46,8 +48,15 @@ export function CustomersScreen() {
   const payments = owedKnown(data)
   const navigate = useNavigate()
   const [adding, setAdding] = useState(false)
+  const [removing, setRemoving] = useState<Customer | null>(null)
 
   const invoices = useMemo(() => billedInvoices(documents), [documents])
+  // Null where it is not known, and not known to be free of papers is not free of them.
+  const named = useMemo(
+    () => (payments === null ? null : new Set([...documents, ...payments].map(({ customerId }) => customerId))),
+    [documents, payments],
+  )
+  const hasPapers = (id: string): boolean => named === null || named.has(id)
 
   return (
     // Clear of the menu bar, which used to lie on top of Save and Cancel.
@@ -59,6 +68,8 @@ export function CustomersScreen() {
         creditNotes={creditNotes}
         onOpen={(customer) => navigate(customerPath(customer.id))}
         onAdd={() => setAdding(true)}
+        onRemove={setRemoving}
+        hasPapers={hasPapers}
         onBringBack={(customer) => void actions.archiveCustomer(customer.id, false)}
         importer={
           <ImportCustomers
@@ -67,6 +78,17 @@ export function CustomersScreen() {
           />
         }
       />
+
+      {removing !== null && (
+        <RemoveCustomer
+          customer={removing}
+          hasPapers={hasPapers(removing.id)}
+          isOwner={data.isOwner}
+          onRemove={() => actions.removeCustomer(removing.id)}
+          onArchive={() => actions.archiveCustomer(removing.id, true)}
+          onClose={() => setRemoving(null)}
+        />
+      )}
 
       {adding && (
         <div className="px-4 pb-4">

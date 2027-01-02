@@ -29,6 +29,7 @@ import {
 } from 'react'
 
 import { useCompany } from './context'
+import { HasBin } from './hasBin'
 import type {
   Company,
   Customer,
@@ -380,6 +381,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [refused, setRefused] = useState(false)
   /** Whether this account has a Bin yet: where it has none, nothing is offered back. */
   const hasBin = useRef(repositories.people === undefined)
+  const [isBinned, setBinned] = useState(hasBin.current)
 
   /** The day the repeats were last caught up. */
   const caughtUpOn = useRef('')
@@ -530,7 +532,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     if (!isCurrent) return
     const quietly = (cause: unknown): void => console.warn('Not known yet:', cause)
     // Looking is also what clears out what has been there 30 days.
-    void repositories.bin.list(companyId).then(() => void (hasBin.current = true), quietly)
+    void repositories.bin.list(companyId).then(() => {
+      hasBin.current = true
+      setBinned(true)
+    }, quietly)
     void repositories.people?.list(companyId).then((people) => setStaff(people.some(({ isMe, role }) => isMe && role === 'staff')), quietly)
   }, [isCurrent, repositories, companyId])
 
@@ -895,7 +900,11 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AppStore>(() => ({ ...shownOf(data), actions, isOwner: !isStaff, deleted, refused }), [data, actions, isStaff, deleted, refused])
 
-  return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>
+  return (
+    <AppDataContext.Provider value={value}>
+      <HasBin.Provider value={isBinned}>{children}</HasBin.Provider>
+    </AppDataContext.Provider>
+  )
 }
 
 export function useAppData(): AppStore {
